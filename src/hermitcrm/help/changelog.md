@@ -6,7 +6,7 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
-## Unreleased
+## 1.3.0 (2026-11-30)
 
 - **After-contact suggestions: log a call, and Hermit suggests what follows.**
   Turn it on in Settings (General tab, off until you do). Each interaction you
