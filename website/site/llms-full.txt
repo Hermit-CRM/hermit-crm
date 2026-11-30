@@ -2,11 +2,11 @@
 
 > How every part of Hermit CRM works: pipeline, contacts, mail capture, reports, the CLI, the MCP server and how your AI agent can change it.
 
-For version 1.2.0, 2026-11-25. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
+For version 1.3.0, 2026-11-30. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
 
 ## Pipeline
 
-The board at `/pipeline`: one column per open stage, cards you can move with a dropdown, closed companies in lists below. The stages are yours to name and order (Settings > Deal stages); this page describes the defaults.
+The board at `/pipeline`: one column per open stage, cards you can drag to another column or move with a dropdown, closed companies in lists below. The stages are yours to name and order (Settings > Deal stages); this page describes the defaults.
 
 ### Columns and cards
 
@@ -17,6 +17,14 @@ the country, the last touch (`email out 2026-09-14 (jane-doe)`), the next step
 with its due date (red when overdue, struck through when done) and the monthly
 value when set. The stage dropdown on a card saves on change; choosing
 **lost** sends you to the company page to give a reason first.
+
+To move a card with the mouse, drag it onto another column: the column lights
+up, and letting go does exactly what picking that stage in the card's dropdown
+does. The board redraws where it is, without a page reload. A move the stage
+rules do not allow takes you to the company page with the reason and a **Move
+anyway** button, as the dropdown does. Lost and parked stages are not columns,
+so those moves are made with the dropdown. With the keyboard, Tab to the
+dropdown and pick the stage.
 
 Cards are ordered by next-step due date (earliest first, no date last), then
 by last touch (most recent first).
@@ -143,7 +151,8 @@ also shows on the Companies list, the board and in PIPELINE.md.
 Above the table: **All dates**, **Overdue**, **Today**, **Next 7 days**,
 **Later** and **No date**, each with a count. Click several to combine them
 (Overdue plus Today is what used to be "Top priority"); click one again to turn
-it off. `/today` opens the page with Overdue and Today on.
+it off. The same overdue and today tasks are on Home's [Today list](https://hermitcrm.io/docs/#contents)
+(`/today`), with replies owed and drafts.
 
 Tasks of every company are listed, closed ones (won, lost, disqualified)
 included, so a "revisit in March" on a lost deal is not forgotten. To leave
@@ -172,6 +181,14 @@ list of its people.
 which task is the next step. Done tasks have no Edit button: reopen one first.
 To change who a task is for, delete it and add it again.
 
+### Without a page reload
+
+**Done**, **Reopen**, **Edit**, **Delete**, a new type and **Add task** change
+the list where it is: the page does not reload, it stays where you scrolled to,
+and a short message in the bottom right corner says what happened. It goes after
+a few seconds; hover over it or press Tab to it to keep it longer, or press
+**×**. With JavaScript turned off the same buttons work by loading the page again.
+
 Related: [Companies](https://hermitcrm.io/docs/#companies), [Calendar](https://hermitcrm.io/docs/#calendar)
 
 ## Companies
@@ -182,7 +199,9 @@ Related: [Companies](https://hermitcrm.io/docs/#companies), [Calendar](https://h
 
 Columns: name, country, stage, source, any field of your own that asked for
 this table, tags, last touch, next step, due, plus website and LinkedIn links. The search box in the
-nav matches company name, tags, contact names and contact emails. Each column
+top bar searches everything (see [Search](https://hermitcrm.io/docs/#search)); a link to
+`/companies?q=...` still narrows this table to the companies whose name, tags,
+contact names or contact emails match. Each column
 has a filter control (see the `?` next to Filter for the syntax) and sort
 arrows. Parked companies (by default the temp-disqualified ones) are hidden
 until you click "Show temp disqualified (N)" or filter on that stage; the link
@@ -252,6 +271,34 @@ you disqualify it instead.
 
 Edits made outside the app (by hand or by an agent) show up on the next page
 view: the company's folder is re-read for every request.
+
+### Client folders
+
+Keep each client's working files (decks, spreadsheets, Markdown notes) in a
+normal folder on your computer and edit them in their own apps. Hermit links to
+the folder from the company page; it never uploads, copies or commits them.
+
+- **Set the root once** in [Settings](https://hermitcrm.io/docs/#settings-client-folders) > Your CRM >
+  Client folders, for example `~/Clients` (or `client_files_root` in
+  `config.toml`). It must be outside the data folder. Empty turns it off.
+- **Each company's folder** is `<root>/<company name>`, worked out for you:
+  `~/Clients/Example Labs BV`. A folder named after the slug
+  (`example-labs`) or with other capitals is found too.
+- The **Files** section shows the path with a **copy** button, **Show in
+  Finder**, and the files in the folder, newest first (three levels deep, the
+  newest 300). Click a name to open it in its own app, as a double-click in
+  Finder would. A subfolder, an app or a script is shown in Finder instead,
+  never run.
+- No folder yet: **Create folder** makes it. Nothing is made until you click.
+  To make them for all your customers at once (companies in a won stage), run
+  `hermitcrm folders --create`; without `--create` it only lists what is missing.
+  `--stage offer` or `--all` covers other companies.
+- **Renaming a company** does not rename its folder. Rename the folder in
+  Finder too, or the page shows it as missing.
+- Opening works on the computer Hermit runs on. From your phone the names are
+  download links instead.
+- An AI app connected over MCP can ask for the folder and its files
+  (`company_folder`) and read them from there.
 
 ### Tasks and the next step
 
@@ -327,6 +374,9 @@ box matches name, email, title and company.
   (stored lower case), phone, LinkedIn. There is no notes field: what you
   know about a person is a **note** on their timeline.
 - **Interactions** of this contact, newest first, notes included.
+- **Files**: the company's client folder, the same list as on the company page
+  (see [Client folders](https://hermitcrm.io/docs/#companies-client-folders)), then the files
+  attached to this person's notes.
 - **Log an interaction** for this contact: an email, LinkedIn message, call,
   meeting or note.
 - **Tasks** you owe this person.
@@ -336,19 +386,39 @@ box matches name, email, title and company.
 - **Delete contact** (asks first). Their interactions stay on the company
   with the contact cleared, so the record survives; git keeps the file's
   history.
+- **Save to phone** (below).
 
 New contacts come from the company page's New contact link
 (`/companies/<slug>/contacts/new`), from Import in contacts mode, and from the
 BCC and calendar imports (a new person at a company whose domain is known).
 
+### Save to phone
+
+Press **Save to phone** on a contact page and point your phone's camera at the
+code. Tap what the phone offers and save the new contact. Your phone does not
+need to reach Hermit, and nothing is sent anywhere: the contact is in the code
+on your screen.
+
+- The code holds the contact's name, company, title, phone number, email and
+  LinkedIn address, where on file. Notes, tasks, interactions and your own
+  fields never go in it.
+- A contact without a phone number can still be saved; the panel offers to add
+  the number first.
+- The phone keeps its own copy: a change you make in Hermit later does not
+  reach it. To update it, scan the code again and, if your phone offers it, add
+  the details to the contact you already have.
+- Very long details (more than a couple of thousand characters) do not fit in
+  one code; the panel says so.
+
 ### Keep in touch
 
-The follow-up radar and the silent list are about deals. **Keep in touch** on
-Home is about everyone else: people you have not spoken to in
-`keep_in_touch_days` days (default 180, about six months) who are not in an
-open deal. It is a read-only list, longest quiet first, eight on Home;
+The follow-up radar and the silent list are about deals. **Keep in touch**,
+the last group of the [Today list](https://hermitcrm.io/docs/#contents) on Home, is about everyone
+else: people you have not spoken to in `keep_in_touch_days` days (default 180,
+about six months) who are not in an open deal. Longest quiet first, one row
+per company naming its people; **Show all** on Home lists every row, and
 `hermitcrm keep-in-touch` (and the `keep_in_touch` tool for an AI client)
-prints all of them.
+prints them too.
 
 - **Last touch** is the latest interaction logged against that person, in
   either direction: an email, a message, a call or a meeting. Notes do not
@@ -410,7 +480,8 @@ the contact (the "log interaction" links on the Calendar open it). Fields:
 channel (a dropdown: `email`, `linkedin`, `call`, `whatsapp`, `meeting`,
 `note`, default linkedin),
 direction (`out` or `in`, default out; hidden for a note), date and time
-(default now, editable), subject, outcome and the body.
+(default now, editable), subject, outcome, call outcome and call type (an
+outbound call only, see [Calls](https://hermitcrm.io/docs/#interactions-calls)) and the body.
 The body is the pasted message or the call notes; it is stored byte for byte
 and never rewritten.
 
@@ -419,8 +490,11 @@ company in **prospect** moves it to **engaged**, in the same commit; a note
 does not. Other
 stages are left alone.
 
-Saving redirects to the contact's page with the timeline scrolled to the new
-entry. Each entry has an edit link (`/companies/<slug>/interactions/<id>/edit`)
+Saving on a contact's page adds the entry to the timeline without a page
+reload, empties the form for the next one, and says what happened in a short
+message in the bottom right corner. Without JavaScript (and from
+`/companies/<slug>/interactions/new`) saving redirects to the contact's page
+with the timeline scrolled to the new entry. Each entry has an edit link (`/companies/<slug>/interactions/<id>/edit`)
 where every field including the date can change; a date change renames the
 file.
 
@@ -472,6 +546,52 @@ configured outcome; otherwise, once the message is older than
 it is unknown. Files from before format 3 carried a separate `result` key;
 migration 3 folded it into `outcome`.
 
+### Calls
+
+A call is logged like any interaction, with channel `call`. Its **direction**
+says who rang: **out** (outbound) when you called them, **in** (inbound) when they
+called you.
+
+An **outbound** call has two more fields, which the form shows only when the
+channel is `call` and the direction is `out`. Both are optional. You can change
+both lists in Settings. These are the defaults:
+
+**Call outcome**: what happened on the line.
+
+- **connected**: you reached the person you called, but there was no real
+  conversation: it was a bad time, they asked you to call back, or they hung up.
+- **conversation**: you reached the person and talked with them about why you
+  called.
+- **message to other human**: someone else answered (a colleague, an assistant,
+  reception) and you left a message with them.
+- **voicemail message**: you left a message on their voicemail.
+- **no answer**: it rang out and you left no message.
+- **busy**: the line was busy, or the call dropped before it rang.
+- **rejected by automated call screening**: an automated screen on their phone
+  answered, asked who you were, and did not put you through.
+- **wrong number**: the number does not belong to this person. Fix or remove it
+  on the contact.
+
+**Call type**: what the call was for.
+
+- **prospecting**: opening a conversation with someone who is not yet a real
+  opportunity in your pipeline.
+- **pipeline development**: moving an existing opportunity forward: a follow-up,
+  discovery, or agreeing next steps with an account already in your pipeline.
+
+The call outcome is separate from **outcome** above. Outcome is what came of an
+interaction and drives the Messages tab. Call outcome is only what happened on
+the line. A voicemail can still lead to a reply.
+
+In the file they are `call_outcome` and `call_type`, left out when empty, stored
+as the name from your list. In `config.toml` the lists are `call_outcomes` and
+`call_types`. Renaming or removing a name in Settings does not change calls
+already logged: they keep the old name, and their edit form still offers it.
+Changing a call's channel or direction so that it is no longer outbound clears
+both. From the command line:
+`hermitcrm add interaction COMPANY --channel call --direction out --call-outcome
+"voicemail message" --call-type prospecting`.
+
 ### Where interactions come from
 
 - **manual**: the form.
@@ -486,7 +606,7 @@ twice. Mail and meetings that match no company wait on Home under **To file**.
 
 ### To file (the review queue)
 
-Home shows a **To file (N)** list under *What needs doing* whenever the imports
+Home shows a **To file (N)** list under *What to do now* whenever the imports
 left something they could not place (while the walkthrough is still your home
 page, it shows there). Each item has the date, kind, direction, person and
 subject, the reason (personal address, unknown domain, several matching
@@ -508,6 +628,71 @@ collision gets `-2`, `-3`). The commit is
 `interaction: <company> <channel> <direction> <contact> <date>`.
 
 Related: [Messages](https://hermitcrm.io/docs/#messages), [Companies](https://hermitcrm.io/docs/#companies), [Contacts](https://hermitcrm.io/docs/#contacts), [Settings](https://hermitcrm.io/docs/#settings), [Data format](https://hermitcrm.io/docs/#data-format)
+
+## Quick capture
+
+Type what happened in a sentence; Hermit shows what it would file (the interaction, the tasks, a stage move) and saves it when you confirm.
+
+Related: [Interactions](https://hermitcrm.io/docs/#interactions), [Tasks](https://hermitcrm.io/docs/#tasks), [Search and the keyboard](https://hermitcrm.io/docs/#search), [Ask the Hermit](https://hermitcrm.io/docs/#ask)
+
+### How to use it
+
+1. Open **Quick capture** (`/quick-capture`), or type the sentence in the
+   search box (⌘ K or `/`) and pick **Capture: ...**. That opens the box with
+   your text in it; nothing runs until you press **Read it**.
+2. Write what happened, for example: *Called Jane at Acme: she wants a
+   proposal by Friday and a demo next week.*
+3. Hermit reads it in the background (the badge at the top shows it working;
+   you can leave the page). One quick call goes to the AI tool set up under
+   [Settings](https://hermitcrm.io/docs/#settings), on its light model and without any tools. It
+   gets your text and the list of your companies and contacts, nothing else.
+4. The **preview** shows what it found: the company and person, the channel,
+   direction, date, subject and outcome of the interaction, each task with its
+   due date, and a stage move if the text says the deal moved. Every part has a
+   tick box and every value can be changed.
+5. **File it** saves everything ticked as **one change** (one commit), which
+   [Undo](https://hermitcrm.io/docs/#backups) takes back in one click.
+
+Nothing is written before you press **File it**. Filing the same preview twice
+saves it once.
+
+### What it keeps exactly
+
+The interaction's text is **what you typed**, byte for byte (only line endings
+are made the same as every other form makes them). The AI's reading fills the
+fields around it (subject, channel, date); it never rewrites your words.
+
+### Names
+
+- A company or person already in your CRM is picked for you. Wrong one? Pick
+  another from the list under it (*not this one*). If you pick another company,
+  the list of people follows it when you file: Hermit asks again if the person
+  is not at that company.
+- A name that is not in your CRM is offered as **create a new company** or
+  **create a new contact**. It is created only if you leave that picked and
+  file; never on its own.
+
+### Dates
+
+The AI copies dates as you wrote them ("Friday", "next week", "3 October"), and
+Hermit works out the actual date itself, from today, so the same sentence gives
+the same dates. The preview shows both: the date it worked out, and what you
+wrote.
+
+- For a task: "Friday" is the next Friday (never today), "this Friday" is the
+  Friday of this week, "next Friday" the Friday of next week, "next week" its
+  Monday, "end of the week" this Friday, "in 3 days", "next month" (the 1st),
+  "3 October" (next year once that date has passed).
+- For when it happened: "yesterday", "on Monday" (the last Monday), "2 days
+  ago", "last week". No date in the text means now.
+
+A date Hermit cannot read is left empty, and the preview says so.
+
+### No AI tool
+
+Quick capture needs an AI tool (Claude Code, Codex, Gemini or another, under
+[Settings](https://hermitcrm.io/docs/#settings)). Without one, the page says so and points at the
+normal forms: log an interaction or add a task from the company's page.
 
 ## Messages
 
@@ -805,9 +990,13 @@ and from the command line; both do the same steps and write the same files.
   company" it picks one per company, as the command line does without
   `--approach`.
   **Preview** shows who would get a draft and why not the others; no AI runs
-  and nothing is written. **Build queue** researches and drafts them one at a
-  time: each card appears when it is done and the page asks for the next one
-  by itself. **Stop** ends the batch; what was built stays.
+  and nothing is written. **Build queue** researches and drafts the whole batch
+  in the background, one person after the other: a progress page says "2 of 3"
+  and who it is on, and you can keep working meanwhile (the badge at the top of
+  every page shows how far it is). Each draft is saved as it is done, so a
+  restart halfway keeps what was built; the progress page then says
+  "interrupted". One person whose draft fails is a line in the summary and the
+  batch goes on with the next. One batch runs at a time.
 - **Tabs**: Replies to interest (first: that is where deals leak), Follow-ups,
   Drafts (first touches to review), Ready (to send), Sent, Skipped.
 - **A card**: the person and company with their links, fit, flags, what
@@ -1334,10 +1523,12 @@ refused while sending is paused. It is meant for replies and one-offs.
 | The login is refused (a revoked app password) | Pauses everything; a red banner on every page shows the server's own words; nothing retries until a new **Send a test** passes |
 | The mail server's certificate cannot be verified (self-signed, expired or for another host name) | Pauses everything with the same banner, which says what is wrong; fix the host name or the server, then a passing **Send a test** lifts it |
 | The daily quota is exceeded | Pauses until the next window, then plans again |
-| A temporary error (421, 450, a timeout, no network) | Tries again in 15 minutes, up to 3 times, then the item is failed |
+| A temporary error (421, 450, a timeout, no network) | Tries again in 15 minutes, up to 3 times, then the item is failed. Without an incoming mail server, the retry is held back to Ready instead (see below) |
 | The address does not exist | The item is failed and the address goes on the suppression list |
 | The server refuses the one message: too large (code 552 or "message size exceeds"), or a file type it blocks | That item is failed with the server's words. Sending is **not** paused and the address is **not** suppressed: attach fewer or smaller files, or send a link, then **Retry** |
 | The process stopped between sending and logging | The next run looks for the Message-ID in Sent: found, it logs it; not found, it sends again with the same Message-ID. Never twice |
+| An earlier try may have gone out and **no incoming mail server** is set, so Sent cannot be checked | The scheduled sender does not send it again. The item goes back to Ready with the note "may have gone out ... look in Sent". Look in Sent in your mail app: if the mail is there, it went out (skip the item); if not, press **Send now** |
+| Hermit stopped after it started sending (logging failed, say a full disk) | The item goes back to Ready with "it may have gone out. Look in Sent ... before you send it again", not "could not send it" |
 | Too many bounced (more than 3 of the last 50, or over 5%) | Pauses with a banner: a list-quality problem, check where the addresses came from |
 
 Each message gets a `Message-ID` on your sending domain, written on the item and
@@ -1744,8 +1935,8 @@ Related: [AI agents](https://hermitcrm.io/docs/#ai-agents), [CLI](https://hermit
 
 `/settings`: who you are, mail and calendar capture, backup, appearance, fields of your own, AI (Enrich and Ask the Hermit), outcomes, the daily schedule, access from a phone or an AI client, Support Hermit, and About.
 
-The page has five tabs: **General** (You, AI, Appearance, Support Hermit,
-About), **Email & calendar** (BCC capture, Calendar), **Your CRM** (Fields,
+The page has five tabs: **General** (You, AI, Autopilot, After-contact
+suggestions, Appearance, Support Hermit, About), **Email & calendar** (BCC capture, Calendar), **Your CRM** (Fields,
 Drafts, Task types, Deal stages, Outcomes), **Backup**, and **Advanced** (Schedule, access
 from a phone or an AI app, checking the installation). A section that is set
 up leads with its status, such as the last import; its form opens under
@@ -1985,6 +2176,111 @@ Gemini CLI. The General tab's first card, **Make it yours with your AI**, opens
 the same page, and each section of the Your CRM tab has an *or describe it*
 link that starts it with a matching request.
 
+### Autopilot
+
+Autopilot prepares the morning's routine work right after the daily sync
+(`hermitcrm sync --apply`, the job under **Schedule**), so it is waiting when you
+open the app. It is the same work as [routines](https://hermitcrm.io/docs/#adjust-routines), built in:
+you switch each part on once, here, with no `routines.toml` to write. Every
+switch is **off** until you turn it on, and turning one on is your consent to
+what it sends to your AI tool:
+
+| Switch | What goes to your AI tool, and when |
+|---|---|
+| Reply drafts | After the sync, for each person who wrote to you and is still waiting: the company's record (as `hermitcrm show` prints it) and your playbook, with the tool's tools off. One draft each. |
+| Follow-up drafts | The same, for each thread where you wrote last and nothing came back within the follow-up days in Settings. |
+| Morning brief | Nothing: today's meetings, tasks due and replies owed, made on this computer. |
+| Next-step proposals | For each open company with no next step and a conversation in the last 14 days: its record, on the light model, tools off. It proposes a next step and a date. |
+
+What it prepares waits for you on Today, under **Prepared for you**. Drafts
+also show on Home under *Drafts from routines*, where you edit one, send it
+yourself and click *I sent it*, or *Discard* it. A next-step proposal has
+**Approve** (it becomes a task on the company, one commit), **Edit** (change
+the text or the date first) and **Discard** (the same conversation is not
+proposed again until something new is logged on it). **Nothing is ever sent, scheduled or marked ready for
+you.** A person who already has a draft waiting (from your own routines too)
+gets no second one, and a thread that was drafted once is not drafted again
+until something new is logged on it.
+
+**At most this many prepared items a day** (`autopilot_daily_cap`, default 15)
+stops a runaway: once that many drafts and proposals were made today, the rest
+wait for tomorrow. The morning brief does not count.
+
+When a run cannot work (no AI tool found, a tool that cannot run with its
+tools off, or every AI call failing, say after a lapsed login), a row under
+Prepared for you on Today says
+*Autopilot could not run* with the reason, and so does this section, until a
+run works. The sync and its imports go on regardless.
+
+In `config.toml`:
+
+```toml
+autopilot = { reply_drafts = true, follow_up_drafts = false, meeting_briefs = true, next_steps = false }
+autopilot_daily_cap = 15
+```
+
+The drafts are committed like a routine's (`autopilot: <n> drafts`). The
+daily count, the last run, today's brief and the open proposals live in
+`.git/hermitcrm-autopilot.json`, which is never committed: a proposal is not on
+the record until you approve it.
+
+### After-contact suggestions
+
+Right after you log something, Hermit suggests what follows from it. The
+switch is **off** until you turn it on here, and turning it on is your consent
+to what it sends. With it off, logging makes no AI call at all.
+
+When it is on, each interaction you log (on the company or contact page, by
+BCC, from the calendar, from a LinkedIn conversation, or by filing one from
+the review queue) goes to your AI tool **on the light model, with its tools
+off**, together with the three interactions before it at that company and the
+company's fields (stage, value, country, website, tags, your own fields and
+open tasks). One call per interaction, in the background: the page does not
+wait for it. The answer can hold:
+
+- **a next step** with a due date (it becomes a task when you accept it);
+- **a stage move**, only to a stage you configured that the stage rules allow,
+  with one sentence of why;
+- up to **five facts**: the monthly value, one of your own company fields marked
+  `enrich = true` in `fields.toml` ([Fields](https://hermitcrm.io/docs/#settings-fields)), or a note.
+
+Each suggestion quotes the sentence of the interaction it comes from. One whose
+sentence is not in the interaction word for word is thrown away before you see
+it, and so is one the record would refuse (an unknown stage, a value that is
+not a number). Something logged with only a few words in it is not sent at all.
+
+What is left shows as **Suggested from your last contact** on the company page
+(and on the contact's page, for that person), and on Today under **Prepared for
+you**. **Accept** writes it with the normal change (one commit, so
+[undo](https://hermitcrm.io/docs/#backups) takes it back); **Edit** changes the text or date first;
+**Dismiss** drops it. A newer suggestion replaces an older one of the same kind
+(the next step, the stage, one field). The interaction itself is never changed.
+
+One import asks about at most **ten** interactions, the newest; its summary
+line names how many more it skipped. For a thread logged at once (a LinkedIn
+conversation, a run of mails with one person) only the newest message is
+asked about: the earlier ones are its context. When the AI tool is missing or
+fails, this section says why until a run works. A single interaction you log
+by hand shows its job in the top bar until the suggestions are ready.
+
+In `config.toml`:
+
+```toml
+after_contact = true
+```
+
+The suggestions live with autopilot's, in `.git/hermitcrm-autopilot.json`,
+never committed: nothing is on the record until you accept it.
+
+### Client folders
+
+Settings > Your CRM > **Client folders**: one folder on this computer that holds
+a folder per company, named after it (`~/Clients/Example Labs BV`). The company
+and contact pages then list what is in it and open files in their own apps; see
+[Client folders](https://hermitcrm.io/docs/#companies-client-folders). The folder must be outside the
+data folder, so those files never end up in git. Leave it empty to keep it off.
+`hermitcrm doctor` has a line for it once it is set.
+
 ### Deal stages
 
 The steps a deal goes through, in order: the Pipeline columns, the stage
@@ -2043,6 +2339,13 @@ before `interested` existed is offered it here, placed before the last
 outcome so replies and silence count as before; nothing changes until you
 press **Add interested**.
 
+### Calls
+
+The call outcomes (`call_outcomes`) and call types (`call_types`) an outbound
+call can record, one per line; an empty list and duplicates are refused.
+Renaming or removing a name does not change calls already logged: they keep
+the old name. What each default means is in [Interactions](https://hermitcrm.io/docs/#interactions-calls).
+
 ### Schedule
 
 Read-only status of the daily job (`hermitcrm sync --apply`: BCC, then calendar)
@@ -2075,6 +2378,11 @@ starts it. Because it is a local process talking over a pipe, the client has to
 run on this machine: a phone app cannot reach it, and the phone route is the
 web app above. Ten read tools and seven writes, each write one commit you can
 undo. [AI agents](https://hermitcrm.io/docs/#ai-agents) has the tool list.
+
+**Connect your AI.** The same tab has the line or block for Claude Code, Claude
+Desktop and Cursor, filled in with this folder's path and the full path of the
+`hermitcrm` command, each with a copy button; Hermit writes nothing into the AI
+app. See [AI agents](https://hermitcrm.io/docs/#ai-agents-connect-your-ai).
 
 ### Support Hermit
 
@@ -2132,7 +2440,9 @@ Related: [Interactions](https://hermitcrm.io/docs/#interactions), [Enrich](https
 
 Paste a tab-separated table (copied from a spreadsheet) or upload a `.tsv`,
 `.csv` or `.xlsx` file (first worksheet; dates stay as serial numbers). The
-first row is the header.
+first row is the header. A file may be up to 15 MB, and an `.xlsx` up to 20 MB
+once unpacked; a bigger one is refused with a message, so import it in parts or
+save the sheet as CSV.
 
 ### Modes
 
@@ -2335,7 +2645,9 @@ verify comes back as "not found", never guessed. When nothing could be
 verified but the CLI found sources (say, a LinkedIn profile at another
 company, which often means the contact sits under the wrong company), the
 proposal page still opens with its notes and sources to check by hand. A call can take a minute and
-uses that CLI's credits. CLI: `hermitcrm enrich <slug> [--contact <cslug>] [--apply]`.
+uses that CLI's credits. Enriching a company runs in the background: a progress
+page shows while the CLI works (you can go elsewhere; the badge at the top says
+when it is ready) and then the proposal page opens. CLI: `hermitcrm enrich <slug> [--contact <cslug>] [--apply]`.
 
 ### Which CLI
 
@@ -2366,14 +2678,32 @@ The **Ask the Hermit** button, top right on every page, sends a question to the 
    write to recently and have no follow-up planned?" are answered here.
 2. **The data folder if the index is not enough.** For what only the text
    holds (what a note or an email says), the model says so and a second run
-   starts inside the data folder with read-only tools: reading files and
-   `hermitcrm show`, `digest`, `report` and `check`. The folder's `CLAUDE.md`
-   tells it to read `PIPELINE.md` first and never all interactions. Nothing is
-   ever written.
+   starts with read-only tools: reading files and `hermitcrm show`, `digest`,
+   `report` and `check`. The folder's `CLAUDE.md` tells it to read
+   `PIPELINE.md` first and never all interactions. Nothing is ever written.
+   This run works in a temporary copy of your data folder that leaves out every
+   hidden file and folder (`.secrets.toml` with your mail password, `.git`),
+   and its file tools may not read anything outside that copy. So a stored email
+   that tells the AI to quote your password finds nothing to quote. The copy is
+   deleted when the answer is in.
 
 Links in an answer are checked before you see them: a link to a person or
 company opens their page, a link that names a file or a slug is repaired, and
 a link that points nowhere is shown as plain text.
+
+### It runs in the background
+
+Asking no longer holds the page. After you press **Ask** the Ask page shows
+your question and what Hermit is doing ("Reading this page", then "Looking
+through the whole CRM" if it needs the second step), and the answer appears
+when it is ready. You can go to another page meanwhile: a badge at the top of
+every page says **Working** while it runs and **Ready** when the answer is in;
+click it to come back. Without JavaScript the Ask page refreshes itself every
+three seconds instead.
+
+The last 50 answers are kept in `.git/hermitcrm-jobs.json`, never in your
+data, so an answer survives a restart or an upgrade. A question that was still
+running when Hermit stopped says so ("interrupted"): ask it again.
 
 The answer page says which of the two answered, which model ran, how many
 seconds it took and, for the data-folder step, the sources it used.
@@ -2495,6 +2825,86 @@ Every merge is one commit: `git revert <sha>` in the data folder, then
 
 Related: [Companies](https://hermitcrm.io/docs/#companies), [Contacts](https://hermitcrm.io/docs/#contacts), [Data format](https://hermitcrm.io/docs/#data-format)
 
+## Search and the keyboard
+
+The search box at the top of every page finds companies, people, the text of logged messages, tasks, help pages and the app's own pages, all at once; Cmd K (Ctrl K) does the same from anywhere, with shortcuts to start common work.
+
+### What search finds
+
+Type in the box at the top and press Enter: `/search` lists what matches, in
+groups.
+
+| Group | Matches on |
+|---|---|
+| Companies | name, slug, website, tags, one-liner |
+| Contacts | name, email, title |
+| Interactions | subject, the message text, the names of attached files |
+| Tasks | the task's text, open and done (open ones first) |
+| Pages | the pages in the sidebar, by name |
+| Help | the titles of these help pages |
+
+Every word you type has to appear somewhere in the same record, in any field,
+in upper or lower case: `pricing berlin` finds a message that says both, not
+every message that says one. Part of a word is enough: `north` finds
+*Northwind*. An interaction shows the piece of text around the first match,
+with the matches marked, and opens on its place in the timeline.
+
+Within a group, a name that starts with what you typed comes first, then
+whatever was touched most recently. Each group shows its first eight; **Show
+all** lists the rest of that group. Search reads the folder as it is in memory,
+so nothing is indexed and nothing is written; a new message is found as soon as
+it is logged.
+
+The **Messages** list keeps a search box of its own, for filtering that table.
+
+### The command palette
+
+Press **Cmd K** on a Mac (**Ctrl K** elsewhere) on any page, or **/** when you
+are not typing in a field, to search without leaving the page. The same results
+appear as you type, a moment after you stop, with the actions below them:
+
+- **New company**, **New contact**, **Go to Pipeline**, **Tasks**, **Outreach**,
+  **Settings**: shown before you type, and whenever what you type matches them.
+- **Log a call with** the first person found: opens the log form with that
+  person and *call* already chosen.
+- **Add a task for** the first company found: opens the company on its task list.
+- **Capture:** what you typed: opens [Quick capture](https://hermitcrm.io/docs/#quick-capture) with
+  it in the box. It is read only when you press **Read it**.
+- **Ask Hermit:** what you typed: puts it in the Ask box and opens it. The
+  question is only asked when you press **Ask**.
+- **All results**: the full results page.
+
+Every entry opens a page or a form; nothing is saved until you press that
+form's own button.
+
+Use the arrow keys to choose and Enter to open. Cmd Enter (Ctrl Enter) opens
+the full results page. Esc closes the palette and puts you back where you were.
+If you press Enter before the results for what you typed have arrived, the full
+results page opens. With a screen reader, the box reads as a list you move
+through with the arrow keys, and the number of results is announced.
+
+### Keyboard
+
+These work on every page when you are not typing in a field. Press **?** to see
+the list in the palette.
+
+| Keys | What it does |
+|---|---|
+| Cmd K / Ctrl K | Search and commands (also inside a field) |
+| / | Search and commands |
+| g then h | Go to Home |
+| g then p | Go to Pipeline |
+| g then t | Go to Tasks |
+| g then c | Go to Companies |
+| g then o | Go to Outreach |
+| n | New company |
+| ? | This list of keys |
+
+Press the two keys of a *g* pair one after the other, within a second and a
+half. Keys held with Cmd, Ctrl or Alt are left to the browser.
+
+Related: [Companies](https://hermitcrm.io/docs/#companies), [Interactions](https://hermitcrm.io/docs/#interactions), [Tasks](https://hermitcrm.io/docs/#tasks)
+
 ## CLI
 
 `hermitcrm [--data DIR] <command>`: the data folder is `--data`, then `$HERMITCRM_DATA`, then the current directory.
@@ -2506,7 +2916,7 @@ pasted into an AI session.
 ### Set up and run
 
 ```text
-hermitcrm init DIR [--demo] [--no-setup]   new data folder (git repo, config, agent rules, /hermit skill); asks the setup questions
+hermitcrm init DIR [--demo] [--no-setup]   new data folder (git repo, config, agent rules, the Claude Code skills); asks the setup questions
 hermitcrm sample add|remove                the made-up sample account in this folder, with a dashboard and a paused
                                         routine: load it, or delete it again (what you changed stays)
 hermitcrm setup                            the setup questions again (you, BCC, backup, calendar)
@@ -2519,7 +2929,8 @@ hermitcrm schedule install [--at HH:MM] [--serve] [--send] [--backup-every MIN |
 hermitcrm schedule remove [--send]         remove the jobs (--send: only the sending worker)
 hermitcrm schedule status
 hermitcrm migrate [--dry-run]              upgrade the data format (every command does this automatically);
-                                        also puts back a missing /hermit skill (.claude/skills/hermit/)
+                                        also writes a missing Claude Code skill (.claude/skills/: /hermit and
+                                        the five everyday ones), never over one you edited
 hermitcrm help [TOPIC]                     these pages; no topic prints the index and the topic list
 ```
 
@@ -2636,13 +3047,18 @@ hermitcrm add contact SLUG NAME [--title T] [--email E] [--phone P] [--role R] [
                                         --notes is logged as a note interaction on them
 hermitcrm add interaction SLUG --channel email|linkedin|call|whatsapp|meeting|note --direction in|out (not for a note)
                                         [--contact CSLUG] [--subject S] [--date D] [--body TEXT|-]
+                                        [--call-outcome NAME] [--call-type NAME]
                                         log an interaction; --body - reads it from stdin, and a prospect becomes engaged
-                                        (the first open stage moves to the next)
+                                        (the first open stage moves to the next); --call-outcome and --call-type are for
+                                        an outbound call only, one of call_outcomes / call_types in config.toml
 hermitcrm attach COMPANY FILE... [--contact CSLUG] [--to INTERACTION_ID] [--note TEXT]
                                         keep files on a new note (subject: the file names, or --note as its text)
                                         or, with --to, on that interaction; writes and commits at once; at most
                                         attachment_max_mb each
 hermitcrm attachments [COMPANY]            every stored file: company | stored name | size | the note it came with
+hermitcrm folders [--create] [--stage STAGE ...] [--all]
+                                        each customer's client folder (won stages by default): found or
+                                        missing, with its path; --create makes the missing ones
 hermitcrm set companies|contacts|interactions --where KEY=VALUE ... [--all]
         [--set FIELD=VALUE ...] [--unset FIELD ...] [--add-tag T ...] [--remove-tag T ...]
         [--stage S [--keep-drafts]] [--apply] [--message TEXT]
@@ -2678,6 +3094,23 @@ reload its index afterwards.
 refused the request before writing anything; 1 when a write was tried and rolled
 back (every file is as it was, nothing committed).
 
+### Tasks
+
+```text
+hermitcrm tasks [list] [--when overdue|today|week|open|done] [--company SLUG]
+                                        the to-do list as the Tasks page has it, a company's next step
+                                        included: open tasks soonest first (done ones latest first),
+                                        one line each ending in the task's id
+hermitcrm tasks add SLUG TEXT [--due YYYY-MM-DD] [--contact CSLUG] [--type T]
+                                        add a task to a company or one of its people; one commit, and
+                                        it prints the new task's id and the undo command
+hermitcrm tasks done ID                    tick a task off (the id from tasks list); one commit
+```
+
+The ids are the ones the MCP tools `list_tasks`, `complete_task` and
+`reopen_task` use, so an id from either works in both. An id stops working once
+its task is changed or deleted; run `tasks list` again for the new one.
+
 ### Routines
 
 ```text
@@ -2703,6 +3136,42 @@ from the history. What the history cannot protect is *itself*: a
 `git reset --hard`, an amended or rebased commit, a deleted `.git` folder or a
 force-push loses it. Anything with a shell in the folder can do that -- you, a
 script, or an AI agent that meant well. The backup covers that case.
+
+### Undo a change
+
+Right after you change something in the web app (move a stage, tick off a
+task, delete an interaction, save a form) the message that says what happened
+carries an **Undo** button. With JavaScript on it sits in the small message at
+the bottom right; without it, under the message line at the top of the page.
+
+- Undo makes a new commit that reverses the change, so nothing is erased: the
+  change and its undo are both in the history, and **Undo** on the "Undone"
+  message brings the change back.
+- The button stays while you reload that page, for two minutes. After that, or
+  once a later change has been made, undo the change from the list of changes
+  instead (the record's history, below), or ask your agent.
+- If a later change touched the same lines, or a file has edits that are not
+  committed yet, nothing is undone and the message says why.
+- A deleted interaction comes back exactly as it was, text and files included.
+
+### History of a record
+
+Every company and contact page has a **history** link at the end of its
+"slug, created, updated" line. It lists every change to that record, newest
+first, 50 to a page:
+
+- when it happened, and what in plain words ("Stage prospect → engaged",
+  "Contact ines-vega changed", "Interaction deleted");
+- an **agent** mark when an AI agent made it (its commit message starts with
+  `ai:`);
+- field by field, the value before and after. For a list (stage history,
+  tasks) only the items that came or went are shown;
+- for a company, the contacts, interactions and files that changed with it;
+- an **Undo** button, which works as above and brings you back to the history.
+  A change that was already undone says "undone"; the folder's first commit
+  and merges cannot be undone from here.
+
+Nothing extra is stored for this: the history is read from git each time.
 
 ### Dangerous git commands are blocked
 
@@ -2883,6 +3352,7 @@ Every record is a Markdown file with YAML front matter in a fixed key order; the
   CLAUDE.md, AGENTS.md        rules for AI agents
   .claude/settings.json       git commands Claude Code may not run (see Backups and undo)
   .claude/skills/hermit/SKILL.md  the /hermit skill: Claude Code runs `hermitcrm help adjust` (Make it yours)
+  .claude/skills/hermit-*/SKILL.md  five everyday skills: daily, log, research, weekly, import (see AI agents)
   MESSAGING.md                your outreach playbook (hermitcrm help playbook)
   outreach/<id>.md            one outreach item each; outreach/suppressed.toml, addresses never mailed again
   dashboards/<name>.toml      optional pages of your own at /d/<name> (see Dashboards)
@@ -3031,7 +3501,11 @@ framework is removed later), `approach` (optional,
 omitted when empty: the playbook approach the message was for), `lead_rule` (optional,
 omitted when empty: the research rule whose gap led the message, such as `r08`; lower
 case letters, digits, hyphens and underscores; it is the item's when logging marks an
-outreach item sent), `outcome` (one line; see the configured outcomes), `result` (legacy: success,
+outreach item sent), `outcome` (one line; see the configured outcomes), `call_outcome` and
+`call_type` (optional, omitted when empty, an outbound call only: what happened on the
+line and what the call was for, each one of `call_outcomes` / `call_types` in
+`config.toml`, stored as the configured name; a name removed from the list later stays
+on the call that has it; migration 26 trims a hand-written one), `result` (legacy: success,
 unsuccessful or empty), `source` (manual, bcc-import, calendar-import, migration, outreach),
 `message_id` (imports, and email Hermit CRM sent itself: the mail's Message-ID, or
 `ical:<UID>:<RECURRENCE-ID>:<attendee>` for a meeting), `attachments` (optional,
@@ -3185,6 +3659,29 @@ nothing is written and nothing is committed.
 - Never rewrite interaction bodies; they are the record.
 - Never put secrets in `config.toml` and never commit `.secrets.toml`.
 
+### Skills for Claude Code
+
+Every data folder has six Claude Code skills in `.claude/skills/`. Type the name
+in Claude Code, or just ask, and Claude picks the one that fits:
+
+| Skill | What it does |
+| --- | --- |
+| `/hermit` | Change Hermit itself: fields, dashboards, layout, routines, the look (see below). |
+| `/hermit-daily` | The morning review: overdue and today's tasks, replies you owe, today's meetings, drafts waiting. Reads only. |
+| `/hermit-log` | Log a call or meeting from your notes, with its follow-up tasks; a stage move only after you agree. |
+| `/hermit-research` | Research a prospect and keep the findings, with their sources, as a note on the company. |
+| `/hermit-weekly` | The weekly review: the week in numbers, deals that went quiet, what matters next week. Reads only. |
+| `/hermit-import` | Bring in a CSV, TSV or .xlsx list: a preview first, the import only after you say yes. |
+
+Each skill names the commands to run in order (and the MCP tools, for an app
+without a shell), and keeps the same rules: a dry run before a change to many
+records, one commit per change, and never sending anything.
+
+A folder made by an older Hermit gets the skills from `hermitcrm migrate`, and
+`hermitcrm doctor` says when one is missing. A skill you have edited is yours:
+Hermit never overwrites it. Delete one you do not want; it stays deleted until
+you run `hermitcrm migrate` again.
+
 ### Adjusting Hermit
 
 When the user asks you to change Hermit CRM itself (a field, the look, a
@@ -3234,7 +3731,59 @@ shows up without a restart; the Reload button (or `hermitcrm rebuild`,
 stage, a missing name) never crash the app: `hermitcrm check` and `/health` list
 them with file paths.
 
+#### Open pages follow commits
+
+Every write through Hermit (the CLI, MCP, the web app, the daily sync) is a git
+commit, and so is an agent's own `git commit`. A page open in the browser asks
+every five seconds whether the folder's last commit changed (`GET
+/live/head.json`, which reads `.git` and starts no process), and only while its
+tab is visible. When it did, and the change did not come from that tab:
+
+- if nothing on the page is being edited, the page updates in place, keeping
+  the scroll position;
+- if a field on it has been changed, or it shows an error, it says **This page
+  changed underneath you** with a **Refresh** button and leaves what was typed
+  alone.
+
+A hand edit that is saved but not committed does not change the last commit,
+so open pages do not follow it: commit it, or press Reload.
+
+#### What agents did
+
+**Make it yours > What agents did** (`/activity`) lists every commit whose
+message starts with `ai:`, newest first and grouped by day: what changed in
+plain words (added 2 interactions, changed 1 company), the companies and people
+it touched (linked while they exist) and an **Undo** button. Undo makes a new
+commit that reverses the change, the same as `hermitcrm undo <commit>`; the
+undo itself is listed too, and can be undone in turn.
+
+That covers what an agent commits itself, if it follows the rule to start its
+messages with `ai:`, and Hermit's MCP adjust and bulk tools. A record an agent
+adds or edits with the other MCP tools is committed with the same message the
+command line writes (`interaction: acme-labs ...`), so it is not told apart
+from yours and is not listed here.
+
 Related: [Data format](https://hermitcrm.io/docs/#data-format), [CLI](https://hermitcrm.io/docs/#cli), [Pipeline](https://hermitcrm.io/docs/#pipeline)
+
+### Connect your AI
+
+**Settings > Advanced > Connect your AI** shows the exact line or block for
+Claude Code, Claude Desktop and Cursor, already filled in with this folder's
+path and the full path of the `hermitcrm` command, each with a copy button.
+Hermit only shows the text: it changes nothing in the AI app's settings, and
+nothing outside the data folder.
+
+- **Claude Code** needs no setup in the folder: open it there (`cd <folder> &&
+  claude`) and it has the rules and the skills above. To reach the CRM from
+  Claude Code in any other folder, the section gives the one-time
+  `claude mcp add --scope user hermitcrm -- ...` line.
+- **Claude Desktop** and **Cursor** take the JSON block below, in
+  `claude_desktop_config.json` or `~/.cursor/mcp.json`.
+
+If Hermit cannot find where `hermitcrm` is installed, the section says so: run
+`which hermitcrm` and use the path it prints, because a desktop app does not
+search your terminal's PATH. The section also lists the skills, and says when
+one is missing (`hermitcrm migrate` adds it).
 
 ### Connecting over MCP
 
@@ -3273,14 +3822,29 @@ The tools, reads first:
 | `list_pipeline` | The whole pipeline as one page. Start here. |
 | `search_companies` | Turn a name into a slug. |
 | `show_company` | One account: fields, contacts, timeline, recent bodies. |
+| `company_folder` | The company's client folder on this computer: its path and the files in it, newest first (read-only; see [Client folders](https://hermitcrm.io/docs/#companies-client-folders)). |
 | `digest` | Interactions in the last N days. |
 | `report` | Activity, funnel, time in stage, outcomes, hygiene. |
 | `followups` | Threads you owe a reply, then ones you are waiting on. |
 | `keep_in_touch` | People outside an open deal you have not spoken to in a while. |
 | `brief` | Each upcoming meeting with the record behind it. |
+| `search` | A word anywhere: companies, people, task text, and the subject and body of every message. |
+| `show_contact` | One person: fields (custom ones too), their tasks, every interaction with them. |
+| `list_tasks` | The to-do list: overdue, today, the next 7 days, every open task, or done; for one company or all. |
+| `list_outreach` | The Outreach drafts by status (drafted, ready, skipped, sent, ...). |
+| `show_outreach` | One draft in full: who it is for, research, checks, subject and text. |
+| `list_routines` | The routines, on or paused, what each does and how its last run went. |
 | `add_company` | Create a company; returns the slug. `notes` is saved as a company note, not a body. |
 | `add_contact` | Create a contact under a company. |
 | `add_interaction` | Log an email, message, call or meeting. |
+| `update_company` | Change fields of a company (custom ones too), as its edit form does. |
+| `update_contact` | Change fields of a contact (custom ones too). |
+| `move_stage` | Move a deal to another stage, with a reason and a requalify date; the stage rules apply. |
+| `add_task` | Add a task to a company or one of its people. |
+| `complete_task` | Tick a task off (its id comes from `list_tasks`). |
+| `reopen_task` | Open a done task again. |
+| `edit_outreach_draft` | Change a draft's text; it is kept as a tracked edit and stays a draft. |
+| `skip_outreach` | Take a draft out of the queue, with a reason. |
 | `adjust_help` | A Make it yours recipe: `adjust` (the rules) or `adjust-<topic>`. |
 | `adjust_read` | The text of a file you may change, or which of them exist. |
 | `adjust_write` | Replace one of those files: checked first, then one commit. |
@@ -3289,11 +3853,55 @@ The tools, reads first:
 | `bulk_apply` | Apply that change after the user said yes; one commit. |
 | `undo` | Reverse one commit with a new one (`git revert`). |
 
-Seventeen tools: ten that only read (`bulk_preview` included) and seven that
-write. The three `add_` tools are the same `store.create_*` calls the web form and
-`hermitcrm add` make, so validation, slugging, the prospect-to-engaged move and
-the git commit are shared rather than copied. Each one writes a file and makes a
-commit, so call them only when a record has actually been asked for.
+Thirty-three tools: eighteen that only read (`adjust_help`, `adjust_read` and
+`bulk_preview` included) and fifteen that write. The record tools (`add_*`,
+`update_*`, `move_stage`, the task tools) are the same `store` calls the web forms
+and `hermitcrm add` make, and the two outreach tools the same calls as the
+Outreach page, so validation, slugging, the stage rules, the prospect-to-engaged
+move and the git commit are shared rather than copied. Each one writes a file and
+makes one commit, so call them only when the user has asked for the change. The
+answer of every write after the first three gives its commit id: `undo(<id>)`
+reverses it.
+
+#### Resources and prompts
+
+Besides tools, the server offers three things to read without a tool call
+(resources) and four ready-made jobs (prompts). How a client shows them is up to
+the client: Claude Desktop puts both under the **+** button.
+
+| Resource | What it is |
+| --- | --- |
+| `hermitcrm://pipeline` | `PIPELINE.md` as it is now. |
+| `hermitcrm://playbook` | Your messaging playbook, `MESSAGING.md`. |
+| `hermitcrm://companies/{slug}` | One company, as `show_company` gives it. |
+
+| Prompt | What it asks the agent to do |
+| --- | --- |
+| `morning_review` | Overdue and today's tasks, replies you owe, today's meetings, drafts waiting, and what to do first. Reads only. |
+| `prep_meeting` | A one-page brief on one company (give its name or slug). Reads only. |
+| `log_call` | Log a call from your notes, add the follow-up task, and propose a stage move, which it makes only after you agree. |
+| `weekly_review` | The week in numbers, deals that went quiet, and what matters next week. Reads only. |
+
+A prompt is a short instruction that names the tools to call; the agent still
+asks you before anything it was not told to write.
+
+#### What an agent cannot do over MCP
+
+These are left out on purpose, not forgotten. Each is a person's decision, made
+in the web app:
+
+- **Mark a draft ready, schedule it or send it.** An agent may read a draft,
+  edit its text and skip it. Approving and sending a message is yours; no tool
+  name contains `send`, `ready` or `schedule`, and a test keeps it that way.
+- **Run a routine or turn one on.** A run asks your AI tool and writes drafts.
+  `list_routines` shows them; `adjust_write` can only add one paused.
+- **Delete anything.** No tool deletes a company, contact, interaction, task or
+  draft. `undo` reverses a commit with a new one, so nothing is lost.
+- **Change settings** beyond `task_types`, `outcomes` and `silent_days`
+  (`adjust_config`). The stage rules, sending, AI and every other setting stay
+  in Settings.
+- **Move a stage the rules forbid.** The web app offers "Move anyway"; over MCP
+  there is no such override: `move_stage` names the moves that are allowed.
 
 #### Make it yours over MCP
 
@@ -3320,6 +3928,17 @@ page asks an agent to keep are enforced rather than only written down:
   run always comes first. Interaction bodies are never changed.
 - Every write is one commit (`ai: adjust: <summary>` or `bulk: ...`), and the
   answer gives its id for `undo`. Nothing is ever sent: messages are drafts.
+
+Every tool carries a title and the protocol's four hints, so a client can show
+which tools only read and ask before the ones that write: read-only or not,
+destructive (overwrites something) or only adding, idempotent (calling it twice
+changes nothing more) or not, and closed-world for all of them, because a tool
+only ever works on this data folder.
+
+The six newer read tools (`search` to `list_routines`) also answer with
+structured data, described by each tool's output schema, beside the text. The
+ones that list take `limit` (default 20, at most 100) and, for the rows after
+those, the `cursor` the previous answer gave as `next_cursor`.
 
 Every tool re-reads the folder before answering, so a long-lived MCP session
 does not serve a snapshot from whenever the client connected.
@@ -4425,7 +5044,7 @@ A recipe for your AI agent: put the sections of the company, contact and home pa
 
 - "On company pages, show the timeline first and hide the Merge section."
 - "Hide the value per month field everywhere."
-- "On Home, put Replies you owe at the top."
+- "On Home, put How it is going above the Today list."
 - "In the companies list, show only name, stage, fit, country and the next step."
 - "Add my seniority field as a column in the contacts list."
 
@@ -4453,7 +5072,7 @@ hide_fields = ["value_eur_month", "requalify_on"]
 hide_fields = ["phone"]
 
 [home]                        # Home: sections and hide_sections only
-sections = ["owed"]
+sections = ["to-file"]
 
 [companies]                   # the Companies list
 columns = ["name", "stage", "fit_score", "country", "next_step"]
@@ -4476,9 +5095,9 @@ Disqualify) always stays on top and is not a section.
 |---|---|
 | `[company]` | `enrich` (the Enrich and Fetch from URL buttons), `next-step` (the next step line), `details` (the edit form), `contacts`, `tasks`, `files` (the files kept with notes), `merge`, `timeline` |
 | `[contact]` | `details` (the fields, with an Edit button), `tasks`, `quick-add` (Log an interaction), `timeline` (interactions), `files` (their files), `merge` (only shown when the company has two or more people), `delete`. Merge and delete always sit in the closed More box at the bottom; their order applies inside it. |
-| `[home]` | `doing` (What needs doing), `to-file` (To file, only while there is something to file), `owed` (Replies you owe, only when you owe some), `keep-in-touch` (Keep in touch, only when somebody is on it), `going` (How it is going) |
+| `[home]` | `next` (What to do now: [the Today list](https://hermitcrm.io/docs/#contents)), `to-file` (To file and Drafts from routines, only while there is something in them), `going` (How it is going) |
 
-A `drafts` section named in an older file is ignored: the Message drafts box is gone (Outreach replaced it), and nothing is reported.
+A few section names in an older file are ignored, and nothing is reported: `drafts` (the Message drafts box is gone; Outreach replaced it), and Home's `doing`, `owed` and `keep-in-touch` (What needs doing, Replies you owe and Keep in touch are one Today list now, `next`).
 
 On Home the layout applies once the folder has companies. The empty-folder
 start cards and the Getting started block do not move.
@@ -4597,6 +5216,10 @@ asked to set up or change a routine, and the reference for the file. Read
 - "Each morning, draft a first message for up to 3 prospects with a score above 7
   that I have never contacted."
 - "Pause the follow-up routine", "make the nudges shorter and in my voice".
+
+The everyday ones (reply drafts, follow-up drafts, the morning brief) are also
+built in as **Autopilot**, switched on in Settings with no file to write; see
+[Settings](https://hermitcrm.io/docs/#settings-autopilot). Your own routines run first.
 
 What routines cannot do: send anything, change records, run at other times than
 after the daily sync, react to events, or start each other. If the user wants
