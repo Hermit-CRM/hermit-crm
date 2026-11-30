@@ -8,14 +8,15 @@ Hermit CRM is a free, open-source CRM for founders, freelancers and anyone doing
 
 What Hermit CRM does, feature by feature: the app's own Help pages for the released version. Read the AI agents page first if you will work in a data folder or over MCP.
 
-- [All docs in one file](https://hermitcrm.io/llms-full.txt): every topic below as Markdown, for version 1.2.0
+- [All docs in one file](https://hermitcrm.io/llms-full.txt): every topic below as Markdown, for version 1.3.0
 - [Docs](https://hermitcrm.io/docs/): the same as one web page
-- [Pipeline](https://hermitcrm.io/docs/#pipeline): The board at /pipeline: one column per open stage, cards you can move with a dropdown, closed companies in lists below. The stages are yours to name and order (Settings > Deal stages); this page describes the defaults.
+- [Pipeline](https://hermitcrm.io/docs/#pipeline): The board at /pipeline: one column per open stage, cards you can drag to another column or move with a dropdown, closed companies in lists below. The stages are yours to name and order (Settings > Deal stages); this page describes the defaults.
 - [Calendar](https://hermitcrm.io/docs/#calendar): /calendar: meetings this week, your tasks on their due date, and accounts going quiet. The list of all tasks, with filters, is on the Tasks page.
 - [Tasks](https://hermitcrm.io/docs/#tasks): /tasks: every task for every company and its people in one table.
 - [Companies](https://hermitcrm.io/docs/#companies): /companies lists every company; /companies/<slug> is the account page with its fields, contacts, drafts, merge and timeline.
 - [Contacts](https://hermitcrm.io/docs/#contacts): /contacts lists every person across companies; a contact page holds the fields, this person's interactions, notes and a button that opens Outreach for them.
 - [Interactions](https://hermitcrm.io/docs/#interactions): An interaction is one touch with a person: an email, LinkedIn message, call, WhatsApp message or meeting, in or out, with the text kept verbatim. A note is an interaction too: a memo about the person, with no direction, that shows on their timeline but never counts as contact made (it does not move last touch, a prospect's stage, follow-ups, outcomes or reports).
+- [Quick capture](https://hermitcrm.io/docs/#quick-capture): Type what happened in a sentence; Hermit shows what it would file (the interaction, the tasks, a stage move) and saves it when you confirm.
 - [Messages](https://hermitcrm.io/docs/#messages): /messages: every message you sent, newest first, with what came of it.
 - [Playbook](https://hermitcrm.io/docs/#playbook): MESSAGING.md in your data folder: what you sell, to whom, and how you write, per approach.
 - [Outreach bot](https://hermitcrm.io/docs/#outreach): Picks a batch of contacts, reads what their websites say, drafts a first message per person and checks it, answers replies that show interest and follows up on messages nobody answered; you review and approve each one. Nothing is sent that you did not approve, and until you turn on sending nothing is sent for you at all: you send and log it yourself.
@@ -29,6 +30,7 @@ What Hermit CRM does, feature by feature: the app's own Help pages for the relea
 - [Enrich](https://hermitcrm.io/docs/#enrich): Two ways to fill a company's or contact's empty fields: Fetch from URL reads a web page (no AI); Enrich asks an AI CLI you already have, on the medium model by default; the proposal page offers Retry with the strong model (Claude: Fable).
 - [Ask the Hermit](https://hermitcrm.io/docs/#ask): The Ask the Hermit button, top right on every page, sends a question to the AI CLI configured under Settings (the same one Enrich uses).
 - [Merge](https://hermitcrm.io/docs/#merge): Combine two companies, or two contacts of one company, into one record in a single commit.
+- [Search and the keyboard](https://hermitcrm.io/docs/#search): The search box at the top of every page finds companies, people, the text of logged messages, tasks, help pages and the app's own pages, all at once; Cmd K (Ctrl K) does the same from anywhere, with shortcuts to start common work.
 - [CLI](https://hermitcrm.io/docs/#cli): hermitcrm [--data DIR] <command>: the data folder is --data, then $HERMITCRM_DATA, then the current directory.
 - [Backups and undo](https://hermitcrm.io/docs/#backups): A second copy of the folder's history, outside the folder, that can only grow; every few minutes, and any version can be put back. Claude Code is blocked from the git commands that destroy history.
 - [Data format](https://hermitcrm.io/docs/#data-format): Every record is a Markdown file with YAML front matter in a fixed key order; the files are the only source of truth.
