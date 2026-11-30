@@ -16,3 +16,9 @@ dist/
 
 # Working notes written by AI sessions: kept on the maintainer machine, not published.
 docs/superpowers/
+
+# Local design-tool output (impeccable critiques and mockups).
+.impeccable/
+
+# Playwright MCP browser logs and screenshots.
+.playwright-mcp/
