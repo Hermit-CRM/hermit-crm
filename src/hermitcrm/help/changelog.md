@@ -6,6 +6,14 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
+## Unreleased
+
+- **A contact's Tasks list shows the reply you owe them.** When someone wrote
+  last, their contact page lists "Reply to their email" (or LinkedIn, call...)
+  on top of their tasks, with a Log reply button. It is not a task: it goes
+  away when you log your reply. The subtitle now says the list holds only this
+  person's tasks; the company's Tasks list has them all.
+
 ## 1.3.0 (2026-11-30)
 
 - **After-contact suggestions: log a call, and Hermit suggests what follows.**
