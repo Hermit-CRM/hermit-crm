@@ -353,6 +353,7 @@ a.calendar { font-size: 12px; margin-left: 6px; }
 table.tasks .tag { background: var(--subtle); border-radius: 3px; padding: 0 5px; font-size: 12px; white-space: nowrap; }
 table.tasks .tag.status-done { background: var(--ok-bg); }
 table.tasks .tag.next-step { border: 1px solid var(--accent); color: var(--accent); background: none; }
+table.tasks .tag.reply-owed { border: 1px solid var(--danger); color: var(--danger); background: none; }
 .type-chip { display: inline-block; border-radius: 3px; padding: 0 6px; font-size: 12px; white-space: nowrap; background: var(--type-grey-bg); color: var(--type-grey-fg); }
 .type-chip.type-green { background: var(--type-green-bg); color: var(--type-green-fg); }
 .type-chip.type-blue { background: var(--type-blue-bg); color: var(--type-blue-fg); }

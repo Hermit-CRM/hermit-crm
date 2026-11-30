@@ -221,3 +221,55 @@ def test_every_contact_section_still_has_its_anchor(client, store):
     page = client.get(JANE).text
     for name in layout.SECTIONS["contact"]:
         assert f'id="{name}"' in page, name
+
+
+# ------------------------------------------------- the Tasks section's reply owed
+
+
+def tasks_block(page: str) -> str:
+    """The contact page's Tasks section, whitespace collapsed, tags stripped."""
+    block = page.split('<section id="tasks">', 1)[1].split("</section>", 1)[0]
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", block)).split())
+
+
+def test_the_tasks_subtitle_says_its_scope(client, store):
+    page = client.get(JANE).text
+    text = tasks_block(page)
+    assert "Only Jane's tasks. The company's Tasks list shows them all, company-wide ones included." in text
+    assert "Things you owe" not in page
+    assert "Nothing on the list." in text
+
+
+def test_a_reply_owed_heads_the_tasks_without_being_one(client, store):
+    store.create_interaction("acme", channel="email", direction="in", contact="jane-doe",
+                             date=days_ago(3), subject="Pricing?", body="Can you send it?")
+    store.add_task("acme", "send the deck", contact="jane-doe")
+    page = client.get(JANE).text
+    block = page.split('<section id="tasks">', 1)[1].split("</section>", 1)[0]
+    text = tasks_block(page)
+    assert "Reply to their email Pricing? reply owed since 2026-09-11 3 days" in text
+    assert text.index("Reply to their email") < text.index("send the deck")
+    assert 'href="?channel=email#quick-add">Log reply</a>' in block
+    assert "Nothing on the list." not in text
+    # Read-only: it is not stored as a task, so ticking or deleting cannot touch it.
+    assert [t.text for t in store.get("acme").contacts["jane-doe"].tasks] == ["send the deck"]
+    assert block.count("/tasks/0/done") == 1
+
+
+def test_no_reply_row_when_you_wrote_last_or_for_someone_else(client, store):
+    store.create_interaction("acme", channel="email", direction="in", contact="max-roe",
+                             date=days_ago(2), body="Thanks, got it.")
+    store.create_interaction("acme", channel="linkedin", direction="out", contact="jane-doe",
+                             date=days_ago(8), body="Shall we talk?")
+    assert "reply owed" not in tasks_block(client.get(JANE).text)
+    assert "Reply to their email" in tasks_block(client.get(MAX).text)
+
+
+def test_logging_the_reply_clears_the_row(client, store):
+    store.create_interaction("acme", channel="email", direction="in", contact="jane-doe",
+                             date=days_ago(3), body="Can you send it?")
+    store.create_interaction("acme", channel="email", direction="out", contact="jane-doe",
+                             date=days_ago(1), body="Here it is.")
+    text = tasks_block(client.get(JANE).text)
+    assert "reply owed" not in text
+    assert "Nothing on the list." in text
