@@ -23,7 +23,7 @@ from html import unescape
 
 import pytest
 
-from hermitcrm import setup
+from hermitcrm import calling, datafolder, setup
 
 from test_settings import demo, make_client  # noqa: F401  (demo is a fixture)
 
@@ -188,3 +188,24 @@ def test_the_call_script_is_loaded_and_never_blocks_the_link(web):
     script = client.get("/static/call.js").text
     assert "data-call" in script and "preventDefault" not in script
     assert "location" not in script and "fetch(" not in script and "XMLHttpRequest" not in script
+
+
+def test_the_demo_has_contacts_to_call(tmp_path):
+    folder = datafolder.init_folder(tmp_path / "demo", demo=True)
+    app, client = make_client(folder, tmp_path)
+    phones = [p.phone for c in app.state.store.companies.values() for p in c.contacts.values() if p.phone]
+    assert len(phones) >= 3
+    for phone in phones:
+        for n in calling.parse_numbers(phone):
+            assert n.dial.startswith(("+44207946", "+1512555", "+493023125"))
+
+
+def test_help_explains_calling(web):
+    app, client, url = web("")
+    contacts = client.get("/help/contacts").text
+    assert 'id="call"' in contacts and "QR code" in contacts and "country code" in contacts
+    settings = client.get("/help/settings").text
+    assert 'id="calling"' in settings
+    for key in ("my_numbers", "call_from", "call_device", "call_link"):
+        assert key in settings
+    assert "Call from a contact page, through your own phone." in client.get("/help/changelog").text

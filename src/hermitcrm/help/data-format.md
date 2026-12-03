@@ -145,7 +145,11 @@ syntax, so they never need a migration. Nothing else reads the folder;
 
 `first_name`, `last_name` (at least one), `slug`, `title`, `linkedin`, `email`
 (lower case), `phone`, `role` (champion, decision-maker, influencer,
-gatekeeper or empty), `created`, `updated`. No body since format 7: notes on a
+gatekeeper or empty), `created`, `updated`. `phone` is free text and may hold
+several numbers, separated by a comma, semicolon, `|` or a new line, each with
+an optional label before it and a colon or after it in brackets
+(`mobile: +49 30 23125 111; +44 20 7946 0123 (direct)`); the Call menu reads
+each one (see [Contacts](/help/contacts#call)). No body since format 7: notes on a
 person are note interactions (`hermitcrm check` lists a body written by hand). A file that still has
 a single `name` key is read by splitting on the first space and rewritten with
 both keys on its next save.

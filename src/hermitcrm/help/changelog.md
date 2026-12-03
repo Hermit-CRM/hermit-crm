@@ -8,6 +8,15 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Call from a contact page, through your own phone.**
+  The new **Call** button lists the contact's numbers (and the company's, from
+  a company field named `phone`); one click hands the number to your phone and
+  readies the log form for your notes. Dial as a `tel:` link (on a Mac,
+  FaceTime through your iPhone), with a QR code your phone scans, or through
+  another calling app's link. Register your own numbers in Settings > Calling to
+  pick which one you call from. A phone field can now hold several numbers.
+  Hermit never places the call: nothing leaves your computer and no account is
+  needed, and the person you call sees your own number.
 - **A contact's Tasks list shows the reply you owe them.** When someone wrote
   last, their contact page lists "Reply to their email" (or LinkedIn, call...)
   on top of their tasks, with a Log reply button. It is not a task: it goes

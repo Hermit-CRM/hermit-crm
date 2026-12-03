@@ -427,7 +427,8 @@ own number.
   app opens, with `{number}` (+ and digits) or `{digits}` (digits only) where the
   number goes, for example `sip:{number}`.
 
-Changing any of these never touches calls already logged.
+Changing any of these never touches calls already logged. How the Call menu
+works is in [Contacts](/help/contacts#call).
 
 ## Calls
 

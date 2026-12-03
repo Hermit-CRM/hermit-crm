@@ -709,11 +709,11 @@ class _Demo:
                                          custom=custom, notes=notes).slug
 
     def person(self, slug: str, days_ago: int, first: str, last: str, title: str,
-               role: str = "") -> str:
+               role: str = "", phone: str = "") -> str:
         self.at(days_ago)
         domain = self.store.get(slug).website.split("//")[1]
         return self.store.create_contact(slug, first, last, title=title, role=role,
-                                         email=f"{first.lower()}@{domain}").slug
+                                         email=f"{first.lower()}@{domain}", phone=phone).slug
 
     def log(self, slug, days_ago, channel, direction, contact, body, subject="",
             outcome="", hour=10):
@@ -752,7 +752,10 @@ class _Demo:
     def northwind(self, sample: bool = False) -> str:
         """Reached out, got a reply, met, sent a proposal that is still open."""
         s = self.company(0, 42, sample)
-        lena = self.person(s, 41, "Lena", "Vogt", "COO", "decision-maker")
+        # Phone numbers in the demo come from ranges reserved for fiction (DE 030
+        # 23125 xxx, GB 020 7946 0xxx, US 512 555 01xx), so a click dials no one real.
+        lena = self.person(s, 41, "Lena", "Vogt", "COO", "decision-maker",
+                           phone="+49 30 23125 111 (mobile)")
         jonas = self.person(s, 41, "Jonas", "Brandt", "Head of Operations", "champion")
         self.log(s, 35, "linkedin", "out", lena,
                  "Hi Lena,\nNorthwind Robotics is growing fast.\nWorth a short call?\n\nAlex\n")
@@ -802,7 +805,7 @@ class _Demo:
     def tallpine(self) -> str:
         """Still a prospect: research first."""
         s = self.company(3, 39)
-        self.person(s, 39, "Oliver", "Hart", "CTO")
+        self.person(s, 39, "Oliver", "Hart", "CTO", phone="+44 20 7946 0123")
         self.move(s, 10, hour=9, next_step="Check LinkedIn insights for growth",
                   next_step_due=self.due(0))
         return s
@@ -810,7 +813,8 @@ class _Demo:
     def quartzline(self) -> str:
         """Inbound, quick win."""
         s = self.company(4, 38)
-        maya = self.person(s, 38, "Maya", "Chen", "VP Operations", "decision-maker")
+        maya = self.person(s, 38, "Maya", "Chen", "VP Operations", "decision-maker",
+                           phone="mobile: +1 512 555 0142; office: +1 512 555 0100")
         self.log(s, 25, "email", "in", maya, "Hi, we saw your talk. Can we talk next week?\n",
                  subject="Inbound request")
         self.move(s, 25, hour=11, stage="discovery", value_eur_month=6000)

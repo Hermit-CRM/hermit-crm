@@ -90,7 +90,8 @@ migration 3 folded it into `outcome`.
 
 A call is logged like any interaction, with channel `call`. Its **direction**
 says who rang: **out** (outbound) when you called them, **in** (inbound) when they
-called you.
+called you. The **Call** button on a contact page dials through your own phone
+and readies this form for the call: see [Contacts](/help/contacts#call).
 
 An **outbound** call has two more fields, which the form shows only when the
 channel is `call` and the direction is `out`. Both are optional. You can change
