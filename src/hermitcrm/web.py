@@ -387,6 +387,7 @@ class ContactRow:
         self.title = contact.title
         self.role = contact.role
         self.email = contact.email
+        self.phone = contact.phone
         self.linkedin = contact.linkedin
         self.company_name = company.name
         self.company_slug = company.slug
@@ -402,6 +403,7 @@ def contact_columns(defs: list | None = None) -> list[Column]:
         Column("company_name", "company"),
         Column("title", "title"),
         Column("email", "email"),
+        Column("phone", "phone"),
         Column("linkedin", "linkedin"),
         Column("last_touch", "last touch", "date"),
         Column("interaction_count", "interactions", "number"),
@@ -1563,6 +1565,9 @@ def create_app(root: Path, config: dict | None = None,
         lambda starter_id: f"/yours?starter={quote(starter_id)}#describe")
     templates.env.globals["settings_starters"] = adjust.SETTINGS_STARTERS
     templates.env.globals["tel_href"] = calling.tel_href  # "tel:" + only + and digits
+    # A table row's call links (Contacts table, company page): read the live config.
+    templates.env.globals["call_links"] = lambda phone, company_slug, contact_slug: (
+        calling.links(phone, config, f"/companies/{company_slug}/contacts/{contact_slug}"))
     templates.env.globals["reports_starter"] = adjust.REPORTS_STARTER
 
     def starter_values(company=None) -> dict:

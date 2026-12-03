@@ -44,6 +44,17 @@
 {#- Numbers and dates line up on their right edge, in tabular figures. The last
     touch is a sentence ("call 3 Mar (Ana)"), so it stays left. `cls` adds more
     classes. -#}
+{#- A phone field in a table row: a call link per number (it dials the way the
+    Call menu does; for the QR device it opens the contact's Call menu), or the
+    text as it is when it holds no number. An href holds only + and digits from
+    the field (calling.py). -#}
+{% macro call_cell(phone, company_slug, contact_slug) -%}
+{%- for l in call_links(phone, company_slug, contact_slug) -%}
+<a class="call-link" href="{{ l.href }}" title="{{ 'Call ' ~ l.number.raw if l.dials else 'Open the Call menu to scan the code for ' ~ l.number.raw }}">{{ l.number.raw }}</a>{% if l.number.label %} <span class="small quiet">{{ l.number.label }}</span>{% endif %}{% if not loop.last %}, {% endif %}
+{%- else -%}{{ phone or '' }}
+{%- endfor -%}
+{%- endmacro %}
+
 {% macro cell_attrs(col, cls='') -%}
 {%- set c = (cls ~ (' num' if col.kind in ('number', 'date') and col.key != 'last_touch' else '')) | trim -%}
 {%- if c %} class="{{ c }}"{% endif %}

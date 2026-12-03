@@ -251,6 +251,25 @@ def subject(to: Number, own: list[Number], current: Number | None) -> str:
     return text
 
 
+def links(phone, config: dict, contact_url: str) -> list[dict]:
+    """One call link per number of a phone field, for a table row. It dials the
+    way the Call menu does (`dials` is True). A row cannot hold a QR code, so
+    for the QR device the link opens the contact's page with the Call menu
+    open instead (`dials` is False)."""
+    how = device(config)
+    template = config.get("call_link")
+    found = []
+    for number in parse_numbers(phone):
+        if how == "qr":
+            href, dials = f"{contact_url}?call=1", False
+        elif how == "link":
+            href, dials = link_href(template, number), True
+        else:
+            href, dials = tel_href(number), True
+        found.append({"number": number, "href": href, "dials": dials})
+    return found
+
+
 def menu(contact_phone, company_phone, config: dict,
          qr: Callable[[str], str] | None = None) -> dict:
     """Everything the Call menu shows. `qr` draws a code for a tel: link and may

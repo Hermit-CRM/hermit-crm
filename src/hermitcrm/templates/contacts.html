@@ -26,6 +26,8 @@
     <td{{ m.cell_attrs(col) }}>{{ r.title }}</td>
     {%- elif col.key == 'email' %}
     <td{{ m.cell_attrs(col) }}>{% if r.email %}<a href="mailto:{{ r.email }}">{{ r.email }}</a>{% endif %}</td>
+    {%- elif col.key == 'phone' %}
+    <td{{ m.cell_attrs(col) }}>{{ m.call_cell(r.phone, r.company_slug, r.slug) }}</td>
     {%- elif col.key == 'linkedin' %}
     <td{{ m.cell_attrs(col) }}>{% if r.linkedin %}<a href="{{ r.linkedin | href }}" target="_blank" rel="noopener">{{ r.linkedin | replace('https://www.linkedin.com/in/', '') | replace('https://', '') }}</a>{% endif %}</td>
     {%- elif col.key == 'last_touch' %}

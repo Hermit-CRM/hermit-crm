@@ -4,7 +4,8 @@
 
 ## The table
 
-Columns: name, company, title, email (a mailto link), LinkedIn, last touch and
+Columns: name, company, title, email (a mailto link), phone (a
+[call link](/help/contacts#call) per number), LinkedIn, last touch and
 interaction count, with a filter control per column and sort arrows. The search
 box matches name, email, title and company.
 
@@ -87,6 +88,12 @@ call outcome and call type showing, and the cursor goes to the notes. Type
 while you talk, pick the outcome when you hang up, and press save. Nothing is
 logged until you do. With the QR code, use **Log this call** next to the
 number; **Log a call without dialling** opens the same form.
+
+**From a list.** The phone column of the Contacts table and of the contacts
+on a company page holds the same numbers as links: a click calls, the way you
+set under Device. With the QR code, the click opens that person's page with
+the Call menu already open, since a table row has no room for a code. A call
+you start from a list is logged on the person's page, as any other.
 
 **Call from.** Register your own numbers in [Settings](/settings#calling) and
 the menu shows which one you call from. With more than one, pick the one you

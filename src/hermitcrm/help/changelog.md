@@ -15,6 +15,8 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   FaceTime through your iPhone; Help says how to set that up), with a QR code your phone scans, or through
   another calling app's link. Register your own numbers in Settings > Calling to
   pick which one you call from. A phone field can now hold several numbers.
+  The Contacts table has a phone column, and a company page lists each
+  contact's number: a click there calls too.
   Hermit never places the call: nothing leaves your computer and no account is
   needed, and the person you call sees your own number.
 - **A contact's Tasks list shows the reply you owe them.** When someone wrote
