@@ -4,6 +4,16 @@
 
 Hermit CRM is a free, open-source CRM for founders, freelancers and anyone doing their own sales. It runs on your Mac or Linux computer and keeps every company, contact and conversation as a Markdown file in a git folder on your own disk. A local web app gives you a pipeline board, a calendar of next steps, message drafts and reports. AI tools such as Claude Code, Codex or Claude Desktop can read and update the pipeline through the files, a small CLI or the built-in MCP server. It is free under the Apache License 2.0, with no warranty and no support.
 
+## What you can do here
+
+There is no account to sign up for and no demo to book: Hermit CRM is a free download that you install on your own computer.
+
+- [Download for Mac and Linux](https://hermitcrm.io/download/hermitcrm-1.3.0.tar.gz): Use your AI coding tool to install it: Claude Code, Codex, Cursor, Gemini CLI, Grok Build or another.
+- [Install in three steps](https://hermitcrm.io/#install): Download it. Unpack it and open the folder in your AI coding tool. Send your AI this message: "Read INSTALL.md and set up Hermit CRM for me."
+- [Install it by hand](https://github.com/Hermit-CRM/hermit-crm#install)
+- [Read the docs](https://hermitcrm.io/docs/)
+- [Source code and issues on GitHub](https://github.com/Hermit-CRM/hermit-crm)
+
 ## Docs
 
 What Hermit CRM does, feature by feature: the app's own Help pages for the released version. Read the AI agents page first if you will work in a data folder or over MCP.

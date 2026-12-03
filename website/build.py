@@ -598,7 +598,7 @@ def render(c: dict, ld: str = "") -> str:
     <h1>{md(h["h1"])}</h1>
     <p class="subline">{md(h["subline"])}</p>
 
-    <ol class="steps install" aria-label="{attr(i["label"])}">
+    <ol class="steps install" id="install" aria-label="{attr(i["label"])}">
 {steps}
     </ol>
   </section>
@@ -695,7 +695,34 @@ def software(c: dict, hub: dict) -> dict:
             "license": "https://www.apache.org/licenses/LICENSE-2.0",
             "isAccessibleForFree": True,
             "softwareHelp": {"@type": "CreativeWork", "url": f"{site}/docs/"},
-            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}
+            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+            **({"downloadUrl": f"{site}/{c['links']['download']}"} if c["links"].get("download") else {}),
+            "installUrl": f"{site}/#install",
+            "potentialAction": site_actions(c)}
+
+
+def site_actions(c: dict) -> list[dict]:
+    """What a visitor can do here, for AI assistants and agents that read the page's
+    code rather than its buttons. There is no sign-up and no demo: Hermit CRM is
+    a free download you install with your own AI coding tool."""
+    site, links, i = c["page"]["site_url"].rstrip("/"), c["links"], c["install"]
+    actions = []
+    if links.get("download"):
+        actions.append({"@type": "DownloadAction", "name": flat(c["hero"]["download_button"]),
+                        "description": plain(c["hero"]["needs_tool"]),
+                        "target": f"{site}/{links['download']}"})
+    actions.append({"@type": "InstallAction", "name": plain(i["label"]),
+                    "description": " ".join(plain(x) for x in i["steps"]) + f' "{plain(i["message"])}"',
+                    "target": f"{site}/#install"})
+    if i.get("manual_url"):
+        actions.append({"@type": "InstallAction", "name": plain(i["manual_link"]),
+                        "target": i["manual_url"]})
+    actions.append({"@type": "ReadAction", "name": "Read the docs", "target": f"{site}/docs/"})
+    if links.get("github"):
+        # Not the button's words: those stay on the home page (test_website_github).
+        actions.append({"@type": "ViewAction", "name": "Source code and issues on GitHub",
+                        "target": links["github"]})
+    return actions
 
 
 def website(c: dict) -> dict:
@@ -1055,6 +1082,18 @@ def feature_thumb(p: dict) -> str:
     return next((s["image"] for s in p["sections"] if "image" in s), "")
 
 
+def feature_thumb_alt(p: dict) -> str:
+    """What the overview's picture of a page shows, for screen readers and AI tools
+    that cannot see it. A thumbnail is the top of the shot in shots.toml marked
+    `thumb = "<slug>"`, so it takes that shot's alt; otherwise the page's first
+    screenshot's; otherwise the page's name."""
+    for shot in load_shots().values():
+        if shot.get("thumb") == p["slug"]:
+            return flat(shot["alt"])
+    first = next((s for s in p["sections"] if s.get("alt")), None)
+    return flat(first["alt"]) if first else f"A screenshot of the {plain(p['name'])} page in Hermit CRM."
+
+
 def render_feature(c: dict, hub: dict, fhub: dict, p: dict, pages: list[dict]) -> str:
     site, lab, fl = c["page"]["site_url"].rstrip("/"), hub["labels"], fhub["labels"]
     path, root = f"/features/{p['slug']}/", "../../"
@@ -1139,7 +1178,8 @@ def feature_tiles(pages: list[dict], root: str, base: str, cls: str = "") -> str
     for p in pages:
         thumb = feature_thumb(p)
         w, h = png_size(SITE / "img" / thumb) if thumb else (0, 0)
-        img = (f'<img src="{root}img/{attr(thumb)}" alt="" width="{w}" height="{h}" loading="lazy">'
+        img = (f'<img src="{root}img/{attr(thumb)}" alt="{attr(feature_thumb_alt(p))}" '
+               f'width="{w}" height="{h}" loading="lazy">'
                if thumb else "")
         tiles.append(f'      <li><a class="tile" href="{base}{p["slug"]}/">{img}'
                      f'<span class="tile-name">{md(p["name"])}</span>'
@@ -1533,7 +1573,13 @@ def llms_txt(c: dict, hub: dict, pages: list[dict], about: dict, docs: Docs,
     site = c["page"]["site_url"].rstrip("/")
     y, d = c["yours"], c["docs"]
     lines = [f"# {c['header']['name']}", "", f"> {plain(c['hero']['subline'])}", "",
-             plain(hub["hermit"]["about"]), "",
+             plain(hub["hermit"]["about"]), ""]
+    lines += ["## What you can do here", "",
+              "There is no account to sign up for and no demo to book: Hermit CRM is a free "
+              "download that you install on your own computer.", ""]
+    lines += [f"- [{a['name']}]({a['target']})" + (f": {a['description']}" if a.get("description") else "")
+              for a in site_actions(c)]
+    lines += ["",
              "## Docs", "", plain(d["llms_intro"]), "",
              f"- [All docs in one file]({site}/llms-full.txt): every topic below as Markdown, "
              f"for version {docs['version'] or c['release']['version']}",
