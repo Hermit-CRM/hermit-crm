@@ -79,8 +79,8 @@ HEADER_FIELDS = {"company": ("name", "stage"), "contact": ("first_name", "last_n
 COLUMNS = {
     "companies": ("name", "country", "stage", "source", "tags", "last_touch",
                   "next_step", "next_type", "next_step_due", "links"),
-    "contacts": ("name", "company_name", "title", "email", "linkedin", "last_touch",
-                 "interaction_count"),
+    "contacts": ("name", "company_name", "title", "email", "phone", "linkedin",
+                 "last_touch", "interaction_count"),
 }
 LIST_SCOPE = {"companies": "company", "contacts": "contact"}
 COLUMN_OF_FIELD = {"next_step_type": "next_type"}  # a field whose column is named otherwise

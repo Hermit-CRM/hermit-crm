@@ -97,7 +97,7 @@ for the default columns.
 | Table | Built-in column keys, in their default order |
 |---|---|
 | `[companies]` | `name`, `country`, `stage`, `source`, `tags`, `last_touch`, `next_step`, `next_type` (only when task types are set up), `next_step_due` (due), `links` (website and LinkedIn) |
-| `[contacts]` | `name`, `company_name` (company), `title`, `email`, `linkedin`, `last_touch`, `interaction_count` |
+| `[contacts]` | `name`, `company_name` (company), `title`, `email`, `phone`, `linkedin`, `last_touch`, `interaction_count` |
 
 Any of your own fields of that record type can be a column, by its `key`. When
 `columns` is set it wins over the field's `show_in` for that list: a field you

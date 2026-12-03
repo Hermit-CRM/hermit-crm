@@ -107,7 +107,7 @@ Company columns (also used by `quiet_threads` and `replies_owed`): `name`,
 `country` (a code such as DE), `stage`, `source`, `tags`, `last_touch`,
 `next_step`, `next_step_due`, `next_type` (when task types are set up), plus every
 company field in `fields.toml` shown in the companies list. Contact columns:
-`name`, `company_name`, `title`, `email`, `linkedin`, `last_touch`,
+`name`, `company_name`, `title`, `email`, `phone`, `linkedin`, `last_touch`,
 `interaction_count`, plus every contact field shown in the contacts list. A
 wrong column or value is reported by `hermitcrm check`, with a "did you mean".
 

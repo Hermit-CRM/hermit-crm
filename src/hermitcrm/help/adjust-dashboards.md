@@ -114,6 +114,7 @@ default), as on the page.
 | `company_name` | text | their company |
 | `title` | text | job title |
 | `email` | text | |
+| `phone` | text | the phone field as written |
 | `linkedin` | text | profile URL |
 | `last_touch` | date | the last interaction with them |
 | `interaction_count` | number | how many interactions name them |

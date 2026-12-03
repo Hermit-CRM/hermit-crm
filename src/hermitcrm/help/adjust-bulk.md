@@ -84,7 +84,7 @@ underscore for a space (`last touch` is `last_touch`, and the Messages heading
 | Scope | Keys |
 |---|---|
 | `companies` | `name`, `country`, `stage`, `source`, your own fields, `tags`, `last_touch`, `next_step`, `next_type` (when you have task types), `next_step_due` |
-| `contacts` | `name`, `company_name`, `title`, `email`, `linkedin`, `last_touch`, `interaction_count`, your own contact fields |
+| `contacts` | `name`, `company_name`, `title`, `email`, `phone`, `linkedin`, `last_touch`, `interaction_count`, your own contact fields |
 | `interactions` | `date`, `company_name`, `contact`, `channel`, `framework`, `country`, `stage`, `status` (the outcome, explicit or worked out), `uses`, your own interaction fields, `body` |
 
 Things worth knowing:
