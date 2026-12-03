@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 import subprocess
 import tomllib
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -316,12 +317,14 @@ def test_company_page_offers_the_closed_and_parked_stages_and_requalifies_to_ent
     assert "goes back to lead on this date" in page
     assert 'value="closed-lost"' not in page.split("stage-menu")[1].split("</details>")[0]
 
+    # A date still ahead: once it has passed the page stops offering Requalify.
+    later = (date.today() + timedelta(days=60)).isoformat()
     r = client.post("/companies/acme/disqualify", data={
-        "stage": "snoozed", "reason": "after summer", "requalify_on": "2026-12-01"})
+        "stage": "snoozed", "reason": "after summer", "requalify_on": later})
     assert r.status_code == 303
-    assert r.headers["location"] == "/companies/acme?flash=Snoozed%20until%202026-12-01"
+    assert r.headers["location"] == f"/companies/acme?flash=Snoozed%20until%20{later}"
     assert store.companies["acme"].stage == "snoozed"
-    assert store.companies["acme"].requalify_on.isoformat() == "2026-12-01"
+    assert store.companies["acme"].requalify_on.isoformat() == later
     page = client.get("/companies/acme").text
     assert ">Requalify</button>" in page and 'name="stage" value="lead"' in page
 
