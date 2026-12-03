@@ -6,7 +6,7 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
-## Unreleased
+## 1.4.0 (2026-12-03)
 
 - **Call from a contact page, through your own phone.**
   The new **Call** button lists the contact's numbers (and the company's, from
@@ -18,12 +18,13 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   The Contacts table has a phone column, and a company page lists each
   contact's number: a click there calls too.
   Hermit never places the call: nothing leaves your computer and no account is
-  needed, and the person you call sees your own number.
+  needed, and the person you call sees your own number. No data change, no
+  migration. See [Contacts](/help/contacts#call).
 - **A contact's Tasks list shows the reply you owe them.** When someone wrote
   last, their contact page lists "Reply to their email" (or LinkedIn, call...)
   on top of their tasks, with a Log reply button. It is not a task: it goes
   away when you log your reply. The subtitle now says the list holds only this
-  person's tasks; the company's Tasks list has them all.
+  person's tasks; the company's Tasks list has them all. No data change.
 
 ## 1.3.0 (2026-11-30)
 
