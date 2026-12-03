@@ -660,7 +660,7 @@
     <div class="row">
       <label class="grow">Your numbers (one per line, with country code; a label after it if you like) <textarea name="my_numbers" rows="3" placeholder="+49 30 23125 111 mobile">{{ calling_form.my_numbers }}</textarea></label>
     </div>
-    <fieldset class="call-devices">
+    <fieldset class="switch">
       <legend>How the Call button dials</legend>
       {% for key, label, note in [
         ('device', call_device_labels.device, 'A tel: link. On a Mac it opens FaceTime, which calls through your iPhone; on a phone it opens the dialler.'),

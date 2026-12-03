@@ -180,3 +180,11 @@ def test_without_quick_add_the_log_link_goes_to_the_full_form(web):
     assert "/interactions/new?contact=" in menu and "channel=call" in menu
     r = client.get(re.search(r'href="(/companies/[^"]+/interactions/new\?[^"]*subject=[^"]+)"', menu).group(1))
     assert r.status_code == 200 and 'value="Called +44 20 7946 0123"' in unescape(r.text)
+
+
+def test_the_call_script_is_loaded_and_never_blocks_the_link(web):
+    app, client, url = web("+44 20 7946 0123")
+    assert re.search(r'<script src="/static/call\.js\?v=[^"]+" defer></script>', client.get(url).text)
+    script = client.get("/static/call.js").text
+    assert "data-call" in script and "preventDefault" not in script
+    assert "location" not in script and "fetch(" not in script and "XMLHttpRequest" not in script

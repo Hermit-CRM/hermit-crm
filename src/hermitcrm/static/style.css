@@ -1009,13 +1009,28 @@ p.describe-more { margin-top: 24px; }
 .call-menu { position: relative; display: inline-block; }
 .call-menu > summary { list-style: none; cursor: pointer; display: inline-block; padding: 4px 12px;
   border: 1px solid var(--btn-border); border-radius: var(--btn-radius); background: var(--btn-bg);
-  transition: background .12s, border-color .12s, transform .12s; }
+  transition: background .12s, border-color .12s, transform .12s; anchor-name: --call-button; }
 .call-menu > summary::-webkit-details-marker { display: none; }
 .call-menu > summary:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
 .call-menu > summary .icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--accent); }
-.call-menu-panel { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; min-width: 300px;
-  max-width: calc(100vw - 32px); padding: 12px 14px; background: var(--surface); color: var(--text);
-  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+.call-menu-panel { position: absolute; left: 0; top: 100%; z-index: 30; min-width: 300px;
+  width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 12px 14px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25);
+  /* Where anchor positioning is supported: under the button, and hung from its
+     right edge instead when there is no room on the right. */
+  margin-top: 6px; position-anchor: --call-button; top: anchor(bottom); left: anchor(left);
+  position-try-fallbacks: flip-inline; }
+/* With anchor positioning the panel is placed against the page, not the small
+   .call-menu box, so the flip above can see that the right edge is too close. */
+@supports (anchor-name: --a) { .call-menu { position: static; } }
+/* A phone: the open menu takes a row of its own in the page, full width, and
+   scrolls with it, so no part of it can sit off screen. */
+@media (max-width: 760px) {
+  .call-menu[open] { flex-basis: 100%; }
+  .call-menu-panel { position: static; width: auto; min-width: 0; max-width: none; margin-top: 8px; }
+}
+.call-settings label { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
 .call-menu-panel h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .call-menu-panel h3 ~ h3 { margin-top: 12px; }
 .call-row { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 0 0 6px; }
