@@ -2,7 +2,7 @@
 
 > How every part of Hermit CRM works: pipeline, contacts, mail capture, reports, the CLI, the MCP server and how your AI agent can change it.
 
-For version 1.3.0, 2026-11-30. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
+For version 1.4.0, 2026-12-03. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
 
 ## Pipeline
 
@@ -264,6 +264,7 @@ you disqualify it instead.
   (the first is labelled **next step**), then the done ones with the day they
   were done. **Done** / **Reopen** / **Delete** on each, and **Add task** with a
   "for" list: the company or one of its people.
+- **phone** on each row of the contacts table is a [call link](https://hermitcrm.io/docs/#contacts-call) per number.
 - **outreach** on each row of the contacts table opens [Outreach](https://hermitcrm.io/docs/#outreach) with that person ready to generate (see [Contacts](https://hermitcrm.io/docs/#contacts)).
 - **Merge**: pick another company to compare and merge into this one.
 - **Timeline**: every interaction across all contacts, newest first, bodies
@@ -359,7 +360,8 @@ Related: [Pipeline](https://hermitcrm.io/docs/#pipeline), [Contacts](https://her
 
 ### The table
 
-Columns: name, company, title, email (a mailto link), LinkedIn, last touch and
+Columns: name, company, title, email (a mailto link), phone (a
+[call link](https://hermitcrm.io/docs/#contacts-call) per number), LinkedIn, last touch and
 interaction count, with a filter control per column and sort arrows. The search
 box matches name, email, title and company.
 
@@ -386,11 +388,103 @@ box matches name, email, title and company.
 - **Delete contact** (asks first). Their interactions stay on the company
   with the contact cleared, so the record survives; git keeps the file's
   history.
+- **Call** (below): dial any of their numbers through your own phone.
 - **Save to phone** (below).
 
 New contacts come from the company page's New contact link
 (`/companies/<slug>/contacts/new`), from Import in contacts mode, and from the
 BCC and calendar imports (a new person at a company whose domain is known).
+
+### Call
+
+Press **Call** on a contact page and a menu opens with every phone number on
+file for this person, and for their company if it has one. Click a number to
+call it.
+
+Hermit does not place the call: your own phone does. The person you call sees
+your own number, can call you back on it, and the call costs what your phone
+plan says. Nothing goes through Hermit or anyone else, and there is no account
+to set up.
+
+**How the number reaches your phone.** Pick one under **Device** in the menu,
+or in Settings:
+
+- **This device**: the number is a `tel:` link. On a Mac it opens FaceTime,
+  which calls through your iPhone once both are set up for it (see
+  [below](https://hermitcrm.io/docs/#contacts-iphone-calls-not-available-on-a-mac)). Any other phone app that
+  handles call links works too. On a phone, it opens the dialler; nothing else
+  is needed. The browser first asks whether to open the app.
+- **My phone (QR code)**: each number unfolds a code. Point your phone's camera
+  at it and tap the number it offers. Any phone with a camera works, and it
+  does not need to reach Hermit.
+- **Another app**: a link your calling app documents, with `{number}` or
+  `{digits}` where the number goes (for example `sip:{number}`), set in
+  Settings > Calling.
+
+**Several numbers.** A phone field can hold more than one number. Put a comma,
+semicolon, `|` or a new line between them, and a label before the number with a
+colon or after it in brackets:
+`mobile: +49 30 23125 111; office: +49 30 23125 222` or
+`+44 20 7946 0123 (direct)`. Each number gets its own row in the menu, and the
+Details section shows each one as a link.
+
+**No country code.** A number written without one (`030 23125 222`) is
+dialled as written, and its row says your phone dials it as a local number:
+that only reaches the right person when you are in the same country. To fix
+it, edit the contact and write the number with its country code
+(`+49 30 23125 222`). Hermit never guesses one.
+
+**Company numbers.** A company has no phone field of its own. Make a company
+field with the key `phone` in Settings and its numbers show
+in the menu under the company's name.
+
+**After the click**, the Log an interaction form on the page switches to an
+outbound call, with the subject filled in ("Called +44 20 7946 0123") and the
+call outcome and call type showing, and the cursor goes to the notes. Type
+while you talk, pick the outcome when you hang up, and press save. Nothing is
+logged until you do. With the QR code, use **Log this call** next to the
+number; **Log a call without dialling** opens the same form.
+
+**From a list.** The phone column of the Contacts table and of the contacts
+on a company page holds the same numbers as links: a click calls, the way you
+set under Device. With the QR code, the click opens that person's page with
+the Call menu already open, since a table row has no room for a code. A call
+you start from a list is logged on the person's page, as any other.
+
+**Call from.** Register your own numbers in Settings and
+the menu shows which one you call from. With more than one, pick the one you
+use now; the subject of the call you log then says which line it was
+("Called ... from mobile"). Hermit does not set the caller ID: that is the
+phone you dial on.
+
+#### "iPhone Calls Not Available" on a Mac
+
+If FaceTime opens and macOS says **iPhone Calls Not Available**: "Your iPhone
+is not configured to allow calls using this Mac", the Call link worked. The
+message comes from macOS, not from Hermit: FaceTime could not use your iPhone
+for the call. To fix it:
+
+1. **On the iPhone**: open Settings > Apps > Phone > Calls on Other Devices,
+   turn on **Allow Calls on Other Devices**, and turn on this Mac in the list
+   under it. The wording can differ a little between iOS versions; on older
+   ones it is under Settings > Phone.
+2. **On the Mac**: open FaceTime > Settings and tick **Calls from iPhone**.
+
+It only works at all when:
+
+- the iPhone and the Mac are signed in to the same Apple Account;
+- both are on the same Wi-Fi network (the Mac may be on Ethernet on that
+  network);
+- the iPhone is nearby (Apple says within about 10 metres) and has an active
+  carrier plan;
+- a Mac without a built-in microphone has a headset or microphone attached.
+
+Apple's own steps are on [its support page about phone calls on a
+Mac](https://support.apple.com/en-us/102405).
+
+The way round it: switch **Device** in the Call menu to **My phone (QR code)**.
+Your phone scans the code and calls from there, and none of the above is
+needed.
 
 ### Save to phone
 
@@ -550,7 +644,8 @@ migration 3 folded it into `outcome`.
 
 A call is logged like any interaction, with channel `call`. Its **direction**
 says who rang: **out** (outbound) when you called them, **in** (inbound) when they
-called you.
+called you. The **Call** button on a contact page dials through your own phone
+and readies this form for the call: see [Contacts](https://hermitcrm.io/docs/#contacts-call).
 
 An **outbound** call has two more fields, which the form shows only when the
 channel is `call` and the direction is `out`. Both are optional. You can change
@@ -2339,6 +2434,31 @@ before `interested` existed is offered it here, placed before the last
 outcome so replies and silence count as before; nothing changes until you
 press **Add interested**.
 
+### Calling
+
+Your own phone numbers, and how the **Call** button on a contact dials.
+Hermit never places a call and never checks or rings a number you enter: it
+hands the number you click to your own phone, so the person you call sees your
+own number.
+
+- **Your numbers** (`my_numbers`): one per line, each with its country code
+  (`+49 30 23125 111`, or `0049 ...`), a label after it if you like
+  (`+49 30 23125 111 mobile`). A number without a country code is refused here,
+  because it would mean something else in another country. The Call menu shows
+  them as **Call from**; with more than one, you pick the one in use there
+  (`call_from`, empty means the first), and the subject of the call you log
+  names it.
+- **How the Call button dials** (`call_device`): **This device** (`device`, a
+  `tel:` link; on a Mac it calls through your iPhone, which needs [setting up
+  once](https://hermitcrm.io/docs/#contacts-iphone-calls-not-available-on-a-mac)), **My phone (QR
+  code)** (`qr`, a code to scan) or **Another app** (`link`).
+- **Link for another app** (`call_link`): for Another app, the link your calling
+  app opens, with `{number}` (+ and digits) or `{digits}` (digits only) where the
+  number goes, for example `sip:{number}`.
+
+Changing any of these never touches calls already logged. How the Call menu
+works is in [Contacts](https://hermitcrm.io/docs/#contacts-call).
+
 ### Calls
 
 The call outcomes (`call_outcomes`) and call types (`call_types`) an outbound
@@ -3484,7 +3604,11 @@ syntax, so they never need a migration. Nothing else reads the folder;
 
 `first_name`, `last_name` (at least one), `slug`, `title`, `linkedin`, `email`
 (lower case), `phone`, `role` (champion, decision-maker, influencer,
-gatekeeper or empty), `created`, `updated`. No body since format 7: notes on a
+gatekeeper or empty), `created`, `updated`. `phone` is free text and may hold
+several numbers, separated by a comma, semicolon, `|` or a new line, each with
+an optional label before it and a colon or after it in brackets
+(`mobile: +49 30 23125 111; +44 20 7946 0123 (direct)`); the Call menu reads
+each one (see [Contacts](https://hermitcrm.io/docs/#contacts-call)). No body since format 7: notes on a
 person are note interactions (`hermitcrm check` lists a body written by hand). A file that still has
 a single `name` key is read by splitting on the first space and rewritten with
 both keys on its next save.
@@ -4617,6 +4741,7 @@ default), as on the page.
 | `company_name` | text | their company |
 | `title` | text | job title |
 | `email` | text | |
+| `phone` | text | the phone field as written |
 | `linkedin` | text | profile URL |
 | `last_touch` | date | the last interaction with them |
 | `interaction_count` | number | how many interactions name them |
@@ -4905,7 +5030,7 @@ underscore for a space (`last touch` is `last_touch`, and the Messages heading
 | Scope | Keys |
 |---|---|
 | `companies` | `name`, `country`, `stage`, `source`, your own fields, `tags`, `last_touch`, `next_step`, `next_type` (when you have task types), `next_step_due` |
-| `contacts` | `name`, `company_name`, `title`, `email`, `linkedin`, `last_touch`, `interaction_count`, your own contact fields |
+| `contacts` | `name`, `company_name`, `title`, `email`, `phone`, `linkedin`, `last_touch`, `interaction_count`, your own contact fields |
 | `interactions` | `date`, `company_name`, `contact`, `channel`, `framework`, `country`, `stage`, `status` (the outcome, explicit or worked out), `uses`, your own interaction fields, `body` |
 
 Things worth knowing:
@@ -5135,7 +5260,7 @@ for the default columns.
 | Table | Built-in column keys, in their default order |
 |---|---|
 | `[companies]` | `name`, `country`, `stage`, `source`, `tags`, `last_touch`, `next_step`, `next_type` (only when task types are set up), `next_step_due` (due), `links` (website and LinkedIn) |
-| `[contacts]` | `name`, `company_name` (company), `title`, `email`, `linkedin`, `last_touch`, `interaction_count` |
+| `[contacts]` | `name`, `company_name` (company), `title`, `email`, `phone`, `linkedin`, `last_touch`, `interaction_count` |
 
 Any of your own fields of that record type can be a column, by its `key`. When
 `columns` is set it wins over the field's `show_in` for that list: a field you
@@ -5308,7 +5433,7 @@ Company columns (also used by `quiet_threads` and `replies_owed`): `name`,
 `country` (a code such as DE), `stage`, `source`, `tags`, `last_touch`,
 `next_step`, `next_step_due`, `next_type` (when task types are set up), plus every
 company field in `fields.toml` shown in the companies list. Contact columns:
-`name`, `company_name`, `title`, `email`, `linkedin`, `last_touch`,
+`name`, `company_name`, `title`, `email`, `phone`, `linkedin`, `last_touch`,
 `interaction_count`, plus every contact field shown in the contacts list. A
 wrong column or value is reported by `hermitcrm check`, with a "did you mean".
 

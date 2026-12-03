@@ -14,7 +14,7 @@ related = ["companies", "messages", "extension"]
 [[sections]]
 heading = "Everyone in one table"
 text = """
-Name, company, title, email, LinkedIn, last touch and the number of interactions, with a filter and sort arrows on every column. The search at the top of the page
+Name, company, title, email, phone, LinkedIn, last touch and the number of interactions, with a filter and sort arrows on every column. A phone number is a link: one click calls it. The search at the top of the page
 matches name, email, title and company.
 """
 shot    = "contacts"
@@ -34,6 +34,16 @@ text = """
 **Generate outreach** in the row of buttons opens the Outreach page with this person ready to draft, and while a draft is open the button says **Open outreach draft** instead. The notes you keep on a person
 are the notes the draft is written from. Email addresses have a **copy** button, so one click puts one on the clipboard.
 """
+
+[[sections]]
+heading = "Call through your own phone"
+text = """
+**Call** on a person's page lists their numbers. One click hands the number to your own phone and opens the form to log the call, so your notes
+are ready when you hang up. Pick how it dials in Settings: a `tel:` link (on a Mac, FaceTime through your iPhone), a QR code your phone scans, or the link of
+another calling app. The same numbers are links in the Contacts table and on a company page. Hermit never places the call: nothing leaves your computer,
+there is no account to set up, and the person you call sees your own number.
+"""
+shot    = "contact-call"
 
 [[sections]]
 heading = "Log every touch"
