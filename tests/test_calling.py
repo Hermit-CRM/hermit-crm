@@ -17,6 +17,8 @@ them for click to call. Every number here is from a range reserved for fiction."
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from hermitcrm import calling
@@ -172,3 +174,23 @@ def test_a_menu_without_numbers():
 def test_a_country_code_in_brackets():
     n = one("(+44) 20 7946 0123")
     assert (n.raw, n.dial, n.label) == ("(+44) 20 7946 0123", "+442079460123", "")
+
+
+@pytest.mark.parametrize("text", ["(\t" * 50_000, "(" * 100_000, "1(" * 50_000, "+ " * 50_000])
+def test_a_huge_junk_field_is_read_quickly(text):
+    # A phone field is free text an import or an agent can fill, read on every
+    # page view: reading it must take linear time (CodeQL: polynomial regex).
+    start = time.perf_counter()
+    assert calling.parse_numbers(text) == []
+    assert time.perf_counter() - start < 2
+
+
+def test_a_long_field_still_gives_its_numbers():
+    junk = ("(\t" * 50_000)[:500]
+    text = ";".join([junk] * 200 + ["+44 20 7946 0123 (office)"])
+    assert [(n.dial, n.label) for n in calling.parse_numbers(text)] == [("+442079460123", "office")]
+
+
+def test_digits_of_another_script_are_not_dialled():
+    # Arabic-Indic digits: \d would match them, and they must never reach a tel: link.
+    assert calling.parse_numbers("\u0660\u0663\u0660 \u0662\u0663\u0661\u0662\u0665 \u0662\u0662\u0662") == []

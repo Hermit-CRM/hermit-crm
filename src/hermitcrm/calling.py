@@ -37,10 +37,18 @@ DEVICE_LABELS = {"device": "This device", "qr": "My phone (QR code)", "link": "A
 
 # Pieces of a phone field: one number each.
 _SPLIT = re.compile(r"[\n\r,;|]")
-# A number as written: starts with +, ( or a digit, ends with a digit, and in
-# between holds only digits, spaces and ( ) . - /
-_RUN = re.compile(r"(?:\(\s*\+|[+(\d])(?:[\d \t().\-/]*\d)?")
-_TRUNK = re.compile(r"\(\s*0\s*\)")
+# A number as written starts with +, ( or a digit and in between holds only
+# digits, spaces and ( ) . - /. _RUN takes a whole run of those characters in
+# one go, with nothing after the star that could fail, so every character is
+# read once and a junk field costs linear time; the run is then cut back to its
+# last digit in plain Python. Digits are ASCII only: a dialled value holds
+# nothing but "+" and 0-9 (\d would also take the digits of other scripts).
+_RUN = re.compile(r"(?:\([ \t]*\+|[+(0-9])[0-9 \t().\-/]*")
+_TRUNK = re.compile(r"\([ \t]*0[ \t]*\)")
+_DIGITS = "0123456789"
+# A real number with its separators is far shorter; a longer run is junk, and
+# skipping it keeps the bracket work below bounded.
+MAX_RUN = 64
 _SCHEME = re.compile(r"^([a-z][a-z0-9+.\-]*):")
 _REFUSED_SCHEMES = {"javascript", "data", "vbscript", "file", "blob", "about"}
 _BAD_LINK_CHARS = re.compile(r"[\s\x00-\x1f\x7f\"'<>`]")
@@ -76,7 +84,7 @@ def _dial(run: str) -> str:
     head = run.lstrip("( \t")  # "(+44) 20 ..." has its country code in brackets
     if head.startswith(("+", "00")):
         run = _TRUNK.sub("", run)
-    digits = re.sub(r"\D", "", run)
+    digits = "".join(ch for ch in run if ch in _DIGITS)
     if head.startswith("+"):
         return "+" + digits
     if digits.startswith("00"):
@@ -94,12 +102,20 @@ def _label(before: str, after: str) -> str:
     return after or before
 
 
+def _to_last_digit(run: str) -> str:
+    """The run cut back to its last digit ("" when it has none)."""
+    end = len(run)
+    while end and run[end - 1] not in _DIGITS:
+        end -= 1
+    return run[:end]
+
+
 def _balanced(run: str) -> str:
     """The run cut back to where its brackets close: in "+49 30 23125 222 (2nd
-    line)" the "(2" opens a label, not part of the number."""
+    line)" the "(2" opens a label, not part of the number. Only ever given a
+    run of at most MAX_RUN characters."""
     while run.count("(") > run.count(")"):
-        run = run[:run.rfind("(")]
-        run = re.sub(r"\D+$", "", run)
+        run = _to_last_digit(run[:run.rfind("(")])
     return run
 
 
@@ -107,7 +123,10 @@ def _read_piece(piece: str) -> Number | None:
     # The first run that holds a whole number. (Taking the first *usable* run
     # rather than the very first lets "line 2: +44 ..." still be read.)
     for match in _RUN.finditer(piece):
-        run = _balanced(match.group())
+        run = _to_last_digit(match.group())
+        if not run or len(run) > MAX_RUN:
+            continue
+        run = _balanced(run)
         dial = _dial(run)
         if MIN_DIGITS <= len(dial.lstrip("+")) <= MAX_DIGITS:
             end = match.start() + len(run)
@@ -162,7 +181,7 @@ def _stored(number: Number) -> str:
         return number.raw
     # A label that starts with a digit or bracket would be read back as part of
     # the number: keep it in brackets then.
-    if re.match(r"[\d(+]", number.label):
+    if re.match(r"[0-9(+]", number.label):
         return f"{number.raw} ({number.label})"
     return f"{number.raw} {number.label}"
 
