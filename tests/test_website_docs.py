@@ -177,3 +177,33 @@ def test_docs_text_wraps_long_words_on_a_phone():
     rule = re.search(r"^\.doc \{([^}]*)\}", css, re.M).group(1)
     assert "overflow-wrap: break-word" in rule
     assert re.search(r"\.doc pre \{[^}]*overflow-x: auto", css)
+
+
+def test_every_page_tells_ai_tools_what_a_visitor_can_do():
+    """The product node, which every page carries, lists the actions a person
+    sees as buttons (download, install, docs, GitHub), and llms.txt says them too."""
+    c = content()
+    hub, pages = build.load_compare()
+    site = c["page"]["site_url"].rstrip("/")
+    node = build.software(c, hub)
+    kinds = [a["@type"] for a in node["potentialAction"]]
+    assert kinds[0] == "DownloadAction" and "InstallAction" in kinds and "ReadAction" in kinds
+    assert node["downloadUrl"] == f"{site}/{c['links']['download']}"
+    assert all(a["target"].startswith("https://") for a in node["potentialAction"])
+    assert node["installUrl"] == f"{site}/#install"
+    assert 'id="install"' in build.render(c)  # the anchor installUrl points at
+    llms = build.llms_txt(c, hub, pages, build.load_about(), tree_docs())
+    assert llms.index("## What you can do here") < llms.index("## Docs")
+    assert f"]({site}/{c['links']['download']})" in llms
+
+
+def test_feature_tiles_describe_their_screenshots():
+    """The tiles on the home page and /features/ are screenshots too: none is left
+    without alt text, and each takes the words of the shot it was cut from."""
+    _, pages = build.load_features()
+    tiles = build.feature_tiles(pages, "", "features/")
+    assert 'alt=""' not in tiles
+    shots = build.load_shots()
+    for shot in shots.values():
+        if shot.get("thumb"):
+            assert build.attr(build.flat(shot["alt"])) in tiles
