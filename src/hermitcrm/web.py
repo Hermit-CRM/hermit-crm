@@ -50,7 +50,7 @@ from starlette.datastructures import QueryParams
 
 from . import __version__, updates
 from . import attachments as attachments_mod
-from . import clientfiles
+from . import calling, clientfiles
 from . import upgrade as upgrading
 from . import templatecache
 from fastapi.templating import Jinja2Templates
@@ -1562,6 +1562,7 @@ def create_app(root: Path, config: dict | None = None,
     templates.env.globals["starter_link"] = (
         lambda starter_id: f"/yours?starter={quote(starter_id)}#describe")
     templates.env.globals["settings_starters"] = adjust.SETTINGS_STARTERS
+    templates.env.globals["tel_href"] = calling.tel_href  # "tel:" + only + and digits
     templates.env.globals["reports_starter"] = adjust.REPORTS_STARTER
 
     def starter_values(company=None) -> dict:
@@ -1727,9 +1728,14 @@ def create_app(root: Path, config: dict | None = None,
                 {f"custom_{k}": v for k, v in raw.items()},
                 {f"custom_{k}": v for k, v in errors.items()})
 
+    def address_subject(text: str) -> str:
+        """A subject given in the address (the Call menu's "Log this call"):
+        control characters dropped, cut to 200 characters."""
+        return re.sub(r"[\x00-\x1f\x7f]", "", str(text or ""))[:200]
+
     def interaction_values(company: Company, contact: str | None = None,
                            form: dict | None = None, channel: str = "",
-                           body: str = "") -> dict:
+                           body: str = "", subject: str = "") -> dict:
         if form is not None:
             return form
         if contact is None:
@@ -1743,7 +1749,7 @@ def create_app(root: Path, config: dict | None = None,
             "direction": "out",
             "contact": contact or "",
             "date": fmt_datetime(store.now()),
-            "subject": "",
+            "subject": address_subject(subject),
             "outcome": "",
             "call_outcome": "",
             "call_type": "",
@@ -3422,8 +3428,29 @@ def create_app(root: Path, config: dict | None = None,
         # Paths only, drawn by segno: none of the contact's text is in the markup.
         return {"svg": Markup(svg), "problem": ""}
 
+    def call_menu(company: Company, contact, call_open: bool = False) -> dict:
+        """The Call menu: calling.menu for the contact's and the company's phone
+        (a company custom field with the key `phone`), with where "Log this
+        call" goes. A QR code is paths drawn by segno, so it is safe as Markup."""
+        company_phone = company.extra.get("phone")
+        found = calling.menu(contact.phone, "" if company_phone is None else str(company_phone),
+                             config, qr=lambda text: Markup(vcard.qr_svg(text)))
+        if "quick-add" in layout.load(root).sections("contact"):
+            base, anchor = "?channel=call", "#quick-add"
+        else:
+            base = (f"/companies/{company.slug}/interactions/new?contact="
+                    f"{quote(contact.slug, safe='')}&channel=call")
+            anchor = ""
+        for row in found["contact"] + found["company"]:
+            row["log"] = f"{base}&subject={quote(row['subject'], safe='')}{anchor}"
+        found.update(open=call_open, log_base=base + anchor,
+                     next=f"/companies/{company.slug}/contacts/{contact.slug}",
+                     details=calling.parse_numbers(contact.phone))
+        return found
+
     def contact_context(request: Request, company: Company, contact, values=None,
-                        channel: str = "", editing: bool = False, **extra) -> dict:
+                        channel: str = "", editing: bool = False, subject: str = "",
+                        call_open: bool = False, **extra) -> dict:
         """Everything contact.html needs. A form sent back (errors, a stale
         version) passes its `values` and opens the Edit box."""
         interactions = [i for i in company.interactions if i.contact == contact.slug]
@@ -3434,7 +3461,8 @@ def create_app(root: Path, config: dict | None = None,
             "interactions": interactions,
             "files": attachments_mod.files_of(interactions),
             "folder": folder_context(company, request),
-            "interaction": interaction_values(company, contact=contact.slug, channel=channel),
+            "interaction": interaction_values(company, contact=contact.slug, channel=channel,
+                                              subject=subject),
             "summary": contact_summary(company, contact, interactions, store.today()),
             "elsewhere": notes.elsewhere(company, contact.slug),
             "editing": editing or values is not None,
@@ -3443,6 +3471,7 @@ def create_app(root: Path, config: dict | None = None,
                                    and i.contact == contact.slug), None),
             "outreach_problem": outreach_hint(),
             "phone_card": phone_card(company, contact),
+            "call": call_menu(company, contact, call_open),
             **extra,
         }
 
@@ -3456,6 +3485,8 @@ def create_app(root: Path, config: dict | None = None,
         channel = request.query_params.get("channel", "")
         return render(request, "contact.html", contact_context(
             request, company, contact, channel=channel,
+            subject=request.query_params.get("subject", ""),
+            call_open=request.query_params.get("call") == "1",
             editing=bool(request.query_params.get("edit"))))
 
     @app.post("/companies/{slug}/contacts/{cslug}")
@@ -3537,14 +3568,15 @@ def create_app(root: Path, config: dict | None = None,
 
     @app.get("/companies/{slug}/interactions/new", response_class=HTMLResponse)
     def interaction_new(request: Request, slug: str, contact: str = "",
-                        channel: str = "", body: str = "", whole: str = ""):
+                        channel: str = "", body: str = "", whole: str = "",
+                        subject: str = ""):
         company = need_company(slug, refresh=True)
         # `whole=1` (the "note for the whole company" links) starts on no contact.
         who = "" if whole and channel == "note" else (contact or None)
         return render(request, "interaction_new.html", {
             "company": company,
             "interaction": interaction_values(company, contact=who,
-                                              channel=channel, body=body),
+                                              channel=channel, body=body, subject=subject),
         })
 
     @app.get("/companies/{slug}/attachments/{file}")
@@ -4014,6 +4046,9 @@ def create_app(root: Path, config: dict | None = None,
                               "silent_days": str(config.get("silent_days") or 14)},
             "calls_form": {"call_outcomes": "\n".join(call_outcome_names),
                            "call_types": "\n".join(call_type_names)},
+            "calling_form": calling_form_default(),
+            "calling_from": calling.current_from(config),
+            "call_device_labels": calling.DEVICE_LABELS,
             "outcomes_offer": with_interested(
                 setup_steps.parse_outcomes(config.get("outcomes") or [])),
             "task_types_form": {"rows": app.state.task_types},
@@ -4038,6 +4073,13 @@ def create_app(root: Path, config: dict | None = None,
         ctx.update(inbox_context())
         ctx.update(extra)
         return ctx
+
+    def calling_form_default() -> dict:
+        numbers = config.get("my_numbers")
+        return {"my_numbers": "\n".join(str(n) for n in numbers)
+                if isinstance(numbers, list) else "",
+                "call_device": calling.device(config),
+                "call_link": str(config.get("call_link") or "")}
 
     def client_files_status() -> dict:
         raw = str(config.get(clientfiles.CONFIG_KEY) or "")
@@ -4748,6 +4790,36 @@ def create_app(root: Path, config: dict | None = None,
                                  calls_form={"call_outcomes": call_outcomes,
                                              "call_types": call_types})
         return setup_done(result, "calls")
+
+    @app.post("/settings/calling")
+    def settings_calling(request: Request, csrf_token: str = Form(""),
+                         my_numbers: str = Form(""), call_device: str = Form("device"),
+                         call_link: str = Form("")):
+        check_csrf(csrf_token)
+        result = setup_steps.save_calling(root, my_numbers, call_device, call_link,
+                                          call_from=str(config.get("call_from") or ""))
+        if not result.ok:
+            return setup_invalid(request, result, "calling",
+                                 calling_form={"my_numbers": my_numbers,
+                                               "call_device": call_device,
+                                               "call_link": call_link})
+        return setup_done(result, "calling")
+
+    @app.post("/settings/calling/choose")
+    def settings_calling_choose(csrf_token: str = Form(""), call_from: str | None = Form(None),
+                                call_device: str | None = Form(None), next: str = Form("")):
+        """Call from / Device on a contact's Call menu: switch, then back to that
+        page with the menu open. Only a choice the menu offers is written."""
+        check_csrf(csrf_token)
+        result = setup_steps.choose_calling(root, config, call_from=call_from,
+                                            call_device=call_device)
+        if not result.ok:
+            return flashed("/settings", "That choice is not on offer.", anchor="calling")
+        config_saved()
+        back = safe_back(next, "")
+        if not back:
+            return goto("/settings#calling")
+        return goto(back + ("&" if "?" in back else "?") + "call=1")
 
     @app.post("/settings/task-types")
     def settings_task_types(request: Request, csrf_token: str = Form(""),

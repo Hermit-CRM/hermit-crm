@@ -31,11 +31,97 @@ box matches name, email, title and company.
 - **Delete contact** (asks first). Their interactions stay on the company
   with the contact cleared, so the record survives; git keeps the file's
   history.
+- **Call** (below): dial any of their numbers through your own phone.
 - **Save to phone** (below).
 
 New contacts come from the company page's New contact link
 (`/companies/<slug>/contacts/new`), from Import in contacts mode, and from the
 BCC and calendar imports (a new person at a company whose domain is known).
+
+## Call
+
+Press **Call** on a contact page and a menu opens with every phone number on
+file for this person, and for their company if it has one. Click a number to
+call it.
+
+Hermit does not place the call: your own phone does. The person you call sees
+your own number, can call you back on it, and the call costs what your phone
+plan says. Nothing goes through Hermit or anyone else, and there is no account
+to set up.
+
+**How the number reaches your phone.** Pick one under **Device** in the menu,
+or in [Settings](/settings#calling):
+
+- **This device**: the number is a `tel:` link. On a Mac it opens FaceTime,
+  which calls through your iPhone once both are set up for it (see
+  [below](/help/contacts#iphone-calls-not-available-on-a-mac)). Any other phone app that
+  handles call links works too. On a phone, it opens the dialler; nothing else
+  is needed. The browser first asks whether to open the app.
+- **My phone (QR code)**: each number unfolds a code. Point your phone's camera
+  at it and tap the number it offers. Any phone with a camera works, and it
+  does not need to reach Hermit.
+- **Another app**: a link your calling app documents, with `{number}` or
+  `{digits}` where the number goes (for example `sip:{number}`), set in
+  Settings > Calling.
+
+**Several numbers.** A phone field can hold more than one number. Put a comma,
+semicolon, `|` or a new line between them, and a label before the number with a
+colon or after it in brackets:
+`mobile: +49 30 23125 111; office: +49 30 23125 222` or
+`+44 20 7946 0123 (direct)`. Each number gets its own row in the menu, and the
+Details section shows each one as a link.
+
+**No country code.** A number written without one (`030 23125 222`) is
+dialled as written, and its row says your phone dials it as a local number:
+that only reaches the right person when you are in the same country. To fix
+it, edit the contact and write the number with its country code
+(`+49 30 23125 222`). Hermit never guesses one.
+
+**Company numbers.** A company has no phone field of its own. Make a company
+field with the key `phone` in [Settings](/settings#fields) and its numbers show
+in the menu under the company's name.
+
+**After the click**, the Log an interaction form on the page switches to an
+outbound call, with the subject filled in ("Called +44 20 7946 0123") and the
+call outcome and call type showing, and the cursor goes to the notes. Type
+while you talk, pick the outcome when you hang up, and press save. Nothing is
+logged until you do. With the QR code, use **Log this call** next to the
+number; **Log a call without dialling** opens the same form.
+
+**Call from.** Register your own numbers in [Settings](/settings#calling) and
+the menu shows which one you call from. With more than one, pick the one you
+use now; the subject of the call you log then says which line it was
+("Called ... from mobile"). Hermit does not set the caller ID: that is the
+phone you dial on.
+
+### "iPhone Calls Not Available" on a Mac
+
+If FaceTime opens and macOS says **iPhone Calls Not Available**: "Your iPhone
+is not configured to allow calls using this Mac", the Call link worked. The
+message comes from macOS, not from Hermit: FaceTime could not use your iPhone
+for the call. To fix it:
+
+1. **On the iPhone**: open Settings > Apps > Phone > Calls on Other Devices,
+   turn on **Allow Calls on Other Devices**, and turn on this Mac in the list
+   under it. The wording can differ a little between iOS versions; on older
+   ones it is under Settings > Phone.
+2. **On the Mac**: open FaceTime > Settings and tick **Calls from iPhone**.
+
+It only works at all when:
+
+- the iPhone and the Mac are signed in to the same Apple Account;
+- both are on the same Wi-Fi network (the Mac may be on Ethernet on that
+  network);
+- the iPhone is nearby (Apple says within about 10 metres) and has an active
+  carrier plan;
+- a Mac without a built-in microphone has a headset or microphone attached.
+
+Apple's own steps are on [its support page about phone calls on a
+Mac](https://support.apple.com/en-us/102405).
+
+The way round it: switch **Device** in the Call menu to **My phone (QR code)**.
+Your phone scans the code and calls from there, and none of the above is
+needed.
 
 ## Save to phone
 

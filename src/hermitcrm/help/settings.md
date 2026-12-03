@@ -406,6 +406,31 @@ before `interested` existed is offered it here, placed before the last
 outcome so replies and silence count as before; nothing changes until you
 press **Add interested**.
 
+## Calling
+
+Your own phone numbers, and how the **Call** button on a contact dials.
+Hermit never places a call and never checks or rings a number you enter: it
+hands the number you click to your own phone, so the person you call sees your
+own number.
+
+- **Your numbers** (`my_numbers`): one per line, each with its country code
+  (`+49 30 23125 111`, or `0049 ...`), a label after it if you like
+  (`+49 30 23125 111 mobile`). A number without a country code is refused here,
+  because it would mean something else in another country. The Call menu shows
+  them as **Call from**; with more than one, you pick the one in use there
+  (`call_from`, empty means the first), and the subject of the call you log
+  names it.
+- **How the Call button dials** (`call_device`): **This device** (`device`, a
+  `tel:` link; on a Mac it calls through your iPhone, which needs [setting up
+  once](/help/contacts#iphone-calls-not-available-on-a-mac)), **My phone (QR
+  code)** (`qr`, a code to scan) or **Another app** (`link`).
+- **Link for another app** (`call_link`): for Another app, the link your calling
+  app opens, with `{number}` (+ and digits) or `{digits}` (digits only) where the
+  number goes, for example `sip:{number}`.
+
+Changing any of these never touches calls already logged. How the Call menu
+works is in [Contacts](/help/contacts#call).
+
 ## Calls
 
 The call outcomes (`call_outcomes`) and call types (`call_types`) an outbound

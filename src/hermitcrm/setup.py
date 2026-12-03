@@ -35,7 +35,7 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from . import backup as local_backup
-from . import bcc, calendar_sync, clientfiles, dateformat, secrets, stages
+from . import bcc, calendar_sync, calling, clientfiles, dateformat, secrets, stages
 from .gitops import GitOps
 from .store import DEFAULT_CONFIG, Store, load_config
 
@@ -896,6 +896,72 @@ def save_calls(data_dir: Path, call_outcomes_raw: str | list[str],
     if result.ok:
         set_config_values(Path(data_dir) / "config.toml", result.values)
         result.messages.append("Call outcomes and types saved.")
+    return result
+
+
+# --------------------------------------------------------------- Calling
+
+
+def plan_calling(my_numbers_raw: str | list[str], call_device: str, call_link: str,
+                 call_from: str = "") -> StepResult:
+    """Your own numbers (one per line, with country code) and how the Call menu
+    dials. call_from is kept only while it is still one of the numbers."""
+    result = StepResult()
+    numbers, problem = calling.plan_own_numbers(my_numbers_raw)
+    if problem:
+        result.errors["my_numbers"] = problem
+    call_device = (call_device or "").strip().lower()
+    if call_device not in calling.DEVICES:
+        result.errors["call_device"] = "Pick one of the ways to dial listed."
+    call_link = (call_link or "").strip()
+    if call_device == "link" or call_link:
+        problem = calling.link_problem(call_link)
+        if problem:
+            result.errors["call_link"] = problem
+    if result.errors:
+        result.ok = False
+        return result
+    dials = {n.dial for n in calling.own_numbers({"my_numbers": numbers})}
+    result.values = {"my_numbers": numbers,
+                     "call_from": call_from if call_from in dials else "",
+                     "call_device": call_device, "call_link": call_link}
+    return result
+
+
+def save_calling(data_dir: Path, my_numbers_raw: str | list[str], call_device: str,
+                 call_link: str, call_from: str = "") -> StepResult:
+    """Write my_numbers, call_from, call_device and call_link to config.toml."""
+    result = plan_calling(my_numbers_raw, call_device, call_link, call_from)
+    if result.ok:
+        set_config_values(Path(data_dir) / "config.toml", result.values)
+        result.messages.append("Calling saved.")
+    return result
+
+
+def choose_calling(data_dir: Path, config: dict, call_from: str | None = None,
+                   call_device: str | None = None) -> StepResult:
+    """Switch the number you call from or the way you dial, from the Call menu.
+    Only what is given changes, and only to a choice the menu offers."""
+    result = StepResult()
+    values = {}
+    if call_from is not None:
+        if call_from not in {n.dial for n in calling.own_numbers(config)}:
+            result.errors["call_from"] = "That number is not one of yours."
+        values["call_from"] = call_from
+    if call_device is not None:
+        usable = call_device in calling.DEVICES and (
+            call_device != "link" or not calling.link_problem(config.get("call_link")))
+        if not usable:
+            result.errors["call_device"] = "Pick one of the ways to dial listed."
+        values["call_device"] = call_device
+    if result.errors:
+        result.ok = False
+        return result
+    if not values:
+        return result
+    result.values = values
+    set_config_values(Path(data_dir) / "config.toml", values)
+    result.messages.append("Calling saved.")
     return result
 
 
