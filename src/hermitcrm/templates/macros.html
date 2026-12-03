@@ -612,8 +612,19 @@
 </section>
 {%- endmacro %}
 
-{% macro task_list(company, tasks, today, contact='', adding=true) -%}
+{% macro task_list(company, tasks, today, contact='', adding=true, owed=none) -%}
 <div class="table-scroll"><table class="tasks">
+  {# A reply owed (followups.for_contact, the same row the status strip shows):
+     read-only, worked out from the interactions, never stored as a task. #}
+  {% if owed %}
+  <tr class="reply-owed">
+    <td>Reply to their {{ owed.interaction.channel }}<br><span class="small">{{ owed.summary }}</span>{% if not type_names() %} <span class="tag reply-owed">reply owed</span>{% endif %}</td>
+    {% if type_names() %}<td><span class="tag reply-owed">reply owed</span></td>{% endif %}
+    <td class="overdue">since {{ fmt_date(owed.interaction.date) }}</td>
+    <td><span class="small">{{ owed.days }} day{{ "s" if owed.days != 1 }}</span></td>
+    <td class="actions"><a class="button" href="?channel={{ owed.interaction.channel | urlencode }}#quick-add">Log reply</a></td>
+  </tr>
+  {% endif %}
   {% for t in tasks %}
   <tr class="{% if t.overdue(today) %}overdue{% endif %}{% if t.done %} done{% endif %}">
     <td>{{ t.text }}{% if not type_names() %} {{ type_chip(t.type) }}{% endif %}</td>
@@ -636,7 +647,7 @@
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="{{ 5 if type_names() else 4 }}" class="empty">Nothing on the list.</td></tr>
+  {% if not owed %}<tr><td colspan="{{ 5 if type_names() else 4 }}" class="empty">Nothing on the list.</td></tr>{% endif %}
   {% endfor %}
 </table></div>
 {% if adding %}

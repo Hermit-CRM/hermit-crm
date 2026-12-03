@@ -111,9 +111,10 @@
 {% elif section == 'tasks' %}
 <section id="tasks">
   <h2>Tasks for {{ contact.name }}</h2>
-  <p class="small">Things you owe this person.
-    {%- call m.hint('contact-next-step-help', 'What the next step is') %} {{ company.name }}'s <a href="/companies/{{ company.slug }}#tasks">next step</a> is its open task due first, which can be one of these.{% endcall %}</p>
-  {{ m.task_list(company, contact.tasks, today, contact=contact.slug) }}
+  <p class="small">Only {{ contact.first_name or contact.name }}'s tasks. The <a href="/companies/{{ company.slug }}#tasks">company's Tasks list</a> shows them all, company-wide ones included.
+    {%- call m.hint('contact-next-step-help', 'What the next step is') %} {{ company.name }}'s <a href="/companies/{{ company.slug }}#tasks">next step</a> is its open task due first, which can be one of these. A reply you owe {{ contact.first_name or contact.name }} is shown on top; it is not a task and goes away when you log your reply.{% endcall %}</p>
+  {{ m.task_list(company, contact.tasks, today, contact=contact.slug,
+                 owed=s.waiting if s.waiting and s.waiting.kind == 'reply' else none) }}
 </section>
 {% elif section == 'quick-add' %}
 <section id="quick-add">
