@@ -19,7 +19,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Hermit CRM: A CRM for one. Free for Mac and Linux, Apache 2.0.">
-<meta property="article:modified_time" content="2026-11-30">
+<meta property="article:modified_time" content="2026-12-03">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#F5F1E8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1C1B18" media="(prefers-color-scheme: dark)">
@@ -48,7 +48,7 @@
    "breadcrumb": {
     "@id": "https://hermitcrm.io/changelog/#breadcrumb"
    },
-   "dateModified": "2026-11-30"
+   "dateModified": "2026-12-03"
   },
   {
    "@type": "BreadcrumbList",
@@ -76,7 +76,7 @@
    "description": "Hermit CRM is a free, open-source CRM for founders, freelancers and anyone doing their own sales. It runs on your Mac or Linux computer and keeps every company, contact and conversation as a Markdown file in a git folder on your own disk. A local web app gives you a pipeline board, a calendar of next steps, message drafts and reports. AI tools such as Claude Code, Codex or Claude Desktop can read and update the pipeline through the files, a small CLI or the built-in MCP server. It is free under the Apache License 2.0, with no warranty and no support.",
    "applicationCategory": "BusinessApplication",
    "operatingSystem": "macOS, Linux",
-   "softwareVersion": "1.3.0",
+   "softwareVersion": "1.4.0",
    "license": "https://www.apache.org/licenses/LICENSE-2.0",
    "isAccessibleForFree": true,
    "softwareHelp": {
@@ -88,14 +88,14 @@
     "price": "0",
     "priceCurrency": "EUR"
    },
-   "downloadUrl": "https://hermitcrm.io/download/hermitcrm-1.3.0.tar.gz",
+   "downloadUrl": "https://hermitcrm.io/download/hermitcrm-1.4.0.tar.gz",
    "installUrl": "https://hermitcrm.io/#install",
    "potentialAction": [
     {
      "@type": "DownloadAction",
      "name": "Download for Mac and Linux",
      "description": "Use your AI coding tool to install it: Claude Code, Codex, Cursor, Gemini CLI, Grok Build or another.",
-     "target": "https://hermitcrm.io/download/hermitcrm-1.3.0.tar.gz"
+     "target": "https://hermitcrm.io/download/hermitcrm-1.4.0.tar.gz"
     },
     {
      "@type": "InstallAction",
@@ -152,6 +152,8 @@
 <p>What changed in each version of Hermit CRM, newest first. Versions follow semantic versioning; a change to the data format always comes with an automatic migration.</p>
 <p>To upgrade, press <strong>Upgrade</strong> in the notice (the sidebar, or Settings &gt; About): it installs the new version, restarts the app and asks you to reload. Where it cannot do that the notice names the command instead (usually <code>uv tool install hermitcrm@latest</code>), or unpack the new download and run <code>uv tool install --reinstall .</code> in it, then restart the app. The notes for a version say whether your folder is migrated.</p>
 <p>Related: <a href="../docs/#settings">Settings</a>, <a href="../docs/#data-format">Data format</a>, <a href="../docs/#backups">Backups and undo</a></p>
+<h2 id="1-4-0-2026-12-03">1.4.0 (2026-12-03)</h2>
+<ul><li><strong>Call from a contact page, through your own phone.</strong> The new <strong>Call</strong> button lists the contact’s numbers (and the company’s, from a company field named <code>phone</code>); one click hands the number to your phone and readies the log form for your notes. Dial as a <code>tel:</code> link (on a Mac, FaceTime through your iPhone; Help says how to set that up), with a QR code your phone scans, or through another calling app’s link. Register your own numbers in Settings &gt; Calling to pick which one you call from. A phone field can now hold several numbers. The Contacts table has a phone column, and a company page lists each contact’s number: a click there calls too. Hermit never places the call: nothing leaves your computer and no account is needed, and the person you call sees your own number. No data change, no migration. See <a href="../docs/#contacts-call">Contacts</a>.</li><li><strong>A contact’s Tasks list shows the reply you owe them.</strong> When someone wrote last, their contact page lists “Reply to their email” (or LinkedIn, call...) on top of their tasks, with a Log reply button. It is not a task: it goes away when you log your reply. The subtitle now says the list holds only this person’s tasks; the company’s Tasks list has them all. No data change.</li></ul>
 <h2 id="1-3-0-2026-11-30">1.3.0 (2026-11-30)</h2>
 <ul><li><strong>After-contact suggestions: log a call, and Hermit suggests what follows.</strong> Turn it on in Settings (General tab, off until you do). Each interaction you log, by hand or by import, goes to your AI tool once, on the light model with its tools off; it suggests a next step, a stage move and facts to save, each quoting the sentence it comes from. They show on the company page and on Today, where you accept, edit or dismiss each one. Nothing is saved to the record until you accept it, and one import asks about ten interactions at most.</li></ul>
 <ul><li><strong>Autopilot: the morning’s drafts are ready when you open the app.</strong> A new Settings section (General tab) turns on reply drafts, follow-up drafts and a morning brief, made right after the daily sync, and next-step proposals for companies you spoke to lately that have no task. They wait on Today under <strong>Prepared for you</strong>, with Approve, Edit and Discard. Every switch is off until you turn it on; nothing is ever sent for you, and at most 15 items a day are prepared (you can change that).</li></ul>
