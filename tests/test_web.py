@@ -2467,7 +2467,8 @@ def test_stylesheets_load_tokens_then_style_then_theme(client, repo):
     links = re.findall(r'<link rel="stylesheet" href="([^"?]+)', page)
     # then each feature's own sheet (pages/ seam), still before a user's theme
     app_css = ["/static/tokens.css", "/static/style.css", "/static/live.css",
-               "/static/palette.css", "/static/jobs.css", "/static/today.css"]
+               "/static/palette.css", "/static/jobs.css", "/static/today.css",
+               "/static/sidebar.css"]
     assert links == app_css
     (repo / "theme.css").write_text(":root { --accent: red; }")
     links = re.findall(r'<link rel="stylesheet" href="([^"?]+)', client.get("/").text)

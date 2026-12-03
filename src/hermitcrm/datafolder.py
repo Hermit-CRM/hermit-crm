@@ -96,6 +96,7 @@ CONFIG_DOCS = {
     "ask_timeout": "Seconds before one Ask the Hermit call is abandoned.",
     "theme": "Look of the web app: light, dark or system.",
     "date_format": "How the web app shows and takes dates: iso (2026-12-31), dmy-dash (31-12-2026), dmy (31/12/2026) or mdy (12/31/2026). Files and exports stay YYYY-MM-DD.",
+    "sidebar": "The left navigation when a page opens: expanded (icons and labels) or collapsed (icons only). The browser remembers the Collapse button; --sidebar-start in theme.css beats this.",
     "message_window_days": "A message without reply or outcome counts as the last outcome after this many days.",
     "fetch_timeout": "Seconds to wait when Fetch from URL reads a page.",
     "attachment_max_mb": "Largest file you can attach, in MB (1 to 90). History is never rewritten, so a big file stays in the folder.",

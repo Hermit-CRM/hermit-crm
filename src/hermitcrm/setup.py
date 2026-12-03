@@ -49,6 +49,7 @@ ENRICH_ACCOUNTS = ("subscription", "api")
 AI_TIERS = ("medium", "strong")
 THEMES = ("light", "dark", "system")
 DATE_FORMATS = dateformat.STYLES
+SIDEBAR_STATES = ("expanded", "collapsed")
 IMAP_HOSTS = {
     "gmail.com": "imap.gmail.com",
     "googlemail.com": "imap.gmail.com",
@@ -1003,6 +1004,20 @@ def save_date_format(data_dir: Path, style: str) -> StepResult:
     result.values = {"date_format": style}
     set_config_values(Path(data_dir) / "config.toml", result.values)
     result.messages.append(f"Date format saved: {DATE_FORMATS[style][2]}.")
+    return result
+
+
+def save_sidebar(data_dir: Path, state: str) -> StepResult:
+    """Write sidebar (expanded or collapsed: how the left navigation starts) to config.toml."""
+    state = (state or "").strip().lower()
+    result = StepResult()
+    if state not in SIDEBAR_STATES:
+        result.ok = False
+        result.errors["sidebar"] = "The menu starts expanded or collapsed."
+        return result
+    result.values = {"sidebar": state}
+    set_config_values(Path(data_dir) / "config.toml", result.values)
+    result.messages.append(f"Menu saved: starts {state}.")
     return result
 
 

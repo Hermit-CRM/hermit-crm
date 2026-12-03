@@ -110,6 +110,15 @@ takes (lists, forms, reports, the calendar). Pick `YYYY-MM-DD` (`date_format =
 calendar button; `YYYY-MM-DD` is always accepted as well. Your files, exports
 and what your AI tool reads stay `YYYY-MM-DD` whatever you pick.
 
+Menu on the left: expanded, with icons and names (`sidebar = "expanded"`, the
+default), or collapsed to a narrow column of icons (`"collapsed"`). This is how
+the menu starts. The **Collapse menu** button at the foot of the menu, or the
+**[** key, switches it, and the browser remembers that choice until you pick a
+different start here. A collapsed menu shows its names while you point at it or
+move through it with Tab; a dot on an icon stands for its count or warning. On
+a phone the menu is always one row you swipe. A `theme.css` can set the start
+too, and beats this setting: `:root { --sidebar-start: collapsed; }`.
+
 ### Your own look: theme.css
 
 To change colours or fonts, put a file called `theme.css` in your data folder.

@@ -1,0 +1,58 @@
+/* The collapsed left navigation (sidebar.js). <html data-sidebar="collapsed">: a
+   56 px column of icons. Pointing at it, or tabbing into it, slides the full
+   208 px menu out over the page; the page itself does not move. Phones keep
+   their one swipeable row (style.css), so all of this is for wider screens.
+
+   "Open" below is nav.sidebar:is(:not(.sidebar-settling):hover, :has(:focus-visible)):
+   pointed at (unless it was just collapsed under the pointer), or the keyboard is
+   in it. Not :focus-within: a clicked link keeps focus and the menu would stay out. */
+
+nav.sidebar .sidebar-toggle[hidden] { display: none; }
+nav.sidebar .sidebar-toggle .chevron { transform-box: fill-box; transform-origin: center; }
+html[data-sidebar="collapsed"] nav.sidebar .sidebar-toggle .chevron { transform: scaleX(-1); }
+
+@media (min-width: 761px) {
+  html[data-sidebar="collapsed"] body { grid-template-columns: 56px minmax(0, 1fr); }
+  html[data-sidebar="collapsed"] nav.sidebar {
+    width: 56px; padding-left: 8px; padding-right: 8px;
+    overflow-x: hidden; z-index: 30;
+    transition: width .15s ease, box-shadow .15s ease;
+  }
+  html[data-sidebar="collapsed"] nav.sidebar a,
+  html[data-sidebar="collapsed"] nav.sidebar .nav-button { white-space: nowrap; }
+  /* Names fade rather than show their first letter at the edge. */
+  html[data-sidebar="collapsed"] nav.sidebar :is(a, .nav-button) > span { opacity: 0; transition: opacity .1s ease; }
+  /* What is not a link waits for the menu to open: it would wrap a word per line. */
+  html[data-sidebar="collapsed"] nav.sidebar :is(.nav-group, .update-notice) { display: none; }
+
+  html[data-sidebar="collapsed"] nav.sidebar:is(:not(.sidebar-settling):hover, :has(:focus-visible)) {
+    width: 208px; padding-left: 10px; padding-right: 10px;
+    box-shadow: var(--shadow);
+    transition-delay: .12s;    /* passing over it on the way to the page opens nothing */
+  }
+  html[data-sidebar="collapsed"] nav.sidebar:has(:focus-visible) { transition-delay: 0s; }
+  html[data-sidebar="collapsed"] nav.sidebar:is(:not(.sidebar-settling):hover, :has(:focus-visible)) :is(a, .nav-button) > span {
+    opacity: 1; transition-delay: .12s;
+  }
+  html[data-sidebar="collapsed"] nav.sidebar:is(:not(.sidebar-settling):hover, :has(:focus-visible)) .nav-group { display: block; }
+  html[data-sidebar="collapsed"] nav.sidebar:is(:not(.sidebar-settling):hover, :has(:focus-visible)) .update-notice { display: block; }
+
+  /* A count, a "!" or an update hides with its words; a dot on the icon says it is there. */
+  html[data-sidebar="collapsed"] nav.sidebar :is(a:has(.badge, .alert), .sidebar-foot:has(.update-notice) .sidebar-toggle) { position: relative; }
+  html[data-sidebar="collapsed"] nav.sidebar :is(a:has(.badge, .alert), .sidebar-foot:has(.update-notice) .sidebar-toggle)::after {
+    content: ""; position: absolute; left: 24px; top: 5px;
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 0 2px var(--sidebar);
+  }
+  html[data-sidebar="collapsed"] nav.sidebar a:has(.alert)::after { background: var(--danger); }
+  html[data-sidebar="collapsed"] nav.sidebar:is(:not(.sidebar-settling):hover, :has(:focus-visible)) :is(a, .nav-button)::after { display: none; }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  html[data-sidebar="collapsed"] nav.sidebar,
+  html[data-sidebar="collapsed"] nav.sidebar :is(a, .nav-button) > span { transition: none; }
+}
+
+@media (max-width: 760px) {
+  nav.sidebar .sidebar-toggle { display: none; }
+}

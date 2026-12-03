@@ -748,6 +748,13 @@ def contact_values(c) -> dict:
     }
 
 
+def sidebar_start(config: dict) -> str:
+    """How the left navigation starts (config `sidebar`): expanded or collapsed.
+    Anything else, a typo in config.toml included, reads as expanded."""
+    value = str(config.get("sidebar") or "").strip().lower()
+    return value if value in setup_steps.SIDEBAR_STATES else "expanded"
+
+
 def contact_label(company: Company, slug: str) -> str:
     if not slug:
         return "company"
@@ -1635,6 +1642,7 @@ def create_app(root: Path, config: dict | None = None,
             "disclaimer_points": disclaimer.POINTS,
             "help_topic": helpdocs.topic_for(request.url.path),
             "theme": str(config.get("theme") or "light"),
+            "sidebar": sidebar_start(config),
             "user_theme": usertheme.path(root) is not None,
             "ask_page": safe_page(adjust.page_path(request.url.path, request.url.query)),
             # Saved questions and recent ones: every page's Ask panel offers them, so
@@ -4008,6 +4016,7 @@ def create_app(root: Path, config: dict | None = None,
             "themes": setup_steps.THEMES,
             "date_formats": setup_steps.DATE_FORMATS,
             "date_format": dateformat.style(),
+            "sidebar_states": setup_steps.SIDEBAR_STATES,
             "theme_file": usertheme.status(root),
             "theme_example": usertheme.EXAMPLE,
             "fields_form": {"toml": (root / custom.FILENAME).read_text(encoding="utf-8")
@@ -4601,6 +4610,15 @@ def create_app(root: Path, config: dict | None = None,
                              date_format: str = Form("")):
         check_csrf(csrf_token)
         result = setup_steps.save_date_format(root, date_format)
+        if not result.ok:
+            return setup_invalid(request, result, "appearance")
+        return setup_done(result, "appearance")
+
+    @app.post("/settings/sidebar")
+    def settings_sidebar(request: Request, csrf_token: str = Form(""),
+                         sidebar: str = Form("")):
+        check_csrf(csrf_token)
+        result = setup_steps.save_sidebar(root, sidebar)
         if not result.ok:
             return setup_invalid(request, result, "appearance")
         return setup_done(result, "appearance")

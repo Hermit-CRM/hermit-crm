@@ -29,7 +29,8 @@
  *
  * Global keys, only when no field has focus and no modifier is held: "g" then h, p,
  * t, c or o (Home, Pipeline, Tasks, Companies, Outreach), "n" (new company), "?"
- * (the list of keys, in the palette). Listed in help/search.md.
+ * (the list of keys, in the palette). "[" (collapse the menu) is sidebar.js's; it
+ * is in the list so the list is whole. Listed in help/search.md.
  *
  * Without this script the top bar's search box is a plain form to /search. No
  * dependencies. */
@@ -54,6 +55,7 @@
     ["g c", "Go to Companies", "/companies"],
     ["g o", "Go to Outreach", "/outreach"],
     ["n", "New company", "/companies/new"],
+    ["[", "Collapse or expand the menu", ""],
     ["?", "This list of keys", ""]
   ];
 
