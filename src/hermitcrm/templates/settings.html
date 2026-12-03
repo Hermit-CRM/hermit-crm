@@ -11,7 +11,7 @@
 {% set groups = [
   ('general', 'General', ['make-it-yours', 'you', 'enrichment', 'appearance', 'support', 'about']),
   ('mail', 'Email & calendar', ['bcc', 'send', 'calendar']),
-  ('crm', 'Your CRM', ['playbook', 'fields', 'messaging', 'client-folders', 'task-types', 'stages', 'outcomes', 'calls']),
+  ('crm', 'Your CRM', ['playbook', 'fields', 'messaging', 'client-folders', 'task-types', 'stages', 'outcomes', 'calling', 'calls']),
   ('backup', 'Data', ['backup', 'export']),
   ('advanced', 'Advanced', ['schedule', 'access', 'connect', 'mcp', 'doctor']),
 ] %}
@@ -649,6 +649,32 @@
     </div>
     <button type="submit">Save</button>
   </form>
+</section>
+
+<section class="setup-step" id="calling">
+  <div class="setting-head"><h2>Calling</h2>{{ how('/help/settings#calling') }}</div>
+  <p class="summary">Your own numbers and how the Call button on a contact dials. Hermit never places a call itself: it hands the number to your phone, so the person you call sees your own number.</p>
+  {{ step_errors('calling') }}
+  <form method="post" action="/settings/calling" class="record-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="row">
+      <label class="grow">Your numbers (one per line, with country code; a label after it if you like) <textarea name="my_numbers" rows="3" placeholder="+49 30 23125 111 mobile">{{ calling_form.my_numbers }}</textarea></label>
+    </div>
+    <fieldset class="call-devices">
+      <legend>How the Call button dials</legend>
+      {% for key, label, note in [
+        ('device', call_device_labels.device, 'A tel: link. On a Mac it opens FaceTime, which calls through your iPhone; on a phone it opens the dialler.'),
+        ('qr', call_device_labels.qr, "Shows a code for the number: point your phone's camera at it and tap."),
+        ('link', call_device_labels.link, 'A link another calling app opens.')] %}
+      <label><input type="radio" name="call_device" value="{{ key }}"{% if key == calling_form.call_device %} checked{% endif %}> {{ label }} <span class="small faint">{{ note }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <div class="row">
+      <label>Link for another app <input type="text" name="call_link" value="{{ calling_form.call_link }}" placeholder="sip:{number}" size="40"></label>
+    </div>
+    <button type="submit">Save</button>
+  </form>
+  {% if calling_from %}<p class="small">Calling from {{ calling_from.raw }}{% if calling_from.label %} {{ calling_from.label }}{% endif %}</p>{% endif %}
 </section>
 
 <section class="setup-step" id="calls">

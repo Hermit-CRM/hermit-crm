@@ -50,7 +50,7 @@ from starlette.datastructures import QueryParams
 
 from . import __version__, updates
 from . import attachments as attachments_mod
-from . import clientfiles
+from . import calling, clientfiles
 from . import upgrade as upgrading
 from . import templatecache
 from fastapi.templating import Jinja2Templates
@@ -4014,6 +4014,9 @@ def create_app(root: Path, config: dict | None = None,
                               "silent_days": str(config.get("silent_days") or 14)},
             "calls_form": {"call_outcomes": "\n".join(call_outcome_names),
                            "call_types": "\n".join(call_type_names)},
+            "calling_form": calling_form_default(),
+            "calling_from": calling.current_from(config),
+            "call_device_labels": calling.DEVICE_LABELS,
             "outcomes_offer": with_interested(
                 setup_steps.parse_outcomes(config.get("outcomes") or [])),
             "task_types_form": {"rows": app.state.task_types},
@@ -4038,6 +4041,13 @@ def create_app(root: Path, config: dict | None = None,
         ctx.update(inbox_context())
         ctx.update(extra)
         return ctx
+
+    def calling_form_default() -> dict:
+        numbers = config.get("my_numbers")
+        return {"my_numbers": "\n".join(str(n) for n in numbers)
+                if isinstance(numbers, list) else "",
+                "call_device": calling.device(config),
+                "call_link": str(config.get("call_link") or "")}
 
     def client_files_status() -> dict:
         raw = str(config.get(clientfiles.CONFIG_KEY) or "")
@@ -4748,6 +4758,20 @@ def create_app(root: Path, config: dict | None = None,
                                  calls_form={"call_outcomes": call_outcomes,
                                              "call_types": call_types})
         return setup_done(result, "calls")
+
+    @app.post("/settings/calling")
+    def settings_calling(request: Request, csrf_token: str = Form(""),
+                         my_numbers: str = Form(""), call_device: str = Form("device"),
+                         call_link: str = Form("")):
+        check_csrf(csrf_token)
+        result = setup_steps.save_calling(root, my_numbers, call_device, call_link,
+                                          call_from=str(config.get("call_from") or ""))
+        if not result.ok:
+            return setup_invalid(request, result, "calling",
+                                 calling_form={"my_numbers": my_numbers,
+                                               "call_device": call_device,
+                                               "call_link": call_link})
+        return setup_done(result, "calling")
 
     @app.post("/settings/task-types")
     def settings_task_types(request: Request, csrf_token: str = Form(""),

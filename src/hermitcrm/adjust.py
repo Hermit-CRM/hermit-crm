@@ -47,7 +47,7 @@ from typing import Callable
 from urllib.parse import quote
 
 from . import fields as custom
-from . import messaging, stages, task_types, usertheme
+from . import calling, messaging, stages, task_types, usertheme
 
 logger = logging.getLogger("crm.adjust")
 
@@ -795,6 +795,21 @@ def validate_config(root: Path) -> list[str]:
                                 "non-empty name")
             elif len({o.lower() for o in items}) != len(items):
                 problems.append(f"config.toml: {key}: a name is there twice")
+    if "my_numbers" in data:
+        raw = data["my_numbers"]
+        if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
+            problems.append("config.toml: my_numbers: must be a list of phone numbers")
+        else:
+            problem = calling.plan_own_numbers(raw)[1]
+            if problem:
+                problems.append(f"config.toml: my_numbers: {problem}")
+    if "call_device" in data and data["call_device"] not in calling.DEVICES:
+        problems.append("config.toml: call_device: must be one of "
+                        + ", ".join(calling.DEVICES))
+    if data.get("call_device") == "link":
+        problem = calling.link_problem(data.get("call_link"))
+        if problem:
+            problems.append(f"config.toml: call_link: {problem}")
     for key in ("silent_days", "message_window_days", "keep_in_touch_days"):
         if key in data and (not isinstance(data[key], int) or isinstance(data[key], bool)
                             or data[key] < 1):

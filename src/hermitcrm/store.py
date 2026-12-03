@@ -166,6 +166,15 @@ DEFAULT_CONFIG = {
     # on the line, and what the call was for. Both optional on the call.
     "call_outcomes": list(DEFAULT_CALL_OUTCOMES),
     "call_types": list(DEFAULT_CALL_TYPES),
+    # Click to call (hermitcrm/calling.py): Hermit never places a call, it hands
+    # the number to your own phone. my_numbers are your own numbers with country
+    # code (a label after each if you like), shown as Call from; call_from is the
+    # one in use (+ and digits, empty = the first). call_device: device (a tel:
+    # link), qr (a code to scan) or link (call_link, with {number} or {digits}).
+    "my_numbers": [],
+    "call_from": "",
+    "call_device": "device",
+    "call_link": "",
     # Seconds to wait when the free "Fetch from URL" enrichment reads a page.
     "fetch_timeout": 10,
     # Largest file you can attach, in MB (1 to 90). A git host refuses a file over
