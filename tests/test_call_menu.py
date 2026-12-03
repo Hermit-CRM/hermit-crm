@@ -209,3 +209,11 @@ def test_help_explains_calling(web):
     for key in ("my_numbers", "call_from", "call_device", "call_link"):
         assert key in settings
     assert "Call from a contact page, through your own phone." in client.get("/help/changelog").text
+
+
+def test_help_explains_iphone_calls_on_a_mac(web):
+    app, client, url = web("")
+    contacts = client.get("/help/contacts").text
+    assert "iPhone Calls Not Available" in contacts and "Calls on Other Devices" in contacts
+    assert 'id="iphone-calls-not-available-on-a-mac"' in contacts
+    assert 'href="/help/contacts#iphone-calls-not-available-on-a-mac"' in client.get("/settings").text

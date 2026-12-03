@@ -663,10 +663,10 @@
     <fieldset class="switch">
       <legend>How the Call button dials</legend>
       {% for key, label, note in [
-        ('device', call_device_labels.device, 'A tel: link. On a Mac it opens FaceTime, which calls through your iPhone; on a phone it opens the dialler.'),
+        ('device', call_device_labels.device, 'A tel: link. On a Mac it opens FaceTime, which calls through your iPhone (it needs setting up once); on a phone it opens the dialler.'),
         ('qr', call_device_labels.qr, "Shows a code for the number: point your phone's camera at it and tap."),
         ('link', call_device_labels.link, 'A link another calling app opens.')] %}
-      <label><input type="radio" name="call_device" value="{{ key }}"{% if key == calling_form.call_device %} checked{% endif %}> {{ label }} <span class="small faint">{{ note }}</span></label>
+      <label><input type="radio" name="call_device" value="{{ key }}"{% if key == calling_form.call_device %} checked{% endif %}> {{ label }} <span class="small faint">{{ note }}{% if key == 'device' %} <a href="/help/contacts#iphone-calls-not-available-on-a-mac">Mac says iPhone calls are not available?</a>{% endif %}</span></label>
       {% endfor %}
     </fieldset>
     <div class="row">

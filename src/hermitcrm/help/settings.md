@@ -421,8 +421,9 @@ own number.
   (`call_from`, empty means the first), and the subject of the call you log
   names it.
 - **How the Call button dials** (`call_device`): **This device** (`device`, a
-  `tel:` link), **My phone (QR code)** (`qr`, a code to scan) or **Another app**
-  (`link`).
+  `tel:` link; on a Mac it calls through your iPhone, which needs [setting up
+  once](/help/contacts#iphone-calls-not-available-on-a-mac)), **My phone (QR
+  code)** (`qr`, a code to scan) or **Another app** (`link`).
 - **Link for another app** (`call_link`): for Another app, the link your calling
   app opens, with `{number}` (+ and digits) or `{digits}` (digits only) where the
   number goes, for example `sip:{number}`.

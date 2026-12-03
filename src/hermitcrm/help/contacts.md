@@ -53,11 +53,10 @@ to set up.
 or in [Settings](/settings#calling):
 
 - **This device**: the number is a `tel:` link. On a Mac it opens FaceTime,
-  which calls through your iPhone: turn on "Calls from iPhone" in the iPhone's
-  Phone settings, and keep the iPhone nearby on the same Apple account. Any
-  other phone app that handles call links works too. On a phone, it opens the
-  dialler; nothing else is needed. The browser first asks whether to open the
-  app.
+  which calls through your iPhone once both are set up for it (see
+  [below](/help/contacts#iphone-calls-not-available-on-a-mac)). Any other phone app that
+  handles call links works too. On a phone, it opens the dialler; nothing else
+  is needed. The browser first asks whether to open the app.
 - **My phone (QR code)**: each number unfolds a code. Point your phone's camera
   at it and tap the number it offers. Any phone with a camera works, and it
   does not need to reach Hermit.
@@ -94,6 +93,35 @@ the menu shows which one you call from. With more than one, pick the one you
 use now; the subject of the call you log then says which line it was
 ("Called ... from mobile"). Hermit does not set the caller ID: that is the
 phone you dial on.
+
+### "iPhone Calls Not Available" on a Mac
+
+If FaceTime opens and macOS says **iPhone Calls Not Available**: "Your iPhone
+is not configured to allow calls using this Mac", the Call link worked. The
+message comes from macOS, not from Hermit: FaceTime could not use your iPhone
+for the call. To fix it:
+
+1. **On the iPhone**: open Settings > Apps > Phone > Calls on Other Devices,
+   turn on **Allow Calls on Other Devices**, and turn on this Mac in the list
+   under it. The wording can differ a little between iOS versions; on older
+   ones it is under Settings > Phone.
+2. **On the Mac**: open FaceTime > Settings and tick **Calls from iPhone**.
+
+It only works at all when:
+
+- the iPhone and the Mac are signed in to the same Apple Account;
+- both are on the same Wi-Fi network (the Mac may be on Ethernet on that
+  network);
+- the iPhone is nearby (Apple says within about 10 metres) and has an active
+  carrier plan;
+- a Mac without a built-in microphone has a headset or microphone attached.
+
+Apple's own steps are on [its support page about phone calls on a
+Mac](https://support.apple.com/en-us/102405).
+
+The way round it: switch **Device** in the Call menu to **My phone (QR code)**.
+Your phone scans the code and calls from there, and none of the above is
+needed.
 
 ## Save to phone
 
