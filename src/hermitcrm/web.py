@@ -122,6 +122,15 @@ logger = logging.getLogger("crm.web")
 HERE = Path(__file__).resolve().parent
 BASE_URL = "http://127.0.0.1:8765"
 
+# FastAPI (0.142 on) has OpenTelemetry built in and runs it on every request once
+# it believes a provider is set up. Hermit CRM sends no telemetry, so every part
+# is off, including exporters configured from environment variables. It also
+# keeps requests clear of that code: opentelemetry-api 1.46.0 renamed the default
+# logger provider, FastAPI 0.165.1 took it for a configured one and crashed every
+# request on a get_logger() call 1.46.0 no longer accepts.
+NO_FASTAPI_TELEMETRY = {"tracing": False, "metrics": False, "logs": False,
+                        "operation_spans": False, "auto_configure": False}
+
 SOURCES = [s.value for s in Source]
 COUNTRIES = [c.value for c in Country]
 TASK_STATUSES = [t.value for t in TaskStatus]
@@ -1028,7 +1037,7 @@ def create_app(root: Path, config: dict | None = None,
         # `hermitcrm check` name the problem. A later fix is picked up as usual.
         logger.warning("messages.toml not read, using the shipped wording: %s", exc)
         messages = messaging.default_messages()
-    app = FastAPI(title="Hermit CRM")
+    app = FastAPI(title="Hermit CRM", telemetry=NO_FASTAPI_TELEMETRY)
     app.state.messages = messages
     app.state.update_notice = updates.UpdateNotice()
     # One-click upgrade (upgrade.py). `hermitcrm serve` sets restart_server to the

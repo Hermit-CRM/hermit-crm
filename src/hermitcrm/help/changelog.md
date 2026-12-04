@@ -24,6 +24,12 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   and `next-step` there is ignored. No data change, no migration.
   See [Companies](/help/companies#the-company-page) and
   [Contacts](/help/contacts#the-contact-page).
+- **A fresh install works again.** Since 4 December 2026 a new install could
+  show an error on every page: a release of `opentelemetry-api`, a package
+  FastAPI depends on, no longer fitted FastAPI's built-in OpenTelemetry
+  support. Hermit CRM now turns that support off completely, which also makes
+  the no-telemetry promise hold whatever FastAPI does next. Needs FastAPI 0.142
+  or newer, which the upgrade installs. No data change, no migration.
 - **Feedback reaches the maker, and Home asks for it now and then.** The
   Feedback form is one box now ("What would make Hermit CRM better for you?");
   the kind is optional and starts at *an idea or a wish*. After you save, the
