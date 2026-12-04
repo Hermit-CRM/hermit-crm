@@ -16,6 +16,7 @@ from datetime import date, datetime
 
 import pytest
 
+from hermitcrm.feedback import DEFAULT_ADDRESS as FEEDBACK_ADDRESS
 from hermitcrm.models import (DEFAULT_CALL_OUTCOMES, DEFAULT_CALL_TYPES, StageChange,
                              ValidationError)
 from hermitcrm.store import (DEFAULT_CONFIG, Store, build_file, load_config, normalise_body,
@@ -75,7 +76,8 @@ def test_load_config_defaults(tmp_path):
                    "calendar_keychain_service": "crm-calendar",
                    "calendar_keychain_account": "ics", "calendar_lookback_days": 30,
                    "calendar_ignore_titles": [], "calendar_min_attendees": 2,
-                   "update_check": True, "update_url": "", "feedback_email": "",
+                   "update_check": True, "update_url": "",
+                   "feedback_email": FEEDBACK_ADDRESS, "feedback_prompt": True,
                    **SEND_DEFAULTS}
 
 
@@ -115,7 +117,8 @@ def test_load_config_reads_toml(tmp_path):
                    "calendar_keychain_service": "crm-calendar",
                    "calendar_keychain_account": "ics", "calendar_lookback_days": 30,
                    "calendar_ignore_titles": [], "calendar_min_attendees": 2,
-                   "update_check": True, "update_url": "", "feedback_email": "",
+                   "update_check": True, "update_url": "",
+                   "feedback_email": FEEDBACK_ADDRESS, "feedback_prompt": True,
                    **SEND_DEFAULTS}
 
 

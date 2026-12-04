@@ -3,31 +3,41 @@
 {% if saved %}
 <section class="feedback-saved">
   <h2>Saved</h2>
-  <p>Written to <code>{{ saved.path }}</code> and committed. Nothing has been sent; that part is yours.</p>
-  <p>
-    {% if saved.mailto %}<a class="button" href="{{ saved.mailto }}">Send by email</a>{% else %}<span class="small">No <code>feedback_email</code> is set in <code>config.toml</code>, so copy the text below and send it to whoever gave you Hermit CRM.</span>{% endif %}
+  {% if saved.address %}
+  <p>Nothing has left your computer yet. Send it to <strong>{{ saved.address }}</strong>
+    <button type="button" class="copy-btn" data-copy-text="{{ saved.address }}" title="Copy {{ saved.address }}">copy</button> with:</p>
+  <p class="feedback-send">
+    {% if saved.mailto %}<a class="button primary" href="{{ saved.mailto }}">Mail app</a>{% endif %}
+    {% if saved.gmail %}<a class="button" href="{{ saved.gmail }}" target="_blank" rel="noopener noreferrer">Gmail</a>{% endif %}
+    <button type="button" data-copy-text="{{ saved.text }}">Copy text</button>
   </p>
+  {% if saved.shortened %}<p class="small">This one is long, so the Mail app and Gmail buttons carry the first part of what you wrote. Copy text carries all of it.</p>{% endif %}
+  <p class="small">The mail goes out from your own address, so a reply can reach you.</p>
+  {% else %}
+  <p>Nothing has left your computer yet. Your <code>config.toml</code> sets <code>feedback_email</code> to nothing, so there is no address to send to: copy the text and send it however you like.</p>
+  <p class="feedback-send"><button type="button" data-copy-text="{{ saved.text }}">Copy text</button></p>
+  {% endif %}
   <label>The report
     <textarea rows="16" readonly onclick="this.select()">{{ saved.text }}</textarea>
   </label>
-  <p class="small">Click the box to select all of it. <a href="/help/feedback">Write another</a>.</p>
+  <p class="small">Also written to <code>{{ saved.path }}</code> in your data folder and committed. <a href="/help/feedback">Write another</a>.</p>
 </section>
 {% else %}
 <form method="post" action="/help/feedback" class="record-form feedback-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if errors %}<div class="errors"><ul>{% for msg in errors.values() %}<li>{{ msg }}</li>{% endfor %}</ul></div>{% endif %}
-  <label>What is this about
+  <label>What would make Hermit CRM better for you?
+    <textarea name="detail" rows="8" required autofocus placeholder="An idea, a wish, something that got in your way or something that worked. A sentence is plenty.">{{ form.detail }}</textarea>
+  </label>
+  <label>What is it, roughly (optional)
     <select name="kind">
       {% for value, label in kinds %}<option value="{{ value }}"{% if value == form.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </label>
-  <label>In one line <input name="summary" value="{{ form.summary }}" required placeholder="Sorting by last contact put the empty rows first"></label>
-  <label>What happened, and what you expected
-    <textarea name="detail" rows="8" required placeholder="What you were doing, what Hermit CRM did, and what you thought it would do. Screens and exact wording help.">{{ form.detail }}</textarea>
-  </label>
   <label>From (optional, but the only way anyone can reply)
     <input name="reporter" value="{{ form.reporter }}"></label>
-  <button type="submit">Save this report</button>
+  <button type="submit" class="primary">Save this report</button>
+  <p class="small">Saving writes a file in your data folder and sends nothing. The next page offers your mail app, Gmail or a copy of the text.</p>
 </form>
 <details class="feedback-facts">
   <summary>The facts that will be attached ({{ facts|length }} lines)</summary>

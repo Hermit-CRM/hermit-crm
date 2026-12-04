@@ -531,4 +531,12 @@ new one, and pages can fail in odd ways. The sidebar and About then say **Restar
 needed** with a **Restart now** button, and an error page in that state says the
 same.
 
+## Feedback
+
+`feedback_email` is where the [Feedback](/help/feedback) form's mail links point:
+the maker's address unless you set another, and `feedback_email = ""` leaves only
+**Copy text**. `feedback_prompt = false` hides the occasional question on Home;
+the Feedback link at the foot of every page stays. Neither has a switch on this
+page: they are lines in `config.toml`.
+
 Related: [Interactions](/help/interactions), [Enrich](/help/enrich), [Sending](/help/sending), [CLI](/help/cli), [Data format](/help/data-format)

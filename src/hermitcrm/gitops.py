@@ -24,7 +24,7 @@ import os
 import subprocess
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
@@ -195,6 +195,26 @@ class GitOps:
         except Exception:
             logger.error("git rev-parse raised an exception", exc_info=True)
             return None
+
+    def first_commit_date(self) -> Optional[date]:
+        """The day of the folder's first commit (the earliest root commit), or None
+        when git cannot say: no repository, no commits, git missing."""
+        try:
+            result = subprocess.run(
+                ["git", "log", "--max-parents=0", "--format=%cI", "HEAD"],
+                cwd=self.root, capture_output=True, text=True, timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if result.returncode != 0:
+            return None
+        days = []
+        for line in result.stdout.split():
+            try:
+                days.append(datetime.fromisoformat(line).date())
+            except ValueError:
+                continue
+        return min(days) if days else None
 
     def head(self) -> Optional[str]:
         """What HEAD is, as `last_commit_sha` gives it (10 characters), read from

@@ -8,6 +8,16 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Feedback reaches the maker, and Home asks for it now and then.** The
+  Feedback form is one box now ("What would make Hermit CRM better for you?");
+  the kind is optional and starts at *an idea or a wish*. After you save, the
+  page offers your **Mail app**, **Gmail** or **Copy text**, to
+  feedback@hermitcrm.io by default: the app still sends nothing itself. Every
+  page has a **Feedback** link at its foot. Once a folder has been in use for
+  two weeks, Home may show one card with a single question and **Ask me
+  later**, which quiets it for a month; `feedback_prompt = false` in
+  `config.toml` turns it off. No data change, no migration.
+  See [Feedback](/help/feedback).
 - **Collapse the menu on the left.** The new **Collapse menu** button at the
   foot of the menu, or the **[** key, shrinks it to a narrow column of icons
   and gives the page the width back. Point at it, or Tab into it, and the names

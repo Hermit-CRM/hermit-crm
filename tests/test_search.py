@@ -219,6 +219,15 @@ def test_actions_for_an_empty_query_are_the_fixed_commands():
         ["New company"]
 
 
+def test_feedback_is_offered_only_when_asked_for():
+    empty = [a["label"] for a in finder.actions(finder.search(folder(acme()), ""))]
+    assert "Send feedback" not in empty
+    for q in ("feedback", "idea", "wish"):
+        found = [a for a in finder.actions(finder.search(folder(acme()), q))
+                 if a["label"] == "Send feedback"]
+        assert found and found[0]["url"] == "/help/feedback", q
+
+
 def test_actions_only_go_to_get_pages():
     """No action posts anything: each is a link (or fills the Ask box)."""
     r = finder.search(folder(acme()), "a")

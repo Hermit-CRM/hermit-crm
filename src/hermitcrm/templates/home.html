@@ -37,7 +37,19 @@
   <a class="card start-card" href="/reports"><h3>{{ totals.new_companies }}</h3><div class="small">new companies <span class="delta">{{ delta(totals.new_companies, previous.new_companies) }}</span></div></a>
   <a class="card start-card" href="/pipeline"><h3>{{ counts.companies }}</h3><div class="small">companies in the folder</div></a>
 </div>
-{% endif %}{% endfor %}{% endif %}
+{% endif %}{% endfor %}
+{# One question now and then (feedback.should_ask): in the page, never a pop-up. #}
+{% if feedback_ask %}
+<section class="card feedback-ask" aria-label="A question about Hermit CRM">
+  <p>One question from the person who built Hermit CRM: what is the one thing that would make it better for you?</p>
+  <form method="post" action="/feedback/later" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <a class="button primary" href="/help/feedback">Tell me</a>
+    <button type="submit" class="ghost">Ask me later</button>
+  </form>
+</section>
+{% endif %}
+{% endif %}
 
 {# The beginner block: the walkthrough's own switch decides whether it is here. #}
 {% if intro %}

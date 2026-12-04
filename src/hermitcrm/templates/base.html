@@ -156,7 +156,7 @@
   {% if flash %}<p class="flash">{{ flash }}</p>{% if undo_write %}{% include "undo_form.html" %}{% endif %}{% endif %}
   {% block content %}{% endblock %}
 </main>
-<footer class="small">Hermit CRM v{{ hermitcrm_version }} &middot; <a href="/help">Help</a></footer>
+<footer class="small">Hermit CRM v{{ hermitcrm_version }} &middot; <a href="/help">Help</a> &middot; <a href="/help/feedback">Feedback</a></footer>
 {% if disclaimer_pending %}{% include "disclaimer_modal.html" %}{% endif %}
 {#- Filled by live.js (toasts) and palette.js (the command palette). The live region
     is on the page from the start, so screen readers announce what is added to it. #}

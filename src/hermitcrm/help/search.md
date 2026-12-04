@@ -38,6 +38,8 @@ appear as you type, a moment after you stop, with the actions below them:
 
 - **New company**, **New contact**, **Go to Pipeline**, **Tasks**, **Outreach**,
   **Settings**: shown before you type, and whenever what you type matches them.
+- **Send feedback**: when what you type matches it (*feedback*, *idea*, *wish*);
+  opens the [Feedback](/help/feedback) form.
 - **Log a call with** the first person found: opens the log form with that
   person and *call* already chosen.
 - **Add a task for** the first company found: opens the company on its task list.
