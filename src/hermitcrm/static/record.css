@@ -151,3 +151,10 @@
 .record .people-list li { padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .record .people-list li:last-child { border-bottom: 0; }
 @media (max-width: 760px) { .record .status-strip { grid-template-columns: 1fr 1fr; } }
+/* Upcoming in the middle column: the calendar link goes under the buttons, so
+   the action cell is only as wide as Edit, Done and Delete. */
+.record table.tasks td.actions a.calendar { display: block; margin: 4px 0 0; white-space: normal; }
+/* Add task: the text gets a line of its own, for / due / type / the button the next. */
+.record #tasks form.add-task { flex-wrap: wrap; }
+.record #tasks form.add-task label.grow { flex: 1 1 100%; }
+.record #tasks form.add-task label.grow input { width: 100%; }
