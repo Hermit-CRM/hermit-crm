@@ -2,7 +2,7 @@
 
 > How every part of Hermit CRM works: pipeline, contacts, mail capture, reports, the CLI, the MCP server and how your AI agent can change it.
 
-For version 1.4.0, 2026-12-03. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
+For version 1.5.0, 2026-12-04. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
 
 ## Pipeline
 
@@ -239,36 +239,58 @@ you disqualify it instead.
 
 ### The company page
 
-- The header, two lines: one-liner, website and LinkedIn links, stage with days
-  in stage, last touch, and any field of your own; then **Enrich** (when an AI
-  CLI is available) and **Fetch from URL**. Country is in the edit form below,
-  not the header.
-- **Disqualify** and **Temp disqualify** (with a reason and, for temp, an
+The page is three columns: who the company is on the left, what happened and
+what is planned in the middle, its people and the deal on the right. The side
+columns scroll with the page. On a narrow screen the right column goes under
+the left one, and on a phone the three follow each other.
+
+**Left: details.**
+
+- The header card: name, one-liner, the stage with days in stage, last touch,
+  and **Disqualify** and **Temp disqualify** (with a reason and, for temp, an
   "until" date); **Requalify** brings a disqualified company back to prospect.
-  The menu offers every stage whose role is closed or parked, so with stages
-  of your own the buttons carry their names. When the company has open outreach
+  The menu offers every stage whose role is closed or parked, so with stages of
+  your own the buttons carry their names. When the company has open outreach
   drafts the menu adds "N open outreach drafts: skip them", ticked: leave it
   ticked and they are skipped with the move (see [Outreach](https://hermitcrm.io/docs/#outreach));
   untick it to keep them. Requalifying revives nothing.
-- The next step (the open task due first) with its status tag, **Done** /
-  **Reopen**, the Google Calendar link and a link down to all tasks.
-- **Company**: every field in an edit form. There is no notes box: company text is dated company notes, listed under **Company notes** below. Setting the stage to lost needs a
-  reason; leaving lost, disqualified or temp-disqualified clears it. Below the
-  form: slug, created, updated, stage changed, and the stage history collapsed.
-- **Contacts** with title, role, email and LinkedIn, a **log** link to each
-  person's Log an interaction form (an interaction is always with a person, so
-  the company page has no form of its own), and a New contact link. Under the
-  list, **Company notes**: dated notes about the company as a whole, with an **Add
-  company note** link; each contact row shows how many notes that person has.
-- **Tasks**: one list for the company and its people, open ones by due date
-  (the first is labelled **next step**), then the done ones with the day they
-  were done. **Done** / **Reopen** / **Delete** on each, and **Add task** with a
-  "for" list: the company or one of its people.
-- **phone** on each row of the contacts table is a [call link](https://hermitcrm.io/docs/#contacts-call) per number.
-- **outreach** on each row of the contacts table opens [Outreach](https://hermitcrm.io/docs/#outreach) with that person ready to generate (see [Contacts](https://hermitcrm.io/docs/#contacts)).
-- **Merge**: pick another company to compare and merge into this one.
-- **Timeline**: every interaction across all contacts, newest first, bodies
-  collapsed (a note shows its text).
+- **About** and **Profile**: the fields, read only. Profile lists the value per
+  month and the fields of your own that are filled in, and says how many are
+  empty. **Edit** opens every field in a form. There is no notes box: company
+  text is dated company notes, in the activity feed. Setting the stage to lost
+  needs a reason; leaving lost, disqualified or temp-disqualified clears it.
+- **Enrich** (when an AI CLI is available) and **Fetch from URL**.
+- **Stage history**, closed, and **More**: merge another company into this one,
+  then slug, created, updated and stage changed.
+
+Each group folds with a click on its heading, and the browser remembers which
+ones you folded, for every company.
+
+**Middle: activity.**
+
+- **Add note**, **Log interaction** and **Add task**. The log form stays closed
+  until you ask for it; it comes back to this page.
+- **Upcoming**: the open tasks for the company and its people, due first, with
+  a reply you owe on top (worked out from the interactions, never stored; it
+  goes away when you log your reply). **Edit**, **Done** and **Delete** on each,
+  the Google Calendar link on the first dated one, and **Add task** with a "for"
+  list: the company or one of its people.
+- **Activity**: every interaction across all contacts and every task you ticked
+  off, newest first, under a heading per month. A chip per kind (Notes, Emails,
+  Calls, Meetings, LinkedIn, WhatsApp, Tasks) is a filter: it shows only that
+  kind, and the address keeps it (`?show=note`), so a link or a reload shows
+  the same. **All** shows everything again.
+
+**Right: people and the deal.**
+
+- **Contacts**, one card each: title, role, email, phone (a [call link](https://hermitcrm.io/docs/#contacts-call)
+  per number), LinkedIn, how many notes, a **log** link and an **outreach** link
+  that opens [Outreach](https://hermitcrm.io/docs/#outreach) with that person ready to generate.
+  **New contact** opens a short form (first and last name, title, email, phone,
+  LinkedIn); **All fields** opens the full one.
+- **Deal**: in Hermit the company is the deal. The stage (move it here), days in
+  stage, the value per month, and the reason when it is closed.
+- **Files**: the client folder and the files attached to notes.
 
 Edits made outside the app (by hand or by an agent) show up on the next page
 view: the company's folder is re-read for every request.
@@ -301,24 +323,25 @@ the folder from the company page; it never uploads, copies or commits them.
 - An AI app connected over MCP can ask for the folder and its files
   (`company_folder`) and read them from there.
 
-### Tasks and the next step
+### Tasks
 
 A company has as many **tasks** as you like, each with an optional due date.
 They live on the company, or on one of its contacts when the thing you owe is
-owed to a person. A contact's tasks show on their own page and in the company's
-list with their name.
+owed to a person. A contact's tasks show on their own page and in the
+company's **Upcoming** with their name.
 
-The **next step** is not a separate thing you pick: it is the company's open
-task due first (undated tasks come after dated ones). That is what the board
-card, the Companies table, PIPELINE.md, meeting briefs and the follow-up radar
-show. To change what is next, change a due date or tick the task off. Adding a
-task never replaces another one.
+The company and contact pages show no separate next step: open tasks are in
+**Upcoming**, due first, and a task you tick off moves into the activity feed.
+The company's first open task (undated tasks come after dated ones) is what
+the Companies list, the board card, PIPELINE.md, meeting briefs and the
+follow-up radar call its **next step**. To change what is next, change a due
+date or tick the task off. Adding a task never replaces another one.
 
 Files written before this rule keep their `next_step` field; it is read as one
 more task on the list, and **Done** and **Delete** work on it like any other.
 
-Ticking a task off records the day (`done_on`), shown on the company page and
-filterable on the [Tasks](https://hermitcrm.io/docs/#tasks) page.
+Ticking a task off records the day (`done_on`), the date it has in the
+activity feed, and filterable on the [Tasks](https://hermitcrm.io/docs/#tasks) page.
 
 Deleting a contact takes their tasks with them, and says how many are open
 before it does. Merging two records keeps both lists: a task is work you still
@@ -367,29 +390,50 @@ box matches name, email, title and company.
 
 ### The contact page
 
-`/companies/<slug>/contacts/<contact-slug>`:
+`/companies/<slug>/contacts/<contact-slug>` is three columns, like the
+[company page](https://hermitcrm.io/docs/#companies-the-company-page): the person on the left, what
+happened and what is planned in the middle, their company on the right.
 
-- Header: company, title, role, email, phone, LinkedIn, and **Enrich** when an
-  AI CLI is available.
-- **Contact**: first name, last name (at least one required), title, role
-  (`champion`, `decision-maker`, `influencer`, `gatekeeper` or none), email
-  (stored lower case), phone, LinkedIn. There is no notes field: what you
-  know about a person is a **note** on their timeline.
-- **Interactions** of this contact, newest first, notes included.
-- **Files**: the company's client folder, the same list as on the company page
-  (see [Client folders](https://hermitcrm.io/docs/#companies-client-folders)), then the files
-  attached to this person's notes.
-- **Log an interaction** for this contact: an email, LinkedIn message, call,
-  meeting or note.
-- **Tasks** you owe this person.
-- **Generate outreach** (below).
-- **Merge** another contact of the same company into this one (only shown when
-  the company has more than one contact).
-- **Delete contact** (asks first). Their interactions stay on the company
-  with the contact cleared, so the record survives; git keeps the file's
-  history.
-- **Call** (below): dial any of their numbers through your own phone.
-- **Save to phone** (below).
+**Left: the person.**
+
+- The header card: name, title at the company, the stage and role badges, then
+  **Call** (below), **Save to phone** (below), **Generate outreach** (below),
+  LinkedIn and **Enrich** when an AI CLI is available.
+- **Details**, read only: title, role (`champion`, `decision-maker`,
+  `influencer`, `gatekeeper` or none), email (stored lower case, with a copy
+  button), phone, LinkedIn, draft language and your own fields. **Edit** opens
+  them in a form; first or last name is required. There is no notes field: what
+  you know about a person is a **note** in their activity.
+- **More**, closed, at the foot: **Opted out**, **Merge** another contact of the
+  same company into this one (only when the company has more than one
+  contact), **Delete contact** (asks first; their interactions stay on the
+  company with the contact cleared, and git keeps the file's history), then
+  slug and dates.
+
+**Middle: activity.**
+
+- Three facts on top: the last touch, who is waiting on whom, and the history
+  in numbers.
+- **Add note**, **Log interaction** (the person is fixed), **Add task**, and
+  **Add company note** for a note about the company as a whole.
+- **Upcoming**: only this person's open tasks, due first, with a reply you owe
+  them on top. The company page has everyone's.
+- **Activity**: this person's interactions and done tasks, plus the notes about
+  the whole company (marked **company**), newest first under a heading per
+  month, with a filter per kind as on the company page. **Everyone at** the
+  company widens it to the whole company's activity; entries about someone
+  else name that person. The chip with the person's first name narrows it again.
+
+**Right: the company.**
+
+- **Company**: its name (a link), stage, one-liner, website, LinkedIn, country
+  and last touch.
+- **Deal**: the stage (move it here; you stay on this page), days in stage and
+  the value per month.
+- **People at** the company: the others, with their titles, and **New
+  contact**.
+- **Files**: the company's client folder (see [Client folders](https://hermitcrm.io/docs/#companies-client-folders)),
+  then the files attached to this person's notes.
 
 New contacts come from the company page's New contact link
 (`/companies/<slug>/contacts/new`), from Import in contacts mode, and from the
@@ -530,9 +574,11 @@ prints them too.
 
 ### Tasks
 
-The contact page lists the tasks you owe this person, with **Done**, **Delete**
-and a form to add one. They also show in the company's task list, and when one
-of them is the company's task due first, it is the company's next step.
+**Upcoming** on the contact page lists the tasks you owe this person, with
+**Edit**, **Done**, **Delete** and a form to add one. A task you tick off moves
+into their activity. Their tasks also show in the company's Upcoming, and when
+one of them is the company's task due first, the Companies list and the board
+call it the company's next step.
 
 ### Generate outreach
 
@@ -561,9 +607,9 @@ An interaction is one touch with a person: an email, LinkedIn message, call, Wha
 Notes may also be about the whole company: pick **whole company** in the
 contact dropdown, or use **Add company note** (on the company page and on every
 contact page). Only a note can be left without a contact. A company note shows
-on the company page and, under **Notes elsewhere**, on every contact's page, as
-do the notes on the company's other contacts (the newest five of each, with a
-link to the rest), so nothing a colleague knows is hidden from you.
+in the company page's activity and in every contact's, marked **company**; on
+a contact page, **Everyone at** the company adds the notes on the company's
+other people too, so nothing a colleague knows is hidden from you.
 
 The company form has no notes box: company text is company notes, dated like any note, and outreach drafts cite them like any other note.
 
@@ -2138,6 +2184,15 @@ takes (lists, forms, reports, the calendar). Pick `YYYY-MM-DD` (`date_format =
 calendar button; `YYYY-MM-DD` is always accepted as well. Your files, exports
 and what your AI tool reads stay `YYYY-MM-DD` whatever you pick.
 
+Menu on the left: expanded, with icons and names (`sidebar = "expanded"`, the
+default), or collapsed to a narrow column of icons (`"collapsed"`). This is how
+the menu starts. The **Collapse menu** button at the foot of the menu, or the
+**[** key, switches it, and the browser remembers that choice until you pick a
+different start here. A collapsed menu shows its names while you point at it or
+move through it with Tab; a dot on an icon stands for its count or warning. On
+a phone the menu is always one row you swipe. A `theme.css` can set the start
+too, and beats this setting: `:root { --sidebar-start: collapsed; }`.
+
 #### Your own look: theme.css
 
 To change colours or fonts, put a file called `theme.css` in your data folder.
@@ -2549,6 +2604,14 @@ an assistant) the app is still running the old version while the files are the
 new one, and pages can fail in odd ways. The sidebar and About then say **Restart
 needed** with a **Restart now** button, and an error page in that state says the
 same.
+
+### Feedback
+
+`feedback_email` is where the Feedback form's mail links point:
+the maker's address unless you set another, and `feedback_email = ""` leaves only
+**Copy text**. `feedback_prompt = false` hides the occasional question on Home;
+the Feedback link at the foot of every page stays. Neither has a switch on this
+page: they are lines in `config.toml`.
 
 Related: [Interactions](https://hermitcrm.io/docs/#interactions), [Enrich](https://hermitcrm.io/docs/#enrich), [Sending](https://hermitcrm.io/docs/#sending), [CLI](https://hermitcrm.io/docs/#cli), [Data format](https://hermitcrm.io/docs/#data-format)
 
@@ -2985,6 +3048,8 @@ appear as you type, a moment after you stop, with the actions below them:
 
 - **New company**, **New contact**, **Go to Pipeline**, **Tasks**, **Outreach**,
   **Settings**: shown before you type, and whenever what you type matches them.
+- **Send feedback**: when what you type matches it (*feedback*, *idea*, *wish*);
+  opens the Feedback form.
 - **Log a call with** the first person found: opens the log form with that
   person and *call* already chosen.
 - **Add a task for** the first company found: opens the company on its task list.
@@ -3018,6 +3083,7 @@ the list in the palette.
 | g then c | Go to Companies |
 | g then o | Go to Outreach |
 | n | New company |
+| [ | Collapse or expand the menu on the left |
 | ? | This list of keys |
 
 Press the two keys of a *g* pair one after the other, within a second and a
@@ -5213,16 +5279,26 @@ Every value is a list of names in quotes.
 `sections` puts the sections you list first, in that order. **Sections you do
 not list are not hidden**: they follow in their default order. Only
 `hide_sections` hides a section. So a section that a later Hermit CRM adds
-always shows up. The page header (the name, the line under it, the stage and
-Disqualify) always stays on top and is not a section.
+always shows up.
 
-| Page | Section names, in their default order |
-|---|---|
-| `[company]` | `enrich` (the Enrich and Fetch from URL buttons), `next-step` (the next step line), `details` (the edit form), `contacts`, `tasks`, `files` (the files kept with notes), `merge`, `timeline` |
-| `[contact]` | `details` (the fields, with an Edit button), `tasks`, `quick-add` (Log an interaction), `timeline` (interactions), `files` (their files), `merge` (only shown when the company has two or more people), `delete`. Merge and delete always sit in the closed More box at the bottom; their order applies inside it. |
-| `[home]` | `next` (What to do now: [the Today list](https://hermitcrm.io/docs/#contents)), `to-file` (To file and Drafts from routines, only while there is something in them), `going` (How it is going) |
+The company and contact pages are three columns, and each section has its
+column: the order you give applies inside each column, so `sections =
+["timeline"]` puts the activity feed on top of the middle column and leaves
+the left and right columns as they were. A section never moves to another
+column. The header card on the left (the name, the line under it, the stage,
+Disqualify, Call) always stays on top and is not a section.
 
-A few section names in an older file are ignored, and nothing is reported: `drafts` (the Message drafts box is gone; Outreach replaced it), and Home's `doing`, `owed` and `keep-in-touch` (What needs doing, Replies you owe and Keep in touch are one Today list now, `next`).
+| Page | Column | Section names, in their default order |
+|---|---|---|
+| `[company]` | left | `details` (About and Profile, with the Edit form), `enrich` (the Enrich and Fetch from URL buttons), `stage-history`, `merge` (in the closed More group at the foot) |
+| | middle | `quick-add` (Add note, Log interaction, Add task), `tasks` (Upcoming), `timeline` (the activity feed) |
+| | right | `contacts`, `deal` (stage, value, days in stage), `files` (the client folder and the files kept with notes) |
+| `[contact]` | left | `details` (the fields, with an Edit button), `merge` (only shown when the company has two or more people), `delete`. Merge and delete always sit in the closed More box at the foot; their order applies inside it. |
+| | middle | `quick-add`, `tasks` (Upcoming: this person's), `timeline` (their activity) |
+| | right | `company` (the company card), `deal`, `people` (the others at the company, and New contact), `files` |
+| `[home]` | | `next` (What to do now: [the Today list](https://hermitcrm.io/docs/#contents)), `to-file` (To file and Drafts from routines, only while there is something in them), `going` (How it is going) |
+
+A few section names in an older file are ignored, and nothing is reported: `drafts` (the Message drafts box is gone; Outreach replaced it), Home's `doing`, `owed` and `keep-in-touch` (What needs doing, Replies you owe and Keep in touch are one Today list now, `next`), and the company page's `next-step`, which is no longer a section (the open tasks are in Upcoming, `tasks`).
 
 On Home the layout applies once the folder has companies. The empty-folder
 start cards and the Getting started block do not move.
@@ -5281,9 +5357,9 @@ hide_sections = ["merge"]
 hide_fields = ["value_eur_month"]
 ```
 
-The company page now shows the header, then the timeline, then the other
-sections in their default order: enrich, next-step, details, contacts, tasks,
-drafts. The value per month is gone from the form, the Pipeline cards and the
+The company page's middle column now shows the activity feed first, then the
+composer and Upcoming; the left and right columns keep their default order,
+without Merge. The value per month is gone from the form, the Pipeline cards and the
 meeting brief, and it stays in every company file.
 
 ### Example: the lists

@@ -2,7 +2,7 @@ order   = 5
 name    = "Companies"
 nav     = "Companies"
 title   = "Companies: one page and one file per account in Hermit CRM"
-description = "Companies in Hermit CRM: a sortable table of every account, and a page per company with its fields, contacts, tasks, message drafts and a timeline."
+description = "Companies in Hermit CRM: a sortable table of every account, and a page per company with its fields, one activity feed, its people and its deal."
 summary = "Sort and filter companies, with one timeline per company of every email, call, note and meeting."
 intro = """
 Every company is one folder with one Markdown file. The Companies page lists them all, and each
@@ -23,9 +23,9 @@ shot    = "companies"
 [[sections]]
 heading = "The company page"
 text = """
-Everything about one account on one page: its fields, the next step with a due date, its contacts, its tasks, company notes,
-a merge box and the timeline of every email, call, LinkedIn message and meeting, newest first. A note on the company shows on its contacts' pages as well, and a draft can use it.
-A collapsed **Stage history** shows when it moved between stages.
+Everything about one account on one page, in three columns. On the left, who it is: its fields in groups you can fold, with **Stage history** and the merge box tucked away.
+In the middle, what is planned and what happened: the open tasks under **Upcoming**, with a reply you owe on top, and one feed of every email, call, LinkedIn message, meeting, note and
+finished task, newest first, with a filter per kind. On the right, the people and the **Deal**: the stage, the days in it and the value. A note on the company shows on its contacts' pages as well, and a draft can use it.
 """
 shot    = "company-page"
 
