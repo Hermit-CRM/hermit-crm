@@ -188,7 +188,7 @@
   {{ r.activity(company, feed, show, here, contact=contact, scope=scope) }}
   {% endif %}{% endfor %}
 </section>
-<aside class="record-side record-right" aria-label="Company, deal and people">
+<aside class="record-side record-right" aria-label="Company and deal">
   {%- for section in layout_side('contact', 'right') %}{% if section == 'company' %}
   {{ r.company_card(company) }}
   {% elif section == 'deal' %}
