@@ -96,3 +96,25 @@ def test_no_sdk_or_exporter_is_installed() -> None:
     installed = sorted(n for n in _installed_distributions() if _forbidden_distribution(n))
     assert installed == [], (
         f"{installed} would let telemetry leave the machine; Hermit CRM promises none")
+
+
+def test_fastapis_own_telemetry_never_runs(repo: Path, monkeypatch) -> None:
+    """FastAPI's request telemetry stays off even when it thinks a provider is set.
+
+    opentelemetry-api 1.46.0 renamed its default logger provider; FastAPI 0.165.1
+    took that for a configured one and every request failed in its telemetry code.
+    Make FastAPI believe every provider is configured (that situation) and fail
+    if its telemetry is entered at all.
+    """
+    asgi = pytest.importorskip("fastapi.telemetry._asgi")
+    monkeypatch.setattr(asgi, "_unconfigured", lambda provider: False)
+
+    async def entered(self, **kwargs):
+        raise AssertionError("FastAPI's built-in telemetry ran for a request")
+
+    monkeypatch.setattr(asgi.NativeTelemetry, "__call__", entered)
+
+    app = create_app(repo, config=CONFIG)
+    app.state.setup_redirected = True
+    with TestClient(app, follow_redirects=False) as client:
+        assert client.get("/").status_code < 500

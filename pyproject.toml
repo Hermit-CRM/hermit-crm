@@ -25,7 +25,7 @@ classifiers = [
     "Topic :: Office/Business",
 ]
 dependencies = [
-    "fastapi",
+    "fastapi>=0.142",
     "uvicorn",
     "jinja2",
     "python-multipart",
