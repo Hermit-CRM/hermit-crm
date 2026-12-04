@@ -155,6 +155,10 @@ DEFAULT_CONFIG = {
     # (2026-12-31), dmy-dash (31-12-2026), dmy (31/12/2026) or mdy (12/31/2026).
     # Files and exports stay ISO whatever this says.
     "date_format": "iso",
+    # The left navigation when a page opens (Settings > Appearance): expanded
+    # (icons and labels) or collapsed (icons only). The browser remembers the
+    # toggle; this is the start state, and --sidebar-start in theme.css beats it.
+    "sidebar": "expanded",
     # A message with no reply and no explicit outcome counts as the last
     # outcome after this many days (Messages tab).
     "message_window_days": 14,

@@ -182,6 +182,17 @@
     <p class="small">How dates read and are typed everywhere in the app: lists, forms, reports. Your files and exports always keep YYYY-MM-DD.</p>
     <button type="submit">Save</button>
   </form>
+  <form method="post" action="/settings/sidebar" class="record-form sidebar-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset class="switch across">
+      <legend>Menu on the left</legend>
+      {% for state, label in [('expanded', 'Expanded: icons and names'), ('collapsed', 'Collapsed: icons only')] %}
+      <label><input type="radio" name="sidebar" value="{{ state }}"{% if state == sidebar %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <p class="small">How the menu starts. The Collapse button at its foot, or the <kbd>[</kbd> key, switches it, and this browser remembers that until you pick a different start here. A collapsed menu shows its names while you point at it. On a phone the menu is always one row.</p>
+    <button type="submit">Save</button>
+  </form>
   <details class="edit"{% if theme_file.problems %} open{% endif %}>
     <summary>Your own look: {{ 'in use' if theme_file.active else 'not in use' }}</summary>
     {% if theme_file.active %}

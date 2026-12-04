@@ -6,6 +6,17 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
+## Unreleased
+
+- **Collapse the menu on the left.** The new **Collapse menu** button at the
+  foot of the menu, or the **[** key, shrinks it to a narrow column of icons
+  and gives the page the width back. Point at it, or Tab into it, and the names
+  slide out over the page; a dot on an icon stands for its count or warning.
+  The browser remembers your choice. Settings > Appearance picks how the menu
+  starts, and `--sidebar-start` in `theme.css` can too. On a phone the menu is
+  one swipeable row, as before. No data change, no migration.
+  See [Settings](/help/settings#appearance).
+
 ## 1.4.0 (2026-12-03)
 
 - **Call from a contact page, through your own phone.**

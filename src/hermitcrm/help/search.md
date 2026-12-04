@@ -71,6 +71,7 @@ the list in the palette.
 | g then c | Go to Companies |
 | g then o | Go to Outreach |
 | n | New company |
+| [ | Collapse or expand the menu on the left |
 | ? | This list of keys |
 
 Press the two keys of a *g* pair one after the other, within a second and a

@@ -1,7 +1,7 @@
 {% from "icons.html" import icon %}
 {% from "macros.html" import handoff as handoff_box, upgrade_form %}
 <!doctype html>
-<html lang="en" data-theme="{{ theme or 'light' }}" data-date-style="{{ date_style() }}" data-boot="{{ boot_id() }}" data-version="{{ hermitcrm_version }}">
+<html lang="en" data-theme="{{ theme or 'light' }}" data-date-style="{{ date_style() }}" data-boot="{{ boot_id() }}" data-version="{{ hermitcrm_version }}" data-sidebar="{{ sidebar or 'expanded' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +17,18 @@
   <link rel="stylesheet" href="/static/palette.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/jobs.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/today.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/sidebar.css?v={{ asset_version }}">
   {% if user_theme %}<link rel="stylesheet" href="/theme.css">{% endif %}
+  {#- The menu's start state before anything is drawn, so a collapsed menu never
+      flashes open: Settings (data-sidebar), then --sidebar-start in theme.css, then
+      what this browser remembers from the Collapse button. sidebar.js does the rest. #}
+  <script>(function (d) { try {
+    var start = d.dataset.sidebar, own = getComputedStyle(d).getPropertyValue("--sidebar-start").trim();
+    if (own === "collapsed" || own === "expanded") start = own;
+    d.dataset.sidebarStart = start;
+    var saved = JSON.parse(localStorage.getItem("hermit-sidebar") || "null");
+    d.dataset.sidebar = saved && saved.start === start && (saved.state === "collapsed" || saved.state === "expanded") ? saved.state : start;
+  } catch (e) {} })(document.documentElement);</script>
   <script src="/static/tour.js?v={{ asset_version }}" defer></script>
   <script src="/static/adjust.js?v={{ asset_version }}" defer></script>
   <script src="/static/askbook.js?v={{ asset_version }}" defer></script>
@@ -31,13 +42,14 @@
   <script src="/static/live.js?v={{ asset_version }}" defer></script>
   <script src="/static/palette.js?v={{ asset_version }}" defer></script>
   <script src="/static/jobs.js?v={{ asset_version }}" defer></script>
+  <script src="/static/sidebar.js?v={{ asset_version }}" defer></script>
 </head>
 <body{% if request.url.path.startswith("/settings") or request.url.path.startswith("/help") %} class="classic"{% endif %}>
 {% set path = request.url.path %}
 {% macro navlink(href, label, name, active) -%}
 <a href="{{ href }}" data-tour="{{ name }}"{% if active %} class="active" aria-current="page"{% endif %}>{{ icon(name) }}<span>{{ label }}{{ caller() if caller }}</span></a>
 {%- endmacro %}
-<nav class="sidebar" aria-label="Main">
+<nav class="sidebar" id="main-nav" aria-label="Main">
   <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true"><rect x="7" y="13" width="50" height="38" rx="7" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="24" cy="27" r="5.5" class="brand-fill"/><path d="M16 43 a8 8 0 0 1 16 0 z" class="brand-fill"/><rect x="38" y="25" width="12" height="4" rx="2" fill="currentColor"/><rect x="38" y="34" width="8" height="4" rx="2" fill="currentColor"/></svg><span>Hermit CRM</span></a>
   {% call navlink('/#to-file' if inbox_count else '/', 'Home', 'home', path in ('/', '/welcome')) %}{% if inbox_count %} <span class="badge" title="To file">{{ inbox_count }}</span>{% endif %}{% endcall %}
   {{ navlink('/pipeline', 'Pipeline', 'pipeline', path.startswith('/pipeline')) }}
@@ -58,6 +70,8 @@
   {% call navlink('/settings#' ~ inbox_alert_anchor if inbox_alert else '/settings', 'Settings', 'settings', path.startswith('/settings')) %}{% if inbox_alert %} <span class="alert" title="{{ inbox_alert }}">!</span>{% endif %}{% endcall %}
   {{ navlink('/help/' ~ help_topic, 'Help', 'help', path.startswith('/help')) }}
   <div class="sidebar-foot">
+    {#- sidebar.js shows it; without the script there is nothing to collapse. #}
+    <button type="button" class="nav-button sidebar-toggle" data-sidebar-toggle aria-controls="main-nav" aria-expanded="true" title="Collapse the menu ([)" hidden>{{ icon('sidebar') }}<span>Collapse menu</span></button>
     <form method="post" action="/reload"><button type="submit" class="nav-button" title="Re-read the data folder">{{ icon('reload') }}<span>Reload</span></button></form>
     <a href="{{ support_url }}" target="_blank" rel="noopener" data-tour="support" title="Hermit CRM is free; a tip on Ko-fi supports its development">{{ icon('heart') }}<span>Support Hermit</span></a>
     {%- set up = upgrade_banner() %}
