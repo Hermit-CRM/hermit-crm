@@ -444,8 +444,10 @@ def test_the_contact_page_has_three_columns_in_order(client, acme):
     assert [n for n in ("company", "deal", "people") if f'id="{n}"' in right(page)] == \
         ["company", "deal", "people"]
     grid = page.split('<div class="record record-contact">', 1)[1].split("</main>", 1)[0]
-    scripts = re.findall(r"<script>.*?</script>", grid, re.S)   # only the groups' boot snippet
-    assert len(scripts) == 1 and "hermit-groups" in scripts[0]
+    # Only the groups' boot snippet: one script of any kind, in any case.
+    lower = grid.lower()
+    assert lower.count("<script") == 1
+    assert "hermit-groups" in grid[lower.index("<script"):]
 
 
 def test_the_strip_has_three_facts_and_the_first_task_is_in_upcoming(client, app, acme):
