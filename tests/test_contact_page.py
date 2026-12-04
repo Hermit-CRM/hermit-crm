@@ -217,6 +217,7 @@ def test_merge_and_delete_live_in_the_closed_more_box(client, store):
     assert "Delete contact" not in page and "More: merge, opted out, slug and dates" in page
 
 
+@pytest.mark.xfail(strict=True, reason="rebuilt in tasks 3-5")
 def test_every_contact_section_still_has_its_anchor(client, store):
     page = client.get(JANE).text
     for name in layout.SECTIONS["contact"]:

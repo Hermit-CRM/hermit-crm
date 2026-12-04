@@ -1537,6 +1537,7 @@ def create_app(root: Path, config: dict | None = None,
         # layout.toml, re-read when it changes: a page's sections in order, and
         # the fields a record page hides (a field with an error always shows).
         layout_sections=lambda page: layout.load(root).sections(page),
+        layout_side=lambda page, side: layout.load(root).side(page, side),
         layout_hidden=lambda page, errors=None: layout.load(root).hidden(page, errors),
         task_types=lambda: app.state.task_types,
         type_names=task_type_options,

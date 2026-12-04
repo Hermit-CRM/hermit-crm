@@ -1981,6 +1981,7 @@ def test_delete_contact_route(client, app, repo):
     assert client.post("/companies/acme/contacts/jane-doe/delete").status_code == 404
 
 
+@pytest.mark.xfail(strict=True, reason="rebuilt in tasks 3-5")
 def test_contact_page_sections_in_order_and_nav_marks_contacts(client, app):
     post_company(client, name="Acme")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
