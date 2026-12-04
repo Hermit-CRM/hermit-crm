@@ -459,20 +459,10 @@
   {{ custom_fields(custom_fields_for('contact') | rejectattr('key', 'in', hide) | list, values, errors) }}
 {% endmacro %}
 
-{# `contact_page`: every entry is with the same person, so no name; the
-   direction is an arrow, a missing subject says nothing, and a message shows
-   its first line with the rest behind "more". #}
-{% macro timeline(company, interactions, contact_page=false) %}
-<ul class="timeline">
-  {% for i in interactions %}
-  {{ timeline_item(company, i, contact_page) }}
-  {% else %}
-  <li class="empty">No interactions yet.</li>
-  {% endfor %}
-</ul>
-{% endmacro %}
-
-{#- One interaction of a timeline or of the activity feed. `elsewhere`: on a
+{#- One interaction of the activity feed (record.html). `contact_page`: the
+    person's own entry on their page, so no name; the direction is an arrow,
+    a missing subject says nothing, and a message shows its first line with
+    the rest behind "more". `elsewhere`: on a
     contact page, an entry about someone else or the whole company, which says
     whom it is about. `hidden`: filtered out of the feed (record.js shows it
     again without asking the server). -#}
@@ -500,24 +490,6 @@
   </li>
 {%- endmacro %}
 
-
-{# One group of someone else's notes on a contact page: a one-line summary
-   (who, how many, the newest note's first line) that opens to the newest ones.
-   `group.total` can exceed what is listed; `href` is where all of them are,
-   `where` what its link calls that place (default: the label). #}
-{% macro note_group(label, group, href='', where='') %}
-{% set notes = group.notes %}
-<details class="note-group">
-  <summary><strong>{{ label }}</strong> ({{ group.total }}) <span class="first-line">{{ preview(notes[0].body) }}</span> <span class="small">more</span></summary>
-  <ul class="timeline">
-    {% for n in notes %}
-    <li class="interaction note"><div class="meta"><span class="when">{{ fmt_datetime(n.date) }}</span></div><pre>{{ n.body }}</pre></li>
-    {% endfor %}
-  </ul>
-  {% if group.total > notes | length %}<p class="small">Showing the newest {{ notes | length }} of {{ group.total }}.</p>{% endif %}
-  {% if href %}<p class="small"><a href="{{ href }}">{{ 'Open ' ~ (where or label) ~ (' to see all' if group.total > notes | length else '') }}</a></p>{% endif %}
-</details>
-{% endmacro %}
 
 {% macro type_select(current='', autosubmit=false, name='type') -%}
 {%- set options = type_names() -%}
@@ -592,97 +564,6 @@
   </form>
 </details>
 {%- endif -%}
-{%- endmacro %}
-
-{% macro task_section(company, today) -%}
-{% set first = company.next_todo() %}
-<section id="tasks">
-  <h2>Tasks</h2>
-  <p class="small">For the company and its people.
-    {%- call hint('company-next-step-help', 'What the next step is') %} The <b>next step</b> is the open task due first. Change a due date to change what is next.{% endcall %}
-    <a href="/tasks?f_company_name={{ ('=' ~ company.name) | urlencode }}">This company on the Tasks page</a></p>
-  <div class="table-scroll"><table class="tasks">
-    <tr><th>task</th>{% if type_names() %}<th>type</th>{% endif %}<th>for</th><th>due</th><th>status</th><th></th></tr>
-    {% for t in company.open_todos() + (company.todos() | selectattr('done') | list) %}
-    {% set is_next = first and not first.done and not t.done and t.key == first.key %}
-    <tr class="{% if t.overdue(today) %}overdue{% endif %}{% if t.done %} done{% endif %}{% if is_next %} next{% endif %}">
-      <td>{{ t.text or '(no text)' }}{% if is_next %} <span class="tag next-step">next step</span>{% endif %}{% if not type_names() %} {{ type_chip(t.type) }}{% endif %}</td>
-      {% if type_names() %}{{ type_cell(company, t, t.index, t.contact.slug if t.contact else '') }}{% endif %}
-      <td>{% if t.contact %}<a href="/companies/{{ company.slug }}/contacts/{{ t.contact.slug }}">{{ t.contact.name }}</a>{% else %}<span class="small">company</span>{% endif %}</td>
-      <td class="due{% if t.overdue(today) %} overdue{% endif %}">{{ fmt_date(t.due) if t.due else 'no date' }}</td>
-      <td>{% if t.done %}<span class="tag status-done">done</span>{% if t.done_on %} <span class="small">{{ fmt_date(t.done_on) }}</span>{% endif %}{% else %}<span class="tag status-open">open</span>{% endif %}</td>
-      <td class="actions">
-        {{ todo_edit(company, t, t.index, t.contact.slug if t.contact else '') }}
-        {{ todo_actions(company, t, delete=true) }}
-        {% if is_next and t.due %}<a class="calendar" target="_blank" rel="noopener" href="{{ calendar_link(company, t) }}">Add to Google Calendar</a>{% endif %}
-      </td>
-    </tr>
-    {% else %}
-    <tr><td colspan="{{ 6 if type_names() else 5 }}" class="empty">No tasks yet.</td></tr>
-    {% endfor %}
-  </table></div>
-  <form method="post" action="/companies/{{ company.slug }}/tasks" class="inline-row" data-live="#tasks, #timeline, .status-strip">
-    <label class="grow">task <input name="text" placeholder="e.g. send the pricing page" required></label>
-    <label>for
-      <select name="contact">
-        <option value="">{{ company.name }}</option>
-        {% for c in company.contacts.values() %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>due {{ date_input('due') }}</label>
-    {% if type_names() %}<label>type {{ type_select() }}</label>{% endif %}
-    <button type="submit">Add task</button>
-  </form>
-</section>
-{%- endmacro %}
-
-{% macro task_list(company, tasks, today, contact='', adding=true, owed=none) -%}
-<div class="table-scroll"><table class="tasks">
-  {# A reply owed (followups.for_contact, the same row the status strip shows):
-     read-only, worked out from the interactions, never stored as a task. #}
-  {% if owed %}
-  <tr class="reply-owed">
-    <td>Reply to their {{ owed.interaction.channel }}<br><span class="small">{{ owed.summary }}</span>{% if not type_names() %} <span class="tag reply-owed">reply owed</span>{% endif %}</td>
-    {% if type_names() %}<td><span class="tag reply-owed">reply owed</span></td>{% endif %}
-    <td class="overdue">since {{ fmt_date(owed.interaction.date) }}</td>
-    <td><span class="small">{{ owed.days }} day{{ "s" if owed.days != 1 }}</span></td>
-    <td class="actions"><a class="button" href="?channel={{ owed.interaction.channel | urlencode }}#quick-add">Log reply</a></td>
-  </tr>
-  {% endif %}
-  {% for t in tasks %}
-  <tr class="{% if t.overdue(today) %}overdue{% endif %}{% if t.done %} done{% endif %}">
-    <td>{{ t.text }}{% if not type_names() %} {{ type_chip(t.type) }}{% endif %}</td>
-    {% if type_names() %}{{ type_cell(company, t, loop.index0, contact) }}{% endif %}
-    <td class="{% if t.overdue(today) %}overdue{% endif %}">{{ fmt_date(t.due) if t.due else '' }}</td>
-    <td>{% if t.done %}done{% if t.done_on %} {{ fmt_date(t.done_on) }}{% endif %}{% endif %}</td>
-    <td class="actions">
-      {{ todo_edit(company, t, loop.index0, contact) }}
-      <form method="post" action="/companies/{{ company.slug }}/tasks/{{ loop.index0 }}/done" class="inline" data-live="#tasks, .status-strip">
-        <input type="hidden" name="contact" value="{{ contact }}">
-        <input type="hidden" name="text" value="{{ t.text }}">
-        <input type="hidden" name="done" value="{{ '' if t.done else '1' }}">
-        <button type="submit">{{ 'Reopen' if t.done else 'Done' }}</button>
-      </form>
-      <form method="post" action="/companies/{{ company.slug }}/tasks/{{ loop.index0 }}/delete" class="inline" data-live="#tasks, .status-strip">
-        <input type="hidden" name="contact" value="{{ contact }}">
-        <input type="hidden" name="text" value="{{ t.text }}">
-        <button type="submit" title="Remove this task">Delete</button>
-      </form>
-    </td>
-  </tr>
-  {% else %}
-  {% if not owed %}<tr><td colspan="{{ 5 if type_names() else 4 }}" class="empty">Nothing on the list.</td></tr>{% endif %}
-  {% endfor %}
-</table></div>
-{% if adding %}
-<form method="post" action="/companies/{{ company.slug }}/tasks" class="inline-row" data-live="#tasks, .status-strip">
-  <input type="hidden" name="contact" value="{{ contact }}">
-  <label class="grow">task <input name="text" placeholder="e.g. send the pricing page" required></label>
-  <label>due {{ date_input('due') }}</label>
-  {% if type_names() %}<label>type {{ type_select() }}</label>{% endif %}
-  <button type="submit">Add task</button>
-</form>
-{% endif %}
 {%- endmacro %}
 
 {# The handoff to the user's own agent (Make it yours): a request box and the

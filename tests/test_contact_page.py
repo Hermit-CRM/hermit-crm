@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The contact page: the status strip on top, the action row, the read-only
-fields with an Edit box, the contact-page timeline, and the folded boxes."""
+"""The contact page: the status strip on top of the middle column, the header
+card, the read-only fields with an Edit box, the contact-page feed, Upcoming,
+and the folded boxes. The three columns themselves: test_record_pages.py."""
 
 from __future__ import annotations
 
@@ -108,7 +109,7 @@ def test_a_closed_company_waits_on_nobody(store):
 def test_the_strip_with_nothing_logged(client, store):
     facts = strip(client.get(MAX).text)
     assert facts == {"Last touch": "none yet", "Waiting on": "nobody",
-                     "Next for Max": "nothing planned", "History": "no touches yet"}
+                     "History": "no touches yet"}
 
 
 def test_the_strip_when_a_reply_is_owed(client, store):
@@ -132,14 +133,17 @@ def test_the_strip_when_waiting_on_them(client, store):
     assert facts["History"] == "1 touch, 0 in / 1 out since 2026-09-08"
 
 
-def test_next_is_the_persons_open_task_due_first_overdue_in_red(client, store):
+def test_upcoming_leads_with_the_persons_task_due_first_overdue_in_red(client, store):
     store.add_task("acme", "send the deck", due=TODAY + timedelta(days=5), contact="jane-doe")
     store.add_task("acme", "send the pricing", due=TODAY - timedelta(days=1),
                    contact="jane-doe")
     store.add_task("acme", "company-wide thing", due=TODAY - timedelta(days=9))
     page = client.get(JANE).text
-    assert strip(page)["Next for Jane"] == "send the pricing due 2026-09-13"
-    assert '<dd class="overdue">send the pricing' in page
+    assert "Next for" not in page
+    text = tasks_block(page)
+    assert text.index("send the pricing") < text.index("send the deck")
+    assert "company-wide thing" not in text
+    assert re.search(r'<tr class="overdue">\s*<td>send the pricing', page)
 
 
 # ------------------------------------------------------------ header and fields
@@ -155,8 +159,10 @@ def test_the_line_under_the_name_says_nothing_about_missing_fields(client, store
 
 def test_the_action_row_never_offers_to_send(client, store):
     page = client.get(JANE).text
-    actions = page.split('<div class="contact-actions">', 1)[1].split("</div>", 1)[0]
-    assert "Log interaction" in actions and "Add note" in actions and "Add task" in actions
+    actions = page.split('<div class="contact-actions">', 1)[1].split("</header>", 1)[0]
+    compose = page.split('<section id="quick-add"', 1)[1].split("<details", 1)[0]
+    assert "Log interaction" in compose and "Add note" in compose and "Add task" in compose
+    assert "Add company note" in compose
     # The email is copied from the Details row; Opted out lives in the More box.
     assert "copy email" not in actions and "data-copy-email" not in page
     assert "Opted out" not in actions
@@ -217,7 +223,6 @@ def test_merge_and_delete_live_in_the_closed_more_box(client, store):
     assert "Delete contact" not in page and "More: merge, opted out, slug and dates" in page
 
 
-@pytest.mark.xfail(strict=True, reason="rebuilt in tasks 3-5")
 def test_every_contact_section_still_has_its_anchor(client, store):
     page = client.get(JANE).text
     for name in layout.SECTIONS["contact"]:
@@ -228,7 +233,7 @@ def test_every_contact_section_still_has_its_anchor(client, store):
 
 
 def tasks_block(page: str) -> str:
-    """The contact page's Tasks section, whitespace collapsed, tags stripped."""
+    """The contact page's Upcoming section, whitespace collapsed, tags stripped."""
     block = page.split('<section id="tasks">', 1)[1].split("</section>", 1)[0]
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", block)).split())
 
@@ -236,9 +241,9 @@ def tasks_block(page: str) -> str:
 def test_the_tasks_subtitle_says_its_scope(client, store):
     page = client.get(JANE).text
     text = tasks_block(page)
-    assert "Only Jane's tasks. The company's Tasks list shows them all, company-wide ones included." in text
+    assert "Only Jane's tasks. All of Acme GmbH's are on the company page" in text
     assert "Things you owe" not in page
-    assert "Nothing on the list." in text
+    assert "Nothing planned." in text
 
 
 def test_a_reply_owed_heads_the_tasks_without_being_one(client, store):
@@ -251,7 +256,7 @@ def test_a_reply_owed_heads_the_tasks_without_being_one(client, store):
     assert "Reply to their email Pricing? reply owed since 2026-09-11 3 days" in text
     assert text.index("Reply to their email") < text.index("send the deck")
     assert 'href="?channel=email#quick-add">Log reply</a>' in block
-    assert "Nothing on the list." not in text
+    assert "Nothing planned." not in text
     # Read-only: it is not stored as a task, so ticking or deleting cannot touch it.
     assert [t.text for t in store.get("acme").contacts["jane-doe"].tasks] == ["send the deck"]
     assert block.count("/tasks/0/done") == 1
@@ -273,4 +278,4 @@ def test_logging_the_reply_clears_the_row(client, store):
                              date=days_ago(1), body="Here it is.")
     text = tasks_block(client.get(JANE).text)
     assert "reply owed" not in text
-    assert "Nothing on the list." in text
+    assert "Nothing planned." in text

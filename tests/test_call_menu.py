@@ -97,7 +97,7 @@ def test_a_hostile_phone_field_makes_no_link(web):
 
 def test_the_details_number_is_a_tel_link(web):
     app, client, url = web("+44 20 7946 0123 (mobile)")
-    details = client.get(url).text.split('<section id="details">', 1)[1].split("</section>", 1)[0]
+    details = client.get(url).text.split('<section id="details"', 1)[1].split("</section>", 1)[0]
     assert '<a href="tel:+442079460123">+44 20 7946 0123</a>' in details
 
 

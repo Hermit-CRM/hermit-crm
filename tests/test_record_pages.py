@@ -416,3 +416,148 @@ def test_an_empty_company_has_an_empty_feed_and_nothing_planned(client, app):
     feed = section_of(page, "timeline")
     assert "No activity yet." in feed
     assert feed.count('class="chip') == 1                  # All, nothing else
+
+
+# ------------------------------------------------------- the contact page
+
+
+def card_of(page: str, ident: str) -> str:
+    """One right-column card, <section class="side-card" id=...>."""
+    start = page.index(f'<section class="side-card" id="{ident}"')
+    return page[start:page.index("</section>", start) + len("</section>")]
+
+
+def test_the_contact_page_has_three_columns_in_order(client, acme):
+    page = client.get(JANE).text
+    at = [page.index(c) for c in COLUMNS]
+    assert at == sorted(at)
+    assert '<div class="record record-contact">' in page
+    assert page.count("<h1") == 1 and "Jane Doe" in text(left(page).split("</h1>")[0])
+    side = left(page)
+    assert 'class="call-menu"' in side and "Save to phone" in side and "Generate outreach" in side
+    assert 'data-collapse="contact.details"' in side and '<dl class="fields">' in side
+    assert side.rstrip().endswith("</aside>") and '<details class="more-box">' in side
+    assert side.index('id="details"') < side.index('<details class="more-box">')
+    assert '<dl class="status-strip">' in middle(page)
+    assert [n for n in ("company", "deal", "people") if f'id="{n}"' in right(page)] == \
+        ["company", "deal", "people"]
+    assert "<script>" not in page.split('<div class="record record-contact">', 1)[1] \
+                                 .split("</main>", 1)[0]
+
+
+def test_the_strip_has_three_facts_and_the_first_task_is_in_upcoming(client, app, acme):
+    store = app.state.store
+    store.add_task("acme", "send the deck", due=TODAY + timedelta(days=5), contact="jane-doe")
+    store.add_task("acme", "send the pricing page", due=TODAY - timedelta(days=1),
+                   contact="jane-doe")
+    page = client.get(JANE).text
+    strip = page.split('<dl class="status-strip">', 1)[1].split("</dl>", 1)[0]
+    assert re.findall(r"<dt>([^<]+)</dt>", strip) == ["Last touch", "Waiting on", "History"]
+    tasks = section_of(page, "tasks")
+    rows = re.findall(r"<tr class=\"([^\"]*)\">\s*<td>([^<]+)", tasks)
+    assert [r[1].strip() for r in rows if r[0] != "reply-owed"] == \
+        ["send the pricing page", "send the deck"]
+    assert rows[1][0] == "overdue"
+    # the company's own task is not Jane's
+    assert "send the pricing" not in tasks.split("<form", 1)[0].replace("send the pricing page", "")
+
+
+def test_whole_company_notes_are_in_the_feed_marked_company(client, app, acme):
+    store = app.state.store
+    store.create_interaction("acme", channel="note", direction="", contact="", body="budget freeze in Q1",
+                             date=FIXED_NOW - timedelta(days=1))
+    feed = section_of(client.get(JANE).text, "timeline")
+    note = re.search(r'<li class="interaction note elsewhere".*?</li>', feed, re.S)
+    assert note and "budget freeze in Q1" in note.group(0)
+    assert '<span class="who">' in note.group(0) and "company" in text(note.group(0))
+    own = re.search(r'<li class="interaction"[^>]*data-kind="email".*?</li>', feed, re.S)
+    assert own and 'class="who"' not in own.group(0)       # her own: no name
+
+
+def test_other_peoples_notes_show_only_for_everyone(client, app, acme):
+    store = app.state.store
+    store.create_interaction("acme", channel="note", direction="", contact="max-roe", body="prefers phone calls",
+                             date=FIXED_NOW - timedelta(days=1))
+    assert "prefers phone calls" not in client.get(JANE).text
+    page = client.get(JANE + "?scope=all").text
+    feed = section_of(page, "timeline")
+    note = re.search(r'<li class="interaction note elsewhere".*?</li>', feed, re.S)
+    assert note and "prefers phone calls" in note.group(0)
+    assert '<a href="/companies/acme/contacts/max-roe">Max Roe</a>' in note.group(0)
+    # Upcoming stays Jane's: the company-wide task is not hers
+    assert "send the pricing" not in section_of(page, "tasks").split("<form", 1)[0]
+
+
+def test_scope_and_show_keep_each_other_in_the_links(client, app, acme):
+    store = app.state.store
+    store.create_interaction("acme", channel="note", direction="", contact="jane-doe", body="likes tea")
+    page = client.get(JANE + "?scope=all&show=note").text
+    feed = section_of(page, "timeline")
+    scope = feed.split('class="feed-scope', 1)[1].split("</nav>", 1)[0]
+    assert 'href="/companies/acme/contacts/jane-doe?show=note#timeline">Jane</a>' in scope
+    assert ('href="/companies/acme/contacts/jane-doe?scope=all&amp;show=note#timeline"'
+            ' aria-current="true">Everyone at Acme GmbH</a>') in scope
+    chips = feed.split('class="feed-filter', 1)[1].split("</nav>", 1)[0]
+    assert 'href="/companies/acme/contacts/jane-doe?scope=all&amp;show=email#timeline"' in chips
+    assert 'href="/companies/acme/contacts/jane-doe?scope=all#timeline"' in chips   # All
+    assert "junk" not in section_of(client.get(JANE + "?scope=junk").text, "timeline")
+
+
+def test_the_right_column_shows_the_company_the_deal_and_the_others(client, app, acme):
+    page = client.get(JANE).text
+    company = card_of(page, "company")
+    assert '<a href="/companies/acme">Acme GmbH</a>' in company and "acme.example" in company
+    assert "DE" in text(company) and "last touch" in text(company)
+    deal = card_of(page, "deal")
+    assert 'name="back" value="/companies/acme/contacts/jane-doe"' in deal
+    people = page.split('<section class="side-card" id="people">', 1)[1]
+    assert "People at Acme GmbH (1)" in people
+    assert '<a href="/companies/acme/contacts/max-roe">Max Roe</a>' in people
+    assert '/contacts/jane-doe">Jane Doe</a>' not in people.split("</ul>")[0]
+    write_layout(app.state.root, '[company]\nhide_fields = ["website", "country"]\n')
+    company = card_of(client.get(JANE).text, "company")
+    assert "acme.example" not in company and "country" not in company
+
+
+def test_a_new_contact_can_be_added_from_a_contact_page(client, app, acme):
+    people = client.get(JANE).text.split('<section class="side-card" id="people">', 1)[1]
+    assert 'action="/companies/acme/contacts"' in people and "Add contact" in people
+    r = client.post("/companies/acme/contacts", data={"first_name": "Ann", "last_name": "Lee"})
+    assert r.status_code == 303
+    assert "Ann Lee" in client.get(JANE).text.split('id="people"', 1)[1]
+
+
+def test_the_reply_owed_row_and_log_reply_still_work(client, app, acme):
+    tasks = section_of(client.get(JANE).text, "tasks")
+    assert "Reply to their email" in tasks and 'href="?channel=email#quick-add">Log reply</a>' in tasks
+    assert "Upcoming (1)" in tasks           # the reply; the company's task is not Jane's
+    r = client.post("/companies/acme/interactions",
+                    data={"channel": "email", "direction": "out", "contact": "jane-doe",
+                          "body": "Here it is.", "back": JANE})
+    assert r.status_code == 303 and r.headers["location"].startswith(JANE)
+    assert "Reply to their email" not in section_of(client.get(JANE).text, "tasks")
+
+
+def test_without_quick_add_the_log_link_goes_to_the_full_form(client, app, acme):
+    app.state.store.update_contact("acme", "jane-doe", phone="+44 20 7946 0123")
+    page = client.get(JANE).text
+    assert 'href="?channel=call&amp;subject=' in page and 'id="quick-add"' in page
+    write_layout(app.state.root, '[contact]\nhide_sections = ["quick-add"]\n')
+    page = client.get(JANE).text
+    assert 'id="quick-add"' not in page
+    assert "/companies/acme/interactions/new?contact=jane-doe&amp;channel=call" in page
+
+
+def test_every_section_of_both_pages_has_its_anchor_once(client, app, acme):
+    for url, page in ((COMPANY, "company"), (JANE, "contact")):
+        html = client.get(url).text
+        for name in layout.SECTIONS[page]:   # merge: there are two contacts; stage
+            assert html.count(f'id="{name}"') == 1, (page, name)   # history: since creation
+
+
+def test_the_contact_page_says_nothing_of_a_next_step_or_notes_elsewhere(client, app, acme):
+    store = app.state.store
+    store.create_interaction("acme", channel="note", direction="", contact="", body="budget freeze in Q1")
+    page = client.get(JANE).text
+    assert "Notes elsewhere" not in page and 'id="other-notes"' not in page
+    assert "Next for" not in page and "next step" not in text(page).lower()

@@ -3419,19 +3419,17 @@ def create_app(root: Path, config: dict | None = None,
                        "Contact created")
 
     def contact_summary(company: Company, contact, interactions: list, today) -> dict:
-        """The four facts on top of a contact page: last touch, who is waiting
-        on whom (the radar's own rule, so Home and this page agree), the open
-        task due first, and the history in numbers. Notes are not touches."""
+        """The three facts on top of a contact page: last touch, who is waiting
+        on whom (the radar's own rule, so Home and this page agree), and the
+        history in numbers. Notes are not touches. The open tasks are in
+        Upcoming, just below."""
         touches = sorted((i for i in interactions if i.date and i.is_touch),
                          key=lambda i: i.date)
         last = touches[-1] if touches else None
-        open_tasks = [t for t in contact.tasks if not t.done]
         return {
             "last": last,
             "last_days": (today - last.date.date()).days if last else None,
             "waiting": followups.for_contact(company, contact.slug, today, **followup_days),
-            "next": min(open_tasks, key=lambda t: (t.due is None, t.due or today))
-                    if open_tasks else None,
             "count": len(touches),
             "count_in": sum(i.direction == Direction.IN.value for i in touches),
             "count_out": sum(i.direction == Direction.OUT.value for i in touches),
@@ -3480,8 +3478,15 @@ def create_app(root: Path, config: dict | None = None,
                         channel: str = "", editing: bool = False, subject: str = "",
                         call_open: bool = False, **extra) -> dict:
         """Everything contact.html needs. A form sent back (errors, a stale
-        version) passes its `values` and opens the Edit box."""
+        version) passes its `values` and opens the Edit box. The feed is the
+        person's own (with the notes about the whole company), or with
+        ?scope=all everyone's; Upcoming is always only theirs."""
+        q = request.query_params
         interactions = [i for i in company.interactions if i.contact == contact.slug]
+        scope = q.get("scope", "") if q.get("scope", "") in feed_mod.SCOPES else "own"
+        built = feed_mod.build(company, contact.slug, scope)
+        summary = contact_summary(company, contact, interactions, store.today())
+        waiting = summary["waiting"]
         return {
             "company": company,
             "contact": contact,
@@ -3491,8 +3496,14 @@ def create_app(root: Path, config: dict | None = None,
             "folder": folder_context(company, request),
             "interaction": interaction_values(company, contact=contact.slug, channel=channel,
                                               subject=subject),
-            "summary": contact_summary(company, contact, interactions, store.today()),
-            "elsewhere": notes.elsewhere(company, contact.slug),
+            "summary": summary,
+            "feed": built,
+            "tasks_feed": built if scope == "own" else feed_mod.build(company, contact.slug),
+            "show": feed_mod.shown(q.get("show", ""), built),
+            "scope": scope,
+            # A reply owed heads Upcoming; it is worked out, never stored.
+            "owed": [(contact, waiting)] if waiting and waiting.kind == followups.REPLY else [],
+            "compose": q.get("compose") == "log" or bool(channel),
             "editing": editing or values is not None,
             "outreach_open": next((i for i in outreach.items(root)
                                    if i.is_open and i.company == company.slug

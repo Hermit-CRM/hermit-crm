@@ -42,12 +42,9 @@ FIELDS = ('[[field]]\nkey = "fit_score"\nlabel = "fit"\ntype = "number"\n'
           '[[field]]\nkey = "seniority"\nlabel = "seniority"\ntype = "text"\n'
           'applies_to = "contact"\nshow_in = ["detail", "contacts"]\n')
 
-COMPANY_MARKERS = {
-    "enrich": 'class="small record-actions"', "next-step": 'class="small next-step-line',
-    "details": 'id="details"', "contacts": 'id="contacts"', "tasks": 'id="tasks"',
-    "files": 'id="files"', "merge": 'id="merge"', "timeline": 'id="timeline"',
-}
+COMPANY_MARKERS = {name: f'id="{name}"' for name in layout.SECTIONS["company"]}
 CONTACT_MARKERS = {name: f'id="{name}"' for name in layout.SECTIONS["contact"]}
+MARKERS = {"company": COMPANY_MARKERS, "contact": CONTACT_MARKERS}
 HOME_MARKERS = {name: f'id="{name}"' for name in layout.SECTIONS["home"]}
 
 
@@ -98,6 +95,18 @@ def order_of(page: str, markers: dict) -> list[str]:
 def main_column(page: str) -> str:
     """The middle column of a record page."""
     return page.split('<section class="record-main"', 1)[1].split('<aside class="record-side', 1)[0]
+
+
+def columns(page: str) -> dict[str, str]:
+    """The three columns of a record page, by layout.SIDES name."""
+    start = page.index('<aside class="record-side record-left"')
+    left, rest = page[start:].split('<section class="record-main"', 1)
+    middle, right = rest.split('<aside class="record-side record-right"', 1)
+    return {"left": left, "middle": middle, "right": right}
+
+
+def order_by_column(page: str, kind: str) -> dict[str, list[str]]:
+    return {side: order_of(html, MARKERS[kind]) for side, html in columns(page).items()}
 
 
 def record_form(page: str) -> str:
@@ -295,28 +304,33 @@ def test_every_built_in_form_field_is_hideable_or_part_of_the_header(client, app
     assert contact == set(layout.FIELDS["contact"]) | set(layout.HEADER_FIELDS["contact"])
 
 
-@pytest.mark.xfail(strict=True, reason="rebuilt in tasks 3-5")
 def test_default_section_order(client, acme):
-    company = client.get("/companies/acme").text
-    assert order_of(company, COMPANY_MARKERS) == list(layout.SECTIONS["company"])
-    contact = client.get("/companies/acme/contacts/jane-doe").text
-    assert order_of(contact, CONTACT_MARKERS) == list(layout.SECTIONS["contact"])
+    for url, kind in (("/companies/acme", "company"),
+                      ("/companies/acme/contacts/jane-doe", "contact")):
+        found = order_by_column(client.get(url).text, kind)
+        assert found == {side: layout.DEFAULT.side(kind, side) for side in layout.SIDES}, kind
+        # read left to right, the page holds every section in the default order
+        assert sum(found.values(), []) == list(layout.SECTIONS[kind])
     home = client.get("/").text
     assert order_of(home, HOME_MARKERS) == ["next", "going"]  # nothing to file
 
 
-@pytest.mark.xfail(strict=True, reason="rebuilt in tasks 3-5")
 def test_sections_reorder_and_hide(client, repo, acme):
     write_layout(repo, '[company]\nsections = ["timeline", "tasks"]\nhide_sections = ["merge"]\n'
                        '[contact]\nsections = ["tasks"]\nhide_sections = ["delete", "drafts"]\n'
                        '[home]\nsections = ["going"]\nhide_sections = ["next"]\n')
+    # An old order applies inside each column: the names it lists come first there.
     company = client.get("/companies/acme").text
-    assert order_of(company, COMPANY_MARKERS) == ["timeline", "tasks", "enrich", "next-step",
-                                                  "details", "contacts", "files"]
+    assert order_by_column(company, "company") == {
+        "left": ["details", "enrich", "stage-history"],
+        "middle": ["timeline", "tasks", "quick-add"],
+        "right": ["contacts", "deal", "files"]}
     assert "/merge" not in company and "Can you send the pricing?" in company
     contact = client.get("/companies/acme/contacts/jane-doe").text
-    assert order_of(contact, CONTACT_MARKERS) == ["tasks", "details", "quick-add",
-                                                  "timeline", "files", "merge"]
+    assert order_by_column(contact, "contact") == {
+        "left": ["details", "merge"],
+        "middle": ["tasks", "quick-add", "timeline"],
+        "right": ["company", "deal", "people", "files"]}
     assert "Delete contact" not in contact
     home = client.get("/").text
     assert order_of(home, HOME_MARKERS) == ["going"]

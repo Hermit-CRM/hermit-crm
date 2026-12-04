@@ -137,3 +137,17 @@
 .record li.task.done button { padding: 1px 8px; font-size: 12px; }
 .record li.interaction.elsewhere { border-left: 3px solid var(--line-strong); }
 .record li.interaction .who a { font-weight: 600; }
+
+/* The contact page: the action row wraps inside the header card, the strip has
+   three facts (the open tasks are in Upcoming), and the right column holds the
+   company and the other people. */
+.record-head .contact-line { margin: 0 0 10px; }
+.record-head .contact-actions { margin: 0; gap: 6px; }
+.record-head .contact-actions .quiet { margin-left: 0; }
+.record .status-strip { grid-template-columns: repeat(3, 1fr); margin: 0; }
+.record .company-card-name { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.record .company-card-name a { font-weight: 600; overflow-wrap: anywhere; }
+.record .people-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.record .people-list li { padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.record .people-list li:last-child { border-bottom: 0; }
+@media (max-width: 760px) { .record .status-strip { grid-template-columns: 1fr 1fr; } }

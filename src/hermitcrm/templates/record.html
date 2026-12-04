@@ -227,3 +227,34 @@
   {% if not feed.months and not feed.undated %}<p class="empty">No activity yet.</p>{% endif %}
 </section>
 {%- endmacro %}
+
+{#- The contact page's right column: the company the person works at, as a
+    card (fields the company page hides are left out), and the other people
+    there with the short New contact form. -#}
+{% macro company_card(company) -%}
+{%- set hide = layout_hidden('company') %}
+<section class="side-card" id="company">
+  <h2>Company</h2>
+  <p class="company-card-name"><a href="/companies/{{ company.slug }}">{{ company.name }}</a> {{ m.stage_pill(company) }}</p>
+  {% if company.product_oneliner and 'product_oneliner' not in hide %}<p class="small quiet">{{ company.product_oneliner }}</p>{% endif %}
+  <dl class="props">
+    {% if company.website and 'website' not in hide %}<dt>website</dt><dd><a href="{{ company.website | href }}" target="_blank" rel="noopener">{{ short_url(company.website) }}</a></dd>{% endif %}
+    {% if company.linkedin and 'linkedin' not in hide %}<dt>linkedin</dt><dd><a href="{{ company.linkedin | href }}" target="_blank" rel="noopener">open</a></dd>{% endif %}
+    {% if company.country and 'country' not in hide %}<dt>country</dt><dd>{{ company.country }}</dd>{% endif %}
+    <dt>last touch</dt><dd>{{ company.touch_summary(fmt_date) }}</dd>
+  </dl>
+</section>
+{%- endmacro %}
+
+{% macro people_card(company, contact) -%}
+{%- set hide = layout_hidden('contact') %}
+{%- set others = [] %}{% for slug, c in company.contacts.items() if slug != contact.slug %}{% set _ = others.append((slug, c)) %}{% endfor %}
+<section class="side-card" id="people">
+  <h2>People at {{ company.name }} ({{ others | length }})</h2>
+  {% if others %}<ul class="people-list">
+    {% for slug, c in others %}<li><a href="/companies/{{ company.slug }}/contacts/{{ slug }}">{{ c.name }}</a>{% if c.title and 'title' not in hide %} <span class="small quiet">{{ c.title }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>{% endif %}
+  {{ new_contact_box(company) }}
+</section>
+{%- endmacro %}

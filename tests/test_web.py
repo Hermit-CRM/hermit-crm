@@ -959,7 +959,7 @@ def test_the_next_step_is_the_task_due_first(client, app, repo):
     assert "Call Jane" in listed and "Other" not in listed
 
     contact_page = client.get("/companies/acme/contacts/jane-roe").text
-    assert "Tasks for Jane Roe" in contact_page
+    assert "Only Jane's tasks." in contact_page
     assert 'href="/companies/acme#tasks"' in contact_page
 
     # an earlier task for Jane becomes the next step; the old one stays a task
@@ -1986,12 +1986,13 @@ def test_delete_contact_route(client, app, repo):
     assert client.post("/companies/acme/contacts/jane-doe/delete").status_code == 404
 
 
-@pytest.mark.xfail(strict=True, reason="rebuilt in tasks 3-5")
 def test_contact_page_sections_in_order_and_nav_marks_contacts(client, app):
     post_company(client, name="Acme")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     page = client.get("/companies/acme/contacts/jane-doe").text
-    ids = ['id="details"', 'id="tasks"', 'id="quick-add"', 'id="timeline"', 'id="delete"']
+    # left (delete in the More box at its foot), middle, right
+    ids = ['id="details"', 'id="delete"', 'id="quick-add"', 'id="tasks"', 'id="timeline"',
+           'id="company"', 'id="deal"', 'id="people"', 'id="files"']
     positions = [page.index(i) for i in ids]
     assert positions == sorted(positions)
     active = re.findall(r'<a href="([^"]+)"[^>]*class="active"', page)
@@ -2662,10 +2663,10 @@ def test_contact_page_logs_notes_and_has_no_notes_field(client, app, repo):
     post_company(client, name="Acme")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     page = client.get("/companies/acme/contacts/jane-doe").text
-    form = page.split('<section id="quick-add">')[1].split("</section>")[0]
+    form = page.split('<section id="quick-add"')[1].split("</section>")[0]
     assert '<input type="hidden" name="contact" value="jane-doe">' in form
     assert '<option value="note">note</option>' in form and "<select name=\"contact\">" not in form
-    details = page.split('<section id="details">')[1].split("</section>")[0]
+    details = page.split('<section id="details"')[1].split("</section>")[0]
     assert 'name="notes"' not in details
     assert 'name="notes"' not in client.get("/companies/acme/contacts/new").text
 
@@ -2738,7 +2739,7 @@ def test_contact_page_shows_company_notes_and_other_contacts_notes(client):
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     post_contact(client, "acme", first_name="Joe", last_name="Roe")
     own = client.get("/companies/acme/contacts/jane-doe").text
-    assert "Notes elsewhere" not in own        # nothing to show, so no box
+    assert "No activity yet." in own
 
     post_interaction(client, "acme", channel="note", direction="", contact="",
                      date="2026-09-03T09:00", body="budget freeze in Q1")
@@ -2748,12 +2749,14 @@ def test_contact_page_shows_company_notes_and_other_contacts_notes(client):
                      date="2026-09-05T09:00", body="knows our product")
 
     page = client.get("/companies/acme/contacts/jane-doe").text
-    assert "Notes elsewhere at Acme GmbH" in page
-    assert "budget freeze in Q1" in page                     # the company's note
-    assert "prefers phone calls" in page                     # Joe's note, seen from Jane
-    assert "/companies/acme/contacts/joe-roe" in page
-    elsewhere = page.split('id="other-notes"')[1].split("</section>")[0]
-    assert "knows our product" not in elsewhere              # her own stay in the timeline
+    feed = page.split('<section id="timeline">')[1]
+    assert "budget freeze in Q1" in feed                     # the company's note, in her feed
+    assert "knows our product" in feed                       # her own
+    assert "prefers phone calls" not in page                 # Joe's: only for everyone
+    everyone = client.get("/companies/acme/contacts/jane-doe?scope=all").text
+    feed = everyone.split('<section id="timeline">')[1]
+    assert "prefers phone calls" in feed                     # Joe's note, seen from Jane
+    assert '<a href="/companies/acme/contacts/joe-roe">Joe Roe</a>' in feed
 
     company = client.get("/companies/acme").text
     notes = company.split('<section id="timeline">')[1]
@@ -2778,7 +2781,7 @@ def test_company_page_with_a_form_error_still_shows_its_notes(client):
     assert bad.status_code == 400 and "budget freeze in Q1" in bad.text
 
 
-def test_notes_elsewhere_box_shows_the_newest_five_per_contact(client):
+def test_everyone_on_a_contact_page_shows_all_of_another_persons_notes(client):
     post_company(client, name="Acme GmbH")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     post_contact(client, "acme", first_name="Joe", last_name="Roe")
@@ -2788,16 +2791,12 @@ def test_notes_elsewhere_box_shows_the_newest_five_per_contact(client):
     post_interaction(client, "acme", channel="note", direction="", contact="",
                      date="2026-09-01T09:00", body="the one company note")
 
-    page = client.get("/companies/acme/contacts/jane-doe").text
-    box = page.split('id="other-notes"')[1].split("</section>")[0]
-    assert "Roe</strong> (7)" in box                       # the count is the real one
-    for day in range(3, 8):
-        assert f"joe note {day}\n</pre>" in box              # the newest five
-    assert "joe note 1\n" not in box and "joe note 2\n" not in box
-    assert "Showing the newest 5 of 7." in box
-    assert "Open Joe Roe to see all" in box
-    assert "the one company note" in box and box.count("Showing the newest") == 1
-    assert "Open the company page</a>" in box
+    page = client.get("/companies/acme/contacts/jane-doe?scope=all").text
+    feed = page.split('<section id="timeline">')[1]
+    for day in range(1, 8):
+        assert f"joe note {day}" in feed                     # all of them, no cut-off
+    assert "the one company note" in feed and "Showing the newest" not in page
+    assert feed.index("joe note 7") < feed.index("joe note 1")   # newest first
 
 
 # ------------------------------------------- company free text is notes only

@@ -87,7 +87,7 @@
     {% endcall %}{% endif %}
   </section>
   {% elif section == 'enrich' %}
-  <div class="small record-actions">
+  <div class="small record-actions" id="enrich">
     {% if enricher and enricher.available %}
     <form method="post" action="{{ here }}/enrich" class="inline enrich">
       <button type="submit" title="Look up missing fields with web search via the {{ enricher.provider_name }} CLI (uses credits); you confirm before anything is saved">Enrich</button>
