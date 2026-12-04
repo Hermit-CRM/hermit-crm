@@ -350,7 +350,7 @@ def test_delete_interaction_routes(client, app, repo):
                           text=True).stdout == ""
     company_page = client.get("/companies/acme").text
     assert "Doomed message" not in company_page and "Kept message" in company_page
-    assert "Timeline (1)" in company_page
+    assert 'All <span class="count">1</span>' in company_page   # the feed holds one entry
     messages_page = client.get("/messages").text
     assert "doomed text" not in messages_page and "unique text" in messages_page
     assert client.post(f"/companies/acme/interactions/{doomed.id}/delete").status_code == 404

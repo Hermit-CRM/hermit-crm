@@ -59,6 +59,7 @@ from . import (adjust, bcc, brief, calendar_sync, capture, conversation, dashboa
                feedback,
                fields as custom, filters, followups, history, messaging, migrations,
                pipeline, reports, sample, welcome)
+from . import feed as feed_mod
 from . import layout, pages
 from . import jobs as background
 from . import playbook, textsource
@@ -1519,6 +1520,7 @@ def create_app(root: Path, config: dict | None = None,
         channels=CHANNELS,
         directions=DIRECTIONS,
         contact_label=contact_label,
+        feed_label=feed_mod.label,
         calendar_link=calendar_link,
         signals=messaging.SIGNALS,
         signal_labels=messaging.signal_labels(messages),
@@ -2964,9 +2966,8 @@ def create_app(root: Path, config: dict | None = None,
         return flashed(f"/companies/{company.slug}", "Company created")
 
     def company_notes_context(company: Company, request: Request | None = None) -> dict:
-        """What company.html shows about notes, for every way the page is rendered."""
-        return {"company_notes": notes.company_notes(company),
-                "files": attachments_mod.files_of(company.interactions),
+        """The files and note counts company.html shows, for every way it is rendered."""
+        return {"files": attachments_mod.files_of(company.interactions),
                 "folder": folder_context(company, request),
                 "note_counts": {cs: len(notes.contact_notes(company, cs))
                                 for cs in company.contacts}}
@@ -2977,11 +2978,23 @@ def create_app(root: Path, config: dict | None = None,
         passes its own `values` and `errors` in `extra`."""
         q = request.query_params
         move_anyway = q.get("move_anyway", "")
+        built = feed_mod.build(company)
+        today = store.today()
+        owed = []
+        for cslug, person in company.contacts.items():
+            row = followups.for_contact(company, cslug, today, **followup_days)
+            if row is not None and row.kind == followups.REPLY:
+                owed.append((person, row))
         return {
             "company": company,
             **company_notes_context(company, request),
             "values": with_custom(company_values(company), company, "company"),
             "interaction": interaction_values(company, channel=q.get("channel", "")),
+            "feed": built,
+            "show": feed_mod.shown(q.get("show", ""), built),
+            # A reply you owe, per person: worked out, never stored (followups.py).
+            "owed": owed,
+            "compose": q.get("compose") == "log" or bool(q.get("channel")),
             "editing": bool(q.get("edit")),
             "focus": q.get("focus", ""),
             "focus_stage": q.get("stage", ""),
@@ -3732,6 +3745,7 @@ def create_app(root: Path, config: dict | None = None,
         call_outcome: str = Form(""),
         call_type: str = Form(""),
         body: str = Form(""),
+        back: str = Form(""),
     ):
         company = need_company(slug)
         if not is_outbound_call(channel, direction):
@@ -3758,8 +3772,10 @@ def create_app(root: Path, config: dict | None = None,
                 "interaction": values,
                 "errors": exc.errors,
             }, status_code=400)
-        back = (f"/companies/{slug}/contacts/{created.contact}" if created.contact
-                else f"/companies/{slug}")   # a note for the whole company
+        # Back to the page it was logged on (the company page says so); else the
+        # person's page, or the company's for a note about the whole company.
+        back = safe_back(back, f"/companies/{slug}/contacts/{created.contact}"
+                         if created.contact else f"/companies/{slug}")
         done = "Note added" if created.is_note else "Interaction logged"
         n = len(created.attachments)
         done += f" with {n} file{'s' if n != 1 else ''}" if n else ""

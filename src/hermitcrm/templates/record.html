@@ -4,6 +4,7 @@
     page's other values). Every action is a link or a form: record.js only
     saves reloads and remembers which groups are closed. -#}
 {% import "macros.html" as m %}
+{% from "icons.html" import icon %}
 
 {#- One collapsible group of the left column. `key` is "<page>.<name>"; the
     browser remembers it open or closed (localStorage "hermit-groups"). -#}
@@ -82,5 +83,147 @@
     {% if company.requalify_on and 'requalify_on' not in hide %}<dt>requalifies on</dt><dd>{{ fmt_date(company.requalify_on) }}</dd>{% endif %}
   </dl>
   {% if company.stage_history %}<p class="small"><a href="/companies/{{ company.slug }}#stage-history">Stage history</a></p>{% endif %}
+</section>
+{%- endmacro %}
+
+{#- The middle column, top to bottom: the ways to add to the record, what is
+    planned (Upcoming), and what happened (the feed). -#}
+
+{#- Add note, Log interaction, Add task; the log form sits in a box that is
+    closed until one of them (or ?compose=log, ?channel=, #quick-add, a Call
+    link) opens it. Without script each button is a link that reloads. `back`
+    is the page the form returns to. -#}
+{% macro composer(company, interaction, back, contact=none, open=false, tasks=true) -%}
+<section id="quick-add" class="composer" aria-label="Add to the record">
+  <div class="composer-buttons">
+    <a class="button" href="?channel=note#quick-add" data-compose="note">{{ icon('note') }}Add note</a>
+    <a class="button" href="?compose=log#quick-add" data-compose="log">{{ icon('log') }}Log interaction</a>
+    {% if tasks %}<a class="button" href="#tasks" data-focus="#tasks input[name=text]">{{ icon('task') }}Add task</a>{% endif %}
+    {% if contact %}<a class="small quiet" href="/companies/{{ company.slug }}/interactions/new?channel=note&amp;whole=1" title="A note about {{ company.name }} as a whole, not about {{ contact.name }}">Add company note</a>{% endif %}
+  </div>
+  <details class="compose" id="compose-log"{% if open %} open{% endif %}>
+    <summary>Log interaction</summary>
+    {{ m.interaction_form('/companies/' ~ company.slug ~ '/interactions', company, interaction, contact=contact, back=back) }}
+  </details>
+</section>
+{%- endmacro %}
+
+{#- Open to-dos, due first (feed.upcoming), with a reply you owe on top: that
+    one is worked out from the interactions, never stored. `owed` is a list of
+    (person, followups row). Hidden while the feed shows another kind. -#}
+{% macro upcoming(company, feed, owed, show='', contact=none) -%}
+{%- set n = feed.upcoming | length + owed | length %}
+{%- set first_dated = feed.upcoming | selectattr('due') | first %}
+<section id="tasks"{% if show and show != 'task' %} hidden{% endif %}>
+  <h2>Upcoming ({{ n }})</h2>
+  {% if contact %}<p class="small">Only {{ contact.first_name or contact.name }}'s tasks. All of {{ company.name }}'s are on the <a href="/companies/{{ company.slug }}#tasks">company page</a>.</p>
+  {% else %}<p class="small">For the company and its people, due first. <a href="/tasks?f_company_name={{ ('=' ~ company.name) | urlencode }}">This company on the Tasks page</a></p>{% endif %}
+  {% if n %}
+  <div class="table-scroll"><table class="tasks">
+    {% for person, w in owed %}
+    {%- set log = ('' if contact else '/companies/' ~ company.slug ~ '/contacts/' ~ person.slug) ~ '?channel=' ~ (w.interaction.channel | urlencode) ~ '#quick-add' %}
+    <tr class="reply-owed">
+      <td>Reply to their {{ w.interaction.channel }}<br><span class="small">{{ w.summary }}</span>{% if not type_names() %} <span class="tag reply-owed">reply owed</span>{% endif %}</td>
+      {% if type_names() %}<td><span class="tag reply-owed">reply owed</span></td>{% endif %}
+      {% if not contact %}<td><a href="/companies/{{ company.slug }}/contacts/{{ person.slug }}">{{ person.name }}</a></td>{% endif %}
+      <td class="due overdue">since {{ fmt_date(w.interaction.date) }}<br><span class="small">{{ w.days }} day{{ "s" if w.days != 1 }}</span></td>
+      <td class="actions"><a class="button" href="{{ log }}">Log reply</a></td>
+    </tr>
+    {% endfor %}
+    {% for t in feed.upcoming %}
+    {%- set cslug = t.contact.slug if t.contact else '' %}
+    <tr class="{% if t.overdue(today) %}overdue{% endif %}">
+      <td>{{ t.text or '(no text)' }}{% if not type_names() %} {{ m.type_chip(t.type) }}{% endif %}</td>
+      {% if type_names() %}{{ m.type_cell(company, t, t.index, cslug) }}{% endif %}
+      {% if not contact %}<td>{% if t.contact %}<a href="/companies/{{ company.slug }}/contacts/{{ cslug }}">{{ t.contact.name }}</a>{% else %}<span class="small">company</span>{% endif %}</td>{% endif %}
+      <td class="due{% if t.overdue(today) %} overdue{% endif %}">{{ fmt_date(t.due) if t.due else 'no date' }}</td>
+      <td class="actions">
+        {{ m.todo_edit(company, t, t.index, cslug) }}
+        {{ m.todo_actions(company, t, delete=true) }}
+        {% if first_dated and t.key == first_dated.key %}<a class="calendar" target="_blank" rel="noopener" href="{{ calendar_link(company, t) }}">Add to Google Calendar</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="empty">Nothing planned.</p>
+  {% endif %}
+  <form method="post" action="/companies/{{ company.slug }}/tasks" class="inline-row add-task" data-live="#tasks, #timeline, .status-strip">
+    {% if contact %}<input type="hidden" name="contact" value="{{ contact.slug }}">{% endif %}
+    <label class="grow">task <input name="text" placeholder="e.g. send the pricing page" required></label>
+    {% if not contact %}<label>for
+      <select name="contact">
+        <option value="">{{ company.name }}</option>
+        {% for c in company.contacts.values() %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
+      </select>
+    </label>{% endif %}
+    <label>due {{ m.date_input('due') }}</label>
+    {% if type_names() %}<label>type {{ m.type_select() }}</label>{% endif %}
+    <button type="submit">Add task</button>
+  </form>
+</section>
+{%- endmacro %}
+
+{#- A link to this page's feed with `show` and `scope` set ("" leaves one out). -#}
+{% macro feed_href(here, show, scope) -%}
+{%- set params = {} %}{% if show %}{% set _ = params.update({'show': show}) %}{% endif %}{% if scope == 'all' %}{% set _ = params.update({'scope': 'all'}) %}{% endif -%}
+{{ here }}{% if params %}?{{ params | dictsort | urlencode }}{% endif %}#timeline
+{%- endmacro %}
+
+{#- One entry of the feed. On a contact page the person's own entries keep the
+    contact-page look (no name, an arrow, the body folded); the others say
+    whom they are about and carry the class "elsewhere". -#}
+{% macro entry(company, e, show, contact=none) -%}
+{%- set hidden = show and e.kind != show %}
+{%- if e.interaction %}
+{{ m.timeline_item(company, e.interaction, contact_page=contact and e.own, elsewhere=contact and not e.own, hidden=hidden) }}
+{%- else %}{% set t = e.todo %}
+<li class="interaction task done" data-kind="task"{% if hidden %} hidden{% endif %}>
+  <div class="meta">
+    <span class="when">{{ fmt_date(t.done_on) if t.done_on else 'no date' }}</span>
+    <span class="tag">task</span>
+    {% if not (contact and e.own) %}<span class="who">{% if t.contact %}<a href="/companies/{{ company.slug }}/contacts/{{ t.contact.slug }}">{{ t.contact.name }}</a>{% else %}company{% endif %}</span>{% endif %}
+    {{ m.todo_actions(company, t, delete=true) }}
+  </div>
+  <div class="task-text"><span aria-hidden="true">&#10003;</span><span class="visually-hidden">done:</span> {{ t.text or '(no text)' }}</div>
+</li>
+{%- endif %}
+{%- endmacro %}
+
+{#- Everything that happened, newest first, a heading per month, with a chip
+    per kind. Each chip is a link (?show=<kind>); record.js filters in place.
+    Entries of another kind are in the page with `hidden`. -#}
+{% macro activity(company, feed, show, here, contact=none, scope='own') -%}
+<section id="timeline">
+  <div class="feed-head">
+    <h2>Activity</h2>
+    {% if contact %}<nav class="feed-scope chips" aria-label="Whose activity">
+      <a class="chip{% if scope != 'all' %} on{% endif %}" href="{{ feed_href(here, show, '') }}"{% if scope != 'all' %} aria-current="true"{% endif %}>{{ contact.first_name or contact.name }}</a>
+      <a class="chip{% if scope == 'all' %} on{% endif %}" href="{{ feed_href(here, show, 'all') }}"{% if scope == 'all' %} aria-current="true"{% endif %}>Everyone at {{ company.name }}</a>
+    </nav>{% endif %}
+  </div>
+  <nav class="feed-filter chips" aria-label="Filter activity">
+    <a class="chip{% if not show %} on{% endif %}" href="{{ feed_href(here, '', scope) }}" data-show=""{% if not show %} aria-current="true"{% endif %}>All <span class="count">{{ feed.total }}</span></a>
+    {%- if feed.kinds | length > 1 %}{% for k in feed.kinds %}
+    <a class="chip{% if show == k %} on{% endif %}" href="{{ feed_href(here, k, scope) }}" data-show="{{ k }}"{% if show == k %} aria-current="true"{% endif %}>{{ feed_label(k) }} <span class="count">{{ feed.counts[k] }}</span></a>
+    {%- endfor %}{% endif %}
+  </nav>
+  {% for name, entries in feed.months %}
+  <section class="feed-group"{% if show and not (entries | selectattr('kind', 'equalto', show) | list) %} hidden{% endif %}>
+    <h3 class="feed-month">{{ name }}</h3>
+    <ul class="timeline">
+      {% for e in entries %}{{ entry(company, e, show, contact) }}{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  {% if feed.undated %}
+  <section class="feed-group"{% if show and not (feed.undated | selectattr('kind', 'equalto', show) | list) %} hidden{% endif %}>
+    <h3 class="feed-month">Earlier, no date</h3>
+    <ul class="timeline">
+      {% for e in feed.undated %}{{ entry(company, e, show, contact) }}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if not feed.months and not feed.undated %}<p class="empty">No activity yet.</p>{% endif %}
 </section>
 {%- endmacro %}

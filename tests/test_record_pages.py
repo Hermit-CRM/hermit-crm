@@ -234,3 +234,185 @@ def test_hidden_sections_and_fields_stay_hidden(client, repo, acme):
     side = outside_edit_box(left(page))
     assert "acme.example" not in side and "EUR/month" not in side
     assert ">website<" not in side and ">value<" not in side
+
+
+# ---------------------------------------------- the middle column (Task 4)
+
+
+def section_of(page: str, ident: str) -> str:
+    """One <section id=...> with everything up to its own closing tag."""
+    start = page.index(f'<section id="{ident}"')
+    depth, at = 0, start
+    for m in re.finditer(r"<(/?)section\b", page[start:]):
+        depth += -1 if m.group(1) else 1
+        if depth == 0:
+            return page[start:start + m.end() + 1]
+    return page[start:]
+
+
+def entries(html: str) -> list[tuple[str, bool]]:
+    """(data-kind, hidden) of every feed entry."""
+    return [(k, bool(h)) for k, h in
+            re.findall(r'<li class="interaction[^"]*"[^>]*data-kind="([^"]+)"[^>]*?( hidden)?>', html)]
+
+
+def test_upcoming_holds_open_tasks_and_the_feed_holds_done_ones(client, app, acme):
+    store = app.state.store
+    store.add_task("acme", "Send the deck", contact="jane-doe")
+    store.set_task_done("acme", 0, contact="jane-doe")
+    page = client.get(COMPANY).text
+    tasks = section_of(page, "tasks")
+    # the task, and the reply owed to Jane's email
+    assert "Upcoming (2)" in tasks and "send the pricing" in tasks and "Send the deck" not in tasks
+    feed = section_of(page, "timeline")
+    done = re.search(r'<li class="interaction task done" data-kind="task">.*?</li>', feed, re.S)
+    assert done and "Send the deck" in done.group(0) and "Reopen" in done.group(0)
+    assert "Jane Doe" in done.group(0)
+
+
+def test_the_page_never_says_next_step(client, app, acme):
+    store = app.state.store
+    store.update_company("acme", next_step="Call back", next_step_due=TODAY)
+    store.add_task("acme", "Her task", contact="jane-doe")
+    store.add_task("acme", "His task", contact="max-roe")
+    page = client.get(COMPANY).text
+    assert "next step" not in text(page).lower()
+    assert "next-step-line" not in page and 'class="tag next-step"' not in page
+    assert "Call back" in section_of(page, "tasks")
+
+
+def test_the_old_next_step_shows_as_a_task_and_can_be_ticked_edited_deleted(client, app, acme):
+    import subprocess
+    store = app.state.store
+    store.update_company("acme", next_step="Call back", next_step_due=TODAY)
+    tasks = section_of(client.get(COMPANY).text, "tasks")
+    assert 'action="/companies/acme/next-step"' in tasks and "Call back" in tasks
+    assert 'action="/companies/acme/next-step/delete"' in tasks
+    assert 'name="new_text" value="Call back"' in tasks
+    last = lambda: subprocess.run(["git", "log", "-1", "--format=%s"], cwd=app.state.root,
+                                  capture_output=True, text=True).stdout.strip()
+    client.post("/companies/acme/next-step", data={"status": "done"})
+    assert last() == "company: acme next step done"
+    page = client.get(COMPANY).text
+    assert "Call back" not in section_of(page, "tasks")
+    assert "Call back" in section_of(page, "timeline")         # done, in the feed
+    client.post("/companies/acme/next-step", data={"status": "open"})
+    client.post("/companies/acme/todo-edit", data={"index": "", "text": "Call back",
+                                                   "new_text": "Call back soon", "due": ""})
+    assert last() == "task: acme next step edited"
+    client.post("/companies/acme/next-step/delete", data={})
+    assert store.get("acme").next_step == ""
+
+
+def test_a_reply_owed_heads_upcoming_on_the_company_page_too(client, acme):
+    tasks = section_of(client.get(COMPANY).text, "tasks")
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", tasks, re.S)
+    assert 'class="reply-owed"' in rows[0] and "Jane Doe" in rows[0]
+    assert 'href="/companies/acme/contacts/jane-doe?channel=email#quick-add">Log reply' in rows[0]
+    assert "send the pricing" in rows[1]
+
+
+def test_the_filter_is_links_and_hides_the_rest(client, app, acme):
+    store = app.state.store
+    store.create_interaction("acme", channel="note", direction="", body="A note",
+                             date=FIXED_NOW - timedelta(days=1))
+    page = client.get(COMPANY + "?show=note").text
+    feed = section_of(page, "timeline")
+    found = entries(feed)
+    assert ("note", False) in found and ("email", True) in found
+    assert all(hidden for kind, hidden in found if kind != "note")
+    assert re.search(r'<section id="tasks" hidden>', page)
+    chip = re.search(r'<a class="chip on" href="([^"]+)" data-show="note" aria-current="true">', feed)
+    assert chip and chip.group(1) == "/companies/acme?show=note#timeline"
+    assert 'href="/companies/acme#timeline" data-show=""' in feed
+    plain = client.get(COMPANY).text
+    assert not any(h for _, h in entries(section_of(plain, "timeline")))
+    assert '<section id="tasks">' in plain
+
+
+def test_a_junk_show_value_shows_everything_and_is_never_echoed(client, acme):
+    page = client.get(COMPANY, params={"show": "fax<b>"}).text
+    grid = page.split('<div class="record record-company">', 1)[1]
+    assert "fax" not in grid and "fax<b>" not in page
+    assert not any(h for _, h in entries(section_of(page, "timeline")))
+    assert '<a class="chip on" href="/companies/acme#timeline" data-show=""' in page
+
+
+def test_company_notes_and_peoples_notes_are_one_notes_filter(client, app, acme):
+    store = app.state.store
+    for who, body in (("", "budget freeze"), ("jane-doe", "jane likes mornings"),
+                      ("max-roe", "max is new")):
+        store.create_interaction("acme", channel="note", direction="", contact=who, body=body,
+                                 date=FIXED_NOW - timedelta(days=1))
+    feed = section_of(client.get(COMPANY + "?show=note").text, "timeline")
+    shown = [li for li in re.findall(r"<li class=\"interaction note\".*?</li>", feed, re.S)
+             if " hidden" not in li.split(">", 1)[0]]
+    assert len(shown) == 3
+    assert any("budget freeze" in li and ">company<" in li for li in shown)
+    assert any("jane likes mornings" in li and "Jane Doe" in li for li in shown)
+    assert any("max is new" in li and "Max Roe" in li for li in shown)
+    assert 'id="company-notes"' not in client.get(COMPANY).text
+
+
+def test_logging_from_the_company_page_comes_back_to_it(client, app, acme):
+    r = client.post("/companies/acme/interactions",
+                    data={"channel": "call", "direction": "out", "contact": "max-roe",
+                          "date": "2026-09-14 10:00", "back": COMPANY})
+    assert r.status_code == 303
+    assert r.headers["location"].startswith(COMPANY + "?flash=")
+    assert "#i-" in r.headers["location"]
+    # without a back it goes to the person, as before
+    r = client.post("/companies/acme/interactions",
+                    data={"channel": "call", "direction": "out", "contact": "max-roe",
+                          "date": "2026-09-14 11:00"})
+    assert r.headers["location"].startswith("/companies/acme/contacts/max-roe?")
+
+
+@pytest.mark.parametrize("back", ["https://evil.example.com/", "//evil.example.com/x"])
+def test_the_log_form_refuses_a_foreign_back(client, app, acme, back):
+    r = client.post("/companies/acme/interactions",
+                    data={"channel": "call", "direction": "out", "contact": "max-roe",
+                          "date": "2026-09-14 10:00", "back": back})
+    assert r.status_code == 303
+    assert r.headers["location"].startswith("/companies/acme/contacts/max-roe?")
+
+
+def test_compose_opens_from_the_address(client, acme):
+    closed = client.get(COMPANY).text
+    assert '<details class="compose" id="compose-log">' in closed
+    opened = client.get(COMPANY + "?compose=log").text
+    assert '<details class="compose" id="compose-log" open>' in opened
+    note = client.get(COMPANY + "?channel=note").text
+    assert '<details class="compose" id="compose-log" open>' in note
+    assert '<option value="note" selected>' in section_of(note, "quick-add")
+    for label in ("Add note", "Log interaction", "Add task"):
+        assert f"{label}</a>" in section_of(closed, "quick-add")
+    assert 'name="back" value="/companies/acme"' in section_of(closed, "quick-add")
+
+
+def test_months_are_headed_newest_first(client, app, acme):
+    app.state.store.create_interaction("acme", channel="note", direction="", body="old",
+                                       date=FIXED_NOW - timedelta(days=60))
+    feed = section_of(client.get(COMPANY).text, "timeline")
+    months = re.findall(r'<h3 class="feed-month">([^<]+)</h3>', feed)
+    assert months == ["September 2026", "July 2026"]
+
+
+def test_an_interaction_without_a_contact_still_needs_one_unless_it_is_a_note(client, acme):
+    r = client.post("/companies/acme/interactions",
+                    data={"channel": "email", "direction": "out", "contact": "",
+                          "date": "2026-09-14 10:00", "back": COMPANY})
+    assert r.status_code == 400 and "pick a contact" in r.text
+    r = client.post("/companies/acme/interactions",
+                    data={"channel": "note", "direction": "", "contact": "", "body": "whole",
+                          "date": "2026-09-14 10:00", "back": COMPANY})
+    assert r.status_code == 303 and r.headers["location"].startswith(COMPANY + "?")
+
+
+def test_an_empty_company_has_an_empty_feed_and_nothing_planned(client, app):
+    app.state.store.create_company("Acme GmbH")
+    page = client.get(COMPANY).text
+    assert "Nothing planned." in section_of(page, "tasks")
+    feed = section_of(page, "timeline")
+    assert "No activity yet." in feed
+    assert feed.count('class="chip') == 1                  # All, nothing else

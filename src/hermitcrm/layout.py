@@ -43,11 +43,11 @@ FILENAME = "layout.toml"
 
 # Each page's sections, in their default order. The name is the section's
 # anchor on the page too, except `enrich` (the Enrich and Fetch from URL
-# buttons) and `next-step` (the next step line). On the two record pages the
+# buttons). On the two record pages the
 # default order runs down the left column, then the middle, then the right.
 SECTIONS = {
     "company": ("details", "enrich", "stage-history", "merge",
-                "next-step", "quick-add", "tasks", "timeline",
+                "quick-add", "tasks", "timeline",
                 "contacts", "deal", "files"),
     "contact": ("details", "merge", "delete",
                 "quick-add", "tasks", "timeline",
@@ -62,7 +62,7 @@ SECTIONS = {
 SIDES = ("left", "middle", "right")
 SIDE = {
     "company": {"details": "left", "enrich": "left", "stage-history": "left", "merge": "left",
-                "next-step": "middle", "quick-add": "middle", "tasks": "middle",
+                "quick-add": "middle", "tasks": "middle",
                 "timeline": "middle",
                 "contacts": "right", "deal": "right", "files": "right"},
     "contact": {"details": "left", "merge": "left", "delete": "left",
@@ -71,10 +71,11 @@ SIDE = {
 }
 
 # Section names an older layout.toml may still list: read and ignored, with no
-# problem reported. The Message drafts box is gone (Outreach replaced it), and
+# problem reported. The Message drafts box is gone (Outreach replaced it),
 # Home's What needs doing, Replies you owe and Keep in touch are one Today list
-# now (`next`, today.py).
-RETIRED_SECTIONS = ("drafts", "doing", "owed", "keep-in-touch")
+# now (`next`, today.py), and the company page's next step line is gone (its
+# first open task heads Upcoming).
+RETIRED_SECTIONS = ("drafts", "doing", "owed", "keep-in-touch", "next-step")
 
 # Field names an older layout.toml may still list: read and ignored, with no
 # problem reported. A company's `notes` box is gone (company text is dated

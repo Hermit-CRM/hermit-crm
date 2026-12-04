@@ -739,9 +739,11 @@ def test_log_form_preselects_latest_contact(client):
     post_interaction(client, "acme", channel="email", direction="out",
                      contact="john-roe", date="2026-09-02T09:00", subject="Hi")
 
-    # The company page has no log form any more: you log on the person's page,
-    # or on the standalone form, which preselects the latest contact.
-    assert 'id="quick-add"' not in client.get("/companies/acme").text
+    # The company page's log box (closed until asked for) and the standalone
+    # form both preselect the latest contact.
+    company = client.get("/companies/acme").text
+    assert '<details class="compose" id="compose-log">' in company
+    assert '<option value="john-roe" selected>' in company
     page = client.get("/companies/acme/interactions/new").text
     assert '<option value="john-roe" selected>' in page
     assert "company only" not in page
@@ -925,7 +927,9 @@ def test_next_step_done_button_and_views(client, app, repo):
     done = tasks_page("/tasks?f_status=done")
     assert "Call Jane" in done and fmt_date(acme.next_step_done_on) in done
     page = client.get("/companies/acme").text
-    assert "Reopen" in page and "status-done" in page and "Add to Google Calendar" not in page
+    feed = page.split('<section id="timeline">')[1]
+    assert "Reopen" in feed and "Call Jane" in feed and "Add to Google Calendar" not in page
+    assert "Call Jane" not in page.split('<section id="tasks">')[1].split('<section id="timeline">')[0]
     assert "(done)" in client.get("/pipeline").text and "(done)" in client.get("/companies").text
 
     r = client.post("/companies/acme/next-step", data={"status": "open"})
@@ -968,9 +972,10 @@ def test_the_next_step_is_the_task_due_first(client, app, repo):
     assert company.next_due == TODAY + timedelta(days=2)
     assert "next: send her the deck (Jane Roe), due" in pipeline_text(repo)
     page = client.get("/companies/acme").text
-    rows = page.split('id="tasks"')[1].split("</table>")[0]
-    assert rows.index("send her the deck") < rows.index('next step</span>') < rows.index("Call Jane")
-    assert "(Jane Roe), due" in page.split('class="small next-step-line')[1][:600]
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", page.split('id="tasks"')[1].split("</table>")[0], re.S)
+    # what is next is the first row of Upcoming: the open task due first
+    assert "send her the deck" in rows[0] and "Jane Roe" in rows[0] and "Call Jane" in rows[1]
+    assert "next step" not in page.split('<div class="record')[1].lower()
 
     # tick it off and "Call Jane" is next again
     client.post("/companies/acme/tasks/0/done",
@@ -2685,11 +2690,13 @@ def test_contact_page_logs_notes_and_has_no_notes_field(client, app, repo):
     assert path.read_text().endswith("old note\n") and "title: CEO" in path.read_text()
 
 
-def test_company_page_has_no_log_form_and_no_drafts_box(client):
+def test_company_page_has_a_closed_log_box_and_no_drafts_box(client):
     post_company(client, name="Acme")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     page = client.get("/companies/acme").text
-    assert 'id="quick-add"' not in page and 'class="interaction-form' not in page
+    box = page.split('<section id="quick-add"')[1].split("</section>")[0]
+    assert '<details class="compose" id="compose-log">' in box and 'class="interaction-form' in box
+    assert '<input type="hidden" name="back" value="/companies/acme">' in box
     assert '/companies/acme/contacts/jane-doe?compose=log#quick-add">log</a>' in page
     assert 'id="drafts"' not in page
 
@@ -2749,7 +2756,8 @@ def test_contact_page_shows_company_notes_and_other_contacts_notes(client):
     assert "knows our product" not in elsewhere              # her own stay in the timeline
 
     company = client.get("/companies/acme").text
-    assert "Company notes (1)" in company and "budget freeze in Q1" in company
+    notes = company.split('<section id="timeline">')[1]
+    assert "budget freeze in Q1" in notes and "prefers phone calls" in notes
     assert "1 note</span>" in company
 
 
@@ -2813,7 +2821,7 @@ def test_the_edit_form_has_no_notes_box_but_points_to_company_notes(client):
     page, names = edit_form_data(client, "acme")
     assert "notes" not in names and "name" in names
     assert '<textarea name="notes"' not in page
-    assert 'href="#company-notes"' in page and 'id="company-notes"' in page
+    assert 'href="?show=note#timeline"' in page and 'id="company-notes"' not in page
 
 
 def test_saving_the_edit_form_creates_no_note(client, app):

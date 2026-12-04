@@ -108,3 +108,32 @@
 .record .deal-days { margin: 8px 0; }
 .record-right #files h2 { margin-top: 0; }
 .record-right .file-rows { padding-left: 0; }
+
+/* The middle column: add to the record, what is planned, what happened. */
+.record-main > section { margin: 0; }
+.record-main > section > h2 { margin-top: 0; }
+.record .composer-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.record .composer-buttons .button .icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--accent); }
+/* Closed, the log box shows nothing: its buttons are the links above. Open, its
+   heading closes it again. */
+.record details.compose:not([open]) { display: none; }
+.record details.compose[open] { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.record details.compose > summary { cursor: pointer; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: .06em; margin-bottom: 8px; }
+.record details.compose form.interaction-form { max-width: none; margin: 0; }
+.record #tasks .empty { margin: 0 0 8px; }
+.record #tasks form.add-task { margin-top: 8px; }
+.record table.tasks td:first-child { overflow-wrap: anywhere; }
+
+.record .feed-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 8px; }
+.record .feed-head h2 { margin: 0; }
+.record .feed-filter { margin: 0 0 12px; }
+.record .feed-filter a.chip:focus-visible, .record .feed-scope a.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.record .feed-group { margin: 0 0 14px; }
+.record .feed-month { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600;
+  font-variant-caps: all-small-caps; letter-spacing: .06em; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+.record .feed-group > ul.timeline { margin: 0; }
+.record li.task.done .task-text { color: var(--muted); }
+.record li.task.done form.inline { display: inline; margin-left: 6px; }
+.record li.task.done button { padding: 1px 8px; font-size: 12px; }
+.record li.interaction.elsewhere { border-left: 3px solid var(--line-strong); }
+.record li.interaction .who a { font-weight: 600; }

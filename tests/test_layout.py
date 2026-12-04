@@ -142,7 +142,7 @@ def test_every_record_section_has_a_side():
 def test_an_old_order_applies_inside_each_column():
     found, problems = layout.parse({"company": {"sections": ["timeline", "tasks"],
                                                 "hide_sections": ["merge", "next-step", "enrich"]}})
-    assert problems == []                                   # next-step: a section now, retired in Task 4
+    assert problems == []                                   # next-step: retired, ignored
     assert found.side("company", "middle") == ["timeline", "tasks", "quick-add"]
     assert found.side("company", "left") == ["details", "stage-history"]
     assert found.side("company", "right") == ["contacts", "deal", "files"]
@@ -153,7 +153,7 @@ def test_listed_sections_come_first_and_the_rest_keep_their_order():
                                               "hide_sections": ["merge"]}})
     assert problems == []
     assert lay.sections("company") == ["timeline", "contacts", "details", "enrich",
-                                       "stage-history", "next-step", "quick-add", "tasks",
+                                       "stage-history", "quick-add", "tasks",
                                        "deal", "files"]
     assert lay.sections("contact") == list(layout.SECTIONS["contact"])
 
@@ -164,7 +164,9 @@ def test_old_layout_toml_still_renders_and_files_is_appended():
     lay, problems = layout.parse({"company": {"sections": old}, "contact": {
         "sections": ["details", "tasks", "quick-add", "timeline", "merge", "delete"]}})
     assert problems == []
-    assert lay.sections("company") == old + ["stage-history", "quick-add", "deal", "files"]
+    # next-step is retired: read and ignored
+    assert lay.sections("company") == [s for s in old if s != "next-step"] + [
+        "stage-history", "quick-add", "deal", "files"]
     assert lay.sections("contact")[-1] == "files"
 
 
@@ -503,7 +505,7 @@ def test_hiding_notes_in_layout_toml_changes_nothing_on_the_company_form(client,
     before = client.get("/companies/acme").text
     write_layout(repo, '[company]\nhide_fields = ["notes"]\n')
     after = client.get("/companies/acme").text
-    assert after == before and 'id="company-notes"' in after
+    assert after == before and 'href="?show=note#timeline"' in after
 
 
 def test_a_layout_toml_naming_the_retired_drafts_section_still_loads_without_a_problem():

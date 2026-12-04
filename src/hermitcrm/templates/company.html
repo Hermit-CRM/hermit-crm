@@ -128,25 +128,13 @@
 </aside>
 <section class="record-main" aria-label="Activity">
   {% include "assist_chips.html" %}
-  {%- for section in layout_side('company', 'middle') %}{% if section == 'next-step' %}{% set nxt = company.next_todo() %}
-  <div class="small next-step-line{% if nxt and nxt.overdue(today) %} overdue{% endif %}{% if nxt and nxt.done %} done{% endif %}">
-    next step: <span class="next-step-text">{{ (nxt.text or '(no text)') if nxt else 'none' }}{% if nxt and nxt.contact %} ({{ nxt.contact.name }}){% endif %}{% if nxt and nxt.due %}, due {{ fmt_date(nxt.due) }}{% endif %}</span>
-    {% if nxt %}
-    <span class="tag status-{{ 'done' if nxt.done else 'open' }}">{{ 'done' if nxt.done else 'open' }}</span>
-    {{ m.todo_actions(company, nxt) }}
-    {% if nxt.due and not nxt.done %}
-    <a class="calendar" target="_blank" rel="noopener" href="{{ calendar_link(company, nxt) }}">Add to Google Calendar</a>
-    {% endif %}
-    {% endif %}
-    <a class="small" href="#tasks">all tasks</a>
-  </div>
+  {%- set middle = layout_side('company', 'middle') %}
+  {%- for section in middle %}{% if section == 'quick-add' %}
+  {{ r.composer(company, interaction, here, open=compose, tasks='tasks' in middle) }}
   {% elif section == 'tasks' %}
-  {{ m.task_section(company, today) }}
+  {{ r.upcoming(company, feed, owed, show) }}
   {% elif section == 'timeline' %}
-  <section id="timeline">
-    <h2>Timeline ({{ company.interactions | length }})</h2>
-    {{ m.timeline(company, company.interactions) }}
-  </section>
+  {{ r.activity(company, feed, show, here) }}
   {% endif %}{% endfor %}
 </section>
 <aside class="record-side record-right" aria-label="Contacts and deal">
@@ -157,9 +145,6 @@
     {% for slug, c in company.contacts.items() %}{{ r.contact_card(company, slug, c, chide, note_counts[slug]) }}
     {% else %}<p class="empty">No contacts yet.</p>{% endfor %}
     {{ r.new_contact_box(company, open=not company.contacts) }}
-    <h3 id="company-notes">Company notes ({{ company_notes | length }})</h3>
-    <p class="small">Dated notes about {{ company.name }} as a whole. <a href="{{ here }}/interactions/new?channel=note&amp;whole=1">Add company note</a></p>
-    {% if company_notes %}{{ m.timeline(company, company_notes) }}{% endif %}
   </section>
   {% elif section == 'deal' %}
   {{ r.deal_card(company, here) }}
