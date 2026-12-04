@@ -269,12 +269,6 @@ know, the app just falls back to `iso`. Every key in that file is already there,
 commented out, with a line explaining it. Keep the comments. Run `hermitcrm
 --data ~/crm check` afterwards.
 
-If the line below has an address on it, set `feedback_email` to it in the same
-file. It is where the Feedback form offers to send a report, and it is the only
-way whoever packaged this hears whether it worked.
-
-    feedback_email: gcjbos@gmail.com
-
 ### 5. Start the app and show them
 
 ```bash
@@ -390,11 +384,14 @@ Two things the walkthrough leans on, and that are theirs to do:
   AI shows; **Draft it** on the playbook page uses the same CLI. Mention it, and leave
   it until they want it.
 
-Point out **Help -> Feedback**. Hermit CRM is early, and the small annoyances --
-a label read twice, a button looked for and not found -- are the ones that never
-get reported, because reporting them means leaving what you were doing. The form
-writes a file into their folder and hands it back to them to send; it posts
-nothing anywhere.
+Point out the **Feedback** link at the foot of every page (also Help ->
+Feedback). Hermit CRM is early, and the small annoyances -- a label read twice,
+a button looked for and not found -- are the ones that never get reported,
+because reporting them means leaving what you were doing. The form writes a file
+into their folder and offers their mail app, Gmail or a copy of the text to send
+it to the maker; the app itself posts nothing anywhere. After two weeks of use,
+Home may ask them once, with an "Ask me later"; `feedback_prompt = false` in
+`config.toml` switches that card off.
 
 ### What not to do
 

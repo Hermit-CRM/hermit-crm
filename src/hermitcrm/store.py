@@ -42,6 +42,7 @@ except ImportError:  # pragma: no cover
 from . import attachments as attachments_mod
 from . import dateformat
 from . import fields as fields_mod
+from .feedback import DEFAULT_ADDRESS as FEEDBACK_ADDRESS
 from . import safewrite
 from .frameworks import ID as FRAMEWORK_ID
 from .attachments import Attachment, Incoming
@@ -213,9 +214,13 @@ DEFAULT_CONFIG = {
     # static file on a download site is enough.
     "update_check": True,
     "update_url": "",
-    # Where the Feedback form (Help -> Feedback) offers to mail a report. Empty
-    # means the form only writes the file and shows the text to copy.
-    "feedback_email": "",
+    # Where the Feedback form (Help -> Feedback) offers to mail a report: the
+    # project's address by default (hermitcrm/feedback.py). An empty string written
+    # out in config.toml means no mail links, only the text to copy.
+    "feedback_email": FEEDBACK_ADDRESS,
+    # The one card on Home that asks for feedback now and then (feedback.should_ask).
+    # false hides it for good; the Feedback link in the footer stays.
+    "feedback_prompt": True,
     # Sending approved outreach email from the app (hermitcrm/send.py, spec part
     # 08). Off until you turn it on in Settings > Sending. The app password is a
     # secret (hermitcrm/secrets.py: send_password), never this file.

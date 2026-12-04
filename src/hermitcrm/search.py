@@ -333,6 +333,11 @@ COMMANDS: tuple[tuple[str, str, str], ...] = (
     ("Go to Settings", "/settings", "preferences"),
 )
 
+# Shown only for a query their words match, never in the empty palette.
+ON_MATCH: tuple[tuple[str, str, str], ...] = (
+    ("Send feedback", "/help/feedback", "feedback idea wish suggestion bug report maker"),
+)
+
 
 def actions(results: Results) -> list[dict]:
     """Palette entries that open an existing page or form: the commands the
@@ -344,6 +349,8 @@ def actions(results: Results) -> list[dict]:
     words = results.words
     out = [{"label": label, "url": url, "kind": "go"} for label, url, extra in COMMANDS
            if not words or _matches(words, label, extra)]
+    out += [{"label": label, "url": url, "kind": "go"} for label, url, extra in ON_MATCH
+            if words and _matches(words, label, extra)]
     contacts = results.group("contacts")
     if contacts and contacts.hits:
         hit = contacts.hits[0]
