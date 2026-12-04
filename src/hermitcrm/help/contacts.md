@@ -11,29 +11,50 @@ box matches name, email, title and company.
 
 ## The contact page
 
-`/companies/<slug>/contacts/<contact-slug>`:
+`/companies/<slug>/contacts/<contact-slug>` is three columns, like the
+[company page](/help/companies#the-company-page): the person on the left, what
+happened and what is planned in the middle, their company on the right.
 
-- Header: company, title, role, email, phone, LinkedIn, and **Enrich** when an
-  AI CLI is available.
-- **Contact**: first name, last name (at least one required), title, role
-  (`champion`, `decision-maker`, `influencer`, `gatekeeper` or none), email
-  (stored lower case), phone, LinkedIn. There is no notes field: what you
-  know about a person is a **note** on their timeline.
-- **Interactions** of this contact, newest first, notes included.
-- **Files**: the company's client folder, the same list as on the company page
-  (see [Client folders](/help/companies#client-folders)), then the files
-  attached to this person's notes.
-- **Log an interaction** for this contact: an email, LinkedIn message, call,
-  meeting or note.
-- **Tasks** you owe this person.
-- **Generate outreach** (below).
-- **Merge** another contact of the same company into this one (only shown when
-  the company has more than one contact).
-- **Delete contact** (asks first). Their interactions stay on the company
-  with the contact cleared, so the record survives; git keeps the file's
-  history.
-- **Call** (below): dial any of their numbers through your own phone.
-- **Save to phone** (below).
+**Left: the person.**
+
+- The header card: name, title at the company, the stage and role badges, then
+  **Call** (below), **Save to phone** (below), **Generate outreach** (below),
+  LinkedIn and **Enrich** when an AI CLI is available.
+- **Details**, read only: title, role (`champion`, `decision-maker`,
+  `influencer`, `gatekeeper` or none), email (stored lower case, with a copy
+  button), phone, LinkedIn, draft language and your own fields. **Edit** opens
+  them in a form; first or last name is required. There is no notes field: what
+  you know about a person is a **note** in their activity.
+- **More**, closed, at the foot: **Opted out**, **Merge** another contact of the
+  same company into this one (only when the company has more than one
+  contact), **Delete contact** (asks first; their interactions stay on the
+  company with the contact cleared, and git keeps the file's history), then
+  slug and dates.
+
+**Middle: activity.**
+
+- Three facts on top: the last touch, who is waiting on whom, and the history
+  in numbers.
+- **Add note**, **Log interaction** (the person is fixed), **Add task**, and
+  **Add company note** for a note about the company as a whole.
+- **Upcoming**: only this person's open tasks, due first, with a reply you owe
+  them on top. The company page has everyone's.
+- **Activity**: this person's interactions and done tasks, plus the notes about
+  the whole company (marked **company**), newest first under a heading per
+  month, with a filter per kind as on the company page. **Everyone at** the
+  company widens it to the whole company's activity; entries about someone
+  else name that person. The chip with the person's first name narrows it again.
+
+**Right: the company.**
+
+- **Company**: its name (a link), stage, one-liner, website, LinkedIn, country
+  and last touch.
+- **Deal**: the stage (move it here; you stay on this page), days in stage and
+  the value per month.
+- **People at** the company: the others, with their titles, and **New
+  contact**.
+- **Files**: the company's client folder (see [Client folders](/help/companies#client-folders)),
+  then the files attached to this person's notes.
 
 New contacts come from the company page's New contact link
 (`/companies/<slug>/contacts/new`), from Import in contacts mode, and from the
@@ -174,9 +195,11 @@ prints them too.
 
 ## Tasks
 
-The contact page lists the tasks you owe this person, with **Done**, **Delete**
-and a form to add one. They also show in the company's task list, and when one
-of them is the company's task due first, it is the company's next step.
+**Upcoming** on the contact page lists the tasks you owe this person, with
+**Edit**, **Done**, **Delete** and a form to add one. A task you tick off moves
+into their activity. Their tasks also show in the company's Upcoming, and when
+one of them is the company's task due first, the Companies list and the board
+call it the company's next step.
 
 ## Generate outreach
 

@@ -628,3 +628,21 @@ def test_the_pages_work_without_the_script(client, acme):
 def test_call_js_opens_the_log_box_it_fills():
     source = (RECORD_JS.parent / "call.js").read_text(encoding="utf-8")
     assert 'form.closest("details")' in source
+
+
+# ------------------------------------------------------------ help
+
+
+def test_help_describes_the_three_columns(client):
+    companies = text(client.get("/help/companies").text)
+    assert "three columns" in companies and "Upcoming" in companies and "filter" in companies
+    assert "next step line" not in companies.lower()
+    contacts = text(client.get("/help/contacts").text)
+    assert "three columns" in contacts and "Everyone at" in contacts
+    recipe = client.get("/help/adjust-layout").text
+    for name in layout.SECTIONS["company"] + layout.SECTIONS["contact"]:
+        assert f"<code>{name}</code>" in recipe, name
+    assert "column" in text(recipe)
+    assert "<code>next-step</code>" in recipe and "no longer a section" in text(recipe)
+    assert "Company and contact pages in three columns." in text(client.get("/help/changelog").text)
+    assert "Notes elsewhere" not in text(client.get("/help/interactions").text)

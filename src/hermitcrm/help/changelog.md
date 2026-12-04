@@ -8,6 +8,22 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Company and contact pages in three columns.** Details on the left, in
+  groups you can fold (the browser remembers which); one activity feed in the
+  middle; the people and the deal on the right. The feed holds every
+  interaction and every task you ticked off, newest first under a heading per
+  month, with a filter chip per kind (Notes, Emails, Calls, ...) that the
+  address keeps. Open tasks are in **Upcoming** above it, with a reply you owe
+  on top; the separate next step line is gone from these two pages (the
+  Companies list and the board still call the first open task the next step,
+  and a stored next step shows as one more task). The log form stays closed
+  until you ask for it. The company is the deal: a **Deal** card moves the
+  stage. On a contact page the feed is the person's, with the company notes;
+  **Everyone at** the company shows the whole company's, which replaces the
+  Notes elsewhere box. A `layout.toml` order now applies inside each column,
+  and `next-step` there is ignored. No data change, no migration.
+  See [Companies](/help/companies#the-company-page) and
+  [Contacts](/help/contacts#the-contact-page).
 - **Collapse the menu on the left.** The new **Collapse menu** button at the
   foot of the menu, or the **[** key, shrinks it to a narrow column of icons
   and gives the page the width back. Point at it, or Tab into it, and the names

@@ -50,16 +50,26 @@ Every value is a list of names in quotes.
 `sections` puts the sections you list first, in that order. **Sections you do
 not list are not hidden**: they follow in their default order. Only
 `hide_sections` hides a section. So a section that a later Hermit CRM adds
-always shows up. The page header (the name, the line under it, the stage and
-Disqualify) always stays on top and is not a section.
+always shows up.
 
-| Page | Section names, in their default order |
-|---|---|
-| `[company]` | `enrich` (the Enrich and Fetch from URL buttons), `next-step` (the next step line), `details` (the edit form), `contacts`, `tasks`, `files` (the files kept with notes), `merge`, `timeline` |
-| `[contact]` | `details` (the fields, with an Edit button), `tasks`, `quick-add` (Log an interaction), `timeline` (interactions), `files` (their files), `merge` (only shown when the company has two or more people), `delete`. Merge and delete always sit in the closed More box at the bottom; their order applies inside it. |
-| `[home]` | `next` (What to do now: [the Today list](/help#today)), `to-file` (To file and Drafts from routines, only while there is something in them), `going` (How it is going) |
+The company and contact pages are three columns, and each section has its
+column: the order you give applies inside each column, so `sections =
+["timeline"]` puts the activity feed on top of the middle column and leaves
+the left and right columns as they were. A section never moves to another
+column. The header card on the left (the name, the line under it, the stage,
+Disqualify, Call) always stays on top and is not a section.
 
-A few section names in an older file are ignored, and nothing is reported: `drafts` (the Message drafts box is gone; Outreach replaced it), and Home's `doing`, `owed` and `keep-in-touch` (What needs doing, Replies you owe and Keep in touch are one Today list now, `next`).
+| Page | Column | Section names, in their default order |
+|---|---|---|
+| `[company]` | left | `details` (About and Profile, with the Edit form), `enrich` (the Enrich and Fetch from URL buttons), `stage-history`, `merge` (in the closed More group at the foot) |
+| | middle | `quick-add` (Add note, Log interaction, Add task), `tasks` (Upcoming), `timeline` (the activity feed) |
+| | right | `contacts`, `deal` (stage, value, days in stage), `files` (the client folder and the files kept with notes) |
+| `[contact]` | left | `details` (the fields, with an Edit button), `merge` (only shown when the company has two or more people), `delete`. Merge and delete always sit in the closed More box at the foot; their order applies inside it. |
+| | middle | `quick-add`, `tasks` (Upcoming: this person's), `timeline` (their activity) |
+| | right | `company` (the company card), `deal`, `people` (the others at the company, and New contact), `files` |
+| `[home]` | | `next` (What to do now: [the Today list](/help#today)), `to-file` (To file and Drafts from routines, only while there is something in them), `going` (How it is going) |
+
+A few section names in an older file are ignored, and nothing is reported: `drafts` (the Message drafts box is gone; Outreach replaced it), Home's `doing`, `owed` and `keep-in-touch` (What needs doing, Replies you owe and Keep in touch are one Today list now, `next`), and the company page's `next-step`, which is no longer a section (the open tasks are in Upcoming, `tasks`).
 
 On Home the layout applies once the folder has companies. The empty-folder
 start cards and the Getting started block do not move.
@@ -118,9 +128,9 @@ hide_sections = ["merge"]
 hide_fields = ["value_eur_month"]
 ```
 
-The company page now shows the header, then the timeline, then the other
-sections in their default order: enrich, next-step, details, contacts, tasks,
-drafts. The value per month is gone from the form, the Pipeline cards and the
+The company page's middle column now shows the activity feed first, then the
+composer and Upcoming; the left and right columns keep their default order,
+without Merge. The value per month is gone from the form, the Pipeline cards and the
 meeting brief, and it stays in every company file.
 
 ## Example: the lists
