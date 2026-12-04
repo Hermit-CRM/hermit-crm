@@ -219,5 +219,5 @@ def test_the_board_and_the_interaction_form_swap_their_own_parts(typed_client):
     log = [n for n in page.root.walk() if n.tag == "form" and "interaction-form" in n.classes()]
     assert log
     swapped = regions(page, log[0])
-    assert {p.attrs.get("id") or p.classes()[0] for p in swapped} == {"quick-add", "timeline",
-                                                                       "status-strip"}
+    assert {p.attrs.get("id") or p.classes()[0] for p in swapped} == {"quick-add", "tasks",
+                                                                       "timeline", "status-strip"}

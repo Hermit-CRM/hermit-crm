@@ -42,12 +42,9 @@ FIELDS = ('[[field]]\nkey = "fit_score"\nlabel = "fit"\ntype = "number"\n'
           '[[field]]\nkey = "seniority"\nlabel = "seniority"\ntype = "text"\n'
           'applies_to = "contact"\nshow_in = ["detail", "contacts"]\n')
 
-COMPANY_MARKERS = {
-    "enrich": 'class="small record-actions"', "next-step": 'class="small next-step-line',
-    "details": 'id="details"', "contacts": 'id="contacts"', "tasks": 'id="tasks"',
-    "files": 'id="files"', "merge": 'id="merge"', "timeline": 'id="timeline"',
-}
+COMPANY_MARKERS = {name: f'id="{name}"' for name in layout.SECTIONS["company"]}
 CONTACT_MARKERS = {name: f'id="{name}"' for name in layout.SECTIONS["contact"]}
+MARKERS = {"company": COMPANY_MARKERS, "contact": CONTACT_MARKERS}
 HOME_MARKERS = {name: f'id="{name}"' for name in layout.SECTIONS["home"]}
 
 
@@ -95,6 +92,23 @@ def order_of(page: str, markers: dict) -> list[str]:
     return [name for _, name in sorted(found)]
 
 
+def main_column(page: str) -> str:
+    """The middle column of a record page."""
+    return page.split('<section class="record-main"', 1)[1].split('<aside class="record-side', 1)[0]
+
+
+def columns(page: str) -> dict[str, str]:
+    """The three columns of a record page, by layout.SIDES name."""
+    start = page.index('<aside class="record-side record-left"')
+    left, rest = page[start:].split('<section class="record-main"', 1)
+    middle, right = rest.split('<aside class="record-side record-right"', 1)
+    return {"left": left, "middle": middle, "right": right}
+
+
+def order_by_column(page: str, kind: str) -> dict[str, list[str]]:
+    return {side: order_of(html, MARKERS[kind]) for side, html in columns(page).items()}
+
+
 def record_form(page: str) -> str:
     match = re.search(r'<form method="post" action="[^"]*" class="record-form">.*?</form>',
                       page, re.S)
@@ -125,12 +139,31 @@ def test_no_file_is_the_default_layout(tmp_path):
     assert layout.built_items(tmp_path) == []
 
 
+def test_every_record_section_has_a_side():
+    for page in ("company", "contact"):
+        assert set(layout.SIDE[page]) == set(layout.SECTIONS[page])
+        assert set(layout.SIDE[page].values()) == set(layout.SIDES)
+        in_order = [s for side in layout.SIDES for s in layout.DEFAULT.side(page, side)]
+        assert in_order == list(layout.SECTIONS[page])     # left, middle, right
+    assert layout.DEFAULT.side("home", "left") == []
+
+
+def test_an_old_order_applies_inside_each_column():
+    found, problems = layout.parse({"company": {"sections": ["timeline", "tasks"],
+                                                "hide_sections": ["merge", "next-step", "enrich"]}})
+    assert problems == []                                   # next-step: retired, ignored
+    assert found.side("company", "middle") == ["timeline", "tasks", "quick-add"]
+    assert found.side("company", "left") == ["details", "stage-history"]
+    assert found.side("company", "right") == ["contacts", "deal", "files"]
+
+
 def test_listed_sections_come_first_and_the_rest_keep_their_order():
     lay, problems = layout.parse({"company": {"sections": ["timeline", "contacts"],
                                               "hide_sections": ["merge"]}})
     assert problems == []
-    assert lay.sections("company") == ["timeline", "contacts", "enrich", "next-step",
-                                       "details", "tasks", "files"]
+    assert lay.sections("company") == ["timeline", "contacts", "details", "enrich",
+                                       "stage-history", "quick-add", "tasks",
+                                       "deal", "files"]
     assert lay.sections("contact") == list(layout.SECTIONS["contact"])
 
 
@@ -140,7 +173,9 @@ def test_old_layout_toml_still_renders_and_files_is_appended():
     lay, problems = layout.parse({"company": {"sections": old}, "contact": {
         "sections": ["details", "tasks", "quick-add", "timeline", "merge", "delete"]}})
     assert problems == []
-    assert lay.sections("company") == old + ["files"]
+    # next-step is retired: read and ignored
+    assert lay.sections("company") == [s for s in old if s != "next-step"] + [
+        "stage-history", "quick-add", "deal", "files"]
     assert lay.sections("contact")[-1] == "files"
 
 
@@ -258,18 +293,24 @@ def test_every_built_in_form_field_is_hideable_or_part_of_the_header(client, app
     app.state.task_types = []
     company = {n for n in form_names(client.get("/companies/acme").text)
                if not n.startswith("custom_")} - {"version"}
-    assert company == set(layout.FIELDS["company"]) - {"next_step_type"} \
+    # The company page's form has no next-step fields: they show as a task.
+    assert company == set(layout.FIELDS["company"]) - {
+        "next_step", "next_step_due", "next_step_status", "next_step_type"} \
         | set(layout.HEADER_FIELDS["company"])
+    new = client.get("/companies/new").text
+    assert 'name="next_step"' in new and 'name="next_step_due"' in new
     contact = {n for n in form_names(client.get("/companies/acme/contacts/jane-doe").text)
                if not n.startswith("custom_")} - {"version"}
     assert contact == set(layout.FIELDS["contact"]) | set(layout.HEADER_FIELDS["contact"])
 
 
 def test_default_section_order(client, acme):
-    company = client.get("/companies/acme").text
-    assert order_of(company, COMPANY_MARKERS) == list(layout.SECTIONS["company"])
-    contact = client.get("/companies/acme/contacts/jane-doe").text
-    assert order_of(contact, CONTACT_MARKERS) == list(layout.SECTIONS["contact"])
+    for url, kind in (("/companies/acme", "company"),
+                      ("/companies/acme/contacts/jane-doe", "contact")):
+        found = order_by_column(client.get(url).text, kind)
+        assert found == {side: layout.DEFAULT.side(kind, side) for side in layout.SIDES}, kind
+        # read left to right, the page holds every section in the default order
+        assert sum(found.values(), []) == list(layout.SECTIONS[kind])
     home = client.get("/").text
     assert order_of(home, HOME_MARKERS) == ["next", "going"]  # nothing to file
 
@@ -278,13 +319,18 @@ def test_sections_reorder_and_hide(client, repo, acme):
     write_layout(repo, '[company]\nsections = ["timeline", "tasks"]\nhide_sections = ["merge"]\n'
                        '[contact]\nsections = ["tasks"]\nhide_sections = ["delete", "drafts"]\n'
                        '[home]\nsections = ["going"]\nhide_sections = ["next"]\n')
+    # An old order applies inside each column: the names it lists come first there.
     company = client.get("/companies/acme").text
-    assert order_of(company, COMPANY_MARKERS) == ["timeline", "tasks", "enrich", "next-step",
-                                                  "details", "contacts", "files"]
+    assert order_by_column(company, "company") == {
+        "left": ["details", "enrich", "stage-history"],
+        "middle": ["timeline", "tasks", "quick-add"],
+        "right": ["contacts", "deal", "files"]}
     assert "/merge" not in company and "Can you send the pricing?" in company
     contact = client.get("/companies/acme/contacts/jane-doe").text
-    assert order_of(contact, CONTACT_MARKERS) == ["tasks", "details", "quick-add",
-                                                  "timeline", "files", "merge"]
+    assert order_by_column(contact, "contact") == {
+        "left": ["details", "merge"],
+        "middle": ["tasks", "quick-add", "timeline"],
+        "right": ["company", "deal", "people", "files"]}
     assert "Delete contact" not in contact
     home = client.get("/").text
     assert order_of(home, HOME_MARKERS) == ["going"]
@@ -314,14 +360,14 @@ def test_old_home_section_names_still_load_without_a_problem(client, repo, acme)
 
 def test_hidden_fields_leave_the_page_the_form_and_the_lists(client, repo, acme):
     company = client.get("/companies/acme").text
-    assert 'noopener">acme.example</a>' in company and "fit 80" in company
+    assert 'noopener">acme.example</a>' in company and "<dt>fit</dt><dd>80</dd>" in company
     assert {"website", "value_eur_month", "custom_fit_score"} <= form_names(company)
     write_layout(repo, '[company]\nhide_fields = ["website", "value_eur_month", "fit_score", '
                        '"country"]\n[contact]\nhide_fields = ["email", "seniority"]\n')
 
     company = client.get("/companies/acme").text
-    assert 'noopener">acme.example</a>' not in company and "fit 80" not in company
-    assert "segment smb" in company                 # a field not hidden still shows
+    assert 'noopener">acme.example</a>' not in company and "<dt>fit</dt>" not in company
+    assert "<dt>segment</dt><dd>smb</dd>" in company  # a field not hidden still shows
     names = form_names(company)
     assert not {"website", "value_eur_month", "custom_fit_score", "country"} & names
     assert {"name", "stage", "linkedin", "custom_segment"} <= names
@@ -446,18 +492,19 @@ def test_an_invalid_file_never_breaks_a_page(client, repo, acme):
         assert client.get(url).status_code == 200, url
     company = client.get("/companies/acme").text
     assert order_of(company, COMPANY_MARKERS) == [s for s in layout.SECTIONS["company"]
-                                                  if s != "merge"]
+                                                  if s in COMPANY_MARKERS and s != "merge"]
     assert header_names(client.get("/companies").text)[0] == "name"
 
 
 def test_an_edit_shows_on_the_next_request_without_a_restart(client, repo, acme):
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "enrich"
+    middle = lambda: order_of(main_column(client.get("/companies/acme").text), COMPANY_MARKERS)
+    assert middle()[0] != "timeline"
     write_layout(repo, '[company]\nsections = ["timeline"]\n')
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "timeline"
-    write_layout(repo, '[company]\nsections = ["contacts"]\n')
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "contacts"
+    assert middle()[0] == "timeline"
+    write_layout(repo, '[company]\nsections = ["tasks"]\n')
+    assert middle()[0] == "tasks"
     (repo / layout.FILENAME).unlink()
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "enrich"
+    assert middle()[0] != "timeline"
 
 
 def test_a_layout_toml_still_listing_the_retired_notes_field_loads_and_hides_nothing():
@@ -472,7 +519,7 @@ def test_hiding_notes_in_layout_toml_changes_nothing_on_the_company_form(client,
     before = client.get("/companies/acme").text
     write_layout(repo, '[company]\nhide_fields = ["notes"]\n')
     after = client.get("/companies/acme").text
-    assert after == before and 'id="company-notes"' in after
+    assert after == before and 'href="?show=note#timeline"' in after
 
 
 def test_a_layout_toml_naming_the_retired_drafts_section_still_loads_without_a_problem():

@@ -523,7 +523,7 @@ def test_logging_a_call_shows_a_suggestion_you_accept_in_one_click(web):
     assert todo.text == "Go through the questionnaire with Jane"
     assert todo.contact.slug == "jane-doe"      # the person the call was with
     assert "Go through the questionnaire with Jane" in client.get(
-        "/companies/acme/contacts/jane-doe").text.split("Next for Jane")[1][:300]
+        "/companies/acme/contacts/jane-doe").text.split('<section id="tasks">')[1][:1500]
     assert autopilot.proposals(app.state.root) == []
     assert 'id="suggestions"' not in client.get("/companies/acme/contacts/jane-doe").text
     # The single job is "ready" in the badge until opened; opening it goes to the record.

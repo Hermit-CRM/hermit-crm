@@ -739,9 +739,11 @@ def test_log_form_preselects_latest_contact(client):
     post_interaction(client, "acme", channel="email", direction="out",
                      contact="john-roe", date="2026-09-02T09:00", subject="Hi")
 
-    # The company page has no log form any more: you log on the person's page,
-    # or on the standalone form, which preselects the latest contact.
-    assert 'id="quick-add"' not in client.get("/companies/acme").text
+    # The company page's log box (closed until asked for) and the standalone
+    # form both preselect the latest contact.
+    company = client.get("/companies/acme").text
+    assert '<details class="compose" id="compose-log">' in company
+    assert '<option value="john-roe" selected>' in company
     page = client.get("/companies/acme/interactions/new").text
     assert '<option value="john-roe" selected>' in page
     assert "company only" not in page
@@ -925,7 +927,9 @@ def test_next_step_done_button_and_views(client, app, repo):
     done = tasks_page("/tasks?f_status=done")
     assert "Call Jane" in done and fmt_date(acme.next_step_done_on) in done
     page = client.get("/companies/acme").text
-    assert "Reopen" in page and "status-done" in page and "Add to Google Calendar" not in page
+    feed = page.split('<section id="timeline">')[1]
+    assert "Reopen" in feed and "Call Jane" in feed and "Add to Google Calendar" not in page
+    assert "Call Jane" not in page.split('<section id="tasks">')[1].split('<section id="timeline">')[0]
     assert "(done)" in client.get("/pipeline").text and "(done)" in client.get("/companies").text
 
     r = client.post("/companies/acme/next-step", data={"status": "open"})
@@ -955,7 +959,7 @@ def test_the_next_step_is_the_task_due_first(client, app, repo):
     assert "Call Jane" in listed and "Other" not in listed
 
     contact_page = client.get("/companies/acme/contacts/jane-roe").text
-    assert "Tasks for Jane Roe" in contact_page
+    assert "Only Jane's tasks." in contact_page
     assert 'href="/companies/acme#tasks"' in contact_page
 
     # an earlier task for Jane becomes the next step; the old one stays a task
@@ -968,9 +972,10 @@ def test_the_next_step_is_the_task_due_first(client, app, repo):
     assert company.next_due == TODAY + timedelta(days=2)
     assert "next: send her the deck (Jane Roe), due" in pipeline_text(repo)
     page = client.get("/companies/acme").text
-    rows = page.split('id="tasks"')[1].split("</table>")[0]
-    assert rows.index("send her the deck") < rows.index('next step</span>') < rows.index("Call Jane")
-    assert "(Jane Roe), due" in page.split('class="small next-step-line')[1][:600]
+    rows = re.findall(r"<tr[^>]*>.*?</tr>", page.split('id="tasks"')[1].split("</table>")[0], re.S)
+    # what is next is the first row of Upcoming: the open task due first
+    assert "send her the deck" in rows[0] and "Jane Roe" in rows[0] and "Call Jane" in rows[1]
+    assert "next step" not in page.split('<div class="record')[1].lower()
 
     # tick it off and "Call Jane" is next again
     client.post("/companies/acme/tasks/0/done",
@@ -1552,9 +1557,9 @@ def test_clickable_urls(client):
                  linkedin="https://www.linkedin.com/in/jd")
     page = client.get("/companies/acme").text
     assert '<a href="https://acme.de" target="_blank" rel="noopener">acme.de</a>' in page
-    assert '<a href="https://www.linkedin.com/company/acme" target="_blank" rel="noopener">linkedin</a>' in page
+    assert '<a href="https://www.linkedin.com/company/acme" target="_blank" rel="noopener">open</a>' in page
     assert '<a href="mailto:jane@acme.de">jane@acme.de</a>' in page
-    assert '<a href="https://www.linkedin.com/in/jd" target="_blank" rel="noopener">profile</a>' in page
+    assert '<a href="https://www.linkedin.com/in/jd" target="_blank" rel="noopener">linkedin</a>' in page
     table = client.get("/companies").text
     assert '<a href="https://acme.de" target="_blank" rel="noopener">web</a>' in table
     contact = client.get("/companies/acme/contacts/jane-doe").text
@@ -1985,7 +1990,9 @@ def test_contact_page_sections_in_order_and_nav_marks_contacts(client, app):
     post_company(client, name="Acme")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     page = client.get("/companies/acme/contacts/jane-doe").text
-    ids = ['id="details"', 'id="tasks"', 'id="quick-add"', 'id="timeline"', 'id="delete"']
+    # left (delete in the More box at its foot), middle, right
+    ids = ['id="details"', 'id="delete"', 'id="quick-add"', 'id="tasks"', 'id="timeline"',
+           'id="company"', 'id="deal"', 'id="people"', 'id="files"']
     positions = [page.index(i) for i in ids]
     assert positions == sorted(positions)
     active = re.findall(r'<a href="([^"]+)"[^>]*class="active"', page)
@@ -2273,7 +2280,7 @@ def test_every_table_on_the_company_page_scrolls_in_a_box_of_its_own(client, app
     page = client.get("/companies/acme").text
     assert "Stage history (1)" in page
     tables = page.count("<table")
-    assert tables >= 3  # stage history, contacts, tasks (one list since the merge)
+    assert tables >= 2  # stage history, tasks (the contacts are cards now)
     assert page.count('<div class="table-scroll"><table') == tables
 
 
@@ -2293,10 +2300,12 @@ def test_the_phone_rules_that_keep_the_company_page_on_the_screen():
     assert effective(phone, "details.stage-menu")["position"] == "static"
     assert effective(phone, "details.stage-menu .menu-panel")["left"] == "0"
     assert effective(phone, "details.stage-menu .menu-panel form.inline-form")["flex-wrap"] == "wrap"
-    # "Fetch from URL" was a 320px field; open, it takes a row and the field fills it.
-    assert effective(wide, ".record-actions input.url")["width"] == "320px"
-    assert effective(phone, ".record-actions input.url")["width"] == "auto"
-    assert effective(phone, ".record-actions details.inline-edit[open]")["flex-basis"] == "100%"
+    # "Fetch from URL" sits in the 300px left column now (record.css): open, it
+    # takes a row of its own and the field fills it, at every width.
+    record = (Path(create_app.__code__.co_filename).parent / "static" / "record.css").read_text()
+    record = re.sub(r"/\*.*?\*/", "", record, flags=re.S)
+    assert effective(record, ".record-side .record-actions input.url")["width"] == "100%"
+    assert effective(record, ".record-side .record-actions details.inline-edit[open]")["flex-basis"] == "100%"
     # The 260px merge field pushed Compare off a 375px screen; now Compare wraps.
     assert effective(phone, "#merge form.inline-row")["flex-wrap"] == "wrap"
     # The add-task row gained a 260px type dropdown; every inline row wraps on a phone.
@@ -2357,7 +2366,7 @@ def test_a_custom_field_goes_all_the_way_through_the_app(client, app, repo):
     assert "segment: enterprise" in (repo / "companies/acme/company.md").read_text()
 
     detail = client.get("/companies/acme").text
-    assert "segment enterprise" in detail                       # the header line
+    assert "<dt>segment</dt><dd>enterprise</dd>" in detail      # the Profile group
     assert 'value="enterprise" selected' in detail              # the edit form
     assert "<th>segment" in client.get("/companies").text
 
@@ -2468,7 +2477,7 @@ def test_stylesheets_load_tokens_then_style_then_theme(client, repo):
     # then each feature's own sheet (pages/ seam), still before a user's theme
     app_css = ["/static/tokens.css", "/static/style.css", "/static/live.css",
                "/static/palette.css", "/static/jobs.css", "/static/today.css",
-               "/static/sidebar.css"]
+               "/static/sidebar.css", "/static/record.css"]
     assert links == app_css
     (repo / "theme.css").write_text(":root { --accent: red; }")
     links = re.findall(r'<link rel="stylesheet" href="([^"?]+)', client.get("/").text)
@@ -2573,7 +2582,8 @@ def test_a_task_gets_a_type_when_made_and_can_be_retyped(typed_client):
     assert acme.next_step_type == "lost deals" and acme.tasks[0].type == "prospecting"
     assert acme.contacts["jane-roe"].tasks[0].type == "prospecting"
     page = c.get("/companies/acme").text
-    assert 'name="type"' in page and 'name="next_step_type"' in page
+    assert 'name="type"' in page
+    assert 'name="next_step_type"' not in page      # the company form has no next-step fields
     assert c.get("/companies/acme/contacts/jane-roe").text.count('name="type"') >= 2
 
     r = c.post("/companies/acme/todo-type", data={"index": "0", "text": "send deck",
@@ -2653,10 +2663,10 @@ def test_contact_page_logs_notes_and_has_no_notes_field(client, app, repo):
     post_company(client, name="Acme")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     page = client.get("/companies/acme/contacts/jane-doe").text
-    form = page.split('<section id="quick-add">')[1].split("</section>")[0]
+    form = page.split('<section id="quick-add"')[1].split("</section>")[0]
     assert '<input type="hidden" name="contact" value="jane-doe">' in form
     assert '<option value="note">note</option>' in form and "<select name=\"contact\">" not in form
-    details = page.split('<section id="details">')[1].split("</section>")[0]
+    details = page.split('<section id="details"')[1].split("</section>")[0]
     assert 'name="notes"' not in details
     assert 'name="notes"' not in client.get("/companies/acme/contacts/new").text
 
@@ -2681,12 +2691,14 @@ def test_contact_page_logs_notes_and_has_no_notes_field(client, app, repo):
     assert path.read_text().endswith("old note\n") and "title: CEO" in path.read_text()
 
 
-def test_company_page_has_no_log_form_and_no_drafts_box(client):
+def test_company_page_has_a_closed_log_box_and_no_drafts_box(client):
     post_company(client, name="Acme")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     page = client.get("/companies/acme").text
-    assert 'id="quick-add"' not in page and 'class="interaction-form' not in page
-    assert '/companies/acme/contacts/jane-doe#quick-add">log</a>' in page
+    box = page.split('<section id="quick-add"')[1].split("</section>")[0]
+    assert '<details class="compose" id="compose-log">' in box and 'class="interaction-form' in box
+    assert '<input type="hidden" name="back" value="/companies/acme">' in box
+    assert '/companies/acme/contacts/jane-doe?compose=log#quick-add">log</a>' in page
     assert 'id="drafts"' not in page
 
 
@@ -2727,7 +2739,7 @@ def test_contact_page_shows_company_notes_and_other_contacts_notes(client):
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     post_contact(client, "acme", first_name="Joe", last_name="Roe")
     own = client.get("/companies/acme/contacts/jane-doe").text
-    assert "Notes elsewhere" not in own        # nothing to show, so no box
+    assert "No activity yet." in own
 
     post_interaction(client, "acme", channel="note", direction="", contact="",
                      date="2026-09-03T09:00", body="budget freeze in Q1")
@@ -2737,15 +2749,18 @@ def test_contact_page_shows_company_notes_and_other_contacts_notes(client):
                      date="2026-09-05T09:00", body="knows our product")
 
     page = client.get("/companies/acme/contacts/jane-doe").text
-    assert "Notes elsewhere at Acme GmbH" in page
-    assert "budget freeze in Q1" in page                     # the company's note
-    assert "prefers phone calls" in page                     # Joe's note, seen from Jane
-    assert "/companies/acme/contacts/joe-roe" in page
-    elsewhere = page.split('id="other-notes"')[1].split("</section>")[0]
-    assert "knows our product" not in elsewhere              # her own stay in the timeline
+    feed = page.split('<section id="timeline">')[1]
+    assert "budget freeze in Q1" in feed                     # the company's note, in her feed
+    assert "knows our product" in feed                       # her own
+    assert "prefers phone calls" not in page                 # Joe's: only for everyone
+    everyone = client.get("/companies/acme/contacts/jane-doe?scope=all").text
+    feed = everyone.split('<section id="timeline">')[1]
+    assert "prefers phone calls" in feed                     # Joe's note, seen from Jane
+    assert '<a href="/companies/acme/contacts/joe-roe">Joe Roe</a>' in feed
 
     company = client.get("/companies/acme").text
-    assert "Company notes (1)" in company and "budget freeze in Q1" in company
+    notes = company.split('<section id="timeline">')[1]
+    assert "budget freeze in Q1" in notes and "prefers phone calls" in notes
     assert "1 note</span>" in company
 
 
@@ -2766,7 +2781,7 @@ def test_company_page_with_a_form_error_still_shows_its_notes(client):
     assert bad.status_code == 400 and "budget freeze in Q1" in bad.text
 
 
-def test_notes_elsewhere_box_shows_the_newest_five_per_contact(client):
+def test_everyone_on_a_contact_page_shows_all_of_another_persons_notes(client):
     post_company(client, name="Acme GmbH")
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     post_contact(client, "acme", first_name="Joe", last_name="Roe")
@@ -2776,16 +2791,12 @@ def test_notes_elsewhere_box_shows_the_newest_five_per_contact(client):
     post_interaction(client, "acme", channel="note", direction="", contact="",
                      date="2026-09-01T09:00", body="the one company note")
 
-    page = client.get("/companies/acme/contacts/jane-doe").text
-    box = page.split('id="other-notes"')[1].split("</section>")[0]
-    assert "Roe</strong> (7)" in box                       # the count is the real one
-    for day in range(3, 8):
-        assert f"joe note {day}\n</pre>" in box              # the newest five
-    assert "joe note 1\n" not in box and "joe note 2\n" not in box
-    assert "Showing the newest 5 of 7." in box
-    assert "Open Joe Roe to see all" in box
-    assert "the one company note" in box and box.count("Showing the newest") == 1
-    assert "Open the company page</a>" in box
+    page = client.get("/companies/acme/contacts/jane-doe?scope=all").text
+    feed = page.split('<section id="timeline">')[1]
+    for day in range(1, 8):
+        assert f"joe note {day}" in feed                     # all of them, no cut-off
+    assert "the one company note" in feed and "Showing the newest" not in page
+    assert feed.index("joe note 7") < feed.index("joe note 1")   # newest first
 
 
 # ------------------------------------------- company free text is notes only
@@ -2809,7 +2820,7 @@ def test_the_edit_form_has_no_notes_box_but_points_to_company_notes(client):
     page, names = edit_form_data(client, "acme")
     assert "notes" not in names and "name" in names
     assert '<textarea name="notes"' not in page
-    assert 'href="#company-notes"' in page and 'id="company-notes"' in page
+    assert 'href="?show=note#timeline"' in page and 'id="company-notes"' not in page
 
 
 def test_saving_the_edit_form_creates_no_note(client, app):

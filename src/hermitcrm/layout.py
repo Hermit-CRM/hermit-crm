@@ -43,19 +43,39 @@ FILENAME = "layout.toml"
 
 # Each page's sections, in their default order. The name is the section's
 # anchor on the page too, except `enrich` (the Enrich and Fetch from URL
-# buttons) and `next-step` (the next step line under them).
+# buttons). On the two record pages the
+# default order runs down the left column, then the middle, then the right.
 SECTIONS = {
-    "company": ("enrich", "next-step", "details", "contacts", "tasks", "files", "merge",
-                "timeline"),
-    "contact": ("details", "tasks", "quick-add", "timeline", "files", "merge", "delete"),
+    "company": ("details", "enrich", "stage-history", "merge",
+                "quick-add", "tasks", "timeline",
+                "contacts", "deal", "files"),
+    "contact": ("details", "merge", "delete",
+                "quick-add", "tasks", "timeline",
+                "company", "deal", "people", "files"),
     "home": ("next", "to-file", "going"),
 }
 
+# The columns of the company and contact pages, left to right, and the column
+# each of their sections lives in. A section stays in its column: `sections`
+# in layout.toml orders the sections inside each column, and cannot move one
+# to another column. Home has no columns.
+SIDES = ("left", "middle", "right")
+SIDE = {
+    "company": {"details": "left", "enrich": "left", "stage-history": "left", "merge": "left",
+                "quick-add": "middle", "tasks": "middle",
+                "timeline": "middle",
+                "contacts": "right", "deal": "right", "files": "right"},
+    "contact": {"details": "left", "merge": "left", "delete": "left",
+                "quick-add": "middle", "tasks": "middle", "timeline": "middle",
+                "company": "right", "deal": "right", "people": "right", "files": "right"},
+}
+
 # Section names an older layout.toml may still list: read and ignored, with no
-# problem reported. The Message drafts box is gone (Outreach replaced it), and
+# problem reported. The Message drafts box is gone (Outreach replaced it),
 # Home's What needs doing, Replies you owe and Keep in touch are one Today list
-# now (`next`, today.py).
-RETIRED_SECTIONS = ("drafts", "doing", "owed", "keep-in-touch")
+# now (`next`, today.py), and the company page's next step line is gone (its
+# first open task heads Upcoming).
+RETIRED_SECTIONS = ("drafts", "doing", "owed", "keep-in-touch", "next-step")
 
 # Field names an older layout.toml may still list: read and ignored, with no
 # problem reported. A company's `notes` box is gone (company text is dated
@@ -113,6 +133,11 @@ class Layout:
         rest = [s for s in SECTIONS.get(page, ()) if s not in listed]
         hidden = self.hidden_sections.get(page, frozenset())
         return [s for s in listed + rest if s not in hidden]
+
+    def side(self, page: str, side: str) -> list[str]:
+        """The visible sections of one column of a record page, in order."""
+        sides = SIDE.get(page, {})
+        return [s for s in self.sections(page) if sides.get(s) == side]
 
     def hidden(self, page: str, errors=None) -> frozenset:
         """The field keys hidden on a record page. A field the form has an
@@ -314,6 +339,20 @@ def validate(root: Path | str) -> list[str]:
     return read(path, defs)[1]
 
 
+def _reorder_bit(layout: Layout, page: str, shown: list, default: list) -> str:
+    """"timeline first" when one column (or, on Home, the page) starts with
+    another section than it does by default; else "sections reordered"."""
+    if page not in SIDE:
+        return (f"{shown[0]} first" if shown and shown[0] != default[0]
+                else "sections reordered")
+    for side in SIDES:
+        mine = layout.side(page, side)
+        theirs = [s for s in default if SIDE[page].get(s) == side]
+        if mine and theirs and mine[0] != theirs[0]:
+            return f"{mine[0]} first"
+    return "sections reordered"
+
+
 def describe(layout: Layout) -> str:
     """One line on what the layout changes, e.g. "company page: timeline first,
     merge hidden, 2 fields hidden"."""
@@ -328,8 +367,7 @@ def describe(layout: Layout) -> str:
         shown = layout.sections(page)
         default = [s for s in SECTIONS[page] if s not in hidden]
         if shown != default:
-            bits.append(f"{shown[0]} first" if shown and shown[0] != default[0]
-                        else "sections reordered")
+            bits.append(_reorder_bit(layout, page, shown, default))
         if hidden:
             bits.append(some(hidden, "section") + " hidden")
         if layout.hidden_fields.get(page):

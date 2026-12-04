@@ -347,9 +347,7 @@ details.inline-edit form.inline-form { display: inline; margin-left: 6px; }
 a.calendar { font-size: 12px; margin-left: 6px; }
 
 /* tasks */
-.done .next-step-text, td.done, .card .done { text-decoration: line-through; color: var(--muted); }
-.next-step-line .tag { background: var(--subtle); border-radius: 3px; padding: 0 5px; margin-left: 4px; }
-.next-step-line .tag.status-done { background: var(--ok-bg); }
+td.done, .card .done { text-decoration: line-through; color: var(--muted); }
 table.tasks .tag { background: var(--subtle); border-radius: 3px; padding: 0 5px; font-size: 12px; white-space: nowrap; }
 table.tasks .tag.status-done { background: var(--ok-bg); }
 table.tasks .tag.next-step { border: 1px solid var(--accent); color: var(--accent); background: none; }
@@ -368,8 +366,8 @@ table.tasks td.due, table.tasks td.actions { white-space: nowrap; }
 .chips a.chip.on { border-color: var(--accent); background: var(--subtle); font-weight: 600; }
 .chips a.chip .count { color: var(--muted); font-size: 12px; }
 .chips a.chip.overdue .count { color: var(--danger); }
-.next-step-line form.inline, td.actions form.inline { display: inline; margin-left: 6px; }
-.next-step-line button, td.actions button { padding: 1px 8px; font-size: 12px; }
+td.actions form.inline { display: inline; margin-left: 6px; }
+td.actions button { padding: 1px 8px; font-size: 12px; }
 td.actions a { margin-right: 6px; }
 td.actions details.todo-edit { margin-left: 0; }
 td.actions details.todo-edit[open] { display: block; white-space: normal; }
@@ -476,7 +474,6 @@ a.toggle-parked { font-size: 12px; margin-left: 12px; }
 .drafts { display: flex; gap: 12px; flex-wrap: wrap; }
 .draft { flex: 1 1 300px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; }
 .draft textarea { width: 100%; font-family: inherit; font-size: 13px; margin: 4px 0; }
-.record-actions input.url { display: inline-block; width: 320px; }
 
 /* Home: the numbers and the grid of what each part is for. */
 .start-cards.numbers .card h3 { font-family: var(--title-font); font-size: 26px; font-weight: 500; font-variant-numeric: lining-nums; margin: 0 0 2px; }
@@ -526,11 +523,6 @@ details.stage-menu .menu-panel form.inline-form { display: flex; align-items: ce
   /* Closed, the menu still gave its fields a layout box beside the button, past the
      right edge when the button sits far right. Nothing painted, but it is gone now. */
   details.stage-menu:not([open]) .menu-panel { display: none; }
-  /* An open "Fetch from URL" takes a row of its own, and the URL field fills it
-     beside the button instead of being 320px wide. */
-  .record-actions details.inline-edit[open] { flex-basis: 100%; }
-  .record-actions details.inline-edit form.inline-form { display: flex; gap: 6px; margin: 6px 0 0; }
-  .record-actions input.url { width: auto; flex: 1 1 0; min-width: 0; }
 }
 
 /* messages */

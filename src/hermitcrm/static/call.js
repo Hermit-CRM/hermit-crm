@@ -48,6 +48,7 @@
     var form = document.querySelector("#quick-add form.interaction-form");
     if (!form) return;  // no log form on this page (hidden in the layout)
     ready(form, link.getAttribute("data-subject") || "");
+    if (form.closest("details")) form.closest("details").open = true;   // the closed log box
     var menu = link.closest("details.call-menu");
     if (menu) menu.open = false;
     setTimeout(function () {

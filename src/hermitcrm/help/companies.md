@@ -46,36 +46,58 @@ you disqualify it instead.
 
 ## The company page
 
-- The header, two lines: one-liner, website and LinkedIn links, stage with days
-  in stage, last touch, and any field of your own; then **Enrich** (when an AI
-  CLI is available) and **Fetch from URL**. Country is in the edit form below,
-  not the header.
-- **Disqualify** and **Temp disqualify** (with a reason and, for temp, an
+The page is three columns: who the company is on the left, what happened and
+what is planned in the middle, its people and the deal on the right. The side
+columns scroll with the page. On a narrow screen the right column goes under
+the left one, and on a phone the three follow each other.
+
+**Left: details.**
+
+- The header card: name, one-liner, the stage with days in stage, last touch,
+  and **Disqualify** and **Temp disqualify** (with a reason and, for temp, an
   "until" date); **Requalify** brings a disqualified company back to prospect.
-  The menu offers every stage whose role is closed or parked, so with stages
-  of your own the buttons carry their names. When the company has open outreach
+  The menu offers every stage whose role is closed or parked, so with stages of
+  your own the buttons carry their names. When the company has open outreach
   drafts the menu adds "N open outreach drafts: skip them", ticked: leave it
   ticked and they are skipped with the move (see [Outreach](/help/outreach));
   untick it to keep them. Requalifying revives nothing.
-- The next step (the open task due first) with its status tag, **Done** /
-  **Reopen**, the Google Calendar link and a link down to all tasks.
-- **Company**: every field in an edit form. There is no notes box: company text is dated company notes, listed under **Company notes** below. Setting the stage to lost needs a
-  reason; leaving lost, disqualified or temp-disqualified clears it. Below the
-  form: slug, created, updated, stage changed, and the stage history collapsed.
-- **Contacts** with title, role, email and LinkedIn, a **log** link to each
-  person's Log an interaction form (an interaction is always with a person, so
-  the company page has no form of its own), and a New contact link. Under the
-  list, **Company notes**: dated notes about the company as a whole, with an **Add
-  company note** link; each contact row shows how many notes that person has.
-- **Tasks**: one list for the company and its people, open ones by due date
-  (the first is labelled **next step**), then the done ones with the day they
-  were done. **Done** / **Reopen** / **Delete** on each, and **Add task** with a
-  "for" list: the company or one of its people.
-- **phone** on each row of the contacts table is a [call link](/help/contacts#call) per number.
-- **outreach** on each row of the contacts table opens [Outreach](/help/outreach) with that person ready to generate (see [Contacts](/help/contacts)).
-- **Merge**: pick another company to compare and merge into this one.
-- **Timeline**: every interaction across all contacts, newest first, bodies
-  collapsed (a note shows its text).
+- **About** and **Profile**: the fields, read only. Profile lists the value per
+  month and the fields of your own that are filled in, and says how many are
+  empty. **Edit** opens every field in a form. There is no notes box: company
+  text is dated company notes, in the activity feed. Setting the stage to lost
+  needs a reason; leaving lost, disqualified or temp-disqualified clears it.
+- **Enrich** (when an AI CLI is available) and **Fetch from URL**.
+- **Stage history**, closed, and **More**: merge another company into this one,
+  then slug, created, updated and stage changed.
+
+Each group folds with a click on its heading, and the browser remembers which
+ones you folded, for every company.
+
+**Middle: activity.**
+
+- **Add note**, **Log interaction** and **Add task**. The log form stays closed
+  until you ask for it; it comes back to this page.
+- **Upcoming**: the open tasks for the company and its people, due first, with
+  a reply you owe on top (worked out from the interactions, never stored; it
+  goes away when you log your reply). **Edit**, **Done** and **Delete** on each,
+  the Google Calendar link on the first dated one, and **Add task** with a "for"
+  list: the company or one of its people.
+- **Activity**: every interaction across all contacts and every task you ticked
+  off, newest first, under a heading per month. A chip per kind (Notes, Emails,
+  Calls, Meetings, LinkedIn, WhatsApp, Tasks) is a filter: it shows only that
+  kind, and the address keeps it (`?show=note`), so a link or a reload shows
+  the same. **All** shows everything again.
+
+**Right: people and the deal.**
+
+- **Contacts**, one card each: title, role, email, phone (a [call link](/help/contacts#call)
+  per number), LinkedIn, how many notes, a **log** link and an **outreach** link
+  that opens [Outreach](/help/outreach) with that person ready to generate.
+  **New contact** opens a short form (first and last name, title, email, phone,
+  LinkedIn); **All fields** opens the full one.
+- **Deal**: in Hermit the company is the deal. The stage (move it here), days in
+  stage, the value per month, and the reason when it is closed.
+- **Files**: the client folder and the files attached to notes.
 
 Edits made outside the app (by hand or by an agent) show up on the next page
 view: the company's folder is re-read for every request.
@@ -108,24 +130,25 @@ the folder from the company page; it never uploads, copies or commits them.
 - An AI app connected over MCP can ask for the folder and its files
   (`company_folder`) and read them from there.
 
-## Tasks and the next step
+## Tasks
 
 A company has as many **tasks** as you like, each with an optional due date.
 They live on the company, or on one of its contacts when the thing you owe is
-owed to a person. A contact's tasks show on their own page and in the company's
-list with their name.
+owed to a person. A contact's tasks show on their own page and in the
+company's **Upcoming** with their name.
 
-The **next step** is not a separate thing you pick: it is the company's open
-task due first (undated tasks come after dated ones). That is what the board
-card, the Companies table, PIPELINE.md, meeting briefs and the follow-up radar
-show. To change what is next, change a due date or tick the task off. Adding a
-task never replaces another one.
+The company and contact pages show no separate next step: open tasks are in
+**Upcoming**, due first, and a task you tick off moves into the activity feed.
+The company's first open task (undated tasks come after dated ones) is what
+the Companies list, the board card, PIPELINE.md, meeting briefs and the
+follow-up radar call its **next step**. To change what is next, change a due
+date or tick the task off. Adding a task never replaces another one.
 
 Files written before this rule keep their `next_step` field; it is read as one
 more task on the list, and **Done** and **Delete** work on it like any other.
 
-Ticking a task off records the day (`done_on`), shown on the company page and
-filterable on the [Tasks](/help/tasks) page.
+Ticking a task off records the day (`done_on`), the date it has in the
+activity feed, and filterable on the [Tasks](/help/tasks) page.
 
 Deleting a contact takes their tasks with them, and says how many are open
 before it does. Merging two records keeps both lists: a task is work you still

@@ -7,9 +7,9 @@ An interaction is one touch with a person: an email, LinkedIn message, call, Wha
 Notes may also be about the whole company: pick **whole company** in the
 contact dropdown, or use **Add company note** (on the company page and on every
 contact page). Only a note can be left without a contact. A company note shows
-on the company page and, under **Notes elsewhere**, on every contact's page, as
-do the notes on the company's other contacts (the newest five of each, with a
-link to the rest), so nothing a colleague knows is hidden from you.
+in the company page's activity and in every contact's, marked **company**; on
+a contact page, **Everyone at** the company adds the notes on the company's
+other people too, so nothing a colleague knows is hidden from you.
 
 The company form has no notes box: company text is company notes, dated like any note, and outreach drafts cite them like any other note.
 
