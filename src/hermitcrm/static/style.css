@@ -476,7 +476,6 @@ a.toggle-parked { font-size: 12px; margin-left: 12px; }
 .drafts { display: flex; gap: 12px; flex-wrap: wrap; }
 .draft { flex: 1 1 300px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; }
 .draft textarea { width: 100%; font-family: inherit; font-size: 13px; margin: 4px 0; }
-.record-actions input.url { display: inline-block; width: 320px; }
 
 /* Home: the numbers and the grid of what each part is for. */
 .start-cards.numbers .card h3 { font-family: var(--title-font); font-size: 26px; font-weight: 500; font-variant-numeric: lining-nums; margin: 0 0 2px; }
@@ -526,11 +525,6 @@ details.stage-menu .menu-panel form.inline-form { display: flex; align-items: ce
   /* Closed, the menu still gave its fields a layout box beside the button, past the
      right edge when the button sits far right. Nothing painted, but it is gone now. */
   details.stage-menu:not([open]) .menu-panel { display: none; }
-  /* An open "Fetch from URL" takes a row of its own, and the URL field fills it
-     beside the button instead of being 320px wide. */
-  .record-actions details.inline-edit[open] { flex-basis: 100%; }
-  .record-actions details.inline-edit form.inline-form { display: flex; gap: 6px; margin: 6px 0 0; }
-  .record-actions input.url { width: auto; flex: 1 1 0; min-width: 0; }
 }
 
 /* messages */

@@ -1,0 +1,110 @@
+/* The company and contact pages in three columns (templates/record.html):
+   who it is on the left, what happened and what is planned in the middle,
+   the people and the deal on the right. Every rule here sits under .record
+   or a class these two pages introduce, so no other page changes. Tokens
+   only (tokens.css); the side columns scroll with the page. */
+
+.record { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) {
+  .record { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "left main" "right main"; grid-template-rows: auto 1fr; }
+  .record-left { grid-area: left; } .record-main { grid-area: main; } .record-right { grid-area: right; }
+}
+@media (min-width: 1280px) {
+  .record { grid-template-columns: 300px minmax(0, 1fr) 320px; grid-template-areas: "left main right"; grid-template-rows: auto; }
+}
+.record-side, .record-main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.record-side { font-size: 13px; }
+.record-side :is(dd, p, a, .contact-card, td) { overflow-wrap: anywhere; }
+
+/* Cards: the header, each group of the left column, each card of the right. */
+.record-head, .record .prop-group, .record-right > section, .record .record-actions {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+}
+.record-head h1 { margin: 0 0 4px; overflow-wrap: anywhere; }
+.record-head .oneliner { margin: 0 0 8px; color: var(--muted); }
+.record-head .record-meta { margin: 0; gap: 6px 12px; }
+.record-head .record-stage { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+/* Section labels in small caps, as h2 is elsewhere, but tighter in a card. */
+.record-side h2, .record-main > section > h2, .record-main .feed-head h2 { font-size: 14px; margin: 0 0 8px; }
+.record-right > section > h2 { display: flex; align-items: baseline; gap: 8px; }
+
+/* A group that collapses: the heading is the button. */
+.record .prop-group { padding: 0; }
+.record .prop-group > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 6px 12px;
+  cursor: pointer; list-style: none; border-radius: 8px;
+}
+.record .prop-group > summary::-webkit-details-marker { display: none; }
+.record .prop-group > summary h2 { margin: 0; flex: 1 1 auto; }
+.record .prop-group > summary::after {
+  content: ""; width: 7px; height: 7px; margin-right: 4px; flex: none;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg); transition: transform .15s var(--ease-out);
+}
+.record .prop-group[open] > summary::after { transform: rotate(45deg); }
+.record .prop-group > summary:hover { background: var(--surface-2); }
+.record .prop-group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.record .prop-group > .prop-body { padding: 0 12px 12px; }
+@media (prefers-reduced-motion: reduce) { .record .prop-group > summary::after { transition: none; } }
+
+/* Properties: the label above its value. */
+.record dl.props { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; }
+.record dl.props dt { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.record dl.props dt:first-child { margin-top: 0; }
+.record dl.props dd { font-size: 13px; margin: 1px 0 0; overflow-wrap: anywhere; }
+.record .prop-body > p.small { margin: 8px 0 0; }
+
+/* The Edit box: the same form, one field to a row; while it is open the
+   read-only groups give it the room. */
+.record-details { display: flex; flex-direction: column; gap: 12px; }
+.record-left:has(.edit-box[open]) .prop-group.readonly { display: none; }
+.record-details > .edit-box { align-self: flex-start; }
+.record-details > .edit-box[open] { align-self: stretch; }
+.record-side form.record-form { max-width: none; padding: 10px; }
+.record-side .form-grid > label { grid-column: span 12; }
+.record-side .row { flex-wrap: wrap; }
+.record-side .row > label { flex: 1 1 100%; }
+
+/* The header's menus and the Call menu open in the flow of the column, so a
+   300 px column never cuts them off. */
+.record-side details.stage-menu { position: static; }
+.record-side details.stage-menu:not([open]) .menu-panel { display: none; }
+.record-side details.stage-menu .menu-panel { position: static; width: auto; min-width: 0; margin-top: 6px; box-shadow: none; }
+.record-side details.stage-menu .menu-panel form.inline-form { flex-wrap: wrap; }
+.record-side .record-meta input[name="reason"] { width: 100%; }
+.record-side .call-menu { position: static; }
+.record-side .call-menu[open] { flex-basis: 100%; }
+.record-side .call-menu-panel { position: static; width: auto; min-width: 0; max-width: none; margin-top: 8px; box-shadow: none; }
+
+/* Enrich and Fetch from URL. */
+.record-side .record-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0; }
+.record-side .record-actions details.inline-edit[open] { flex-basis: 100%; }
+.record-side .record-actions details.inline-edit form.inline-form { display: flex; gap: 6px; margin: 6px 0 0; }
+.record-side .record-actions input.url { width: 100%; flex: 1 1 0; min-width: 0; }
+
+/* More: merge, slug and dates. */
+.record .more-group > summary h2 { color: var(--muted); }
+.record .merge-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+.record .merge-form label { flex: 1 1 100%; display: flex; flex-direction: column; }
+
+/* The right column: one card per person, the deal, the files. */
+.record .contact-card { padding: 8px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.record .contact-card:first-of-type { border-top: 0; padding-top: 0; }
+.record .contact-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.record .contact-card-name { font-weight: 600; }
+.record .contact-card-title { color: var(--muted); }
+.record .contact-card-links { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.record .badge { border: 1px solid var(--line-strong); border-radius: 12px; padding: 0 8px; font-size: 12px; }
+.record .empty { color: var(--muted); margin: 0 0 8px; }
+.record details.new-contact { margin: 8px 0 0; }
+.record details.new-contact[open] > summary { margin-bottom: 8px; }
+.record .new-contact-form { display: flex; flex-direction: column; gap: 6px; }
+.record .new-contact-form label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.record .new-contact-form input { font-size: 13px; }
+.record .new-contact-actions { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; }
+.record .deal-stage { display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap; }
+.record .deal-stage label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); flex: 1 1 auto; }
+.record .deal-days { margin: 8px 0; }
+.record-right #files h2 { margin-top: 0; }
+.record-right .file-rows { padding-left: 0; }

@@ -1552,9 +1552,9 @@ def test_clickable_urls(client):
                  linkedin="https://www.linkedin.com/in/jd")
     page = client.get("/companies/acme").text
     assert '<a href="https://acme.de" target="_blank" rel="noopener">acme.de</a>' in page
-    assert '<a href="https://www.linkedin.com/company/acme" target="_blank" rel="noopener">linkedin</a>' in page
+    assert '<a href="https://www.linkedin.com/company/acme" target="_blank" rel="noopener">open</a>' in page
     assert '<a href="mailto:jane@acme.de">jane@acme.de</a>' in page
-    assert '<a href="https://www.linkedin.com/in/jd" target="_blank" rel="noopener">profile</a>' in page
+    assert '<a href="https://www.linkedin.com/in/jd" target="_blank" rel="noopener">linkedin</a>' in page
     table = client.get("/companies").text
     assert '<a href="https://acme.de" target="_blank" rel="noopener">web</a>' in table
     contact = client.get("/companies/acme/contacts/jane-doe").text
@@ -2274,7 +2274,7 @@ def test_every_table_on_the_company_page_scrolls_in_a_box_of_its_own(client, app
     page = client.get("/companies/acme").text
     assert "Stage history (1)" in page
     tables = page.count("<table")
-    assert tables >= 3  # stage history, contacts, tasks (one list since the merge)
+    assert tables >= 2  # stage history, tasks (the contacts are cards now)
     assert page.count('<div class="table-scroll"><table') == tables
 
 
@@ -2294,10 +2294,12 @@ def test_the_phone_rules_that_keep_the_company_page_on_the_screen():
     assert effective(phone, "details.stage-menu")["position"] == "static"
     assert effective(phone, "details.stage-menu .menu-panel")["left"] == "0"
     assert effective(phone, "details.stage-menu .menu-panel form.inline-form")["flex-wrap"] == "wrap"
-    # "Fetch from URL" was a 320px field; open, it takes a row and the field fills it.
-    assert effective(wide, ".record-actions input.url")["width"] == "320px"
-    assert effective(phone, ".record-actions input.url")["width"] == "auto"
-    assert effective(phone, ".record-actions details.inline-edit[open]")["flex-basis"] == "100%"
+    # "Fetch from URL" sits in the 300px left column now (record.css): open, it
+    # takes a row of its own and the field fills it, at every width.
+    record = (Path(create_app.__code__.co_filename).parent / "static" / "record.css").read_text()
+    record = re.sub(r"/\*.*?\*/", "", record, flags=re.S)
+    assert effective(record, ".record-side .record-actions input.url")["width"] == "100%"
+    assert effective(record, ".record-side .record-actions details.inline-edit[open]")["flex-basis"] == "100%"
     # The 260px merge field pushed Compare off a 375px screen; now Compare wraps.
     assert effective(phone, "#merge form.inline-row")["flex-wrap"] == "wrap"
     # The add-task row gained a 260px type dropdown; every inline row wraps on a phone.
@@ -2358,7 +2360,7 @@ def test_a_custom_field_goes_all_the_way_through_the_app(client, app, repo):
     assert "segment: enterprise" in (repo / "companies/acme/company.md").read_text()
 
     detail = client.get("/companies/acme").text
-    assert "segment enterprise" in detail                       # the header line
+    assert "<dt>segment</dt><dd>enterprise</dd>" in detail      # the Profile group
     assert 'value="enterprise" selected' in detail              # the edit form
     assert "<th>segment" in client.get("/companies").text
 
@@ -2469,7 +2471,7 @@ def test_stylesheets_load_tokens_then_style_then_theme(client, repo):
     # then each feature's own sheet (pages/ seam), still before a user's theme
     app_css = ["/static/tokens.css", "/static/style.css", "/static/live.css",
                "/static/palette.css", "/static/jobs.css", "/static/today.css",
-               "/static/sidebar.css"]
+               "/static/sidebar.css", "/static/record.css"]
     assert links == app_css
     (repo / "theme.css").write_text(":root { --accent: red; }")
     links = re.findall(r'<link rel="stylesheet" href="([^"?]+)', client.get("/").text)
@@ -2574,7 +2576,8 @@ def test_a_task_gets_a_type_when_made_and_can_be_retyped(typed_client):
     assert acme.next_step_type == "lost deals" and acme.tasks[0].type == "prospecting"
     assert acme.contacts["jane-roe"].tasks[0].type == "prospecting"
     page = c.get("/companies/acme").text
-    assert 'name="type"' in page and 'name="next_step_type"' in page
+    assert 'name="type"' in page
+    assert 'name="next_step_type"' not in page      # the company form has no next-step fields
     assert c.get("/companies/acme/contacts/jane-roe").text.count('name="type"') >= 2
 
     r = c.post("/companies/acme/todo-type", data={"index": "0", "text": "send deck",
@@ -2687,7 +2690,7 @@ def test_company_page_has_no_log_form_and_no_drafts_box(client):
     post_contact(client, "acme", first_name="Jane", last_name="Doe")
     page = client.get("/companies/acme").text
     assert 'id="quick-add"' not in page and 'class="interaction-form' not in page
-    assert '/companies/acme/contacts/jane-doe#quick-add">log</a>' in page
+    assert '/companies/acme/contacts/jane-doe?compose=log#quick-add">log</a>' in page
     assert 'id="drafts"' not in page
 
 

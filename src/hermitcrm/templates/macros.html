@@ -380,9 +380,11 @@
     </div>
   </fieldset>
   {% endif %}
-  {% if 'next_step' not in hide or 'next_step_due' not in hide or 'next_step_status' not in hide or show_type %}
+  {#- The edit form has no next-step fieldset: the stored next_step fields show
+      as one more task in Upcoming, and saving the form keeps them. -#}
+  {% if first_note and ('next_step' not in hide or 'next_step_due' not in hide or 'next_step_status' not in hide or show_type) %}
   <fieldset class="form-group">
-    <legend>Next step</legend>
+    <legend>First task</legend>
     <div class="form-grid">
       {% if 'next_step' not in hide %}<label class="span-12">next step <input name="next_step" value="{{ values.next_step }}"></label>{% endif %}
       {% if 'next_step_due' not in hide %}<label class="span-4">due {{ date_input('next_step_due', values.next_step_due) }} {{ err(errors, 'next_step_due') }}</label>{% endif %}

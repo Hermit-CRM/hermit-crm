@@ -1,0 +1,86 @@
+{#- The parts the company page and the contact page share: the three columns
+    (record.css), the collapsible groups of the left column, and the cards of
+    the right one. Imported `with context` (it reads `today`, `errors` and the
+    page's other values). Every action is a link or a form: record.js only
+    saves reloads and remembers which groups are closed. -#}
+{% import "macros.html" as m %}
+
+{#- One collapsible group of the left column. `key` is "<page>.<name>"; the
+    browser remembers it open or closed (localStorage "hermit-groups"). -#}
+{% macro group(key, title, open=true, id='', cls='') -%}
+<details class="prop-group{% if cls %} {{ cls }}{% endif %}" data-collapse="{{ key }}"{% if id %} id="{{ id }}"{% endif %}{% if open %} open{% endif %}>
+  <summary><h2>{{ title }}</h2></summary>
+  <div class="prop-body">{{ caller() }}</div>
+</details>
+{%- endmacro %}
+
+{#- A website or LinkedIn address shown short: no scheme, no trailing slash. -#}
+{% macro short_url(url) -%}
+{{ url | replace('https://', '') | replace('http://', '') | replace('www.', '', 1) | trim('/') }}
+{%- endmacro %}
+
+{#- One person as a card in the right column. `hide` is what layout.toml hides
+    on contact pages. -#}
+{% macro contact_card(company, slug, c, hide, notes=0) -%}
+<article class="contact-card">
+  <div class="contact-card-head">
+    <a class="contact-card-name" href="/companies/{{ company.slug }}/contacts/{{ slug }}">{{ c.name }}</a>
+    {% if c.role and 'role' not in hide %}<span class="badge">{{ c.role }}</span>{% endif %}
+  </div>
+  {% if c.title and 'title' not in hide %}<div class="contact-card-title">{{ c.title }}</div>{% endif %}
+  {% if c.email and 'email' not in hide %}<div><a href="mailto:{{ c.email }}">{{ c.email }}</a></div>{% endif %}
+  {% if c.phone and 'phone' not in hide %}<div>{{ m.call_cell(c.phone, company.slug, slug) }}</div>{% endif %}
+  <div class="small quiet contact-card-links">
+    {% if c.linkedin and 'linkedin' not in hide %}<a href="{{ c.linkedin | href }}" target="_blank" rel="noopener">linkedin</a>{% endif %}
+    {% if notes %}<span>{{ notes }} note{{ 's' if notes != 1 }}</span>{% endif %}
+    <a href="/companies/{{ company.slug }}/contacts/{{ slug }}?compose=log#quick-add">log</a>
+    <a href="/outreach?contact={{ company.slug }}/{{ slug }}#generate" title="Open Outreach with {{ c.first_name or c.name }} ready to generate">outreach</a>
+  </div>
+</article>
+{%- endmacro %}
+
+{#- New contact in place: the few fields a person is found by. "All fields"
+    opens the full form; an error lands there too, with what was typed. -#}
+{% macro new_contact_box(company, open=false) -%}
+{%- set hide = layout_hidden('contact') %}
+<details class="inline-edit new-contact"{% if open %} open{% endif %}>
+  <summary class="button">New contact</summary>
+  <form method="post" action="/companies/{{ company.slug }}/contacts" class="new-contact-form">
+    <label>first name <input name="first_name" required autocomplete="off"></label>
+    <label>last name <input name="last_name" autocomplete="off"></label>
+    {% if 'title' not in hide %}<label>title <input name="title" autocomplete="off"></label>{% endif %}
+    {% if 'email' not in hide %}<label>email <input name="email" type="email" autocomplete="off"></label>{% endif %}
+    {% if 'phone' not in hide %}<label>phone <input name="phone" autocomplete="off"></label>{% endif %}
+    {% if 'linkedin' not in hide %}<label>linkedin <input name="linkedin" autocomplete="off"></label>{% endif %}
+    <p class="new-contact-actions"><button type="submit">Add contact</button> <a class="small" href="/companies/{{ company.slug }}/contacts/new">All fields</a></p>
+  </form>
+</details>
+{%- endmacro %}
+
+{#- In Hermit the company is the deal: its stage, value and days in stage. `back`
+    is the page the stage form returns to. The select has no id: the edit
+    form's stage select owns id="stage". -#}
+{% macro deal_card(company, back) -%}
+{%- set hide = layout_hidden('company') %}
+<section class="side-card" id="deal">
+  <h2>Deal</h2>
+  <form method="post" action="/companies/{{ company.slug }}/stage" class="deal-stage">
+    <input type="hidden" name="back" value="{{ back }}">
+    <label>stage
+      <select name="stage" onchange="this.form.submit()">
+        {% if company.stage not in stages %}<option value="{{ company.stage }}" selected>{{ company.stage }} (not in Settings)</option>{% endif %}
+        {% for s in stages %}<option value="{{ s }}"{% if company.stage == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">Move</button>
+  </form>
+  {%- set days = company.days_in_stage(today) %}
+  <p class="deal-days">{{ days }} day{{ 's' if days != 1 }} in stage</p>
+  <dl class="props">
+    {% if 'value_eur_month' not in hide %}<dt>value</dt><dd>{% if company.value_eur_month is not none %}{{ company.value_eur_month }} EUR/month{% else %}<a href="?edit=1#details">+ value</a>{% endif %}</dd>{% endif %}
+    {% if company.lost_reason and 'lost_reason' not in hide %}<dt>reason</dt><dd>{{ company.lost_reason }}</dd>{% endif %}
+    {% if company.requalify_on and 'requalify_on' not in hide %}<dt>requalifies on</dt><dd>{{ fmt_date(company.requalify_on) }}</dd>{% endif %}
+  </dl>
+  {% if company.stage_history %}<p class="small"><a href="/companies/{{ company.slug }}#stage-history">Stage history</a></p>{% endif %}
+</section>
+{%- endmacro %}

@@ -1,149 +1,173 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{# The header (name, the line under it, Disqualify) stays on top. Below it the
-   sections come in layout.toml's order (help: adjust-layout); their names, in
-   the default order: enrich, next-step, details, contacts, tasks, drafts,
-   merge, timeline. `hide` is the fields layout.toml hides on this page. #}
+{% import "record.html" as r with context %}
+{# Three columns (record.css): who the company is on the left, what happened
+   and what is planned in the middle, its people and the deal on the right.
+   Each column takes its sections from layout.toml's order (help:
+   adjust-layout; layout.SIDE says which column a section is in). The header
+   card on the left is not a section and always shows. `hide` is the fields
+   layout.toml hides on this page. #}
 {% block title %}{{ company.name }}{% endblock %}
 {% block content %}
 {%- set hide = layout_hidden('company') %}
-<h1>{{ company.name }}</h1>
+{%- set here = '/companies/' ~ company.slug %}
 {% if move_anyway %}
-<form method="post" action="/companies/{{ company.slug }}/stage" class="inline-form move-anyway">
+<form method="post" action="{{ here }}/stage" class="inline-form move-anyway">
   <input type="hidden" name="stage" value="{{ move_anyway }}"><input type="hidden" name="force" value="1">
   <button type="submit" title="Move {{ company.name }} to {{ move_anyway }} although the stage rules do not list it; the commit says so">Move anyway to {{ move_anyway }}</button>
 </form>
 {% endif %}
-{% if company.product_oneliner and 'product_oneliner' not in hide %}<p class="oneliner">{{ company.product_oneliner }}</p>{% endif %}
-<div class="small record-meta">
-  {% if company.website and 'website' not in hide %}<a href="{{ company.website | href }}" target="_blank" rel="noopener">{{ company.website | replace('https://', '') | replace('http://', '') }}</a>{% endif %}
-  {% if company.linkedin and 'linkedin' not in hide %}<a href="{{ company.linkedin | href }}" target="_blank" rel="noopener">linkedin</a>{% endif %}
-  <span>{{ company.stage }}{% if company.lost_reason and 'lost_reason' not in hide %} ({{ company.lost_reason }}){% endif %}{% if company.requalify_on and 'requalify_on' not in hide %}, requalifies on {{ fmt_date(company.requalify_on) }}{% endif %} &middot; {{ company.days_in_stage(today) }}d in stage</span>
-  <span>last touch: {{ company.touch_summary(fmt_date) }}</span>
-  {% for f in custom_fields_for('company') if f.shows_in('detail') and f.key not in hide and company.extra.get(f.key) not in (none, '') %}
-  <span>{{ f.label }} {{ f.display(company.extra.get(f.key)) }}</span>
-  {% endfor %}
-  {% set exits = stage_exits(company.stages) %}
-  {% set drafts = open_drafts(company.slug) %}
-  {% if company.stages.role_of(company.stage) in ['closed', 'parked'] %}
-  <form method="post" action="/companies/{{ company.slug }}/disqualify" class="inline">
-    <input type="hidden" name="stage" value="{{ company.stages.entry }}"><button type="submit">Requalify</button>
-  </form>
-  {% elif exits %}
-  <details class="inline-edit stage-menu">
-    <summary class="button">{% if exits | map(attribute='name') | select('in', ['disqualified', 'temp-disqualified']) | list | length == exits | length %}Disqualify{% else %}Close or park{% endif %}</summary>
-    <div class="menu-panel">
-      {% for x in exits %}
-      <form method="post" action="/companies/{{ company.slug }}/disqualify" class="inline-form">
-        <input type="hidden" name="stage" value="{{ x.name }}">
-        <input name="reason" placeholder="reason" value="{{ company.lost_reason }}">
-        {% if x.parked %}<label class="inline">until {{ m.date_input('requalify_on', company.requalify_on, title='the company goes back to ' ~ company.stages.entry ~ ' on this date') }}</label>{% endif %}
-        {% if drafts %}<input type="hidden" name="asked_drafts" value="1">
-        <label class="inline skip-drafts"><input type="checkbox" name="skip_drafts" value="1" checked> {{ drafts }} open outreach draft{{ 's' if drafts != 1 }}: skip {{ 'them' if drafts != 1 else 'it' }}</label>{% endif %}
-        <button type="submit">{{ x.label }}</button>
+<div class="record record-company">
+<aside class="record-side record-left" aria-label="Company details">
+  <header class="record-head">
+    <h1>{{ company.name }}</h1>
+    {% if company.product_oneliner and 'product_oneliner' not in hide %}<p class="oneliner">{{ company.product_oneliner }}</p>{% endif %}
+    <div class="small record-meta">
+      <span class="record-stage">{{ m.stage_pill(company) }}{% if company.lost_reason and 'lost_reason' not in hide %} ({{ company.lost_reason }}){% endif %}{% if company.requalify_on and 'requalify_on' not in hide %}, requalifies on {{ fmt_date(company.requalify_on) }}{% endif %} &middot; {{ company.days_in_stage(today) }}d in stage</span>
+      <span>last touch: {{ company.touch_summary(fmt_date) }}</span>
+      {% set exits = stage_exits(company.stages) %}
+      {% set drafts = open_drafts(company.slug) %}
+      {% if company.stages.role_of(company.stage) in ['closed', 'parked'] %}
+      <form method="post" action="{{ here }}/disqualify" class="inline">
+        <input type="hidden" name="stage" value="{{ company.stages.entry }}"><button type="submit">Requalify</button>
       </form>
-      {% endfor %}
+      {% elif exits %}
+      <details class="inline-edit stage-menu">
+        <summary class="button">{% if exits | map(attribute='name') | select('in', ['disqualified', 'temp-disqualified']) | list | length == exits | length %}Disqualify{% else %}Close or park{% endif %}</summary>
+        <div class="menu-panel">
+          {% for x in exits %}
+          <form method="post" action="{{ here }}/disqualify" class="inline-form">
+            <input type="hidden" name="stage" value="{{ x.name }}">
+            <input name="reason" placeholder="reason" value="{{ company.lost_reason }}">
+            {% if x.parked %}<label class="inline">until {{ m.date_input('requalify_on', company.requalify_on, title='the company goes back to ' ~ company.stages.entry ~ ' on this date') }}</label>{% endif %}
+            {% if drafts %}<input type="hidden" name="asked_drafts" value="1">
+            <label class="inline skip-drafts"><input type="checkbox" name="skip_drafts" value="1" checked> {{ drafts }} open outreach draft{{ 's' if drafts != 1 }}: skip {{ 'them' if drafts != 1 else 'it' }}</label>{% endif %}
+            <button type="submit">{{ x.label }}</button>
+          </form>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
     </div>
-  </details>
-  {% endif %}
-</div>
-{% include "assist_chips.html" %}
-{%- for section in layout_sections('company') %}{% if section == 'enrich' %}
-<div class="small record-actions">
-  {% if enricher and enricher.available %}
-  <form method="post" action="/companies/{{ company.slug }}/enrich" class="inline enrich">
-    <button type="submit" title="Look up missing fields with web search via the {{ enricher.provider_name }} CLI (uses credits); you confirm before anything is saved">Enrich</button>
-  </form>
-  {% endif %}
-  <details class="inline-edit">
-    <summary class="button" title="Read the website or LinkedIn company page itself (title, description, links, structured data). No AI, no credits; you confirm before anything is saved">Fetch from URL</summary>
-    <form method="post" action="/companies/{{ company.slug }}/fetch" class="inline-form">
-      <input name="url" class="url" placeholder="website or LinkedIn company URL" value="{{ company.website or company.linkedin }}">
-      <button type="submit">Fetch</button>
+  </header>
+  {%- set left = layout_side('company', 'left') %}
+  {%- for section in left %}{% if section == 'details' %}
+  <section id="details" class="record-details">
+    <details class="edit-box"{% if errors or editing or focus %} open{% endif %}>
+      <summary class="button">Edit</summary>
+      {{ m.errors_box(errors) }}
+      <form method="post" action="{{ here }}" class="record-form">
+        <input type="hidden" name="version" value="{{ record_version(company.slug) }}">
+        {{ m.company_fields(values, errors) }}
+        <button type="submit">Save company</button>
+        {% if errors and errors.stage and 'is not allowed (' in errors.stage %}<button type="submit" name="force" value="1" title="Save anyway, moving to {{ values.stage }} although the stage rules do not list it; the commit says so">Move anyway</button>{% endif %}
+      </form>
+    </details>
+    {%- set add = '?edit=1#details' %}
+    {%- set about = ['website', 'linkedin', 'country', 'source', 'tags'] | reject('in', hide) | list %}
+    {% if about %}{% call r.group('company.about', 'About', cls='readonly') %}
+    <dl class="props">
+      {% if 'website' not in hide %}<dt>website</dt><dd>{% if company.website %}<a href="{{ company.website | href }}" target="_blank" rel="noopener">{{ r.short_url(company.website) }}</a>{% else %}<a href="{{ add }}">+ website</a>{% endif %}</dd>{% endif %}
+      {% if 'linkedin' not in hide %}<dt>linkedin</dt><dd>{% if company.linkedin %}<a href="{{ company.linkedin | href }}" target="_blank" rel="noopener">open</a>{% else %}<a href="{{ add }}">+ linkedin</a>{% endif %}</dd>{% endif %}
+      {% if 'country' not in hide %}<dt>country</dt><dd>{{ company.country or '' }}{% if not company.country %}<a href="{{ add }}">+ country</a>{% endif %}</dd>{% endif %}
+      {% if 'source' not in hide %}<dt>source</dt><dd>{{ company.source }}</dd>{% endif %}
+      {% if 'tags' not in hide %}<dt>tags</dt><dd>{{ company.tags | join(', ') }}{% if not company.tags %}<a href="{{ add }}">+ tags</a>{% endif %}</dd>{% endif %}
+    </dl>
+    {% endcall %}{% endif %}
+    {%- set custom = custom_fields_for('company') | rejectattr('key', 'in', hide) | list %}
+    {%- set filled = [] %}{% for f in custom if company.extra.get(f.key) not in (none, '') %}{% set _ = filled.append(f) %}{% endfor %}
+    {%- set empty = custom | length - filled | length %}
+    {%- set show_value = 'value_eur_month' not in hide %}
+    {% if show_value or custom %}{% call r.group('company.profile', 'Profile', cls='readonly') %}
+    <dl class="props">
+      {% if show_value %}<dt>value</dt><dd>{% if company.value_eur_month is not none %}{{ company.value_eur_month }} EUR/month{% else %}<a href="{{ add }}">+ value</a>{% endif %}</dd>{% endif %}
+      {% for f in filled %}<dt>{{ f.label }}</dt><dd>{{ f.display(company.extra.get(f.key)) }}</dd>{% endfor %}
+    </dl>
+    {% if empty %}<p class="small"><a href="{{ add }}">+ {{ empty }} empty field{{ 's' if empty != 1 }}</a></p>{% endif %}
+    {% endcall %}{% endif %}
+  </section>
+  {% elif section == 'enrich' %}
+  <div class="small record-actions">
+    {% if enricher and enricher.available %}
+    <form method="post" action="{{ here }}/enrich" class="inline enrich">
+      <button type="submit" title="Look up missing fields with web search via the {{ enricher.provider_name }} CLI (uses credits); you confirm before anything is saved">Enrich</button>
     </form>
-  </details>
-</div>
-{% elif section == 'next-step' %}{% set nxt = company.next_todo() %}
-<div class="small next-step-line{% if nxt and nxt.overdue(today) %} overdue{% endif %}{% if nxt and nxt.done %} done{% endif %}">
-  next step: <span class="next-step-text">{{ (nxt.text or '(no text)') if nxt else 'none' }}{% if nxt and nxt.contact %} ({{ nxt.contact.name }}){% endif %}{% if nxt and nxt.due %}, due {{ fmt_date(nxt.due) }}{% endif %}</span>
-  {% if nxt %}
-  <span class="tag status-{{ 'done' if nxt.done else 'open' }}">{{ 'done' if nxt.done else 'open' }}</span>
-  {{ m.todo_actions(company, nxt) }}
-  {% if nxt.due and not nxt.done %}
-  <a class="calendar" target="_blank" rel="noopener" href="{{ calendar_link(company, nxt) }}">Add to Google Calendar</a>
-  {% endif %}
-  {% endif %}
-  <a class="small" href="#tasks">all tasks</a>
-</div>
-{% elif section == 'details' %}
-<section id="details">
-  <h2>Company</h2>
-  {{ m.errors_box(errors) }}
-  <form method="post" action="/companies/{{ company.slug }}" class="record-form">
-    <input type="hidden" name="version" value="{{ record_version(company.slug) }}">
-    {{ m.company_fields(values, errors) }}
-    <button type="submit">Save company</button>
-    {% if errors and errors.stage and 'is not allowed (' in errors.stage %}<button type="submit" name="force" value="1" title="Save anyway, moving to {{ values.stage }} although the stage rules do not list it; the commit says so">Move anyway</button>{% endif %}
-  </form>
-  <p class="small">slug {{ company.slug }} &middot; created {{ fmt_datetime(company.created) }} &middot; updated {{ fmt_datetime(company.updated) }} &middot; stage changed {{ fmt_date(company.stage_changed) }} &middot; <a href="/companies/{{ company.slug }}/history">history</a></p>
-  {% if company.stage_history %}
-  <details class="stage-history">
-    <summary class="small">Stage history ({{ company.stage_history | length }})</summary>
+    {% endif %}
+    <details class="inline-edit">
+      <summary class="button" title="Read the website or LinkedIn company page itself (title, description, links, structured data). No AI, no credits; you confirm before anything is saved">Fetch from URL</summary>
+      <form method="post" action="{{ here }}/fetch" class="inline-form">
+        <input name="url" class="url" placeholder="website or LinkedIn company URL" value="{{ company.website or company.linkedin }}">
+        <button type="submit">Fetch</button>
+      </form>
+    </details>
+  </div>
+  {% elif section == 'stage-history' and company.stage_history %}
+  {% call r.group('company.stage-history', 'Stage history (' ~ company.stage_history | length ~ ')', open=false, id='stage-history') %}
     <div class="table-scroll"><table>
       <tr><th>date</th><th>from</th><th>to</th><th>reason</th></tr>
       {% for e in company.stage_history | reverse %}
       <tr><td>{{ fmt_date(e.date) }}</td><td>{{ e.from_stage or '-' }}</td><td>{{ e.to_stage }}</td><td>{{ e.reason }}</td></tr>
       {% endfor %}
     </table></div>
-  </details>
-  {% endif %}
+  {% endcall %}
+  {% endif %}{% endfor %}
+  {% call r.group('company.more', 'More: ' ~ ('merge, ' if 'merge' in left else '') ~ 'slug and dates', open=false, cls='more-group') %}
+    {% if 'merge' in left %}
+    <section id="merge">
+      <form method="get" action="{{ here }}/merge" class="merge-form">
+        <label>merge another company into this one
+          <input name="drop" list="merge-candidates" placeholder="type a name or slug" required>
+          <datalist id="merge-candidates">{% for o in others %}<option value="{{ o.slug }}">{{ o.name }} ({{ o.stage }})</option>{% endfor %}</datalist>
+        </label>
+        <button type="submit">Compare</button>
+      </form>
+    </section>
+    {% endif %}
+    <p class="small">slug {{ company.slug }} &middot; created {{ fmt_datetime(company.created) }} &middot; updated {{ fmt_datetime(company.updated) }} &middot; stage changed {{ fmt_date(company.stage_changed) }} &middot; <a href="{{ here }}/history">history</a></p>
+  {% endcall %}
+</aside>
+<section class="record-main" aria-label="Activity">
+  {% include "assist_chips.html" %}
+  {%- for section in layout_side('company', 'middle') %}{% if section == 'next-step' %}{% set nxt = company.next_todo() %}
+  <div class="small next-step-line{% if nxt and nxt.overdue(today) %} overdue{% endif %}{% if nxt and nxt.done %} done{% endif %}">
+    next step: <span class="next-step-text">{{ (nxt.text or '(no text)') if nxt else 'none' }}{% if nxt and nxt.contact %} ({{ nxt.contact.name }}){% endif %}{% if nxt and nxt.due %}, due {{ fmt_date(nxt.due) }}{% endif %}</span>
+    {% if nxt %}
+    <span class="tag status-{{ 'done' if nxt.done else 'open' }}">{{ 'done' if nxt.done else 'open' }}</span>
+    {{ m.todo_actions(company, nxt) }}
+    {% if nxt.due and not nxt.done %}
+    <a class="calendar" target="_blank" rel="noopener" href="{{ calendar_link(company, nxt) }}">Add to Google Calendar</a>
+    {% endif %}
+    {% endif %}
+    <a class="small" href="#tasks">all tasks</a>
+  </div>
+  {% elif section == 'tasks' %}
+  {{ m.task_section(company, today) }}
+  {% elif section == 'timeline' %}
+  <section id="timeline">
+    <h2>Timeline ({{ company.interactions | length }})</h2>
+    {{ m.timeline(company, company.interactions) }}
+  </section>
+  {% endif %}{% endfor %}
 </section>
-{% elif section == 'contacts' %}
-<section id="contacts">
-  <h2>Contacts ({{ company.contacts | length }})</h2>
-  <div class="table-scroll"><table>
-    {%- set show_phone = 'phone' not in layout_hidden('contact') %}
-    <tr><th>name</th><th>title</th><th>role</th><th>email</th>{% if show_phone %}<th>phone</th>{% endif %}<th>linkedin</th><th></th></tr>
-    {% for slug, c in company.contacts.items() %}
-    <tr>
-      <td><a href="/companies/{{ company.slug }}/contacts/{{ slug }}">{{ c.name }}</a>{% if note_counts[slug] %} <span class="small quiet">{{ note_counts[slug] }} note{{ 's' if note_counts[slug] != 1 }}</span>{% endif %}</td>
-      <td>{{ c.title }}</td>
-      <td>{{ c.role }}</td>
-      <td>{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</td>
-      {% if show_phone %}<td>{{ m.call_cell(c.phone, company.slug, slug) }}</td>{% endif %}
-      <td>{% if c.linkedin %}<a href="{{ c.linkedin | href }}" target="_blank" rel="noopener">profile</a>{% endif %}</td>
-      <td><a href="/companies/{{ company.slug }}/contacts/{{ slug }}#quick-add">log</a> &middot; <a href="/outreach?contact={{ company.slug }}/{{ slug }}#generate" title="Open Outreach with {{ c.first_name or c.name }} ready to generate">outreach</a></td>
-    </tr>
-    {% else %}
-    <tr><td colspan="{{ 7 if show_phone else 6 }}" class="empty">No contacts yet.</td></tr>
-    {% endfor %}
-  </table></div>
-  <p><a href="/companies/{{ company.slug }}/contacts/new">New contact</a> <span class="small">&middot; log an interaction on a person's page; a note can also be about the whole company.</span></p>
-  <h3 id="company-notes">Company notes ({{ company_notes | length }})</h3>
-  <p class="small">Dated notes about {{ company.name }} as a whole, not one person. Every contact's page shows them. <a class="button" href="/companies/{{ company.slug }}/interactions/new?channel=note&amp;whole=1">Add company note</a></p>
-  {% if company_notes %}{{ m.timeline(company, company_notes) }}{% endif %}
-</section>
-{% elif section == 'tasks' %}
-{{ m.task_section(company, today) }}
-{% elif section == 'files' %}
-{{ m.files_section(company, files, folder=folder) }}
-{% elif section == 'merge' %}
-<section id="merge">
-  <h2>Merge</h2>
-  <form method="get" action="/companies/{{ company.slug }}/merge" class="inline-row">
-    <label>merge another company into this one
-      <input name="drop" list="merge-candidates" placeholder="type a name or slug" required>
-      <datalist id="merge-candidates">{% for o in others %}<option value="{{ o.slug }}">{{ o.name }} ({{ o.stage }})</option>{% endfor %}</datalist>
-    </label>
-    <button type="submit">Compare</button>
-  </form>
-</section>
-{% elif section == 'timeline' %}
-<section id="timeline">
-  <h2>Timeline ({{ company.interactions | length }})</h2>
-  {{ m.timeline(company, company.interactions) }}
-</section>
-{% endif %}{% endfor %}
+<aside class="record-side record-right" aria-label="Contacts and deal">
+  {%- for section in layout_side('company', 'right') %}{% if section == 'contacts' %}
+  {%- set chide = layout_hidden('contact') %}
+  <section class="side-card" id="contacts">
+    <h2>Contacts ({{ company.contacts | length }})</h2>
+    {% for slug, c in company.contacts.items() %}{{ r.contact_card(company, slug, c, chide, note_counts[slug]) }}
+    {% else %}<p class="empty">No contacts yet.</p>{% endfor %}
+    {{ r.new_contact_box(company, open=not company.contacts) }}
+    <h3 id="company-notes">Company notes ({{ company_notes | length }})</h3>
+    <p class="small">Dated notes about {{ company.name }} as a whole. <a href="{{ here }}/interactions/new?channel=note&amp;whole=1">Add company note</a></p>
+    {% if company_notes %}{{ m.timeline(company, company_notes) }}{% endif %}
+  </section>
+  {% elif section == 'deal' %}
+  {{ r.deal_card(company, here) }}
+  {% elif section == 'files' %}
+  {{ m.files_section(company, files, folder=folder) }}
+  {% endif %}{% endfor %}
+</aside>
+</div>
 {% if focus == 'lost_reason' %}
 <script>
 (function () {

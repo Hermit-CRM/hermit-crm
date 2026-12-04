@@ -2971,24 +2971,31 @@ def create_app(root: Path, config: dict | None = None,
                 "note_counts": {cs: len(notes.contact_notes(company, cs))
                                 for cs in company.contacts}}
 
-    @app.get("/companies/{slug}", response_class=HTMLResponse)
-    def company_page(request: Request, slug: str):
-        company = need_company(slug, refresh=True)
-        interaction = interaction_values(company)
-        return render(request, "company.html", {
+    def company_context(request: Request, company: Company, **extra) -> dict:
+        """Everything company.html needs, for every way it is rendered: the page
+        itself, and the edit form sent back (a stale version, or errors), which
+        passes its own `values` and `errors` in `extra`."""
+        q = request.query_params
+        move_anyway = q.get("move_anyway", "")
+        return {
             "company": company,
             **company_notes_context(company, request),
             "values": with_custom(company_values(company), company, "company"),
-            "interaction": interaction,
-            "focus": request.query_params.get("focus", ""),
-            "focus_stage": request.query_params.get("stage", ""),
+            "interaction": interaction_values(company, channel=q.get("channel", "")),
+            "editing": bool(q.get("edit")),
+            "focus": q.get("focus", ""),
+            "focus_stage": q.get("stage", ""),
             # A board move the stage rules refused: offers "Move anyway".
-            "move_anyway": (request.query_params.get("move_anyway", "")
-                            if request.query_params.get("move_anyway", "") in store.stages
-                            else ""),
-            "others": sorted((c for c in store.companies.values() if c.slug != slug),
+            "move_anyway": move_anyway if move_anyway in store.stages else "",
+            "others": sorted((c for c in store.companies.values() if c.slug != company.slug),
                              key=lambda c: c.name.lower()),
-        })
+            **extra,
+        }
+
+    @app.get("/companies/{slug}", response_class=HTMLResponse)
+    def company_page(request: Request, slug: str):
+        company = need_company(slug, refresh=True)
+        return render(request, "company.html", company_context(request, company))
 
     @app.post("/companies/{slug}")
     async def company_update(
@@ -3029,34 +3036,28 @@ def create_app(root: Path, config: dict | None = None,
         extra, shown, custom_errors = await custom_submitted(request, "company")
         if version and version != record_version(root, slug):
             current = need_company(slug, refresh=True)
-            return render(request, "company.html", {
-                "company": current,
-                **company_notes_context(current, request),
-                "values": {**with_custom(company_values(current), current, "company"),
-                           **values, **shown},
-                "flash": stale_form_text("company",
-                                         changed_fields(values, company_values(current))),
-                "interaction": interaction_values(current),
-                "focus": "",
-                "others": [],
-            }, status_code=409)
+            return render(request, "company.html", company_context(
+                request, current,
+                values={**with_custom(company_values(current), current, "company"),
+                        **values, **shown},
+                flash=stale_form_text("company",
+                                      changed_fields(values, company_values(current))),
+                editing=True,
+            ), status_code=409)
         try:
             if custom_errors:
                 raise ValidationError(custom_errors)
             store.take_notices()    # only this save's warning is shown
             store.update_company(slug, custom=extra, force=bool(form.get("force")), **values)
         except ValidationError as exc:
-            return render(request, "company.html", {
-                "company": company,
-                **company_notes_context(company, request),
-                "values": {**with_custom(company_values(company), company, "company"),
-                           **values, **shown},
-                "errors": exc.errors,
-                "interaction": interaction_values(company),
-                "focus": "lost_reason" if "lost_reason" in exc.errors else "",
-                "focus_stage": values.get("stage", ""),
-                "others": [],
-            }, status_code=400)
+            return render(request, "company.html", company_context(
+                request, company,
+                values={**with_custom(company_values(company), company, "company"),
+                        **values, **shown},
+                errors=exc.errors,
+                focus="lost_reason" if "lost_reason" in exc.errors else "",
+                focus_stage=values.get("stage", ""),
+            ), status_code=400)
         return flashed(f"/companies/{slug}", "; ".join(["Saved", *store.take_notices()]))
 
     @app.post("/companies/{slug}/next-step")

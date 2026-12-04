@@ -132,13 +132,13 @@ def test_the_contacts_table_filters_on_phone(web):
 def contacts_section(client, url: str) -> str:
     company = url.split("/contacts/")[0]
     text = client.get(company).text
-    return unescape(text.split('<section id="contacts">', 1)[1].split("</section>", 1)[0])
+    return unescape(text.split('<section class="side-card" id="contacts">', 1)[1]
+                    .split("</section>", 1)[0])
 
 
 def test_the_company_page_has_a_call_link_per_contact_number(web):
     app, client, url = web("+44 20 7946 0123 (mobile)")
     section = contacts_section(client, url)
-    assert "<th>phone</th>" in section
     assert '<a class="call-link" href="tel:+442079460123"' in section
     assert ">+44 20 7946 0123</a>" in section
 
@@ -152,16 +152,17 @@ def test_the_company_page_opens_the_menu_for_the_qr_device(web):
 def test_the_company_page_hides_phone_when_the_contact_page_does(web):
     app, client, url = web("+44 20 7946 0123", hide=["phone"])
     section = contacts_section(client, url)
-    assert "<th>phone</th>" not in section and "tel:" not in section
+    assert "tel:" not in section and "+44 20 7946 0123" not in section
+    assert 'name="phone"' not in section            # nor in the short New contact form
 
 
-def test_a_company_without_contacts_spans_the_whole_table(web):
+def test_a_company_without_contacts_says_so(web):
     app, client, url = web("+44 20 7946 0123")
     app.state.store.create_company("Emptyco GmbH", country="DE")
     slug = next(s for s, c in app.state.store.companies.items() if c.name == "Emptyco GmbH")
     text = client.get(f"/companies/{slug}").text
-    section = text.split('<section id="contacts">', 1)[1].split("</section>", 1)[0]
-    assert '<td colspan="7" class="empty">No contacts yet.</td>' in section
+    section = text.split('<section class="side-card" id="contacts">', 1)[1].split("</section>", 1)[0]
+    assert '<p class="empty">No contacts yet.</p>' in section
 
 
 def test_help_and_the_layout_recipe_mention_the_phone_column(web):

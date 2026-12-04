@@ -69,7 +69,8 @@ def test_the_fields_come_in_labelled_groups_on_a_grid(folder, tmp_path):
     app, client = make_client(folder, tmp_path)
     app.state.store.create_company("Acme", stage="engaged")
     form = form_of(client.get("/companies/acme").text)
-    assert legends(form) == ["Closing details", "Profile", "Next step", "Tags"]
+    # No "Next step" fieldset: the stored next step shows as a task in Upcoming.
+    assert legends(form) == ["Closing details", "Profile", "Tags"]
     assert "form-grid" in form and 'class="span-6"' in form
     # No long rows of the old layout are left in this form.
     assert 'class="row"' not in form

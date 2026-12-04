@@ -95,6 +95,11 @@ def order_of(page: str, markers: dict) -> list[str]:
     return [name for _, name in sorted(found)]
 
 
+def main_column(page: str) -> str:
+    """The middle column of a record page."""
+    return page.split('<section class="record-main"', 1)[1].split('<aside class="record-side', 1)[0]
+
+
 def record_form(page: str) -> str:
     match = re.search(r'<form method="post" action="[^"]*" class="record-form">.*?</form>',
                       page, re.S)
@@ -277,8 +282,12 @@ def test_every_built_in_form_field_is_hideable_or_part_of_the_header(client, app
     app.state.task_types = []
     company = {n for n in form_names(client.get("/companies/acme").text)
                if not n.startswith("custom_")} - {"version"}
-    assert company == set(layout.FIELDS["company"]) - {"next_step_type"} \
+    # The company page's form has no next-step fields: they show as a task.
+    assert company == set(layout.FIELDS["company"]) - {
+        "next_step", "next_step_due", "next_step_status", "next_step_type"} \
         | set(layout.HEADER_FIELDS["company"])
+    new = client.get("/companies/new").text
+    assert 'name="next_step"' in new and 'name="next_step_due"' in new
     contact = {n for n in form_names(client.get("/companies/acme/contacts/jane-doe").text)
                if not n.startswith("custom_")} - {"version"}
     assert contact == set(layout.FIELDS["contact"]) | set(layout.HEADER_FIELDS["contact"])
@@ -335,14 +344,14 @@ def test_old_home_section_names_still_load_without_a_problem(client, repo, acme)
 
 def test_hidden_fields_leave_the_page_the_form_and_the_lists(client, repo, acme):
     company = client.get("/companies/acme").text
-    assert 'noopener">acme.example</a>' in company and "fit 80" in company
+    assert 'noopener">acme.example</a>' in company and "<dt>fit</dt><dd>80</dd>" in company
     assert {"website", "value_eur_month", "custom_fit_score"} <= form_names(company)
     write_layout(repo, '[company]\nhide_fields = ["website", "value_eur_month", "fit_score", '
                        '"country"]\n[contact]\nhide_fields = ["email", "seniority"]\n')
 
     company = client.get("/companies/acme").text
-    assert 'noopener">acme.example</a>' not in company and "fit 80" not in company
-    assert "segment smb" in company                 # a field not hidden still shows
+    assert 'noopener">acme.example</a>' not in company and "<dt>fit</dt>" not in company
+    assert "<dt>segment</dt><dd>smb</dd>" in company  # a field not hidden still shows
     names = form_names(company)
     assert not {"website", "value_eur_month", "custom_fit_score", "country"} & names
     assert {"name", "stage", "linkedin", "custom_segment"} <= names
@@ -472,13 +481,14 @@ def test_an_invalid_file_never_breaks_a_page(client, repo, acme):
 
 
 def test_an_edit_shows_on_the_next_request_without_a_restart(client, repo, acme):
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "details"
+    middle = lambda: order_of(main_column(client.get("/companies/acme").text), COMPANY_MARKERS)
+    assert middle()[0] != "timeline"
     write_layout(repo, '[company]\nsections = ["timeline"]\n')
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "timeline"
-    write_layout(repo, '[company]\nsections = ["contacts"]\n')
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "contacts"
+    assert middle()[0] == "timeline"
+    write_layout(repo, '[company]\nsections = ["tasks"]\n')
+    assert middle()[0] == "tasks"
     (repo / layout.FILENAME).unlink()
-    assert order_of(client.get("/companies/acme").text, COMPANY_MARKERS)[0] == "details"
+    assert middle()[0] != "timeline"
 
 
 def test_a_layout_toml_still_listing_the_retired_notes_field_loads_and_hides_nothing():
