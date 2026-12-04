@@ -648,3 +648,18 @@ def test_help_describes_the_three_columns(client):
     assert "<code>next-step</code>" in recipe and "no longer a section" in text(recipe)
     assert "Company and contact pages in three columns." in text(client.get("/help/changelog").text)
     assert "Notes elsewhere" not in text(client.get("/help/interactions").text)
+
+
+def test_the_columns_follow_the_page_area_not_the_window():
+    """The menu beside the page takes 208px open and 56px collapsed, so the grid
+    asks how wide `main` is (a container query), never how wide the window is:
+    at 1280px with the menu open the middle column was 372px."""
+    css = (Path(create_app.__code__.co_filename).parent / "static" / "record.css").read_text()
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    assert re.search(r"main:has\(\.record\)\s*\{[^}]*container-type:\s*inline-size", css)
+    widths = [int(w) for w in re.findall(r"@container record-page \(min-width: (\d+)px\)", css)]
+    assert widths == [800, 1140]
+    # The middle column keeps room for Upcoming's table: 800 - 300 - gap, and
+    # 1140 - 300 - 320 - two gaps.
+    assert widths[0] - 300 - 16 >= 480 and widths[1] - 300 - 320 - 32 >= 480
+    assert "@media (min-width" not in css

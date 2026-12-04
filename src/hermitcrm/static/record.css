@@ -4,12 +4,17 @@
    or a class these two pages introduce, so no other page changes. Tokens
    only (tokens.css); the side columns scroll with the page. */
 
+/* The columns follow the width of the page's own area, not of the window: the
+   menu beside it takes 208px open and 56px collapsed, so a window width says
+   little. Two columns once the middle one gets about 480px, three likewise.
+   Without container queries the page stays one column. */
+main:has(.record) { container-type: inline-size; container-name: record-page; }
 .record { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-@media (min-width: 900px) {
+@container record-page (min-width: 800px) {
   .record { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "left main" "right main"; grid-template-rows: auto 1fr; }
   .record-left { grid-area: left; } .record-main { grid-area: main; } .record-right { grid-area: right; }
 }
-@media (min-width: 1280px) {
+@container record-page (min-width: 1140px) {
   .record { grid-template-columns: 300px minmax(0, 1fr) 320px; grid-template-areas: "left main right"; grid-template-rows: auto; }
 }
 .record-side, .record-main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
