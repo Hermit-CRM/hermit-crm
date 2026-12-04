@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 from html import unescape
+from pathlib import Path
 
 import pytest
 
@@ -436,13 +437,15 @@ def test_the_contact_page_has_three_columns_in_order(client, acme):
     side = left(page)
     assert 'class="call-menu"' in side and "Save to phone" in side and "Generate outreach" in side
     assert 'data-collapse="contact.details"' in side and '<dl class="fields">' in side
-    assert side.rstrip().endswith("</aside>") and '<details class="more-box">' in side
+    assert side.split("<script>")[0].rstrip().endswith("</aside>")   # then the boot snippet
+    assert '<details class="more-box">' in side
     assert side.index('id="details"') < side.index('<details class="more-box">')
     assert '<dl class="status-strip">' in middle(page)
     assert [n for n in ("company", "deal", "people") if f'id="{n}"' in right(page)] == \
         ["company", "deal", "people"]
-    assert "<script>" not in page.split('<div class="record record-contact">', 1)[1] \
-                                 .split("</main>", 1)[0]
+    grid = page.split('<div class="record record-contact">', 1)[1].split("</main>", 1)[0]
+    scripts = re.findall(r"<script>.*?</script>", grid, re.S)   # only the groups' boot snippet
+    assert len(scripts) == 1 and "hermit-groups" in scripts[0]
 
 
 def test_the_strip_has_three_facts_and_the_first_task_is_in_upcoming(client, app, acme):
@@ -561,3 +564,67 @@ def test_the_contact_page_says_nothing_of_a_next_step_or_notes_elsewhere(client,
     page = client.get(JANE).text
     assert "Notes elsewhere" not in page and 'id="other-notes"' not in page
     assert "Next for" not in page and "next step" not in text(page).lower()
+
+
+# ------------------------------------------------------------ record.js
+
+
+RECORD_JS = Path(__file__).resolve().parents[1] / "src" / "hermitcrm" / "static" / "record.js"
+GROUP_KEYS = {"company.about", "company.profile", "company.stage-history", "company.more",
+              "contact.details"}
+
+
+def test_record_js_is_loaded_and_has_no_dependencies(client, acme):
+    for url in (COMPANY, JANE):
+        assert re.search(r'<script src="/static/record\.js\?v=[^"]+" defer></script>',
+                         client.get(url).text), url
+    source = RECORD_JS.read_text(encoding="utf-8")
+    for banned in ("import ", "require(", "fetch(", "XMLHttpRequest", "eval(", "innerHTML"):
+        assert banned not in source, banned
+    assert '"hermit-groups"' in source and "replaceState" in source and "hermit:swap" in source
+
+
+def test_live_parts_hold_no_script_tag(client, app, acme):
+    app.state.store.add_task("acme", "a task", contact="jane-doe")
+    for url in (COMPANY, JANE, JANE + "?scope=all&show=note", COMPANY + "?compose=log"):
+        page = client.get(url).text
+        for part in ("quick-add", "tasks", "timeline"):
+            assert "<script" not in section_of(page, part), (url, part)
+
+
+def test_every_group_has_a_collapse_key_and_a_summary(client, app, acme):
+    found = set()
+    for url in (COMPANY, JANE):
+        page = client.get(url).text
+        for tag in re.findall(r'<details class="prop-group[^"]*"[^>]*>\s*<summary>', page):
+            key = re.search(r'data-collapse="([^"]+)"', tag)
+            assert key, tag
+            found.add(key.group(1))
+    assert found == GROUP_KEYS
+
+
+def test_the_boot_snippet_follows_the_left_column_and_reads_storage_safely(client, acme):
+    for url in (COMPANY, JANE):
+        page = client.get(url).text
+        after = page.split("</aside>", 1)[1].lstrip()
+        assert after.startswith("<script>"), url
+        boot = after.split("</script>", 1)[0]
+        assert "hermit-groups" in boot and "try" in boot and "catch" in boot
+        assert ".edit-box[open]" in boot                 # a form in use is never folded away
+
+
+def test_the_pages_work_without_the_script(client, acme):
+    for url in (COMPANY, JANE):
+        page = client.get(url).text
+        feed = section_of(page, "timeline")
+        chips = feed.split('class="feed-filter', 1)[1].split("</nav>", 1)[0]
+        assert re.findall(r"<a\b", chips) and not re.findall(r"<button\b", chips)
+        assert all('href="' in a for a in re.findall(r"<a\b[^>]*>", chips))
+        assert '<details class="compose" id="compose-log">' in page
+        deal = page.split('<section class="side-card" id="deal">', 1)[1].split("</section>", 1)[0]
+        assert '<button type="submit">Move</button>' in deal
+
+
+def test_call_js_opens_the_log_box_it_fills():
+    source = (RECORD_JS.parent / "call.js").read_text(encoding="utf-8")
+    assert 'form.closest("details")' in source

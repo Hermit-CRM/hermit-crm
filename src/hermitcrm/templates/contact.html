@@ -158,6 +158,7 @@
     <p class="small">slug {{ contact.slug }} &middot; created {{ fmt_datetime(contact.created) }} &middot; updated {{ fmt_datetime(contact.updated) }} &middot; <a href="/companies/{{ company.slug }}/contacts/{{ contact.slug }}/history">history</a></p>
   </details>
 </aside>
+{{ r.groups_boot() }}
 <section class="record-main" aria-label="Activity">
   <dl class="status-strip">
     <div>

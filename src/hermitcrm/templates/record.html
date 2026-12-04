@@ -15,6 +15,20 @@
 </details>
 {%- endmacro %}
 
+{#- Before first paint, the left column's groups as you left them
+    (record.js remembers them; it does the other columns). Called once, right
+    after the left <aside>, never inside a part live.js swaps. A group holding
+    an open Edit box or an error is never folded away. -#}
+{% macro groups_boot() -%}
+<script>(function () { try {
+  var all = JSON.parse(localStorage.getItem("hermit-groups") || "{}") || {};
+  document.querySelectorAll(".record-left details[data-collapse]").forEach(function (g) {
+    var k = g.getAttribute("data-collapse");
+    if (Object.prototype.hasOwnProperty.call(all, k) && !g.querySelector(".edit-box[open], .errors")) g.open = !!all[k];
+  });
+} catch (e) {} })();</script>
+{%- endmacro %}
+
 {#- A website or LinkedIn address shown short: no scheme, no trailing slash. -#}
 {% macro short_url(url) -%}
 {{ url | replace('https://', '') | replace('http://', '') | replace('www.', '', 1) | trim('/') }}

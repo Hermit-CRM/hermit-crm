@@ -126,6 +126,7 @@
     <p class="small">slug {{ company.slug }} &middot; created {{ fmt_datetime(company.created) }} &middot; updated {{ fmt_datetime(company.updated) }} &middot; stage changed {{ fmt_date(company.stage_changed) }} &middot; <a href="{{ here }}/history">history</a></p>
   {% endcall %}
 </aside>
+{{ r.groups_boot() }}
 <section class="record-main" aria-label="Activity">
   {% include "assist_chips.html" %}
   {%- set middle = layout_side('company', 'middle') %}
