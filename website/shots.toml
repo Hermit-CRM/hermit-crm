@@ -48,10 +48,11 @@ thumb = "companies"
 
 [company-page]
 file = "feature-company-page.png"
-alt = "A company page in Hermit CRM for Northwind Robotics: its one-line description, stage and last touch, the next step with Done and Add to Google Calendar, and the company fields."
+alt = "A company page in Hermit CRM for Northwind Robotics in three columns: its description, stage and fields on the left; a reply owed, three open tasks and the activity feed with a filter per kind in the middle; its two contacts and the deal on the right."
 address = "127.0.0.1:8765/companies/northwind-robotics"
 path = "/companies/northwind-robotics"
-height = 465
+width = 1440
+height = 860
 
 [contacts]
 file = "feature-contacts.png"
@@ -63,10 +64,11 @@ thumb = "contacts"
 
 [contact-page]
 file = "feature-contact-page.png"
-alt = "A contact page in Hermit CRM for Jonas Brandt: last touch two days ago, a reply owed since 2026-10-25, his next task, buttons to log an interaction and to generate outreach, and his notes and details with a copy button beside his email."
+alt = "A contact page in Hermit CRM for Jonas Brandt in three columns: his details with Call and Generate outreach on the left; last touch, a reply owed, his task and his activity feed in the middle; the company, its deal and the other person there on the right."
 address = "127.0.0.1:8765/companies/northwind-robotics/contacts/jonas-brandt"
 path = "/companies/northwind-robotics/contacts/jonas-brandt"
-height = 650
+width = 1440
+height = 820
 
 [contact-call]
 file = "feature-contact-call.png"
@@ -202,13 +204,14 @@ thumb = "make-it-yours"
 
 [make-it-yours-field]
 file = "make-it-yours-field.png"
-alt = "A company page in Hermit CRM with the new contract renewal field: its date in the header, and its input with a line of help in the form."
+alt = "The Profile group of a company page in Hermit CRM with the new contract renewal field and its date, under the value, the scores and the other fields."
 address = "127.0.0.1:8765/companies/northwind-robotics"
 path = "/companies/northwind-robotics"
 scene = "field"
 width = 900
 left = 210
-height = 650
+from = '[data-collapse="company.profile"]'
+height = 345
 
 [make-it-yours-routine]
 file = "make-it-yours-routine.png"

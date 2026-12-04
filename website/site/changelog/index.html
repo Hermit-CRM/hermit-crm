@@ -19,7 +19,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Hermit CRM: A CRM for one. Free for Mac and Linux, Apache 2.0.">
-<meta property="article:modified_time" content="2026-12-03">
+<meta property="article:modified_time" content="2026-12-04">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#F5F1E8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1C1B18" media="(prefers-color-scheme: dark)">
@@ -48,7 +48,7 @@
    "breadcrumb": {
     "@id": "https://hermitcrm.io/changelog/#breadcrumb"
    },
-   "dateModified": "2026-12-03"
+   "dateModified": "2026-12-04"
   },
   {
    "@type": "BreadcrumbList",
@@ -76,7 +76,7 @@
    "description": "Hermit CRM is a free, open-source CRM for founders, freelancers and anyone doing their own sales. It runs on your Mac or Linux computer and keeps every company, contact and conversation as a Markdown file in a git folder on your own disk. A local web app gives you a pipeline board, a calendar of next steps, message drafts and reports. AI tools such as Claude Code, Codex or Claude Desktop can read and update the pipeline through the files, a small CLI or the built-in MCP server. It is free under the Apache License 2.0, with no warranty and no support.",
    "applicationCategory": "BusinessApplication",
    "operatingSystem": "macOS, Linux",
-   "softwareVersion": "1.4.0",
+   "softwareVersion": "1.5.0",
    "license": "https://www.apache.org/licenses/LICENSE-2.0",
    "isAccessibleForFree": true,
    "softwareHelp": {
@@ -88,14 +88,14 @@
     "price": "0",
     "priceCurrency": "EUR"
    },
-   "downloadUrl": "https://hermitcrm.io/download/hermitcrm-1.4.0.tar.gz",
+   "downloadUrl": "https://hermitcrm.io/download/hermitcrm-1.5.0.tar.gz",
    "installUrl": "https://hermitcrm.io/#install",
    "potentialAction": [
     {
      "@type": "DownloadAction",
      "name": "Download for Mac and Linux",
      "description": "Use your AI coding tool to install it: Claude Code, Codex, Cursor, Gemini CLI, Grok Build or another.",
-     "target": "https://hermitcrm.io/download/hermitcrm-1.4.0.tar.gz"
+     "target": "https://hermitcrm.io/download/hermitcrm-1.5.0.tar.gz"
     },
     {
      "@type": "InstallAction",
@@ -152,6 +152,8 @@
 <p>What changed in each version of Hermit CRM, newest first. Versions follow semantic versioning; a change to the data format always comes with an automatic migration.</p>
 <p>To upgrade, press <strong>Upgrade</strong> in the notice (the sidebar, or Settings &gt; About): it installs the new version, restarts the app and asks you to reload. Where it cannot do that the notice names the command instead (usually <code>uv tool install hermitcrm@latest</code>), or unpack the new download and run <code>uv tool install --reinstall .</code> in it, then restart the app. The notes for a version say whether your folder is migrated.</p>
 <p>Related: <a href="../docs/#settings">Settings</a>, <a href="../docs/#data-format">Data format</a>, <a href="../docs/#backups">Backups and undo</a></p>
+<h2 id="1-5-0-2026-12-04">1.5.0 (2026-12-04)</h2>
+<ul><li><strong>Company and contact pages in three columns.</strong> Details on the left, in groups you can fold (the browser remembers which); one activity feed in the middle; the people and the deal on the right. The feed holds every interaction and every task you ticked off, newest first under a heading per month, with a filter chip per kind (Notes, Emails, Calls, ...) that the address keeps. Open tasks are in <strong>Upcoming</strong> above it, with a reply you owe on top; the separate next step line is gone from these two pages (the Companies list and the board still call the first open task the next step, and a stored next step shows as one more task). The log form stays closed until you ask for it. The company is the deal: a <strong>Deal</strong> card moves the stage. On a contact page the feed is the person’s, with the company notes; <strong>Everyone at</strong> the company shows the whole company’s, which replaces the Notes elsewhere box. A <code>layout.toml</code> order now applies inside each column, and <code>next-step</code> there is ignored. No data change, no migration. See <a href="../docs/#companies-the-company-page">Companies</a> and <a href="../docs/#contacts-the-contact-page">Contacts</a>.</li><li><strong>A fresh install works again.</strong> Since 4 December 2026 a new install could show an error on every page: a release of <code>opentelemetry-api</code>, a package FastAPI depends on, no longer fitted FastAPI’s built-in OpenTelemetry support. Hermit CRM now turns that support off completely, which also makes the no-telemetry promise hold whatever FastAPI does next. Needs FastAPI 0.142 or newer, which the upgrade installs. No data change, no migration.</li><li><strong>Feedback reaches the maker, and Home asks for it now and then.</strong> The Feedback form is one box now (“What would make Hermit CRM better for you?”); the kind is optional and starts at *an idea or a wish*. After you save, the page offers your <strong>Mail app</strong>, <strong>Gmail</strong> or <strong>Copy text</strong>, to feedback@hermitcrm.io by default: the app still sends nothing itself. Every page has a <strong>Feedback</strong> link at its foot. Once a folder has been in use for two weeks, Home may show one card with a single question and <strong>Ask me later</strong>, which quiets it for a month; <code>feedback_prompt = false</code> in <code>config.toml</code> turns it off. No data change, no migration. See Feedback.</li><li><strong>Collapse the menu on the left.</strong> The new <strong>Collapse menu</strong> button at the foot of the menu, or the <strong>[</strong> key, shrinks it to a narrow column of icons and gives the page the width back. Point at it, or Tab into it, and the names slide out over the page; a dot on an icon stands for its count or warning. The browser remembers your choice. Settings &gt; Appearance picks how the menu starts, and <code>--sidebar-start</code> in <code>theme.css</code> can too. On a phone the menu is one swipeable row, as before. No data change, no migration. See <a href="../docs/#settings-appearance">Settings</a>.</li></ul>
 <h2 id="1-4-0-2026-12-03">1.4.0 (2026-12-03)</h2>
 <ul><li><strong>Call from a contact page, through your own phone.</strong> The new <strong>Call</strong> button lists the contact’s numbers (and the company’s, from a company field named <code>phone</code>); one click hands the number to your phone and readies the log form for your notes. Dial as a <code>tel:</code> link (on a Mac, FaceTime through your iPhone; Help says how to set that up), with a QR code your phone scans, or through another calling app’s link. Register your own numbers in Settings &gt; Calling to pick which one you call from. A phone field can now hold several numbers. The Contacts table has a phone column, and a company page lists each contact’s number: a click there calls too. Hermit never places the call: nothing leaves your computer and no account is needed, and the person you call sees your own number. No data change, no migration. See <a href="../docs/#contacts-call">Contacts</a>.</li><li><strong>A contact’s Tasks list shows the reply you owe them.</strong> When someone wrote last, their contact page lists “Reply to their email” (or LinkedIn, call...) on top of their tasks, with a Log reply button. It is not a task: it goes away when you log your reply. The subtitle now says the list holds only this person’s tasks; the company’s Tasks list has them all. No data change.</li></ul>
 <h2 id="1-3-0-2026-11-30">1.3.0 (2026-11-30)</h2>

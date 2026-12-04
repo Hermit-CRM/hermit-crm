@@ -39,5 +39,5 @@ heading = "Tasks do not disappear when a deal parks"
 text = """
 Ticking a task done takes it off this page and off the board's overdue colouring, and records the day. A parked company stays off the board,
 but its tasks still show here, so a reminder to revisit it in March is not lost.
-On a company page, a next step with a date has an **Add to Google Calendar** link: an all-day event with a link back, with no account connection and no API.
+On a company page, the task due first has an **Add to Google Calendar** link: an all-day event with a link back, with no account connection and no API.
 """

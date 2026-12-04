@@ -22,8 +22,9 @@ shot    = "contacts"
 [[sections]]
 heading = "A page per person"
 text = """
-At the top, four boxes: **last touch**, **waiting on** (red when you owe a reply), **next for** the person, and **history** in touches in and out.
-Below: the details, with a role (champion, decision-maker, influencer or gatekeeper), the tasks you owe this person and a form to log an interaction.
+The same three columns as a company page. On the left, the person: the details, with a role (champion, decision-maker, influencer or gatekeeper), and the buttons to call and to generate outreach.
+In the middle, three boxes on top: **last touch**, **waiting on** (red when you owe a reply) and **history** in touches in and out. Under them, the tasks you owe this person as **Upcoming**, and their feed,
+which one click widens to everyone at the company. On the right, the company, its deal and the other people there.
 There is no notes field: what you know about a person is a note on their timeline.
 """
 shot    = "contact-page"
