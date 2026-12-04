@@ -6,7 +6,7 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
-## Unreleased
+## 1.5.0 (2026-12-04)
 
 - **Company and contact pages in three columns.** Details on the left, in
   groups you can fold (the browser remembers which); one activity feed in the
