@@ -15,6 +15,10 @@ The spec is `docs/ARCHITECTURE.md`.
 - No new runtime dependencies without discussion.
 - Never put real people, companies or email addresses in code, tests or docs;
   use fictional names and example.com / example.org.
+- The one address that is real on purpose: `feedback@hermitcrm.io`, the project's
+  own contact address, is the default `feedback_email`. It lives once in code
+  (`DEFAULT_ADDRESS` in `src/hermitcrm/feedback.py`) and in the feedback help and
+  changelog; tests import the constant. Do not "fix" it to example.org.
 - The one exception: the `after` credits in `src/hermitcrm/default_frameworks.toml`
   (and the outreach frameworks spec, plans and help page) name the authors of
   published sales methods, as credit. Prospects, customers and every test fixture

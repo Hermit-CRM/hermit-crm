@@ -1061,6 +1061,9 @@ def create_app(root: Path, config: dict | None = None,
     # = True lets a test reach the dashboard while the walkthrough is unfinished.
     app.state.csrf_token = token_urlsafe(32)
     app.state.setup_redirected = False
+    # The day of the folder's first commit (Home's feedback question); read on first
+    # use, once per server start. A test sets a date here.
+    app.state.folder_started = ...
     app.state.setup_runner = subprocess.run
     app.state.setup_platform = sys.platform
     app.state.folder_runner = subprocess.Popen   # client folders: open / show in Finder
@@ -1933,6 +1936,7 @@ def create_app(root: Path, config: dict | None = None,
         report = build_report(reports.period_for("30d", today), today)
         return render(request, "home.html", {
             "today": today,
+            "feedback_ask": feedback_ask(today, intro),
             # What to do now: the Today queue (today.py), first 25 rows.
             **pages.today.queue_context(store, config, back="/"),
             "totals": report["activity"]["totals"],
@@ -1955,6 +1959,39 @@ def create_app(root: Path, config: dict | None = None,
             **routines_home(),
             **extra,
         }, status_code=status_code)
+
+    def folder_started():
+        """The day of the data folder's first commit, read once per server start."""
+        if app.state.folder_started is ...:
+            app.state.folder_started = gitops.first_commit_date()
+        return app.state.folder_started
+
+    def feedback_ask(today, intro) -> bool:
+        """Whether Home carries the one feedback question (feedback.should_ask), and
+        the first day it did. Never raises: a damaged state file or a git that cannot
+        answer hides the card, never Home."""
+        try:
+            state = feedback.load_state(root)
+            show, after = feedback.should_ask(
+                today,
+                sum(len(c.interactions) for c in store.companies.values()
+                    if not c.is_sample),
+                folder_started(), state,
+                enabled=bool(config.get("feedback_prompt", True)), intro=bool(intro))
+            if after != state:
+                feedback.save_state(root, after)
+            return show
+        except Exception:
+            logger.exception("the feedback question on Home failed")
+            return False
+
+    @app.post("/feedback/later")
+    def feedback_later(request: Request, csrf_token: str = Form("")):
+        """Ask me later: quiet for feedback.LATER_DAYS. A date in .git, so no commit."""
+        check_csrf(csrf_token)
+        feedback.save_state(root, feedback.later(store.today()))
+        return flashed("/", f"I will ask again in {feedback.LATER_DAYS} days. "
+                            "Feedback is at the foot of every page if something comes up sooner.")
 
     def routines_home() -> dict:
         """Home's routine parts; a broken routines.toml or draft never breaks Home."""
@@ -6344,7 +6381,7 @@ def create_app(root: Path, config: dict | None = None,
             "facts": feedback_facts(),
             "errors": errors or {},
             "saved": saved,
-            "form": form or {"kind": feedback.KIND_VALUES[0], "summary": "", "detail": "",
+            "form": form or {"kind": feedback.KIND_VALUES[0], "detail": "",
                              "reporter": " ".join(x for x in
                                                   (str(config.get("owner_name") or ""),
                                                    f"<{config.get('owner_email')}>"
@@ -6362,33 +6399,38 @@ def create_app(root: Path, config: dict | None = None,
 
     @app.post("/help/feedback", response_class=HTMLResponse)
     def help_feedback(request: Request, csrf_token: str = Form(""), kind: str = Form(""),
-                      summary: str = Form(""), detail: str = Form(""),
-                      reporter: str = Form("")):
+                      detail: str = Form(""), reporter: str = Form("")):
         check_csrf(csrf_token)
-        form = {"kind": kind, "summary": summary, "detail": detail, "reporter": reporter}
-        errors = {}
-        if not summary.strip():
-            errors["summary"] = "Give it a one-line summary."
+        kind = kind if kind in feedback.KIND_VALUES else feedback.KIND_VALUES[0]
+        form = {"kind": kind, "detail": detail, "reporter": reporter}
         if not detail.strip():
-            errors["detail"] = "Say what happened; an empty report cannot be acted on."
-        if errors:
-            return help_page(request, "feedback", errors=errors, form=form)
+            return help_page(request, "feedback", form=form, errors={
+                "detail": "Write a line or two first; an empty report cannot be acted on."})
 
-        text = feedback.report(kind, summary, detail, reporter, facts=feedback_facts(),
+        # The one-line summary is the first line of what was written: it names the
+        # file, the commit and the mail subject.
+        summary = feedback.summary_from(detail)
+        facts = feedback_facts()
+        text = feedback.report(kind, summary, detail, reporter, facts=facts,
                                now=store.now(), version=__version__)
         name = feedback.filename(summary, now=store.now())
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         try:
-            gitops.commit(f"feedback: {' '.join(summary.split())}", [name])
+            gitops.commit(f"feedback: {summary}", [name])
             gitops.push_async()
         except Exception:  # a report is still a report if git is unhappy
             logger.exception("could not commit feedback %r", name)
+        # Home's question goes quiet for a while: this was the answer.
+        feedback.save_state(root, feedback.reported(store.today()))
+        address = str(config.get("feedback_email") or "").strip()
+        full, _ = feedback.mail_body(kind, detail, reporter, facts, limit=None)
+        body, shortened = feedback.mail_body(kind, detail, reporter, facts)
         return help_page(request, "feedback", saved={
-            "path": name, "text": text,
-            "mailto": feedback.mailto(str(config.get("feedback_email") or ""),
-                                      " ".join(summary.split()), text)})
+            "path": name, "text": full, "address": address, "shortened": shortened,
+            "mailto": feedback.mailto(address, summary, body),
+            "gmail": feedback.gmail(address, summary, body)})
 
     # ------------------------------------------------------------ housekeeping
 
