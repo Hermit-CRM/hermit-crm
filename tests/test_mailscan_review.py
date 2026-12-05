@@ -311,6 +311,32 @@ def test_a_message_the_server_never_gives_holds_the_scan_three_tries_at_most(sen
     assert cursor(root)[settings.smtp_user]["stuck"] == {}
 
 
+def test_after_three_refused_reads_only_the_stuck_message_is_passed_over(sent, monkeypatch):
+    """No header comes back at all for three reads: message 1 is passed over,
+    message 2 is read again at the next scan, not skipped with it."""
+    root, store, settings, e, first = sent
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Lost", n=1), LATER.date())
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Kept", n=2, body="Another answer.\n"), LATER.date())
+    real = send_fakes._ImapConn.uid
+
+    def refuse(self, command, *args):
+        if command.upper() == "FETCH":
+            return ("NO", [b"Some messages could not be FETCHed (Failure)"])
+        return real(self, command, *args)
+
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", refuse)
+    for hour in (11, 12):
+        with pytest.raises(send.SendError):
+            scan(root, store, settings, imap, now=LATER.replace(hour=hour))
+    assert scan(root, store, settings, imap, now=LATER.replace(hour=13)) == [
+        "mailbox: message 1 skipped after 3 refused tries"]
+    assert cursor(root)[settings.smtp_user]["last_uid"] == 1
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", real)
+    scan(root, store, settings, imap, now=LATER.replace(hour=14))
+    assert [r.subject for r in replies(store)] == ["Kept"]
+
+
 def test_a_set_too_large_falls_back_to_one_message_at_a_time(sent, monkeypatch):
     """[LIMIT] on the chunked header fetch means fewer at once, not later."""
     root, store, settings, e, first = sent

@@ -409,9 +409,10 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
     moved = {"folder": folder, "validity": validity, "last_uid": last}
     # The server gave no header at all, or refused every mail worth reading:
     # likelier a server problem than bad messages, so nothing moves and the next
-    # scan tries again; after REFUSED_TRIES scans on the same message it is
-    # skipped, so it cannot hold the scan for good. A message refused while
-    # others come through is skipped at once.
+    # scan tries again. After REFUSED_TRIES scans on the same message only that
+    # message is passed over (the rest are read again), so it cannot hold the
+    # scan for good. A message refused while others come through is skipped at
+    # once.
     held = uids[0] if uids and not heads else (refused[0] if refused and not found else None)
     stuck = known.get("stuck") if isinstance(known.get("stuck"), dict) else {}
     if held is not None:
@@ -420,7 +421,9 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
             _save_cursor(root, settings.smtp_user, stuck={"uid": held, "tries": tries})
             raise send.SendError(send.TEMPORARY,
                                  f"the server refused message {held} in {folder}")
-        lines.append(f"mailbox: message {held} skipped after {tries} refused tries")
+        start = int(known.get("last_uid") or 0) if same else 0
+        moved["last_uid"] = max(start, held)
+        lines = [f"mailbox: message {held} skipped after {tries} refused tries"]
     if stuck:
         moved["stuck"] = {}
     return found, lines, moved
