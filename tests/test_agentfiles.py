@@ -22,7 +22,8 @@ import pytest
 import yaml
 
 from hermitcrm import cli, datafolder, doctor, migrations
-from hermitcrm.datafolder import (AGENT_ADJUST_RULES, AGENT_RULES, AGENT_SEND_RULES, AGENT_SKILL, SKILL,
+from hermitcrm.datafolder import (AGENT_ADJUST_RULES, AGENT_RULES, AGENT_SEND_RULES,
+                                  AGENT_SEQUENCE_RULES, AGENT_SKILL, SKILL,
                                   init_folder)
 
 ROUTINES_STATE = "inbox/.last-routines.json"
@@ -43,7 +44,8 @@ def at_format_7(root, claude_md=None, agents_md=None, gitignore=None):
     and a .gitignore from before routines existed."""
     init_folder(root)
     subprocess.run(["rm", "-rf", str(root / ".claude" / "skills")], check=True)
-    old = AGENT_RULES.replace("\n" + AGENT_SEND_RULES, "").replace("\n" + AGENT_ADJUST_RULES, "")
+    old = (AGENT_RULES.replace("\n" + AGENT_SEQUENCE_RULES, "")
+           .replace("\n" + AGENT_SEND_RULES, "").replace("\n" + AGENT_ADJUST_RULES, ""))
     for name, text in (("CLAUDE.md", claude_md), ("AGENTS.md", agents_md)):
         if text is False:
             (root / name).unlink()
@@ -104,9 +106,10 @@ def test_init_writes_the_skill_and_the_section(tmp_path, demo):
     assert SKILL in git(root, "ls-files").splitlines()  # a clone has it too
     for name in ("CLAUDE.md", "AGENTS.md"):
         text = (root / name).read_text()
-        assert text.endswith(AGENT_SEND_RULES)
+        assert text.endswith(AGENT_SEQUENCE_RULES)
         assert text.index("Backups and undo") < text.index("Adjusting Hermit")
         assert text.index("Adjusting Hermit") < text.index("Sending mail")
+        assert text.index("Sending mail") < text.index("Sequences (")
     assert ROUTINES_STATE in (root / ".gitignore").read_text().splitlines()
     assert git(root, "status", "--porcelain") == ""
 
@@ -118,7 +121,7 @@ def test_migration_8_brings_a_format_7_folder_level_with_a_new_one(tmp_path):
     root = at_format_7(tmp_path / "crm")
     before = git(root, "rev-parse", "HEAD")
     note = migrations.ensure_current(root)
-    assert note.startswith("migrate: data format 7 → 28 (agents learn to adjust Hermit "
+    assert note.startswith("migrate: data format 7 → 29 (agents learn to adjust Hermit "
                            "(/hermit skill); interactions get an optional angle; outreach drafts record "
                            "the lessons they used and your reason chips; outreach drafts record the "
                            "examples they were shown; outreach items get the keys for scheduling, "
@@ -137,7 +140,8 @@ def test_migration_8_brings_a_format_7_folder_level_with_a_new_one(tmp_path):
                            "interactions may record a call outcome and a call type; "
                            "outreach items may belong to a sequence: enrolment, step, mailbox, "
                            "the state planned, the channel whatsapp (nothing to change in a file); "
-                           "interactions may have the source reply-import (nothing to change in a file)): "
+                           "interactions may have the source reply-import (nothing to change in a file); "
+                           "agents learn the rules for sequences (CLAUDE.md, AGENTS.md)): "
                            "4 file(s) changed")
     assert git(root, "rev-list", "--count", f"{before}..HEAD") == "1"
     committed = git(root, "show", "--name-only", "--format=", "HEAD").splitlines()
@@ -170,7 +174,7 @@ def test_migration_8_dry_run_lists_exactly_what_it_would_change(tmp_path):
     root = at_format_7(tmp_path / "crm", agents_md=False)
     claude = (root / "CLAUDE.md").read_bytes()
     text = migrations.dry_run(root)
-    assert "Data format 7 → 28:" in text
+    assert "Data format 7 → 29:" in text
     assert "8. agents learn to adjust Hermit (/hermit skill): 3 file(s)" in text
     listed = [line.strip() for line in text.splitlines()[2:5]]
     assert listed == [SKILL, "CLAUDE.md", ".gitignore"]
@@ -203,7 +207,8 @@ def test_migration_8_without_claude_or_agents_md_writes_only_the_skill(tmp_path)
 
 
 def test_migration_8_leaves_rules_that_already_point_at_adjust(tmp_path):
-    mine = "Run `hermitcrm help adjust` first. For mail: `hermitcrm help sending`.\n"
+    mine = ("Run `hermitcrm help adjust` first. For mail: `hermitcrm help sending`. "
+            "Sequences: `hermitcrm sequence`.\n")
     root = at_format_7(tmp_path / "crm", claude_md=mine)
     migrations.ensure_current(root)
     assert (root / "CLAUDE.md").read_text() == mine

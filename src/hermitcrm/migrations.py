@@ -537,6 +537,26 @@ def m14_agent_send(data_dir: Path, meta_by_path: dict, write: bool) -> list[str]
     return changed
 
 
+def m29_agent_sequences(data_dir: Path, meta_by_path: dict, write: bool) -> list[str]:
+    """Teach the folder's agents that they never approve a sequence. CLAUDE.md
+    and AGENTS.md get the "Sequences" rules unless they already mention
+    `hermitcrm sequence`; a folder without them does not get them."""
+    from .datafolder import AGENT_SEQUENCE_RULES
+
+    changed = []
+    for name in ("CLAUDE.md", "AGENTS.md"):
+        path = data_dir / name
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "`hermitcrm sequence`" in text:
+            continue
+        if write:
+            path.write_text(_insert_section(text, AGENT_SEQUENCE_RULES), encoding="utf-8")
+        changed.append(name)
+    return changed
+
+
 def m17_drop_angle(meta: dict) -> dict:
     """The angle concept was retired: the `angle` key is dropped from outreach
     items (format 17) and interactions (format 18). Nothing else changes; a file
@@ -655,6 +675,8 @@ MIGRATIONS = [
               "outreach/*.md", _noop),
     Migration(28, "interactions may have the source reply-import (nothing to change in a file)",
               "companies/*/interactions/*.md", _noop),
+    Migration(29, "agents learn the rules for sequences (CLAUDE.md, AGENTS.md)",
+              "CLAUDE.md", folder=m29_agent_sequences),
 ]
 LATEST = MIGRATIONS[-1].version
 

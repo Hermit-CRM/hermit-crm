@@ -26,7 +26,7 @@ from test_send_web import env  # noqa: F401  (the fixture)
 
 
 def test_27_and_28_exist_and_change_no_file():
-    assert migrations.LATEST >= 28              # phase 1 adds 29
+    assert migrations.LATEST >= 28              # 29: agents learn the sequence rules
     by = {m.version: m for m in migrations.MIGRATIONS}
     m27, m28 = by[27], by[28]
     assert (m27.version, m27.glob) == (27, "outreach/*.md")

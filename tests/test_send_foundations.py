@@ -206,9 +206,11 @@ def test_queued_and_failed_items_count_as_reviewed_for_learning():
 
 
 def test_migration_14_tells_agents_not_to_send_unasked_and_is_idempotent(tmp_path):
-    from hermitcrm.datafolder import AGENT_RULES, AGENT_SEND_RULES, init_folder
+    from hermitcrm.datafolder import (AGENT_RULES, AGENT_SEND_RULES, AGENT_SEQUENCE_RULES,
+                                      init_folder)
     root = init_folder(tmp_path / "crm")
-    old = AGENT_RULES.replace("\n" + AGENT_SEND_RULES, "")
+    before_29 = AGENT_RULES.replace("\n" + AGENT_SEQUENCE_RULES, "")   # format 29 adds that
+    old = before_29.replace("\n" + AGENT_SEND_RULES, "")
     mine = "# Rules\n\nRead PIPELINE.md.\n\n## Personal\n\n- mine\n"
     (root / "CLAUDE.md").write_text(mine, encoding="utf-8")
     (root / "AGENTS.md").write_text(old, encoding="utf-8")
@@ -218,7 +220,7 @@ def test_migration_14_tells_agents_not_to_send_unasked_and_is_idempotent(tmp_pat
     claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
     assert claude.index("Sending mail") < claude.index("## Personal")         # before their headings
     assert claude.endswith("## Personal\n\n- mine\n")
-    assert (root / "AGENTS.md").read_text(encoding="utf-8") == AGENT_RULES   # same as a new folder
+    assert (root / "AGENTS.md").read_text(encoding="utf-8") == before_29     # as a new folder was
     assert "never schedule or send mail" in AGENT_SEND_RULES
     assert migrations.m14_agent_send(root, {}, write=True) == []             # idempotent
     (root / "AGENTS.md").unlink()
