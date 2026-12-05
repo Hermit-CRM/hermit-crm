@@ -126,6 +126,9 @@ class FakeImap:
         self.logins = []
         self.searches = []
         self.selected = []
+        self.commands = []          # every IMAP command, in order: read-only is asserted on it
+        self.uidvalidity = "1"      # a message's UID is its 1-based place in its folder
+        self.uid_after = False      # put "UID n" after the literal, as some servers do
 
     def factory(self, host, port=993, timeout=None):
         if self.connect_error is not None:
@@ -157,6 +160,7 @@ class _ImapConn:
     def select(self, name, readonly=False):
         name = name.strip('"')
         self.server.selected.append(name)
+        self.server.commands.append(("SELECT", name, readonly))
         if name not in self.server.folders:
             return ("NO", [b"no such folder"])
         self.current = name
@@ -166,9 +170,14 @@ class _ImapConn:
         if self.server.search_error is not None:
             raise self.server.search_error
         self.server.searches.append((self.current, criteria))
+        self.server.commands.append(("SEARCH", *criteria))
+        return ("OK", [" ".join(str(n) for n in self._matching(criteria)).encode()])
+
+    def _matching(self, criteria) -> list[int]:
         found = []
         crit = [c.strip('"') if isinstance(c, str) else c for c in criteria]
-        for number, (raw, day) in enumerate(self.server.folders.get(self.current, []), 1):
+        messages = self.server.folders.get(self.current, [])
+        for number, (raw, day) in enumerate(messages, 1):
             msg = message_from_bytes(raw, policy=policy.default)
             ok = True
             for i, key in enumerate(crit):
@@ -178,13 +187,56 @@ class _ImapConn:
                     ok = ok and day >= datetime.strptime(crit[i + 1], "%d-%b-%Y").date()
                 elif key == "HEADER":
                     ok = ok and crit[i + 2] in str(msg.get(crit[i + 1], ""))
+                elif key == "UID":
+                    low = int(crit[i + 1].split(":")[0])
+                    ok = ok and number >= low
             if ok:
-                found.append(str(number))
-        return ("OK", [" ".join(found).encode()])
+                found.append(number)
+        if not found and messages and any(c == "UID" for c in crit):
+            found = [len(messages)]          # "n:*" past the end still names the highest UID
+        return found
+
+    @staticmethod
+    def _part(raw: bytes, parts: str) -> bytes:
+        if "HEADER" in parts:
+            head, sep, _ = raw.partition(b"\r\n\r\n")
+            return head + sep if sep else raw
+        return raw
 
     def fetch(self, number, parts):
+        self.server.commands.append(("FETCH", str(number), parts))
         raw, _ = self.server.folders[self.current][int(number) - 1]
-        return ("OK", [(b"1 (RFC822 {%d}" % len(raw), raw), b")"])
+        data = self._part(raw, parts)
+        return ("OK", [(b"1 (RFC822 {%d}" % len(data), data), b")"])
+
+    def uid(self, command, *args):
+        command = command.upper()
+        self.server.commands.append(("UID " + command, *args))
+        if command == "SEARCH":
+            if self.server.search_error is not None:
+                raise self.server.search_error
+            return ("OK", [" ".join(str(n) for n in self._matching(args)).encode()])
+        if command == "FETCH":
+            uids, parts = args[0], args[1]
+            out = [b"* FLAGS (\\Seen)"]                     # noise a real server can send
+            messages = self.server.folders[self.current]
+            for n in (int(u) for u in str(uids).split(",")):
+                if not 1 <= n <= len(messages):
+                    continue
+                data = self._part(messages[n - 1][0], parts)
+                kind = b"BODY[HEADER]" if "HEADER" in parts else b"BODY[]"
+                if self.server.uid_after:
+                    out += [(b"%d (%s {%d}" % (n, kind, len(data)), data), b" UID %d)" % n]
+                else:
+                    out += [(b"%d (UID %d %s {%d}" % (n, n, kind, len(data)), data), b")"]
+            return ("OK", out)
+        raise imaplib.IMAP4.error(f"the fake has no UID {command}")
+
+    def response(self, code):
+        if code.upper() == "UIDVALIDITY":
+            value = self.server.uidvalidity
+            return (code, [value.encode() if value is not None else None])
+        return (code, [None])
 
     def logout(self):
         return ("BYE", [b"bye"])

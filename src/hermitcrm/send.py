@@ -49,8 +49,10 @@ import subprocess
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from email.message import EmailMessage
-from email.utils import format_datetime, formataddr, make_msgid
+from email import message_from_bytes
+from email import policy as email_policy
+from email.message import EmailMessage, Message
+from email.utils import format_datetime, formataddr, getaddresses, make_msgid
 from pathlib import Path
 
 from . import attachments as attachments_mod
@@ -555,6 +557,40 @@ def imap_date(day: date) -> str:
     return f"{day.day:02d}-{day.strftime('%b')}-{day.year}"
 
 
+def _numbers(data: list) -> list[int]:
+    out = []
+    for chunk in data:
+        if isinstance(chunk, bytes):
+            out += [int(x) for x in chunk.split() if x.isdigit()]
+    return out
+
+
+_UID_IN = re.compile(rb"\bUID (\d+)")
+
+
+def _uid_parts(data: list) -> list[tuple[int | None, bytes]]:
+    """(uid, bytes) per message in a UID FETCH answer. Servers put "UID n" before
+    the literal or after it (in the next element); other lines are skipped."""
+    out: list[tuple[int | None, bytes]] = []
+    for i, item in enumerate(data):
+        if not (isinstance(item, tuple) and len(item) > 1):
+            continue
+        found = _UID_IN.search(item[0] or b"")
+        if found is None and i + 1 < len(data) and isinstance(data[i + 1], bytes):
+            found = _UID_IN.search(data[i + 1])
+        out.append((int(found.group(1)) if found else None, item[1]))
+    return out
+
+
+def _parse_headers(raw) -> Message | None:
+    if not raw:
+        return None
+    try:
+        return message_from_bytes(raw, policy=email_policy.default)
+    except Exception:
+        return None
+
+
 def _imap_text(exc: BaseException) -> str:
     arg = exc.args[0] if exc.args else exc
     return _text(arg)
@@ -619,13 +655,109 @@ class Mailbox:
             raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
         return data[0].split() if data and data[0] else []
 
+    def scan_folder(self) -> str:
+        """All Mail where the provider has one (it holds archived and filtered
+        mail), else the inbox."""
+        return self.folders.get("all") or self.folders["inbox"]
+
     def replied_since(self, address: str, since: date) -> bool:
-        """Is there mail from `address` in the mailbox on or after `since`? All
-        Mail where the provider has one (it holds archived and filtered mail),
-        else the inbox."""
-        folder = self.folders.get("all") or self.folders["inbox"]
-        found = self._search(folder, "FROM", f'"{address}"', "SINCE", imap_date(since))
-        return bool(found)
+        """Is there mail from `address` in the mailbox on or after `since`?"""
+        return bool(self.mail_from(address, since))
+
+    def mail_from(self, address: str, since: date) -> list[Message | None]:
+        """The headers of the mail from `address` on or after `since`; None for a
+        hit whose header could not be read (the guard counts it as a reply)."""
+        folder = self.scan_folder()
+        numbers = self._search(folder, "FROM", f'"{address}"', "SINCE", imap_date(since))
+        return self._headers_of(numbers)
+
+    def thread_replies(self, message_ids: list[str], since: date) -> list[Message | None]:
+        """The headers of the mail on or after `since` whose In-Reply-To or
+        References names one of `message_ids`, from whatever address."""
+        folder = self.scan_folder()
+        numbers: list[bytes] = []
+        for message_id in message_ids:
+            bare = message_id.strip().strip("<>")
+            if not bare:
+                continue
+            for header in ("In-Reply-To", "References"):
+                for n in self._search(folder, "HEADER", header, f'"{bare}"', "SINCE",
+                                      imap_date(since)):
+                    if n not in numbers:
+                        numbers.append(n)
+        return self._headers_of(numbers)
+
+    def _headers_of(self, numbers: list[bytes]) -> list[Message | None]:
+        """Headers of messages in the folder the last search selected, by
+        sequence number (BODY.PEEK: nothing is marked read)."""
+        out: list[Message | None] = []
+        for number in numbers:
+            try:
+                typ, parts = self.conn.fetch(number, "(BODY.PEEK[HEADER])")
+            except (imaplib.IMAP4.error, OSError) as exc:
+                raise SendError(TEMPORARY, f"reading mail failed: {_imap_text(exc)}") from exc
+            raw = next((p[1] for p in parts or [] if isinstance(p, tuple) and len(p) > 1), None)
+            out.append(_parse_headers(raw) if typ == "OK" else None)
+        return out
+
+    def _select(self, folder: str) -> str:
+        """Select `folder` read-only; its UIDVALIDITY, "" when the server gives none."""
+        quoted = '"' + folder.replace('"', '\\"') + '"'
+        try:
+            typ, data = self.conn.select(quoted, readonly=True)
+            if typ != "OK":
+                raise SendError(TEMPORARY, f"could not open {folder}: {data!r}")
+            _, values = self.conn.response("UIDVALIDITY")
+        except (imaplib.IMAP4.error, OSError) as exc:
+            raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
+        value = (values or [None])[0]
+        if isinstance(value, bytes):
+            value = value.decode("ascii", "replace")
+        return str(value).strip() if value else ""
+
+    def _uid(self, command: str, *args) -> list:
+        try:
+            typ, data = self.conn.uid(command, *args)
+        except (imaplib.IMAP4.error, OSError) as exc:
+            raise SendError(TEMPORARY, f"UID {command} failed: {_imap_text(exc)}") from exc
+        if typ != "OK":
+            raise SendError(TEMPORARY, f"UID {command} failed: {data!r}")
+        return data or []
+
+    def new_uids(self, folder: str, cursor: dict, since: date) -> tuple[str, list[int]]:
+        """(UIDVALIDITY, the UIDs to read, oldest first): after the cursor's last
+        UID when it is for this folder and validity, else every message since
+        `since` (a first scan, a lost cursor, a folder the server renumbered)."""
+        validity = self._select(folder)
+        last = int(cursor.get("last_uid") or 0)
+        if (validity and last > 0 and cursor.get("folder") == folder
+                and cursor.get("validity") == validity):
+            data = self._uid("SEARCH", "UID", f"{last + 1}:*")
+            uids = [u for u in _numbers(data) if u > last]   # "n:*" always names the highest
+        else:
+            uids = _numbers(self._uid("SEARCH", "SINCE", imap_date(since)))
+        return validity, sorted(set(uids))
+
+    def headers(self, folder: str, uids: list[int], chunk: int = 100) -> dict[int, Message]:
+        """{uid: headers}, fetched with BODY.PEEK[HEADER] in chunks."""
+        self._select(folder)
+        out: dict[int, Message] = {}
+        for i in range(0, len(uids), chunk):
+            part = uids[i:i + chunk]
+            data = self._uid("FETCH", ",".join(str(u) for u in part), "(BODY.PEEK[HEADER])")
+            for uid, raw in _uid_parts(data):
+                parsed = _parse_headers(raw)
+                if uid is not None and parsed is not None:
+                    out[uid] = parsed
+        return out
+
+    def raw(self, folder: str, uid: int) -> bytes | None:
+        """The whole message (BODY.PEEK[]: it stays unread)."""
+        self._select(folder)
+        for found, raw in _uid_parts(self._uid("FETCH", str(uid), "(BODY.PEEK[])")):
+            if found == uid:
+                return raw
+        return None
 
     def has_sent(self, message_id: str) -> bool:
         """Is this Message-ID in the Sent folder (found by its \\Sent flag)?"""
@@ -956,16 +1088,39 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
 def mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
     """The reply guard against the sending mailbox itself: mail from the contact
     since the day the item was approved; for a sequence's mail, since the day it
-    was enrolled (a reply while it waited in review counts)."""
+    was enrolled (a reply while it waited in review counts), and also a reply
+    from any address in the thread of the sequence's mails sent so far. An
+    out-of-office does not count (`mailscan.is_auto_reply`); anything it is not
+    sure about, or a header that cannot be read, does."""
+    from .mailscan import is_auto_reply
     since = item.ready
+    sent_ids: list[str] = []
     if item.enrolment and root is not None:
         from . import enrolments
         e = enrolments.get(root, item.enrolment)
         if e is not None and e.created is not None:
             since = e.created
-    if since is not None and box.replied_since(address, since.date()):
-        return (f"they wrote to you since {dateformat.fmt(since)} (found in the sending "
-                "mailbox)")
+        if e is not None:
+            for step in e.steps:
+                other = outreach.get_item(root, step.item) if step.item else None
+                if other is not None and other.state == "sent" and other.message_id:
+                    sent_ids.append(other.message_id)
+    if since is None:
+        return ""
+    found = (f"they wrote to you since {dateformat.fmt(since)} (found in the sending "
+             "mailbox)")
+    if any(h is None or not is_auto_reply(h) for h in box.mail_from(address, since.date())):
+        return found
+    if sent_ids:
+        mine = {normalise_email(a) for a in (*box.settings.my_addresses,
+                                              box.settings.from_addr, box.settings.smtp_user)}
+        for h in box.thread_replies(sent_ids, since.date()):
+            if h is None:
+                return found
+            senders = {normalise_email(a) for _, a in getaddresses([str(h.get("From") or "")])}
+            if senders & mine or is_auto_reply(h):
+                continue
+            return found
     return ""
 
 
