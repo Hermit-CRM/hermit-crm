@@ -623,6 +623,10 @@ def cmd_check(store: Store) -> tuple[str, int]:
     # left out of every list, so it is said here.
     from hermitcrm import outreach
     extension += outreach.problems(store.root)
+    # Sequences: sequences.toml (the definitions) must parse; a sequence with a
+    # problem cannot be used for a new enrolment.
+    from hermitcrm import sequences
+    extension += sequences.validate(store.root)
     # Files kept with notes: a reference to a file that is gone is an error, the
     # rest (an unused file, a changed one, one over the limit) is said.
     file_errors, file_warnings = attachments_mod.audit(store)

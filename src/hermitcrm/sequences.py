@@ -1,0 +1,376 @@
+# Copyright 2026 Gijs Bos
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+"""Sequence definitions: `sequences.toml` (spec 6.1).
+
+A sequence is a reusable plan of steps (email, call, LinkedIn, WhatsApp, task).
+The shipped library is `default_sequences.toml` in the package; a sequence in
+the data folder's own `sequences.toml` replaces a shipped one with the same id
+as a whole (no deep merge: a sequence is one plan). A sequence with a problem
+is left out of the library and its problems are listed for `hermitcrm check`;
+it can then not be used for a new enrolment, and a running enrolment never
+reads the definition again (it runs from its own snapshot, enrolments.py).
+
+Template texts are one string for every language, or a table by language
+(`en`, `de`, `nl`, `fr`). Fields are `{first}`, `{last}`, `{company}`,
+`{title}`, `{owner_first_name}`, `{owner_name}` and the folder's own fields
+that are marked for messaging; `{{` and `}}` are literal braces.
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass, field
+from importlib import resources
+from pathlib import Path
+
+FILENAME = "sequences.toml"
+SHIPPED = "default_sequences.toml"
+STEP_TYPES = ("email", "call", "linkedin", "whatsapp", "task")
+TEXT_TYPES = ("email", "linkedin", "whatsapp")
+MODES = ("auto", "manual")
+TEXTS = ("ai", "template")
+THREADS = ("reply", "new")
+ACTIONS = ("connect", "message")
+LANGUAGES = ("en", "de", "nl", "fr")
+FIELDS = ("first", "last", "company", "title", "owner_first_name", "owner_name")
+MAX_STEPS, MAX_WAIT_DAYS, MAX_SKIP_AFTER = 12, 60, 30
+ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+ID_MAX = 40
+TEXT_FIELDS = ("subject", "body", "pitch")
+# `{{` and `}}` are literal braces; `{name}` is a field.
+_TOKEN = re.compile(r"\{\{|\}\}|\{([^{}]*)\}")
+
+
+class SequenceError(Exception):
+    """A sequence cannot be used, or a text cannot be rendered: plain words."""
+
+
+@dataclass(frozen=True)
+class Step:
+    n: int                      # 1-based
+    type: str
+    wait_days: int = 0
+    skip_after_days: int | None = None
+    mode: str = "auto"          # email only
+    text: str = ""              # "ai" | "template"; "" for call and task
+    brief: str = ""
+    framework: str = ""
+    thread: str = "reply"       # email only; the first email is always "new"
+    action: str = "connect"     # linkedin only
+    title: str = ""             # task only
+    subject: dict = field(default_factory=dict)   # language -> text; "" = every language
+    body: dict = field(default_factory=dict)
+    pitch: dict = field(default_factory=dict)
+
+    @property
+    def is_auto_email(self) -> bool:
+        return self.type == "email" and self.mode == "auto"
+
+
+@dataclass(frozen=True)
+class Sequence:
+    id: str
+    name: str
+    approach: str = ""
+    pool: str = "main"
+    call_stops: tuple[str, ...] = ("conversation",)
+    track_opens: bool = False
+    steps: tuple[Step, ...] = ()
+
+    @property
+    def has_ai(self) -> bool:
+        return any(s.text == "ai" for s in self.steps)
+
+    @property
+    def types(self) -> list[str]:
+        return [s.type for s in self.steps]
+
+    def text(self, step: Step, field_name: str, language: str) -> str | None:
+        """The step's `subject`, `body` or `pitch` in `language`: that language's
+        text, else the text for every language, else None."""
+        texts = getattr(step, field_name)
+        if language in texts:
+            return texts[language]
+        return texts.get("")
+
+
+@dataclass
+class Library:
+    sequences: dict[str, Sequence] = field(default_factory=dict)
+    problems: list[str] = field(default_factory=list)   # "sequences.toml: sequence 'x' step 2: ..."
+
+    def get(self, sid: str) -> Sequence | None:
+        return self.sequences.get(sid)
+
+
+def default_text() -> str:
+    return resources.files("hermitcrm").joinpath(SHIPPED).read_text(encoding="utf-8")
+
+
+def _whole(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def fields_in(text: str) -> list[str]:
+    """The `{field}` names a template uses, in order, once each."""
+    out: list[str] = []
+    for m in _TOKEN.finditer(text or ""):
+        name = m.group(1)
+        if name is not None and name not in out:
+            out.append(name)
+    return out
+
+
+def render(template: str, fields: dict[str, str]) -> str:
+    """`template` with every `{field}` filled from `fields`. An unknown field or
+    an empty value raises SequenceError: a text with a hole is never written."""
+    def fill(m: re.Match) -> str:
+        whole = m.group(0)
+        if whole == "{{":
+            return "{"
+        if whole == "}}":
+            return "}"
+        name = m.group(1)
+        if name not in fields:
+            raise SequenceError(f"unknown field {{{name}}}")
+        value = fields[name]
+        if value is None or not str(value).strip():
+            raise SequenceError(f"{{{name}}} is empty for this contact")
+        return str(value)
+    return _TOKEN.sub(fill, template or "")
+
+
+def _texts(value, where: str, problems: list[str]) -> dict:
+    """A template text: one string, or a table by language."""
+    if value is None:
+        return {}
+    if isinstance(value, str):
+        return {"": value} if value.strip() else {}
+    if isinstance(value, dict):
+        out = {}
+        for lang, text in value.items():
+            if lang not in LANGUAGES:
+                problems.append(f"{where}: language '{lang}' (known: {', '.join(LANGUAGES)})")
+            elif not isinstance(text, str):
+                problems.append(f"{where}: the {lang} text must be text")
+            elif text.strip():
+                out[lang] = text
+        return out
+    problems.append(f"{where}: must be text, or a table by language")
+    return {}
+
+
+def _step(table, n: int, sid: str, first_email: bool, filename: str,
+          known_fields: frozenset[str]) -> tuple[Step | None, list[str]]:
+    where = f"{filename}: sequence '{sid}' step {n}"
+    problems: list[str] = []
+    if not isinstance(table, dict):
+        return None, [f"{where}: a step is a table of keys"]
+
+    def bad(what: str) -> None:
+        problems.append(f"{where}: {what}")
+
+    def text(key: str) -> str:
+        value = table.get(key, "")
+        if not isinstance(value, str):
+            bad(f"{key} must be text")
+            return ""
+        return value
+
+    def choice(key: str, known: tuple[str, ...], default: str) -> str:
+        value = table.get(key, default)
+        if not isinstance(value, str) or value not in known:
+            bad(f"{key} '{value}' (known: {', '.join(known)})")
+            return default
+        return value
+
+    kind = table.get("type")
+    if not isinstance(kind, str) or kind not in STEP_TYPES:
+        bad(f"type '{kind}' (known: {', '.join(STEP_TYPES)})")
+        return None, problems
+    wait = table.get("wait_days", 0)
+    if not _whole(wait) or not 0 <= wait <= MAX_WAIT_DAYS:
+        bad(f"wait_days is a whole number from 0 to {MAX_WAIT_DAYS}")
+        wait = 0
+    mode = choice("mode", MODES, "auto") if kind == "email" else "auto"
+    skip = table.get("skip_after_days")
+    if skip is not None:
+        if not _whole(skip) or not 1 <= skip <= MAX_SKIP_AFTER:
+            bad(f"skip_after_days is a whole number from 1 to {MAX_SKIP_AFTER}")
+            skip = None
+        elif kind == "email" and mode == "auto":
+            bad("skip_after_days is for a step a person does, not an automatic email")
+            skip = None
+    texts = {"subject": {}, "body": {}, "pitch": {}}
+    how, brief = "", text("brief")
+    thread, action, title, framework = "reply", "connect", "", text("framework")
+    if kind in TEXT_TYPES:
+        how = choice("text", TEXTS, "template")
+        for key in TEXT_FIELDS:
+            texts[key] = _texts(table.get(key), f"{where}: {key}", problems)
+        if kind == "email":
+            thread = "new" if first_email else choice("thread", THREADS, "reply")
+        if kind == "linkedin":
+            action = choice("action", ACTIONS, "connect")
+        if how == "template":
+            if not texts["body"]:
+                bad("body is required for a template text")
+            if kind == "email" and thread == "new" and not texts["subject"]:
+                bad("subject is required on the first email and on a new thread")
+            for key in TEXT_FIELDS:
+                for lang, value in texts[key].items():
+                    for name in fields_in(value):
+                        if name not in known_fields:
+                            bad(f"{key}: unknown field {{{name}}}")
+        elif how == "ai" and not brief.strip():
+            bad("brief is required for an AI text")
+    if kind == "task":
+        title = text("title")
+        if not title.strip():
+            bad("title is required on a task step")
+    if problems:
+        return None, problems
+    return Step(n=n, type=kind, wait_days=wait, skip_after_days=skip, mode=mode, text=how,
+                brief=brief, framework=framework, thread=thread, action=action,
+                title=title, **texts), []
+
+
+def _sequence(table, filename: str, call_outcomes: tuple[str, ...],
+              known_fields: frozenset[str]) -> tuple[Sequence | None, str, list[str]]:
+    if not isinstance(table, dict):
+        return None, "", [f"{filename}: a [[sequence]] is a table of keys"]
+    sid = table.get("id")
+    sid = sid if isinstance(sid, str) else ""
+    where = f"{filename}: sequence '{sid}'"
+    problems: list[str] = []
+    if not ID.fullmatch(sid) or len(sid) > ID_MAX:
+        problems.append(f"{where}: the id is lower case letters, digits and hyphens, "
+                        f"at most {ID_MAX} characters")
+    name = table.get("name")
+    if not isinstance(name, str) or not name.strip():
+        problems.append(f"{where}: name is required")
+        name = ""
+    approach = table.get("approach", "")
+    if not isinstance(approach, str):
+        problems.append(f"{where}: approach must be text")
+        approach = ""
+    pool = table.get("pool", "main")
+    if not isinstance(pool, str) or not pool.strip():
+        problems.append(f"{where}: pool must be text")
+        pool = "main"
+    stops = table.get("call_stops", ["conversation"])
+    if not isinstance(stops, list) or not all(isinstance(s, str) for s in stops):
+        problems.append(f"{where}: call_stops is a list of call outcomes")
+        stops = []
+    elif call_outcomes:
+        for s in stops:
+            if s not in call_outcomes:
+                problems.append(f"{where}: call_stops '{s}' is not a call outcome "
+                                f"(known: {', '.join(call_outcomes)})")
+    track = table.get("track_opens", False)
+    if not isinstance(track, bool):
+        problems.append(f"{where}: track_opens is true or false")
+        track = False
+    raw = table.get("step", [])
+    if not isinstance(raw, list) or not raw:
+        problems.append(f"{where}: has no steps")
+        raw = []
+    elif len(raw) > MAX_STEPS:
+        problems.append(f"{where}: has {len(raw)} steps; at most {MAX_STEPS}")
+        raw = []
+    steps: list[Step] = []
+    seen_email = False
+    for n, step_table in enumerate(raw, start=1):
+        is_email = isinstance(step_table, dict) and step_table.get("type") == "email"
+        step, errors = _step(step_table, n, sid, is_email and not seen_email, filename,
+                             known_fields)
+        seen_email = seen_email or is_email
+        problems += errors
+        if step is not None:
+            steps.append(step)
+    if problems:
+        return None, sid, problems
+    return Sequence(id=sid, name=name, approach=approach, pool=pool.strip(),
+                    call_stops=tuple(stops), track_opens=track, steps=tuple(steps)), sid, []
+
+
+def parse(text: str, call_outcomes: tuple[str, ...] = (), *, filename: str = FILENAME,
+          custom_fields: tuple[str, ...] = ()) -> Library:
+    """Every [[sequence]] in `text`. A file that is not valid TOML is one problem."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        return Library({}, [f"{filename}: not valid TOML ({exc})"])
+    raw = data.get("sequence", [])
+    if not isinstance(raw, list):
+        return Library({}, [f"{filename}: sequence: write each one as a [[sequence]] table"])
+    known = frozenset(FIELDS) | frozenset(custom_fields)
+    library = Library()
+    seen: set[str] = set()
+    for table in raw:
+        seq, sid, problems = _sequence(table, filename, tuple(call_outcomes), known)
+        if sid and sid in seen:
+            library.problems.append(f"{filename}: sequence '{sid}' is defined twice")
+            library.sequences.pop(sid, None)
+            continue
+        if sid:
+            seen.add(sid)
+        library.problems += problems
+        if seq is not None:
+            library.sequences[seq.id] = seq
+    return library
+
+
+def custom_field_keys(root: Path | str) -> tuple[str, ...]:
+    """The folder's own company fields marked for messaging (fields.toml)."""
+    from hermitcrm import fields as fields_mod
+    from hermitcrm.messaging import RESERVED_SLOTS
+    try:
+        defs = fields_mod.load(root)
+    except Exception:       # a broken fields.toml is reported by its own check
+        return ()
+    return tuple(d.key for d in defs if d.applies_to == "company" and d.messaging
+                 and d.key not in RESERVED_SLOTS and d.key not in FIELDS)
+
+
+def load(root: Path | str | None, config: dict | None = None) -> Library:
+    """The shipped library, then the folder's `sequences.toml`: a sequence there
+    replaces a shipped one with the same id as a whole."""
+    if config is None and root is not None:
+        from hermitcrm.store import load_config
+        try:
+            config = load_config(root)
+        except Exception:
+            config = {}
+    from hermitcrm.models import DEFAULT_CALL_OUTCOMES
+    outcomes = tuple(str(o) for o in ((config or {}).get("call_outcomes")
+                                      or DEFAULT_CALL_OUTCOMES))
+    custom = custom_field_keys(root) if root is not None else ()
+    library = parse(default_text(), outcomes, filename=SHIPPED, custom_fields=custom)
+    path = Path(root) / FILENAME if root is not None else None
+    if path is not None and path.is_file():
+        try:
+            mine = parse(path.read_text(encoding="utf-8"), outcomes, custom_fields=custom)
+        except (OSError, UnicodeDecodeError) as exc:
+            mine = Library({}, [f"{FILENAME}: cannot be read ({exc})"])
+        library.problems += mine.problems
+        library.sequences.update(mine.sequences)
+    return library
+
+
+def validate(root: Path | str) -> list[str]:
+    return load(root).problems

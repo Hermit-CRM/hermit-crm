@@ -1,0 +1,70 @@
+# Copyright 2026 Gijs Bos
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+"""The trial sequence the sequence tests share. Everything is fictional."""
+from pathlib import Path
+
+TRIAL = '''
+[[sequence]]
+id = "trial"
+name = "Trial: email, call, email, task"
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 0
+  text = "template"
+  subject = "A question about {company}"
+  body = "Hi {first},\\n\\nHow does {company} handle onboarding today?\\n\\n{owner_first_name}\\n"
+
+  [[sequence.step]]
+  type = "call"
+  wait_days = 2
+  skip_after_days = 2
+  brief = "Ask who owns onboarding."
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 3
+  text = "template"
+  body = "Hi {first},\\n\\nDid my note about {company} reach you?\\n\\n{owner_first_name}\\n"
+
+  [[sequence.step]]
+  type = "task"
+  wait_days = 2
+  title = "Decide: keep or drop"
+'''
+
+
+def write_trial(root, text: str = TRIAL) -> None:
+    (Path(root) / "sequences.toml").write_text(text, encoding="utf-8")
+
+
+# A valid LinkedIn step, to swap in for the task step.
+TASK_STEP = '  type = "task"\n  wait_days = 2\n  title = "Decide: keep or drop"\n'
+LINKEDIN_STEP = '  type = "linkedin"\n  wait_days = 2\n  text = "template"\n  body = "Hi {first}, glad to connect."\n'
+OPT_OUT = "If this is not for you, tell me and I will not write again."
+
+
+def prepare(root, store) -> None:
+    """Make the demo folder fit the sequence tests: the demo contact has no phone
+    number and would be drafted in German, and the demo playbook has no opt-out line."""
+    from send_fakes import MARA
+
+    store.update_contact(*MARA, phone="+49 30 1234567", language="en")
+    path = Path(root) / "MESSAGING.md"
+    text = path.read_text(encoding="utf-8")
+    if "opt_out:" not in text:
+        path.write_text(text.replace("approaches:", f'opt_out: "{OPT_OUT}"\napproaches:', 1),
+                        encoding="utf-8")
