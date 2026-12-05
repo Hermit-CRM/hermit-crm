@@ -177,14 +177,19 @@ reads the **new** mail in the sending mailbox every `send_reply_scan_minutes`
 paused. Only the headers are read first. A mail is fetched whole only when it
 answers one of the app's own mails (its `In-Reply-To` or `References`), comes
 from a contact in a sequence or mailed in the last 30 days, or is a delivery
-report. Everything else is never fetched or kept, and your own mail is skipped.
+report. Everything else is never fetched or kept. Your own mail is skipped, and
+so are read receipts, newsletters and other list mail, and an answer in the
+thread from a colleague on your own email domain.
 
 - **A reply** is logged on the contact's timeline as an incoming email (source
   `reply-import`, without the quoted thread), on the contact the mail went to,
-  even when a colleague answered. A sequence stops on it at the next run. The
-  BCC import and the scan never log one mail twice.
+  even when someone else at their company answered. A sequence stops on it at
+  the next run. The BCC import and the scan never log one mail twice, also when
+  you forwarded the reply to the BCC address. A reply you typed in by hand
+  before the scan read it can show twice.
 - **An out-of-office** is never logged. It pauses the person's active sequence
-  until the return date it names, or for `sequence_ooo_days` when it names none;
+  until the return date it names (in English, German, Dutch or French), or for
+  `sequence_ooo_days` when it names none;
   the sequence carries on by itself on that day. "No longer with the company"
   pauses it with no end: look, then resume or stop it. The same mail never
   pauses a sequence twice, and it never undoes a pause you made yourself. A
@@ -193,10 +198,11 @@ report. Everything else is never fetched or kept, and your own mail is skipped.
 - **A bounce** is handled as in "Bounces and opt-outs" above.
 
 A refused login pauses sending, as a send does; any other failure is one line
-in the send log and waits for the next interval. `hermitcrm doctor` says when
+in the send log and waits for the next interval; a message the server will not
+hand over is skipped with one line. `hermitcrm doctor` says when
 replies are not read and why (no IMAP server, the send job not installed, a
-refused login, the scan switched off), and warns when the mailbox has no All
-Mail folder: a reply you move out of the inbox before the scan then goes unseen.
+refused login, the scan switched off), warns when the reads have failed for a
+while, and warns when the mailbox has no All Mail folder: a reply you move out of the inbox before the scan then goes unseen.
 `send_reply_scan_minutes = 0` switches the scan off; the check just before each
 send still looks for mail from that contact, and a reply then stops a sequence
 once it is logged (by hand or by the BCC import).

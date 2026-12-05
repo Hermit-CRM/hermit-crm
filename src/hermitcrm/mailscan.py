@@ -49,16 +49,25 @@ _OOO_PHRASES = (
     "abwesenheitsnotiz", "abwesend", "automatische antwort",
     "afwezigheidsbericht", "afwezig", "automatisch antwoord",
     "réponse automatique", "reponse automatique", "absence du bureau", "absent",
+    # What Exchange writes in other EU languages: it sends no Auto-Submitted:
+    # auto-replied, only auto-generated, so the subject is all there is.
+    "respuesta automática", "respuesta automatica", "risposta automatica",
+    "automatiskt svar", "automatisk svar", "resposta automática", "resposta automatica",
+    "odpowiedź automatyczna", "automaattinen vastaus", "automatická odpověď",
 )
 # The phrase starts the subject and is followed by ":" (with an optional space
 # before it, as French puts one) or by the end: "Out of office tomorrow? Let's
 # talk" is a person.
 _OOO_SUBJECT = re.compile(
     r"^\s*(" + "|".join(re.escape(p) for p in _OOO_PHRASES) + r")\s*(:|$)", re.I)
+# "Has left the company", narrowly: "no longer at the office this week" or "ne
+# travaille plus le vendredi" is an out-of-office, not a departure.
 _LEFT = re.compile(
-    r"no longer (with|at|employed|working)|left the (company|firm|organi[sz]ation)|"
-    r"nicht mehr (bei|für|im unternehmen)|niet meer (werkzaam|in dienst|"
-    r"actief) bij|ne (fait|travaille) plus", re.I)
+    r"\bno longer (with|works? (for|at)|employed (by|at|with)|working (for|at))\b|"
+    r"\bleft the (company|firm|organi[sz]ation)\b|"
+    r"nicht mehr (bei|für) |nicht mehr im unternehmen|"
+    r"niet meer (werkzaam|in dienst|actief) bij|"
+    r"ne (fait plus partie|travaille plus (chez|pour|au sein))", re.I)
 
 
 def _subject(headers: Message) -> str:
@@ -99,8 +108,16 @@ def is_auto_reply(headers: Message) -> bool:
     return bool(_OOO_SUBJECT.match(subject))
 
 
+def is_report(headers: Message) -> bool:
+    """A machine's report about a mail: a delivery report or a read receipt."""
+    return headers.get_content_type() == "multipart/report"
+
+
 def is_delivery_report(headers: Message) -> bool:
-    if headers.get_content_type() == "multipart/report":
+    """A bounce: a delivery-status report, or mail from mailer-daemon or
+    postmaster. A read receipt (disposition-notification) is not one."""
+    if (is_report(headers)
+            and str(headers.get_param("report-type", "") or "").lower() == "delivery-status"):
         return True
     senders = [a.lower() for _, a in getaddresses([str(headers.get("From") or "")])]
     return any(a.split("@")[0] in ("mailer-daemon", "postmaster") for a in senders)
@@ -120,7 +137,8 @@ def referenced_ids(headers: Message) -> set[str]:
 
 
 def has_left(text: str) -> bool:
-    """Does an auto-reply say the person has left the company?"""
+    """Does an auto-reply say the person has left the company? Asked only when
+    it names no return date."""
     return bool(_LEFT.search(text[:RETURN_TEXT_CHARS]))
 
 
@@ -249,6 +267,11 @@ def last_scan(known: dict) -> datetime | None:
     return _stamp(known.get("scan")) if known.get("scan") else None
 
 
+def last_try(known: dict) -> datetime | None:
+    """When a scan was last started (also one that failed)."""
+    return _stamp(known.get("tried")) if known.get("tried") else None
+
+
 def interval(config: dict) -> int:
     """`send_reply_scan_minutes`; 0 or less means the scan is off."""
     return _minutes(config)
@@ -304,10 +327,12 @@ def _sender(headers: Message) -> str:
 def _watched(store: Store, items: list, now: datetime) -> dict[str, tuple[str, str]]:
     """{address: (company, contact)} of the contacts with an open enrolment or
     a mail sent to them in the last REPLY_WINDOW_DAYS."""
-    who = {(e.company, e.contact) for e in enrolments.every(store.root) if e.is_open}
-    who |= {(i.company, i.contact) for i in _recently_sent(items, now)}
+    enrolled = sorted({(e.company, e.contact) for e in enrolments.every(store.root)
+                       if e.is_open})
+    mailed = sorted({(i.company, i.contact) for i in _recently_sent(items, now)})
     out = {}
-    for company_slug, contact_slug in sorted(who):
+    # An address two contacts share goes to the one in a sequence.
+    for company_slug, contact_slug in enrolled + mailed:
         company = store.get(company_slug)
         person = company.contacts.get(contact_slug) if company is not None else None
         address = send.normalise_email(person.email) if person is not None else ""
@@ -352,16 +377,20 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
     heads = box.headers(folder, uids) if uids else {}
     items = outreach.items(root)
     ours = {i.message_id.strip().lower(): i for i in items if i.message_id}
-    mine = {send.normalise_email(a) for a in (*settings.my_addresses, settings.from_addr,
-                                              settings.smtp_user) if a}
+    mine = my_addresses(settings)
+    own = own_domains(settings)
     watched = _watched(store, items, now) if uids else {}
     found: list[_Found] = []
     lines: list[str] = []
     for uid in uids:
         headers = heads.get(uid)
-        if headers is not None:
+        if headers is None:
+            # Deleted since the search, or the server will not give it: counted
+            # as handled, so one such message never stops the scan.
+            lines.append(f"mailbox: message {uid} skipped (the server did not give its header)")
+        else:
             try:
-                hit = _classify(uid, headers, ours, mine, watched)
+                hit = _classify(uid, headers, ours, mine, own, watched)
             except Exception as exc:   # one bad message must not stop the scan
                 lines.append(f"mailbox: message {uid} skipped ({type(exc).__name__})")
                 hit = None
@@ -369,14 +398,51 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
                 if len(found) >= MAX_FULL:
                     break          # this one and the rest wait for the next scan
                 hit.raw = box.raw(folder, uid)
-                found.append(hit)
-        # A uid whose header the server did not give (deleted since the search)
-        # counts as handled.
+                if hit.raw is None:
+                    lines.append(f"mailbox: message {uid} skipped (the server did not give it)")
+                else:
+                    found.append(hit)
         last = max(last, uid)
     return found, lines, {"folder": folder, "validity": validity, "last_uid": last}
 
 
-def _classify(uid: int, headers: Message, ours: dict, mine: set,
+def my_addresses(settings: send.SendSettings) -> set[str]:
+    return {send.normalise_email(a) for a in (*settings.my_addresses, settings.from_addr,
+                                              settings.smtp_user) if a}
+
+
+def own_domains(settings: send.SendSettings) -> set[str]:
+    """The domains of your own addresses, free-mail domains left out: a colleague
+    there answering a forward of a mail is not the contact replying."""
+    return {a.rpartition("@")[2] for a in my_addresses(settings)} - bcc.FREEMAIL
+
+
+def is_list_mail(headers: Message) -> bool:
+    """A newsletter or mailing-list mail, not a person writing."""
+    precedence = str(headers.get("Precedence") or "").strip().lower()
+    return (headers.get("List-Id") is not None or headers.get("List-Unsubscribe") is not None
+            or precedence in ("bulk", "list", "junk"))
+
+
+def _answered(headers: Message, ours: dict) -> outreach.Item | None:
+    """The item of ours this mail answers: In-Reply-To first (the mail it
+    answers), else the latest of ours in References."""
+    replied = referenced_ids(_only(headers, "In-Reply-To"))
+    item = next((ours[r] for r in sorted(replied) if r in ours), None)
+    if item is not None:
+        return item
+    named = [ours[r] for r in referenced_ids(headers) if r in ours]
+    return max(named, key=lambda i: (i.sent or datetime.min, i.id), default=None)
+
+
+def _only(headers: Message, name: str) -> Message:
+    part = Message()
+    for value in headers.get_all(name) or []:
+        part[name] = str(value)
+    return part
+
+
+def _classify(uid: int, headers: Message, ours: dict, mine: set, own: set,
               watched: dict) -> _Found | None:
     sender = _sender(headers)
     if sender in mine:
@@ -386,10 +452,14 @@ def _classify(uid: int, headers: Message, ours: dict, mine: set,
         return None
     if is_delivery_report(headers):
         return _Found(uid, headers, bounce=True)
-    item = next((ours[r] for r in sorted(referenced_ids(headers)) if r in ours), None)
+    if is_report(headers):
+        return None                    # a read receipt: nobody wrote
+    item = _answered(headers, ours)
     if item is not None:
+        if sender.rpartition("@")[2] in own:
+            return None                # a colleague answering a forward of our mail
         return _Found(uid, headers, company=item.company, contact=item.contact, item=item)
-    if sender in watched:
+    if sender in watched and not is_list_mail(headers):
         company, contact = watched[sender]
         return _Found(uid, headers, company=company, contact=contact)
     return None
@@ -445,21 +515,19 @@ def _out_of_office(store: Store, seqrun, f: _Found, mail, now: datetime, config:
                    counts: dict) -> list[str]:
     """Pause the active enrolments this out-of-office answers; the mail itself
     is never logged."""
-    if f.item is not None:
-        e = enrolments.get(store.root, f.item.enrolment) if f.item.enrolment else None
+    if f.item is not None and f.item.enrolment:
+        e = enrolments.get(store.root, f.item.enrolment)
         targets = [e] if e is not None else []
-    else:
+    else:                               # a mail outside a sequence, or no thread at all
         targets = enrolments.open_for(store.root, f.company, f.contact)
     day = mail.date.date()
     lines = []
     for e in targets:
         if e.state != "active" or e.created is None or day < e.created.date():
             continue
-        if has_left(mail.text):
-            until = None
-        else:
-            until = return_date(mail.text, now.date()) or (
-                now.date() + timedelta(days=_ooo_days(config)))
+        until = return_date(mail.text, now.date())
+        if until is None and not has_left(mail.text):
+            until = now.date() + timedelta(days=_ooo_days(config))
         if seqrun.pause_for_auto_reply(store, e.id, mail.message_id, until, now=now):
             counts["ooo"] += 1
             lines.append(f"out of office: {e.id} paused until {until:%Y-%m-%d}" if until
@@ -476,16 +544,18 @@ def _ooo_days(config: dict) -> int:
 
 def _reply(store: Store, f: _Found, mail) -> str:
     """Log the reply on the owner's timeline, once: '' when it is there already."""
-    company = store.get(f.company)
+    company = store.get(f.company, refresh=True)     # a BCC import may have logged it
     person = company.contacts.get(f.contact) if company is not None else None
     if person is None:
         raise LookupError(f"{f.company}/{f.contact} is not in the CRM any more")
-    if bcc.logged_in_company(company, mail.message_id):
+    body = bcc.strip_quoted(mail.text)
+    if (bcc.logged_in_company(company, mail.message_id)
+            or bcc.same_mail_logged(company, f.contact, mail.date, body)):
         return ""
     when = mail.date
     if f.item is not None and f.item.sent is not None:
         when = max(when, f.item.sent)
     store.create_interaction(f.company, "email", "in", subject=mail.subject,
-                             contact=f.contact, date=when, body=bcc.strip_quoted(mail.text),
+                             contact=f.contact, date=when, body=body,
                              source="reply-import", message_id=mail.message_id)
     return f"reply from {person.name} ({f.company}/{f.contact})"

@@ -15,8 +15,9 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   and stops the sequence, also with sending off or paused. An out-of-office
   pauses the sequence until the return date it names (or for
   `sequence_ooo_days`, 7), and "no longer with the company" pauses it until you
-  look. Bounces in the new mail are handled as before. Mail from anyone else is
-  never fetched or kept. Your folder moves to format 30 (no file changes).
+  look. Bounces in the new mail are handled as before. Mail from anyone else,
+  read receipts, newsletters and colleagues' answers are never fetched or kept.
+  `send_reply_scan_minutes = 0` switches the reading off. Your folder moves to format 30 (no file changes).
   `hermitcrm doctor` says when replies are not read, and why.
 - **Sequences, first part.** Define a sequence of email, call and task steps
   in `sequences.toml`, then enrol people and approve them from the command

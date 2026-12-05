@@ -741,12 +741,20 @@ class Mailbox:
             value = value.decode("ascii", "replace")
         return str(value).strip() if value else ""
 
-    def _uid(self, command: str, *args) -> list:
+    def _uid(self, command: str, *args, refused_ok: bool = False) -> list | None:
+        """`refused_ok`: None when the server answers this command with NO or BAD
+        (a message it will not give); a lost connection is a SendError either way."""
         try:
             typ, data = self.conn.uid(command, *args)
-        except (imaplib.IMAP4.error, OSError) as exc:
+        except (imaplib.IMAP4.abort, OSError) as exc:
+            raise SendError(TEMPORARY, f"UID {command} failed: {_imap_text(exc)}") from exc
+        except imaplib.IMAP4.error as exc:
+            if refused_ok:
+                return None
             raise SendError(TEMPORARY, f"UID {command} failed: {_imap_text(exc)}") from exc
         if typ != "OK":
+            if refused_ok:
+                return None
             raise SendError(TEMPORARY, f"UID {command} failed: {data!r}")
         return data or []
 
@@ -765,12 +773,20 @@ class Mailbox:
         return validity, sorted(set(uids))
 
     def headers(self, folder: str, uids: list[int], chunk: int = 100) -> dict[int, Message]:
-        """{uid: headers}, fetched with BODY.PEEK[HEADER] in chunks."""
+        """{uid: headers}, fetched with BODY.PEEK[HEADER] in chunks. A chunk the
+        server refuses is fetched one message at a time; a message it still
+        refuses is left out."""
         self._select(folder)
         out: dict[int, Message] = {}
         for i in range(0, len(uids), chunk):
             part = uids[i:i + chunk]
-            data = self._uid("FETCH", ",".join(str(u) for u in part), "(BODY.PEEK[HEADER])")
+            data = self._uid("FETCH", ",".join(str(u) for u in part), "(BODY.PEEK[HEADER])",
+                             refused_ok=True)
+            if data is None:
+                data = []
+                for uid in part:
+                    data += self._uid("FETCH", str(uid), "(BODY.PEEK[HEADER])",
+                                      refused_ok=True) or []
             for uid, raw in _uid_parts(data):
                 parsed = _parse_headers(raw)
                 if uid is not None and parsed is not None:
@@ -778,9 +794,11 @@ class Mailbox:
         return out
 
     def raw(self, folder: str, uid: int) -> bytes | None:
-        """The whole message (BODY.PEEK[]: it stays unread)."""
+        """The whole message (BODY.PEEK[]: it stays unread); None when the server
+        will not give it."""
         self._select(folder)
-        for found, raw in _uid_parts(self._uid("FETCH", str(uid), "(BODY.PEEK[])")):
+        for found, raw in _uid_parts(self._uid("FETCH", str(uid), "(BODY.PEEK[])",
+                                               refused_ok=True) or []):
             if found == uid:
                 return raw
         return None
@@ -1138,13 +1156,16 @@ def mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
     if any(h is None or not is_auto_reply(h) for h in box.mail_from(address, since.date())):
         return found
     if sent_ids:
-        mine = {normalise_email(a) for a in (*box.settings.my_addresses,
-                                              box.settings.from_addr, box.settings.smtp_user)}
+        from .mailscan import is_report, my_addresses, own_domains
+        mine, own = my_addresses(box.settings), own_domains(box.settings)
         for h in box.thread_replies(sent_ids, since.date()):
             if h is None:
                 return found
             senders = {normalise_email(a) for _, a in getaddresses([str(h.get("From") or "")])}
-            if senders & mine or is_auto_reply(h):
+            # Our own mail, a colleague answering a forward of it, an out-of-office
+            # or a report (a bounce, a read receipt) is nobody there writing.
+            if (senders & mine or any(a.rpartition("@")[2] in own for a in senders)
+                    or is_auto_reply(h) or is_report(h)):
                 continue
             return found
     return ""

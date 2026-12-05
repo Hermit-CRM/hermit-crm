@@ -53,7 +53,12 @@ def test_auto_replied_counts_but_auto_generated_alone_does_not():
     "Out of Office: Intro", "Out of the office", "Automatic reply: Intro", "Auto-Reply: x",
     "Autoreply: x", "Abwesenheitsnotiz: x", "Abwesend", "Automatische Antwort: x",
     "Afwezigheidsbericht: x", "Afwezig: x", "Automatisch antwoord: x",
-    "Réponse automatique : x", "Reponse automatique: x", "Absence du bureau", "Absent: x"])
+    "Réponse automatique : x", "Reponse automatique: x", "Absence du bureau", "Absent: x",
+    # what Exchange writes in other EU languages (review of PR 310)
+    "Respuesta automática: A question", "Risposta automatica: A question",
+    "Automatiskt svar: A question", "Automatisk svar: A question",
+    "Resposta automática: A question", "Odpowiedź automatyczna: A question",
+    "Automaattinen vastaus: A question", "Automatická odpověď: A question"])
 def test_out_of_office_subjects_in_four_languages(subject):
     assert mailscan.is_auto_reply(mail(subject))
 
@@ -88,6 +93,13 @@ def test_a_calendar_acceptance_is_never_an_auto_reply():
     headers_only = mail("Accepted: Call with Sam", Auto_Submitted="auto-replied",
                         Content_Type="text/calendar; method=REPLY")
     assert not mailscan.is_auto_reply(headers_only)
+
+
+def test_a_read_receipt_is_not_a_delivery_report():
+    receipt = mail("Read: A question",
+                   Content_Type='multipart/report; report-type=disposition-notification; boundary=x')
+    assert not mailscan.is_delivery_report(receipt)
+    assert mailscan.is_report(receipt)
 
 
 def test_a_delivery_report():
@@ -138,6 +150,11 @@ def test_return_date_reads_the_latest_date_ahead(text, expected):
     ("Mara is niet meer werkzaam bij Lindenhof.", True),
     ("Mara ne fait plus partie de l'entreprise.", True),
     ("I am on leave until Monday.", False),
+    ("Je ne travaille plus le vendredi.", False),
+    ("I am no longer at the office this week.", False),
+    ("I'm no longer working on Project X; ask Jonas.", False),
+    ("Mara no longer works for Lindenhof Data.", True),
+    ("Mara ne travaille plus chez Lindenhof Data.", True),
 ])
 def test_has_left(text, left):
     assert mailscan.has_left(text) is left

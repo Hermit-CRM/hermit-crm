@@ -388,7 +388,13 @@ def replies_check(add, root: Path, config: dict, sched: dict) -> None:
         add("sequence replies", WARN, "the mailbox has no All Mail folder, so only the inbox is "
             "read: replies moved out of the inbox before the scan are not seen")
         return
-    scanned = mailscan.last_scan(known)
+    scanned, tried = mailscan.last_scan(known), mailscan.last_try(known)
+    minutes = mailscan.interval(config)
+    if tried is not None and tried - (scanned or datetime.min) > timedelta(minutes=3 * minutes):
+        last = f"{scanned:%Y-%m-%d %H:%M}" if scanned else "never"
+        add("sequence replies", WARN, f"the mailbox was last read {last}; the tries since "
+            f"failed (the last at {tried:%Y-%m-%d %H:%M}): see the send job's log")
+        return
     if scanned is None:
         add("sequence replies", OK, "not read yet; the send job reads it every "
             f"{mailscan.interval(config)} minutes")
