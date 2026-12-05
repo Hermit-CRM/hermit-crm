@@ -144,9 +144,99 @@ def test_a_newsletter_from_the_contacts_address_is_not_a_reply(sent):
     root, store, settings, e, first = sent
     imap = FakeImap()
     imap.deliver(ALL, mail(MARA_ADDRESS, "Lindenhof news, October",
-                           extra="List-Unsubscribe: <https://lindenhof-data.example.com/u>\r\n"),
+                           extra="List-Id: <news.lindenhof-data.example.com>\r\n"
+                                 "List-Unsubscribe: <https://lindenhof-data.example.com/u>\r\n"),
                  LATER.date())
     assert scan(root, store, settings, imap) == [] and full_fetches(imap) == []
+
+
+def test_a_one_to_one_mail_with_only_an_unsubscribe_link_is_a_reply(sent):
+    """Sales tools put List-Unsubscribe on one-to-one mail: that alone is no list."""
+    root, store, settings, e, first = sent
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "About your mail",
+                           extra="List-Unsubscribe: <https://tool.example.org/u/1>\r\n"),
+                 LATER.date())
+    scan(root, store, settings, imap)
+    assert [r.subject for r in replies(store)] == ["About your mail"]
+
+
+def test_a_dated_leaving_notice_pauses_with_no_end(sent):
+    root, store, settings, e, first = sent
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Automatic reply: A question",
+                           extra="Auto-Submitted: auto-replied\r\n",
+                           body="As of 30 October I am no longer with Lindenhof Data.\n"),
+                 LATER.date())
+    scan(root, store, settings, imap)
+    e = enrolments.get(root, e.id)
+    assert (e.state, e.paused_until) == ("paused", None)
+
+
+def test_a_busy_server_refusing_every_fetch_moves_nothing(sent, monkeypatch):
+    """[UNAVAILABLE] is not a bad message: the scan fails, the cursor stays, and
+    the reply is read once the server is back."""
+    root, store, settings, e, first = sent
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Re: A question", n=1,
+                           extra=f"In-Reply-To: {first.message_id}\r\n"), LATER.date())
+    real = send_fakes._ImapConn.uid
+
+    def busy(self, command, *args):
+        if command.upper() == "FETCH":
+            return ("NO", [b"[UNAVAILABLE] Service temporarily unavailable"])
+        return real(self, command, *args)
+
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", busy)
+    with pytest.raises(send.SendError) as err:
+        scan(root, store, settings, imap)
+    assert err.value.kind == send.TEMPORARY
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", real)
+    scan(root, store, settings, imap, now=LATER.replace(hour=12))
+    assert [r.subject for r in replies(store)] == ["Re: A question"]
+
+
+@pytest.mark.parametrize("part", ["(BODY.PEEK[HEADER])", "(BODY.PEEK[])"])
+def test_a_server_refusing_every_message_moves_nothing(sent, monkeypatch, part):
+    """A plain NO on every message is a server problem too, not one bad message."""
+    root, store, settings, e, first = sent
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Re: A question", n=1,
+                           extra=f"In-Reply-To: {first.message_id}\r\n"), LATER.date())
+    real = send_fakes._ImapConn.uid
+
+    def refuse(self, command, *args):
+        if command.upper() == "FETCH" and args[1] == part:
+            return ("NO", [b"Some messages could not be FETCHed (Failure)"])
+        return real(self, command, *args)
+
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", refuse)
+    with pytest.raises(send.SendError):
+        scan(root, store, settings, imap)
+    assert replies(store) == []
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", real)
+    scan(root, store, settings, imap, now=LATER.replace(hour=12))
+    assert [r.subject for r in replies(store)] == ["Re: A question"]
+
+
+def test_a_contact_on_a_domain_we_also_use_is_still_read(sent):
+    """A test sequence to a colleague, or a mail provider missing from the
+    free-mail list: the contact's own domain is never skipped as ours."""
+    import dataclasses
+    root, store, settings, e, first = sent
+    settings = dataclasses.replace(settings, my_addresses=(
+        *settings.my_addresses, "boss@lindenhof-data.example.com"))
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Re: A question", n=1,
+                           extra=f"In-Reply-To: {first.message_id}\r\n"), LATER.date())
+    imap.deliver(ALL, mail("Jonas Weber <jonas@lindenhof-data.example.com>", "Re: A question",
+                           n=2, extra=f"In-Reply-To: {first.message_id}\r\n",
+                           body="I will join the call as well.\n"), LATER.date())
+    scan(root, store, settings, imap)
+    assert len(replies(store)) == 2
+    follow = outreach.get_item(root, enrolments.get(root, e.id).steps[2].item)
+    with send.Mailbox(settings, send_fakes.GOOD_PASSWORD, imap.factory) as b:
+        assert send.mailbox_hold(follow, MARA_ADDRESS, b, root).startswith("they wrote")
 
 
 def test_a_return_date_wins_over_a_has_left_phrase(sent):

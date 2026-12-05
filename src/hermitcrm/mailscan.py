@@ -378,10 +378,13 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
     items = outreach.items(root)
     ours = {i.message_id.strip().lower(): i for i in items if i.message_id}
     mine = my_addresses(settings)
-    own = own_domains(settings)
     watched = _watched(store, items, now) if uids else {}
+    # A domain one of the contacts uses is theirs too (a test sequence to a
+    # colleague, a provider missing from bcc.FREEMAIL): never skipped as ours.
+    own = own_domains(settings) - {a.rpartition("@")[2] for a in watched}
     found: list[_Found] = []
     lines: list[str] = []
+    refused = 0
     for uid in uids:
         headers = heads.get(uid)
         if headers is None:
@@ -399,10 +402,16 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
                     break          # this one and the rest wait for the next scan
                 hit.raw = box.raw(folder, uid)
                 if hit.raw is None:
+                    refused += 1
                     lines.append(f"mailbox: message {uid} skipped (the server did not give it)")
                 else:
                     found.append(hit)
         last = max(last, uid)
+    if refused and not found:
+        # Every mail worth reading was refused: a server problem, not one bad
+        # message. Nothing moves; the next scan tries again. A message refused
+        # while others come through is skipped, so it cannot stall the scan.
+        raise send.SendError(send.TEMPORARY, f"the server refused every message in {folder}")
     return found, lines, {"folder": folder, "validity": validity, "last_uid": last}
 
 
@@ -420,8 +429,8 @@ def own_domains(settings: send.SendSettings) -> set[str]:
 def is_list_mail(headers: Message) -> bool:
     """A newsletter or mailing-list mail, not a person writing."""
     precedence = str(headers.get("Precedence") or "").strip().lower()
-    return (headers.get("List-Id") is not None or headers.get("List-Unsubscribe") is not None
-            or precedence in ("bulk", "list", "junk"))
+    # List-Unsubscribe alone is not enough: sales tools add it to one-to-one mail.
+    return headers.get("List-Id") is not None or precedence in ("bulk", "list", "junk")
 
 
 def _answered(headers: Message, ours: dict) -> outreach.Item | None:
@@ -456,7 +465,7 @@ def _classify(uid: int, headers: Message, ours: dict, mine: set, own: set,
         return None                    # a read receipt: nobody wrote
     item = _answered(headers, ours)
     if item is not None:
-        if sender.rpartition("@")[2] in own:
+        if sender not in watched and sender.rpartition("@")[2] in own:
             return None                # a colleague answering a forward of our mail
         return _Found(uid, headers, company=item.company, contact=item.contact, item=item)
     if sender in watched and not is_list_mail(headers):
@@ -525,9 +534,11 @@ def _out_of_office(store: Store, seqrun, f: _Found, mail, now: datetime, config:
     for e in targets:
         if e.state != "active" or e.created is None or day < e.created.date():
             continue
-        until = return_date(mail.text, now.date())
-        if until is None and not has_left(mail.text):
-            until = now.date() + timedelta(days=_ooo_days(config))
+        # "No longer with" (narrow phrases) wins over a date: "as of 31 December
+        # I am no longer with the firm" must not resume mailing them then.
+        until = None if has_left(mail.text) else (
+            return_date(mail.text, now.date())
+            or now.date() + timedelta(days=_ooo_days(config)))
         if seqrun.pause_for_auto_reply(store, e.id, mail.message_id, until, now=now):
             counts["ooo"] += 1
             lines.append(f"out of office: {e.id} paused until {until:%Y-%m-%d}" if until

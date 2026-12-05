@@ -571,6 +571,19 @@ def _numbers(data: list) -> list[int]:
 _UID_IN = re.compile(rb"\bUID (\d+)")
 
 
+# A NO that means "not now" rather than "not this": the RFC 5530 response codes and
+# the wording Gmail and Exchange use when busy or throttling. It stays a temporary
+# failure, so a busy server never makes the scan skip mail or the guard skip a check.
+_BUSY = re.compile(r"\[(UNAVAILABLE|THROTTLED|LIMIT|INUSE|SERVERBUG)\]|temporar|try again"
+                   r"|throttl|too many|unavailable|rate limit|server busy", re.I)
+
+
+def _busy(answer) -> bool:
+    return bool(_BUSY.search(_text(answer) if isinstance(answer, (bytes, str))
+                             else " ".join(_text(a) for a in answer or []
+                                           if isinstance(a, (bytes, str)))))
+
+
 def _uid_parts(data: list) -> list[tuple[int | None, bytes]]:
     """(uid, bytes) per message in a UID FETCH answer. Servers put "UID n" before
     the literal or after it (in the next element); other lines are skipped."""
@@ -661,13 +674,13 @@ class Mailbox:
         except imaplib.IMAP4.abort as exc:
             raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
         except imaplib.IMAP4.error as exc:          # BAD: the command itself was refused
-            if refused_ok:
+            if refused_ok and not _busy(_imap_text(exc)):
                 return None
             raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
         except OSError as exc:
             raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
         if typ != "OK":
-            if refused_ok:
+            if refused_ok and not _busy(data):
                 return None
             raise SendError(TEMPORARY, f"search in {folder} failed: {data!r}")
         return data[0].split() if data and data[0] else []
@@ -743,17 +756,18 @@ class Mailbox:
 
     def _uid(self, command: str, *args, refused_ok: bool = False) -> list | None:
         """`refused_ok`: None when the server answers this command with NO or BAD
-        (a message it will not give); a lost connection is a SendError either way."""
+        (a message it will not give); a lost connection or a busy server is a
+        SendError either way."""
         try:
             typ, data = self.conn.uid(command, *args)
         except (imaplib.IMAP4.abort, OSError) as exc:
             raise SendError(TEMPORARY, f"UID {command} failed: {_imap_text(exc)}") from exc
         except imaplib.IMAP4.error as exc:
-            if refused_ok:
+            if refused_ok and not _busy(_imap_text(exc)):
                 return None
             raise SendError(TEMPORARY, f"UID {command} failed: {_imap_text(exc)}") from exc
         if typ != "OK":
-            if refused_ok:
+            if refused_ok and not _busy(data):
                 return None
             raise SendError(TEMPORARY, f"UID {command} failed: {data!r}")
         return data or []
@@ -775,9 +789,11 @@ class Mailbox:
     def headers(self, folder: str, uids: list[int], chunk: int = 100) -> dict[int, Message]:
         """{uid: headers}, fetched with BODY.PEEK[HEADER] in chunks. A chunk the
         server refuses is fetched one message at a time; a message it still
-        refuses is left out."""
+        refuses is left out. When it refuses every one, that is a server
+        problem, not a bad message: a SendError, so the scan moves on nothing."""
         self._select(folder)
         out: dict[int, Message] = {}
+        refused = False
         for i in range(0, len(uids), chunk):
             part = uids[i:i + chunk]
             data = self._uid("FETCH", ",".join(str(u) for u in part), "(BODY.PEEK[HEADER])",
@@ -785,12 +801,15 @@ class Mailbox:
             if data is None:
                 data = []
                 for uid in part:
-                    data += self._uid("FETCH", str(uid), "(BODY.PEEK[HEADER])",
-                                      refused_ok=True) or []
+                    one = self._uid("FETCH", str(uid), "(BODY.PEEK[HEADER])", refused_ok=True)
+                    refused = refused or one is None
+                    data += one or []
             for uid, raw in _uid_parts(data):
                 parsed = _parse_headers(raw)
                 if uid is not None and parsed is not None:
                     out[uid] = parsed
+        if refused and not out:
+            raise SendError(TEMPORARY, f"the server refused every header in {folder}")
         return out
 
     def raw(self, folder: str, uid: int) -> bytes | None:
@@ -1158,6 +1177,7 @@ def mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
     if sent_ids:
         from .mailscan import is_report, my_addresses, own_domains
         mine, own = my_addresses(box.settings), own_domains(box.settings)
+        own -= {address.rpartition("@")[2]}   # a domain the contact shares with us is theirs
         for h in box.thread_replies(sent_ids, since.date()):
             if h is None:
                 return found

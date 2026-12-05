@@ -203,3 +203,16 @@ def test_a_server_that_refuses_the_thread_search_skips_it_for_that_send(tmp_path
             pytest.raises(send.SendError) as err:
         send.mailbox_hold(follow, MARA_ADDRESS, b, root)
     assert err.value.kind == send.TEMPORARY
+
+
+@pytest.mark.parametrize("answer", [("NO", [b"[UNAVAILABLE] Service temporarily unavailable"]),
+                                    ("NO", [b"[THROTTLED] Too many commands"])])
+def test_a_busy_server_is_not_a_refused_thread_search(tmp_path, monkeypatch, answer):
+    """A NO that means "not now" holds the send for a retry; it never skips the check."""
+    root, store, settings = make_folder(tmp_path)
+    imap = FakeImap()
+    _refusing(monkeypatch, answer)
+    with send.Mailbox(settings, GOOD_PASSWORD, imap.factory) as b, \
+            pytest.raises(send.SendError) as err:
+        b.thread_replies(["<a1@mail.example.com>"], NOW.date())
+    assert err.value.kind == send.TEMPORARY
