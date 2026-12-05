@@ -2479,13 +2479,16 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
             return ("\n".join(lines), 1)
         if not changed:
             e = seqrun.reapprove(store, args.enrolment)       # checks the id and the state
-            return (f"nothing changed outside the app; {e.id} is {e.state}", 0)
+            hint = (f"; resume it with hermitcrm sequence resume {e.id}"
+                    if e.state == "paused" else "")
+            return (f"nothing changed outside the app; {e.id} is {e.state}{hint}", 0)
         e = seqrun.reapprove(store, args.enrolment, shown=args.yes)
         n = len(changed)
         lines = [f"approved again: {e.id} ({n} text{'s' if n != 1 else ''})"]
         if e.state == "paused":
-            lines.append(f"still paused: {e.stop_note}; resume it with hermitcrm sequence "
-                         f"resume {e.id}")
+            blocked = seqrun._crm_refusal(store, e)
+            lines.append(f"still paused: {e.stop_note}" + ("" if blocked else
+                         f"; resume it with hermitcrm sequence resume {e.id}"))
         else:
             lines += seqrun.run(root, store=store, only=e.id)
         return ("\n".join(lines), 0)

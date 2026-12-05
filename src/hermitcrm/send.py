@@ -934,7 +934,9 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
     if item.ready is not None:
         # From disk, not this Store's memory: the send job, a BCC import or the mailbox
         # scan may have logged a reply from another process a moment ago.
-        fresh = store.get(item.company, refresh=True) or company
+        fresh = store.get(item.company, refresh=True)
+        if fresh is None:           # gone, or its file no longer reads: never guess
+            return "the contact is not in the CRM any more"
         wrote = [i for i in fresh.interactions if i.direction == "in" and i.date is not None
                  and i.date > item.ready]
         if wrote:

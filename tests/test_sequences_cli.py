@@ -112,7 +112,8 @@ def test_reapprove_leaves_a_pause_alone_and_resume_all_still_finds_it(tmp_path, 
     assert hermit(root, "sequence", "pause", "--all") == 0
     capsys.readouterr()
     assert hermit(root, "sequence", "reapprove", e.id) == 0           # nothing changed
-    assert f"nothing changed outside the app; {e.id} is paused" in capsys.readouterr().out
+    assert (f"nothing changed outside the app; {e.id} is paused; resume it with hermitcrm "
+            f"sequence resume {e.id}") in capsys.readouterr().out
     assert enrolments.get(root, e.id).state == "paused"
     path = root / "outreach" / f"{e.steps[0].item}.md"
     path.write_text(path.read_text(encoding="utf-8").replace("handle onboarding",

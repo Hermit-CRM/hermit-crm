@@ -226,6 +226,28 @@ def test_send_now_sees_a_reply_another_process_logged(tmp_path):
     assert (e.state, e.stop_reason) == ("stopped", "replied")
 
 
+def test_the_runner_sees_a_reply_another_process_logged(tmp_path):
+    root, store, e = started(tmp_path)                   # step 1 queued; `store` is this process's
+    _other_process(root).create_interaction(MARA[0], "email", "in", contact=MARA[1],
+                                            body="Not now, thanks.\n",
+                                            date=NOW + timedelta(minutes=1))
+    seqrun.run(root, now=NOW + timedelta(minutes=2), store=store)
+    e = enrolments.get(root, e.id)
+    assert (e.state, e.stop_reason) == ("stopped", "replied")
+    assert first(root, e).state == "skipped"
+
+
+def test_a_company_that_no_longer_reads_holds_the_mail(tmp_path):
+    from send_fakes import ready_item
+    root, store, settings = make_folder(tmp_path)
+    item = ready_item(root, store)
+    (root / "companies" / MARA[0] / "company.md").write_text("---\n- not a mapping\n---\n",
+                                                             encoding="utf-8")
+    why = send.local_hold(store, outreach.get_item(root, item.id), settings, scheduled=False,
+                          now=NOW + timedelta(minutes=2))
+    assert why == "the contact is not in the CRM any more"
+
+
 def test_the_guard_sees_a_reply_another_process_logged_outside_a_sequence(tmp_path):
     from send_fakes import ready_item
     root, store, settings = make_folder(tmp_path)
