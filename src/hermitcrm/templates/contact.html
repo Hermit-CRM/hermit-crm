@@ -82,7 +82,7 @@
       {% else %}<p>{{ phone_card.problem }}</p>{% endif %}
       <p><button type="button" popovertarget="phone-card" popovertargetaction="hide">Close</button></p>
     </div>
-    {% if outreach_open %}{% set oi = outreach_open %}<a class="button ai" href="/outreach?tab={{ 'ready' if oi.state == 'ready' else ('replies' if oi.kind == 'reply-to-interest' else ('follow-ups' if oi.kind == 'follow-up' else 'drafts')) }}#item-{{ oi.id }}" title="A {{ oi.kind | replace('-', ' ') }} by {{ oi.channel }} is {{ oi.state }}">{{ icon('sparkles') }}Open outreach draft</a> <span class="small quiet">{{ oi.state }}</span>
+    {% if outreach_open %}{% set oi = outreach_open %}<a class="button ai" href="/outreach?tab={{ 'ready' if oi.state == 'ready' else 'scheduled' if oi.state == 'planned' else ('replies' if oi.kind == 'reply-to-interest' else ('follow-ups' if oi.kind == 'follow-up' else 'drafts')) }}#item-{{ oi.id }}" title="A {{ oi.kind | replace('-', ' ') }} by {{ oi.channel }} is {{ oi.state }}">{{ icon('sparkles') }}Open outreach draft</a> <span class="small quiet">{{ oi.state }}</span>
     {% else %}<a class="button ai" href="/outreach?contact={{ company.slug }}/{{ contact.slug }}#generate" title="{% if outreach_problem %}{{ outreach_problem }}{% else %}Open Outreach with {{ contact.first_name or contact.name }} ready to generate: nothing runs until you press Generate{% endif %}">{{ icon('sparkles') }}Generate outreach</a>{% endif %}
     <span class="quiet">
       {% if contact.linkedin and 'linkedin' not in hide %}<a href="{{ contact.linkedin | href }}" target="_blank" rel="noopener">linkedin</a>{% endif %}

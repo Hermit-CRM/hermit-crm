@@ -651,6 +651,10 @@ MIGRATIONS = [
               "companies/*/interactions/*.md", m24_lead_rule),
     Migration(26, "interactions may record a call outcome and a call type",
               "companies/*/interactions/*.md", m26_call_fields),
+    Migration(27, "outreach items may belong to a sequence: enrolment, step, mailbox, the state planned, the channel whatsapp (nothing to change in a file)",
+              "outreach/*.md", _noop),
+    Migration(28, "interactions may have the source reply-import (nothing to change in a file)",
+              "companies/*/interactions/*.md", _noop),
 ]
 LATEST = MIGRATIONS[-1].version
 

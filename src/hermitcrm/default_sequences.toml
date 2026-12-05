@@ -1,0 +1,46 @@
+# The sequences Hermit CRM ships with. A data folder's own sequences.toml (next
+# to config.toml) adds sequences, and one with the same id replaces a shipped
+# one as a whole. This file ships empty: the reviewed examples come later.
+#
+# A sequence is a list of steps; an enrolment is one contact going through it.
+# Every text of an enrolment is approved once, at enrolment, and the steps then
+# come due by themselves. The format, with every key:
+#
+# [[sequence]]
+# id = "trial"                       # lower case, digits, hyphens; unique
+# name = "Trial: email, call, email, task"
+# approach = ""                      # optional playbook approach
+# pool = "main"                      # the mailboxes its emails go from
+# call_stops = ["conversation"]      # call outcomes that end the enrolment
+#
+#   [[sequence.step]]
+#   type = "email"                   # email | call | linkedin | whatsapp | task
+#   wait_days = 0                    # working days (send_days) after the step before
+#   mode = "auto"                    # email: auto (the send queue) | manual (yours to send)
+#   text = "template"                # template | ai
+#   subject = "A question about {company}"
+#   body = "Hi {first},\n\nHow does {company} handle onboarding today?\n\n{owner_first_name}\n"
+#
+#   [[sequence.step]]
+#   type = "call"
+#   wait_days = 2
+#   skip_after_days = 2              # a step a person does is skipped when not done by then
+#   brief = "Ask who owns onboarding."
+#
+#   [[sequence.step]]
+#   type = "email"
+#   wait_days = 3
+#   thread = "reply"                 # reply (Re: the first email) | new (needs a subject)
+#   text = "template"
+#   body = { en = "Hi {first}, ...", de = "Hallo {first}, ..." }
+#
+#   [[sequence.step]]
+#   type = "task"
+#   wait_days = 2
+#   title = "Decide: keep or drop"
+#
+# Template fields: {first}, {last}, {company}, {title}, {owner_first_name},
+# {owner_name}, and your own company fields that are marked for messaging.
+# A contact for whom a field is empty, or whose language has no text, is left
+# out when you enrol. No text may lean on another step having happened ("as I
+# said on the phone"): steps can be skipped.

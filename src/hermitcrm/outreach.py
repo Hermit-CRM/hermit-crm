@@ -115,8 +115,10 @@ from .store import Store, build_file, load_config, normalise_body, split_file
 logger = logging.getLogger(__name__)
 
 DIR = "outreach"
-STATES = ("researching", "drafted", "ready", "queued", "failed", "skipped", "sent", "logged")
-OPEN_STATES = ("researching", "drafted", "ready", "queued", "failed")
+# `planned` (format 27): an item of a sequence, approved, waiting for its day.
+STATES = ("researching", "drafted", "planned", "ready", "queued", "failed", "skipped", "sent",
+          "logged")
+OPEN_STATES = ("researching", "drafted", "planned", "ready", "queued", "failed")
 FIRST_TOUCH, REPLY, FOLLOW_UP = "first-touch", "reply-to-interest", "follow-up"
 KINDS = (FIRST_TOUCH, REPLY, FOLLOW_UP)
 BUILT_KINDS = KINDS
@@ -128,7 +130,11 @@ KIND_LABELS = {FIRST_TOUCH: "first touch", REPLY: "reply to interest", FOLLOW_UP
 MANUAL_SKIP_REASONS = ("bad-fit", "wrong-person", "bad-timing", "bad-draft",
                        "already-in-contact", "other")
 COMPANY_CLOSED = "company-closed"
-SKIP_REASONS = (*MANUAL_SKIP_REASONS, COMPANY_CLOSED)
+# Written only by a sequence when it stops or is declined (format 27): like
+# company-closed it says nothing about the draft and starts no cooldown.
+SEQUENCE_STOPPED = "sequence-stopped"
+SYSTEM_SKIP_REASONS = (COMPANY_CLOSED, SEQUENCE_STOPPED)
+SKIP_REASONS = (*MANUAL_SKIP_REASONS, *SYSTEM_SKIP_REASONS)
 CHANNELS = ("email", "linkedin")
 NO_RESEARCH = "none"   # read nothing: the draft uses the notes that already exist
 LEVELS = ("scrape", "ai-web", NO_RESEARCH)
@@ -150,7 +156,8 @@ def in_thread(kind: str) -> bool:
 DUPLICATE_SUFFIXES = ("ai", "hq", "app", "io", "group", "gmbh", "inc", "ltd", "llc", "bv")
 
 ITEM_KEYS = (
-    "state", "kind", "channel", "company", "contact", "reply_to", "follows", "approach",
+    "state", "kind", "channel", "company", "contact", "reply_to", "follows",
+    "enrolment", "step", "mailbox", "approach",
     "framework", "lead_rule", "language",
     "subject", "pitch", "attachments", "research_level", "model", "attempts", "seconds", "checks",
     "critic", "critic_reason", "critic_model", "flags", "stage_override", "norms", "findings", "proof_used",
@@ -1951,6 +1958,9 @@ class Item:
     contact: str = ""
     reply_to: str = ""    # reply-to-interest: the id of their reply (an interaction)
     follows: str = ""     # follow-up: the id of your unanswered message (an interaction)
+    enrolment: str = ""   # a sequence's item: its enrolment (sequences/<id>.md), format 27
+    step: int = 0         # ... and its step number, 1-based
+    mailbox: str = ""     # ... and the mailbox it goes from (emails only)
     approach: str = ""
     framework: str = ""   # a first touch: the id of the framework it was drafted with
     lead_rule: str = ""   # the research rule whose gap leads the draft (`r08`), or ""
@@ -2034,7 +2044,8 @@ class Item:
                     continue    # absent until a file is attached (keeps older files' bytes)
                 value = attachments_mod.to_meta(value)
             elif key in ("framework", "lead_rule", "lessons_used", "exemplars_used", "language_pick",
-                         "notes_linked", "stage_override") and not value:
+                         "notes_linked", "stage_override", "enrolment", "step",
+                         "mailbox") and not value:
                 continue    # absent until they apply (keeps older files' bytes)
             meta[key] = value
         return meta
@@ -2111,6 +2122,9 @@ def item_from_text(item_id: str, text: str) -> Item:
         channel=s("channel").strip(), company=s("company").strip(),
         contact=s("contact").strip(), reply_to=s("reply_to").strip(),
         follows=s("follows").strip(),
+        enrolment=s("enrolment").strip(),
+        step=_int_or_none(meta.get("step")) or 0,
+        mailbox=s("mailbox").strip(),
         approach=s("approach"),
         framework=s("framework").strip().lower(),
         lead_rule=clean_rule(s("lead_rule")),
@@ -2825,7 +2839,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     # Skipped: back after the cooldown, except bad-fit, which keeps the company out.
     # A company-closed skip is the system's (its company left an open stage): no
     # cooldown, no bad-fit; the company's stage alone decides.
-    skips = [i for i in every if i.state == "skipped" and i.skip_reason != COMPANY_CLOSED]
+    skips = [i for i in every if i.state == "skipped"
+             and i.skip_reason not in SYSTEM_SKIP_REASONS]
     bad_fit = {i.company: i for i in reversed(skips) if i.skip_reason == "bad-fit"}
     skipped_by_contact = {}
     for i in reversed(skips):  # oldest first, so the newest wins
@@ -3555,8 +3570,9 @@ def skip(store: Store, item_id: str, reason: str, note: str = "") -> Item:
     if not item.is_open:
         raise OutreachError(f"{item.id} is {item.state}; only an open item can be skipped")
     reason = (reason or "").strip().lower()
-    if reason not in SKIP_REASONS:
-        raise OutreachError(f"say why with one of: {', '.join(SKIP_REASONS)} (--reason), "
+    if reason not in SKIP_REASONS or reason == SEQUENCE_STOPPED:
+        offered = [r for r in SKIP_REASONS if r != SEQUENCE_STOPPED]
+        raise OutreachError(f"say why with one of: {', '.join(offered)} (--reason), "
                             "plus --note for anything else")
     item.state, item.skip_reason, item.skipped = "skipped", reason, store.now()
     item.skip_note = " ".join((note or "").split())

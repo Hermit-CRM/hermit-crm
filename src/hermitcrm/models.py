@@ -198,6 +198,7 @@ class InteractionSource(str, Enum):
     MIGRATION = "migration"  # contact notes ported to note interactions (format 7)
     OUTREACH = "outreach"  # sent or logged by the outreach bot itself (format 13)
     LINKEDIN_IMPORT = "linkedin-import"  # read off a LinkedIn conversation (format 21)
+    REPLY_IMPORT = "reply-import"  # read from the sending mailbox (format 28)
 
 
 class ValidationError(Exception):

@@ -411,7 +411,8 @@ def test_stage_override_is_written_only_when_set_and_round_trips(folder):
                           if k in meta or k not in ("stage_override", "framework",
                                                     "lead_rule", "lessons_used", "exemplars_used",
                                                     "language_pick", "notes_linked",
-                                                    "attachments")]
+                                                    "attachments", "enrolment", "step",
+                                                    "mailbox")]
     again = outreach.item_from_text("b", outreach.item_text(marked))
     assert again.stage_override == "disqualified"
     assert outreach.item_text(again) == outreach.item_text(marked)      # deterministic
