@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import calling, enrolments, messaging, outreach, seqengine, sequences
@@ -716,3 +716,240 @@ def may_send_now(store: Store, item: outreach.Item) -> bool:
     return (item.state == "ready" and e is not None and e.state == "active"
             and step is not None and step.item == item.id and step.state == "due"
             and step.type == "email" and step.mode == "manual")
+
+
+# ------------------------------------------------------------------ the runner
+#
+# `run` is called by the 3-minute tick (`hermitcrm send due`), after Approve and
+# Resume, and on a page view when `due_now` says something may have changed. It
+# takes the send lock, so two runs never overlap and a run never overlaps a send.
+
+STATE_FILE = "hermitcrm-sequences.json"         # in send.runtime_dir(root), never committed
+_OWN_COMMITS = ("sequence: ", "outreach: schedule ", "outreach: plan ")
+
+
+def _state_path(root: Path) -> Path:
+    from .send import runtime_dir
+    return runtime_dir(root) / STATE_FILE
+
+
+def _read_state(root: Path) -> dict | None:
+    import json
+    try:
+        data = json.loads(_state_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def write_state(root: Path, **values) -> None:
+    """Update some keys of the state file and keep the others (it has two writers)."""
+    import json
+    from . import safewrite
+    data = _read_state(root) or {}
+    for key, value in values.items():
+        if value is None:
+            data.pop(key, None)
+        else:
+            data[key] = value
+    safewrite.write_text(_state_path(root), json.dumps(data, indent=1, sort_keys=True) + "\n")
+
+
+def _head(root: Path) -> str:
+    from .gitops import GitOps
+    try:
+        return GitOps(root).head() or ""
+    except Exception:       # a folder without git: nothing to compare
+        return ""
+
+
+def _upcoming_mtime(root: Path) -> float:
+    try:
+        return (root / "inbox" / "upcoming.json").stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _only_own_commits(root: Path, start: str, end: str) -> bool:
+    """Were all commits from `start` to `end` made by a run (so the next tick need
+    not look again)? Any other commit, from the web app or the person, means it
+    must: an interaction logged meanwhile may stop an enrolment."""
+    import subprocess
+    if not start or not end:
+        return False
+    try:
+        out = subprocess.run(["git", "log", "--format=%s", f"{start}..{end}"], cwd=root,
+                             capture_output=True, text=True, timeout=10, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return all(line.startswith(_OWN_COMMITS) for line in out.splitlines() if line)
+
+
+def _next_moment(root: Path, settings) -> datetime | None:
+    """The earliest moment an open enrolment can change by time alone: the day a
+    pending step comes due, the day after a skip deadline, a pause's end; at the
+    start of the sending window."""
+    days: list[date] = []
+    for e in enrolments.every(root):
+        if e.state == "paused" and e.paused_until is not None:
+            days.append(e.paused_until)
+        if e.state != "active":
+            continue
+        step = e.current
+        if step is None:
+            continue
+        if step.state == "pending":
+            anchor = seqengine._anchor(e, step)
+            if anchor is not None:
+                days.append(add_working_days(anchor, step.wait_days, settings.days))
+        elif (step.state == "due" and step.skip_after_days and step.due is not None
+              and not seqengine._is_auto_email(step)):
+            deadline = add_working_days(step.due, step.skip_after_days, settings.days)
+            days.append(deadline + timedelta(days=1))
+    if not days:
+        return None
+    first = min(days)
+    return datetime(first.year, first.month, first.day) + timedelta(minutes=settings.window[0])
+
+
+def due_now(root: Path | str, now: datetime) -> bool:
+    """Cheap: should a page view run the sequences now? Only when an enrolment is
+    open and something may have changed since the last run (time, a commit, the
+    calendar's upcoming meetings)."""
+    root = Path(root)
+    if not enrolments.any_open(root):
+        return False
+    state = _read_state(root)
+    if state is None:
+        return True
+    nxt = state.get("next")
+    if nxt:
+        try:
+            if now >= datetime.strptime(str(nxt), "%Y-%m-%dT%H:%M"):
+                return True
+        except ValueError:
+            return True
+    if state.get("head", "") != _head(root):
+        return True
+    return state.get("upcoming", 0.0) != _upcoming_mtime(root)
+
+
+def _release(store: Store, e: Enrolment, item_id: str, queue: bool, now: datetime,
+             lines: list[str]) -> str:
+    """Put one approved item on its way: into the send queue (`queue`) or ready
+    for the person. Returns why it could not go, or ""."""
+    from . import sendqueue
+    root = Path(store.root)
+    item = outreach.get_item(root, item_id)
+    if item is None or item.state not in ("planned", "ready") or not item.send_hash:
+        return f"{item_id} was never approved in the app"
+    step = next((s for s in e.steps if s.item == item_id), None)
+    if step is not None and step.type == "email" and step.thread == "reply":
+        sent = [outreach.get_item(root, s.item) for s in e.steps
+                if s.item and s.n < step.n and s.type == "email"]
+        sent = [i for i in sent if i is not None and i.state == "sent" and i.sent_with]
+        if sent:
+            item.follows = max(sent, key=lambda i: (i.sent or datetime.min, i.id)).sent_with
+    item.state = "ready"
+    outreach.write_item(root, item)
+    store.notify(f"sequence: {e.id} step {item.step} released", [item.path])
+    if not queue:
+        lines.append(f"step {item.step} is yours to send")
+        return ""
+    try:
+        result = sendqueue.schedule(store, [item_id], now=now, keep_hash=True)
+        why = result.refused.get(item_id, "")
+    except outreach.OutreachError as exc:
+        why = str(exc)
+    if why:
+        back = outreach.get_item(root, item_id)
+        if back is not None and back.state in ("ready", "queued"):
+            back.state, back.queued, back.send_at = "planned", None, None
+            back.send_error = why
+            outreach.write_item(root, back)
+            store.notify(f"sequence: {e.id} step {item.step} held", [back.path])
+        return why
+    at = result.times.get(item_id)
+    lines.append(f"step {item.step} queued" + (f" for {at:%a %d %b %H:%M}" if at else ""))
+    return ""
+
+
+def _apply(store: Store, e: Enrolment, effects, now: datetime, lines: list[str]) -> None:
+    """Write the enrolment and carry out the effects; part of the caller's batch."""
+    root = Path(store.root)
+    store.notify("", [enrolments.write(root, e)])
+    for effect in effects:
+        if effect.kind == "skip-items":
+            skip_items(store, e, now=now)
+            continue
+        why = _release(store, e, effect.item, effect.kind == "queue", now, lines)
+        if why:
+            e.state, e.stop_note, e.paused_until = "paused", why, None
+            lines.append(f"paused: {why}")
+            store.notify("", [enrolments.write(root, e)])
+            return
+
+
+def run(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
+        store: Store | None = None, only: str = "") -> list[str]:
+    """One run over the open enrolments: what changed, one line each,
+    "<enrolment id>: <line>". One commit per enrolment that changed. `only`: one
+    enrolment (after Approve or Resume). `dry_run` writes nothing."""
+    import logging
+    from .send import SendBusy, SendLock
+    root = Path(root)
+    if not enrolments.any_open(root):
+        return []
+    config = load_config(root)
+    settings = _send_settings(config)
+    start = _head(root)
+    pusher = None
+    out: list[str] = []
+    try:
+        with SendLock(root):
+            if store is None:
+                from . import sendqueue
+                store, pusher = sendqueue.open_store(root, config)
+            now = now or store.now()
+            try:
+                every = sorted((e for e in enrolments.every(root)
+                                if e.state in ("active", "paused") and (not only or e.id == only)),
+                               key=lambda e: (e.created or datetime.min, e.id))
+                for e in every:
+                    try:
+                        out += _one(store, e, now, config, dry_run)
+                    except Exception as exc:        # one enrolment never stops the others
+                        logging.getLogger(__name__).exception("sequence run: %s", e.id)
+                        out.append(f"error: {e.id}: {exc}")
+                if not dry_run:
+                    end = _head(root)
+                    head = end if end == start or _only_own_commits(root, start, end) else start
+                    nxt = _next_moment(root, settings)
+                    write_state(root, head=head, upcoming=_upcoming_mtime(root),
+                                next=f"{nxt:%Y-%m-%dT%H:%M}" if nxt else None)
+            finally:
+                if pusher is not None:
+                    pusher.push()
+    except SendBusy:
+        return ["another run is in progress; this one does nothing"]
+    return out
+
+
+def _one(store: Store, e: Enrolment, now: datetime, config: dict, dry_run: bool) -> list[str]:
+    new, effects, lines = seqengine.advance(e, facts(store, e, now, config))
+    if new is e and not effects:
+        return []
+    if dry_run:
+        return [f"would: {e.id}: {line}" for line in lines]
+    with store.lock:
+        fresh = enrolments.get(store.root, e.id)
+        if fresh != e:      # the person (or another page) changed it since it was read
+            return [f"{e.id}: changed meanwhile; next run"]
+        lines = list(lines)
+        first = lines[0] if lines else "updated"
+        with store.batch(f"sequence: {e.id} {first}") as ctx:
+            _apply(store, new, effects, now, lines)
+            rest = [line for line in lines if line != first]
+            ctx["message"] = f"sequence: {e.id} {first}" + (
+                "\n\n" + "\n".join(rest) if rest else "")
+    return [f"{e.id}: {line}" for line in lines]
