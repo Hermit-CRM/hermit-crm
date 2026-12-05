@@ -5184,7 +5184,7 @@ def create_app(root: Path, config: dict | None = None,
                      ("follow-ups", "Follow-ups", ("researching", "drafted")),
                      ("drafts", "Drafts", ("researching", "drafted")),
                      ("ready", "Ready", ("ready", "failed")),
-                     ("scheduled", "Scheduled", ("queued",)),
+                     ("scheduled", "Scheduled", ("planned", "queued")),
                      ("sent", "Sent", ("sent", "logged")),
                      ("skipped", "Skipped", ("skipped",)))
 

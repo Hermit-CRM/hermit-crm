@@ -504,6 +504,11 @@
   </div>
   {{ skip_panel(i) }}
   {{ history(card) }}
+  {% elif i.state == 'planned' %}
+  {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
+  <p class="send-when"><strong>Sequence step {{ i.step }}: waiting for its day</strong>{% if i.send_error %} <span class="small warning">held: {{ i.send_error }}</span>{% endif %}</p>
+  <pre class="outreach-text" id="body-{{ i.id }}">{{ i.body }}</pre>
+  {{ history(card) }}
   {% elif i.state in ('queued', 'failed') %}
   {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
   {% if i.state == 'queued' %}
@@ -554,7 +559,7 @@
     {% elif i.sent %}Sent {{ fmt_datetime(i.sent) }}{% if i.sent_with %}, logged{% else %}, marked by hand{% endif %}{% endif %}
     {% if i.edit_distance is not none %} &middot; {{ i.edit_distance }} word{{ 's' if i.edit_distance != 1 }} edited{% endif %}</p>
   {% endif %}
-  {% if i.state not in ('drafted', 'ready', 'queued', 'failed') %}{{ history(card) }}{% endif %}
+  {% if i.state not in ('drafted', 'planned', 'ready', 'queued', 'failed') %}{{ history(card) }}{% endif %}
   <p class="small quiet">{{ i.id }}{% if i.model %} &middot; {{ i.model }}{% endif %}{% if i.seconds is not none %} &middot; {{ i.seconds }}s{% endif %}{% if i.norms and not has_notes %} &middot; norms: {{ i.norms | join('; ') }}{% endif %}</p>
 </article>
 {% endfor %}
