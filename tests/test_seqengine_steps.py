@@ -140,3 +140,11 @@ def test_steps_skipped_at_enrolment_are_passed_over():
     new, effects, _ = advance(e, facts(now=FRI))
     assert new.step == 2 and effects == []
     assert advance(new, facts(now=datetime(2026, 10, 20, 9, 0)))[0].steps[1].state == "due"
+
+
+def test_a_step_that_comes_due_on_a_weekend_counts_its_days_from_monday():
+    e, items = at_call()                                 # the call's earliest day is Tue 20
+    e.steps[1].state, e.steps[1].due = "pending", None
+    weekend = datetime(2026, 10, 24, 10, 0)              # nothing ran until Saturday 24
+    new, _, _ = advance(e, facts(now=weekend, items=items))
+    assert (new.steps[1].state, new.steps[1].due) == ("due", date(2026, 10, 26))

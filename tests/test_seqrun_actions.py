@@ -324,3 +324,14 @@ def test_the_mcp_skip_tool_leaves_a_sequence_item_alone(enrolled):
     payload = mcp.handle(message, tools)["result"]
     assert payload.get("isError") and "belongs to a sequence" in payload["content"][0]["text"]
     assert (root / "outreach" / f"{first.id}.md").read_bytes() == before
+
+
+def test_a_step_resumed_on_a_weekend_is_due_from_monday(enrolled, monkeypatch):
+    from datetime import date, datetime
+    root, store, e = enrolled
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.run(root, now=NOW, store=store)              # Friday: step 1 due
+    seqrun.pause(store, e.id)
+    monkeypatch.setattr(store, "now", lambda: datetime(2026, 10, 17, 10, 0))    # Saturday
+    e = seqrun.resume(store, e.id)
+    assert (e.current.state, e.current.due) == ("due", date(2026, 10, 19))

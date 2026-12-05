@@ -595,12 +595,14 @@ def _resume_refusal(store: Store, e: Enrolment) -> str:
 
 def _resumed(store: Store, e: Enrolment, now: datetime) -> list[outreach.Item]:
     """Set `e` active; the current step's item loses the note of what held it,
-    and a due step counts its days from today. Returns the items to write."""
+    and a due step counts its days from today (the next working day on a day
+    off). Returns the items to write."""
     e.state, e.stop_note, e.paused_until = "active", "", None
     out = []
     current = e.current
     if current is not None and current.state == "due":
-        current.due = now.date()
+        days = _send_settings(load_config(store.root)).days
+        current.due = add_working_days(now.date(), 0, days)
     if current is not None and current.item:
         item = outreach.get_item(store.root, current.item)
         if item is not None and (item.send_error or item.send_note or item.send_tries):

@@ -220,7 +220,9 @@ def _steps(e: Enrolment, facts: Facts, effects: list[Effect], lines: list[str]) 
                 _close(e, step, "skipped", facts.now, lines,
                        note="no earlier email to reply to")
                 continue
-            step.state, step.due = "due", max(earliest, today)
+            # A step that comes due on a day off is due from the next working
+            # day: its skip deadline counts working days from there.
+            step.state, step.due = "due", add_working_days(max(earliest, today), 0, facts.days)
             lines.append(f"step {step.n} due")
             if step.type == "email":
                 effects.append(_release(step, facts))
@@ -273,7 +275,7 @@ def advance(e: Enrolment, facts: Facts) -> tuple[Enrolment, list[Effect], list[s
         lines.append("resumed")
         current = new.current
         if current is not None and current.state == "due":
-            current.due = facts.now.date()      # its days count from the resume
+            current.due = add_working_days(facts.now.date(), 0, facts.days)   # from the resume
     _steps(new, facts, effects, lines)
     if new == e and not effects:
         return e, [], []
