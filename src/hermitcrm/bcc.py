@@ -45,7 +45,7 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from email import message_from_bytes, policy
 from email.utils import getaddresses, parsedate_to_datetime
 from html.parser import HTMLParser
@@ -687,6 +687,35 @@ def _similar_reason(company_slug: str, contacts: list) -> str:
         f"{company_slug}/{c.slug}" + (f" ({c.email})" if c.email else "") for c in contacts)
 
 
+def logged_in_company(company, message_id: str) -> bool:
+    """Is this mail on the company's timeline already, on whichever contact? The
+    mailbox scan logs a reply from someone else in the thread on the contact
+    the mail went to, so a per-contact check would log it twice."""
+    wanted = (message_id or "").strip().lower()
+    return bool(wanted) and any((i.message_id or "").strip().lower() == wanted
+                                for i in company.interactions)
+
+
+def same_mail_logged(company, contact: str, when: datetime, body: str, *,
+                     source: str = "") -> bool:
+    """An incoming email with this text on the company's timeline within a day:
+    a reply forwarded to the BCC address and read from the mailbox carries two
+    Message-IDs (the forward's and its own). The same contact, or a text long
+    enough not to be a "Thanks!" two people both wrote. `source`: only those."""
+    text = " ".join((body or "").split())
+    if not text:
+        return False
+    for i in company.interactions:
+        if i.channel != "email" or i.direction != "in" or (source and i.source != source):
+            continue
+        if i.date is None or abs(i.date - when) > timedelta(days=1):
+            continue
+        if " ".join((i.body or "").split()) == text and (i.contact == contact
+                                                          or len(text) >= 40):
+            return True
+    return False
+
+
 def log_entry(store: Store, company_slug: str, contact_slug: str, entry: Entry):
     return store.create_interaction(
         company_slug, channel=entry.channel, direction=entry.direction,
@@ -969,6 +998,16 @@ def handle_entry(store: Store, inbox: Inbox, entry: Entry, seen: set, planned: d
         result.logged += 1
         return f"{planned[entry.address]} | log"
     match = match_address(store, entry.address)
+    # A mail that came in has one entry, its sender; the mailbox scan may have
+    # logged it on another contact (a colleague answering in the thread). A mail
+    # you sent is logged once per person it went to, so it keeps the check below.
+    if entry.direction == "in" and match.company:
+        company = store.companies[match.company]
+        if (logged_in_company(company, entry.message_id)
+                or same_mail_logged(company, match.contact, entry.date, entry.body,
+                                    source="reply-import")):
+            result.duplicates += 1
+            return f"{match.company} | already imported"
     if match.action == "log":
         company = store.companies[match.company]
         if any(i.message_id == entry.message_id and i.contact == match.contact

@@ -39,7 +39,7 @@ def test_migration_29_adds_them_once_to_the_files_that_exist(tmp_path):
     assert "Something of the user's own." in text and "never approve or reapprove" in text
     assert migrations.m29_agent_sequences(tmp_path, {}, write=True) == []        # idempotent
     assert not (tmp_path / "AGENTS.md").exists()
-    assert migrations.LATEST == 29
+    assert migrations.LATEST >= 29              # 30: out-of-office mail on enrolments
 
 
 def _tools(root, store):

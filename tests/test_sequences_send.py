@@ -16,11 +16,12 @@
 sequence is checked against its enrolment at the moment of sending, by the
 scheduled path and Send now alike, and a held or failed one keeps its approval
 and goes back to `planned`."""
+import json
 from datetime import timedelta
 
 import pytest
 
-from hermitcrm import enrolments, outreach, send, sendqueue, sequences, seqrun
+from hermitcrm import enrolments, mailscan, outreach, send, sendqueue, sequences, seqrun
 from send_fakes import (GOOD_PASSWORD, MARA, NOW, FakeImap, FakeSmtp, data_error, make_folder,
                         raw_mail, recipients_refused)
 from sequence_fakes import TRIAL, prepare, write_trial
@@ -124,7 +125,12 @@ def test_mail_from_the_contact_in_the_mailbox_stops_it_as_replied(tmp_path):
     imap.deliver("[Gmail]/All Mail",
                  raw_mail("mara@lindenhof-data.example.com", "sam@mail.example.com",
                           "Re: A question"), NOW)
-    tick(root, store, first(root, e).send_at, smtp, imap)
+    when = first(root, e).send_at
+    # The scan has just run (phase 2): this is the send-time guard on its own.
+    (send.runtime_dir(root) / mailscan.CURSOR_FILE).write_text(json.dumps(
+        {"sam@mail.example.com": {"tried": f"{when:%Y-%m-%dT%H:%M}",
+                                  "scan": f"{when:%Y-%m-%dT%H:%M}"}}))
+    tick(root, store, when, smtp, imap)
     assert smtp.sent == []
     e = enrolments.get(root, e.id)
     assert (e.state, e.stop_reason, e.stop_note) == ("stopped", "replied",

@@ -54,7 +54,7 @@ STOP_REASONS = ("replied", "meeting", "call", "bounced", "opted-out", "do-not-co
 STEP_STATES = ("pending", "due", "done", "skipped")
 KEYS = ("state", "sequence", "name", "company", "contact", "language", "approach", "pool",
         "mailbox", "call_stops", "step", "steps", "stop_reason", "decline_reason",
-        "stop_note", "paused_until", "batch", "created", "approved", "finished")
+        "stop_note", "paused_until", "auto_replies", "batch", "created", "approved", "finished")
 STEP_KEYS = ("n", "type", "wait_days", "skip_after_days", "mode", "thread", "action",
              "title", "brief", "item", "state", "due", "done", "by", "note")
 _ALWAYS = ("n", "type", "wait_days", "state")
@@ -146,6 +146,9 @@ class Enrolment:
     decline_reason: str = ""
     stop_note: str = ""
     paused_until: date | None = None
+    # The Message-IDs of the out-of-office mails that paused it (format 30), so
+    # the same one never pauses it twice; written only when there is one.
+    auto_replies: list[str] = field(default_factory=list)
     batch: str = ""
     created: datetime | None = None
     approved: datetime | None = None
@@ -184,6 +187,10 @@ class Enrolment:
                 value = list(value)
             elif key == "paused_until":
                 value = fmt_date(value)
+            elif key == "auto_replies":
+                if not value:
+                    continue
+                value = list(value)
             elif key in ("created", "approved", "finished"):
                 value = fmt_datetime(value)
             meta[key] = value
@@ -208,6 +215,7 @@ def from_text(enrolment_id: str, text: str) -> Enrolment:
         raise ValidationError({"steps": "steps is a list"})
     steps = [StepRun.from_dict(x) for x in raw_steps]
     stops = meta.get("call_stops") or []
+    seen = meta.get("auto_replies") or []
     step = meta.get("step")
     try:
         step = int(step) if step not in (None, "") and not isinstance(step, bool) else 1
@@ -221,7 +229,9 @@ def from_text(enrolment_id: str, text: str) -> Enrolment:
         call_stops=[str(x) for x in stops] if isinstance(stops, list) else [],
         step=step, steps=steps, stop_reason=s("stop_reason").strip(),
         decline_reason=s("decline_reason").strip(), stop_note=s("stop_note"),
-        paused_until=parse_date(meta.get("paused_until")), batch=s("batch"),
+        paused_until=parse_date(meta.get("paused_until")),
+        auto_replies=[str(x) for x in seen] if isinstance(seen, list) else [],
+        batch=s("batch"),
         created=parse_datetime(meta.get("created")),
         approved=parse_datetime(meta.get("approved")),
         finished=parse_datetime(meta.get("finished")))
