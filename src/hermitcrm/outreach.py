@@ -2391,12 +2391,14 @@ def due_followups(store: Store, today: date | None = None,
     config = config if config is not None else load_config(store.root)
     nudge = nudge_days(config)
     done = set() if include_done else set(followups.load_done(store.root))
+    enrolled = followups.enrolled_pairs(store.root)
     out = []
     for company in store.companies.values():
         if company.is_sample:
             continue
         for cslug in company.contacts:
-            row = followups.for_contact(company, cslug, today, nudge_after=nudge)
+            row = followups.for_contact(company, cslug, today, nudge_after=nudge,
+                                        enrolled=(company.slug, cslug) in enrolled)
             if (row is not None and row.kind == followups.NUDGE and row.contact is not None
                     and row.key not in done):
                 out.append(row)
@@ -2459,8 +2461,11 @@ def kind_for(store: Store, company, contact, today: date | None = None,
         return REPLY
     if not company.is_sample:
         config = config if config is not None else load_config(store.root)
+        from . import enrolments
         row = followups.for_contact(company, contact.slug, today or store.today(),
-                                    nudge_after=nudge_days(config))
+                                    nudge_after=nudge_days(config),
+                                    enrolled=bool(enrolments.open_for(store.root, company.slug,
+                                                                      contact.slug)))
         if row is not None and row.kind == followups.NUDGE:
             return FOLLOW_UP
     return FIRST_TOUCH

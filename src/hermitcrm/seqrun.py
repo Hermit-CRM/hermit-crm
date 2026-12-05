@@ -679,6 +679,41 @@ def stop(store: Store, enrolment_id: str, reason: str = "manual", note: str = ""
     return e
 
 
+def stop_for_stage(store: Store, slug: str, stage: str, keep_drafts: bool) -> list[str]:
+    """The company moved to a closed or parked stage: its open enrolments stop
+    (reason `stage`), or with `keep_drafts` its active ones pause, the same
+    note on each. Part of `Store.update_company`'s commit. The items are not
+    skipped here: without keep_drafts `skip_open_for_company` already did that;
+    with it a queued mail goes back to `planned`, its approval kept, so a paused
+    enrolment has nothing waiting to go out. Returns the enrolment ids changed."""
+    now = store.now()
+    note = f"the company is {stage} now"
+    done: list[str] = []
+    with store.lock:
+        every = [e for e in enrolments.open_for(store.root, slug)
+                 if (e.state == "active" if keep_drafts else e.is_open)]
+        if not every:
+            return []
+        word = "paused" if keep_drafts else "stopped"
+        message = f"sequence: {len(every)} {word} ({slug} is {stage})"
+        with store.batch(message):
+            for e in every:
+                if keep_drafts:
+                    items = _unqueue(store, e)
+                    e.state, e.stop_note, e.paused_until = "paused", note, None
+                else:
+                    items = []
+                    e.state, e.stop_reason, e.finished, e.paused_until = "stopped", "stage", now, None
+                    e.stop_note = note
+                _commit(store, message, e, items)
+                done.append(e.id)
+        company = store.get(slug)
+        name = company.name if company is not None else slug
+        n = len(done)
+        store.notices.append(f"{n} sequence{'s' if n != 1 else ''} {word} ({name} is {stage})")
+    return done
+
+
 def step_done(store: Store, enrolment_id: str, *, skipped: bool = False,
               note: str = "") -> Enrolment:
     """Tick off (or skip) the current step: a call, a task, or a manual email.

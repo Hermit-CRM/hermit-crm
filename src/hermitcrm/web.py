@@ -63,6 +63,7 @@ from . import feed as feed_mod
 from . import layout, pages
 from . import jobs as background
 from . import playbook, textsource
+from . import enrolments as seq_enrolments
 from . import dateformat, schedule, scrape, secrets, task_types, usertheme, vcard
 from . import stage_ops
 from . import stages as stages_mod
@@ -3479,7 +3480,9 @@ def create_app(root: Path, config: dict | None = None,
         return {
             "last": last,
             "last_days": (today - last.date.date()).days if last else None,
-            "waiting": followups.for_contact(company, contact.slug, today, **followup_days),
+            "waiting": followups.for_contact(
+                company, contact.slug, today, **followup_days,
+                enrolled=bool(seq_enrolments.open_for(store.root, company.slug, contact.slug))),
             "count": len(touches),
             "count_in": sum(i.direction == Direction.IN.value for i in touches),
             "count_out": sum(i.direction == Direction.OUT.value for i in touches),

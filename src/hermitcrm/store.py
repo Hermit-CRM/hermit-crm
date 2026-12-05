@@ -1156,8 +1156,9 @@ class Store:
                 message = f"company: {slug} updated"
         if overridden:
             message += "; stage rule overridden"
-        leaving = (stage_changed and not keep_drafts and self.stages.is_open(old_stage)
+        closing = (stage_changed and self.stages.is_open(old_stage)
                    and not self.stages.is_open(new.stage))
+        leaving = closing and not keep_drafts
         with self.batch(message):
             self.write_company(new)
             self.companies[slug] = new
@@ -1174,6 +1175,10 @@ class Store:
                         f"{len(skipped)} open outreach draft"
                         f"{'s' if len(skipped) != 1 else ''} skipped "
                         f"({new.name} is {new.stage})")
+            if closing:
+                # Its sequences stop (or pause, with keep_drafts) in this same commit.
+                from . import seqrun
+                seqrun.stop_for_stage(self, slug, new.stage, keep_drafts)
         return new
 
     @_locked

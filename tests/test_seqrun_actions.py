@@ -76,7 +76,10 @@ def test_a_reply_while_it_waited_in_review_stops_it_instead_of_approving(enrolle
 
 def test_a_closed_company_refuses_approval_and_leaves_it_in_review(enrolled):
     root, store, e = enrolled
-    store.update_company(MARA[0], stage="disqualified", lost_reason="too small")
+    # keep_drafts: the stage cascade leaves a review enrolment as it is (without
+    # it the enrolment stops: tests/test_sequences_stage.py)
+    store.update_company(MARA[0], stage="disqualified", lost_reason="too small",
+                         keep_drafts=True)
     with pytest.raises(sequences.SequenceError, match="disqualified"):
         seqrun.approve(store, e.id, now=NOW)
     assert enrolments.get(root, e.id).state == "review"
@@ -161,7 +164,8 @@ def test_resume_refuses_while_the_company_is_closed(enrolled):
     root, store, e = enrolled
     seqrun.approve(store, e.id, now=NOW)
     seqrun.pause(store, e.id)
-    store.update_company(MARA[0], stage="disqualified", lost_reason="too small")
+    store.update_company(MARA[0], stage="disqualified", lost_reason="too small",
+                         keep_drafts=True)
     with pytest.raises(sequences.SequenceError, match="the company is disqualified now"):
         seqrun.resume(store, e.id)
 
