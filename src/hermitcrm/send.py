@@ -832,6 +832,13 @@ def opt_out_problem(store: Store, item) -> str:
     return ""
 
 
+def blocked_country(settings: SendSettings, company) -> str:
+    """The company's country when email to it is switched off in Settings >
+    Sending, else "". Used at send time and by a sequence's preview."""
+    country = (company.country or "").upper()
+    return country if country and country in settings.block_countries else ""
+
+
 def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
                config: dict | None = None) -> str:
     """The guards that need no mailbox. '' = nothing holds it, else the reason in
@@ -885,8 +892,8 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
             dq = playbook.disqualify(company, approach)
             if dq.reasons:
                 return "disqualified: " + "; ".join(dq.reasons)
-    country = (company.country or "").upper()
-    if country and country in settings.block_countries:
+    country = blocked_country(settings, company)
+    if country:
         return (f"email to {country} is switched off in Settings > Sending; "
                 "use LinkedIn for this one")
     if item.ready is not None:

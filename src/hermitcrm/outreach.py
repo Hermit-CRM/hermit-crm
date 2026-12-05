@@ -2772,7 +2772,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
            contacts: list[str] | None = None, config: dict | None = None,
            today: date | None = None,
            include_closed: set[str] | list[str] | None = None,
-           override: bool = False) -> Selection:
+           override: bool = False, need_approach: bool = True,
+           need_address: bool = True) -> Selection:
     """Who a batch would go to, in order, and why the rest would not. No AI, no
     writes. `contacts` ("company/contact") replaces the filter: the per-contact
     Generate outreach button. A company whose stage is not open keeps its
@@ -2784,7 +2785,12 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     them out (the picked approach's ideal customer, see `_soft`), with a warning.
     Ignored unless exactly one contact is named. Do-not-contact, the suppression
     list, tag disqualifiers and the sample account are never lifted (a refusal
-    that can be lifted has `overridable`, one that never can has `never_lifted`)."""
+    that can be lifted has `overridable`, one that never can has `never_lifted`).
+    `need_approach=False` (a sequence of template texts): a contact that fits no
+    approach is picked with `approach=""` (one that every approach disqualifies by
+    tag is still left out), and a playbook that is not ready sets no `gate`.
+    `need_address=False`: a contact without an address on `channel` is not left
+    out for that (the sequence skips its steps on that channel instead)."""
     if channel not in CHANNELS:
         raise OutreachError(f"channel {channel!r}: use email or linkedin")
     if kind not in KINDS:
@@ -2799,6 +2805,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     threshold = int(_config(config, "outreach_high_fit"))
     cooldown = int(_config(config, "outreach_cooldown_days"))
     approaches, gate = _ready_approaches(root, approach)
+    if not need_approach:
+        gate = ""
     sel = Selection(channel=channel, kind=kind, limit=limit, where=list(where or []),
                     gate=gate, approaches=[a.name for a in approaches],
                     high_fit_threshold=threshold, fit_field=fit_field)
@@ -2870,7 +2878,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
                              today, open_by_contact, open_by_company, dupes,
                              bad_fit, skipped_by_contact, interest, earlier, due, nudge,
                              named=bool(contacts), done=done,
-                             stage_ok=one_named or c.record in confirmed, override=lift)
+                             stage_ok=one_named or c.record in confirmed, override=lift,
+                             need_approach=need_approach, need_address=need_address)
 
         cand.reason = check(cand, override and one_named)
         if one_named and not override and cand.reason and cand.overridable:
@@ -2913,7 +2922,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
 def _excluded(store, cand: Candidate, approaches, forced: str, channel, kind, cooldown,
               today, open_by_contact, open_by_company, dupes, bad_fit=None,
               skipped_by_contact=None, interest=None, earlier=None, due=None,
-              nudge=5, named=False, done=None, stage_ok=False, override=False) -> str:
+              nudge=5, named=False, done=None, stage_ok=False, override=False,
+              need_approach=True, need_address=True) -> str:
     """Why this contact gets no item this time, or "" (and its approach and flags).
     A company whose stage is not open keeps a first touch or follow-up out, but
     not a reply (they wrote to you): with `stage_ok` it is lifted on purpose (a
@@ -2945,7 +2955,7 @@ def _excluded(store, cand: Candidate, approaches, forced: str, channel, kind, co
     reason = _excluded_rest(store, cand, approaches, forced, channel, kind, cooldown, today,
                             open_by_contact, open_by_company, dupes, bad_fit,
                             skipped_by_contact, interest, earlier, due, nudge, named, done,
-                            override)
+                            override, need_approach, need_address)
     if reason:
         return reason
     if stage_text:   # all else is fine: only the stage keeps them out
@@ -2976,7 +2986,8 @@ def _closest_approach(company, approaches):
 
 def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kind, cooldown,
                    today, open_by_contact, open_by_company, dupes, bad_fit, skipped_by_contact,
-                   interest, earlier, due, nudge, named, done, override=False) -> str:
+                   interest, earlier, due, nudge, named, done, override=False,
+                   need_approach=True, need_address=True) -> str:
     """The rules of `_excluded` after the stage check. A judgement rule goes
     through `_soft`; a fact or safety rule sets `never_lifted`."""
     company, contact = cand.company, cand.contact
@@ -3057,23 +3068,26 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
                 if closest is None:
                     cand.never_lifted = True
                     return why
-                text = "; ".join(playbook.fit(company, closest)[1])
-                lifted = _soft(cand, override, why,
-                               f"outside {closest.name}'s ideal customer ({text}): it fits "
-                               "no approach, this is the closest; drafted anyway, so check it fits")
-                if lifted:
-                    return lifted
-                cand.approach = closest.name
-        chosen = next(a for a in approaches if a.name == cand.approach)
-        cand.flags += [u for u in playbook.fit(company, chosen)[2] if u not in cand.flags]
-        cand.persona = playbook.match_persona(contact.title, chosen.personas)
+                if need_approach:
+                    text = "; ".join(playbook.fit(company, closest)[1])
+                    lifted = _soft(cand, override, why,
+                                   f"outside {closest.name}'s ideal customer ({text}): it fits "
+                                   "no approach, this is the closest; drafted anyway, so check "
+                                   "it fits")
+                    if lifted:
+                        return lifted
+                    cand.approach = closest.name
+        if cand.approach:   # none for a template sequence's contact that fits no approach
+            chosen = next(a for a in approaches if a.name == cand.approach)
+            cand.flags += [u for u in playbook.fit(company, chosen)[2] if u not in cand.flags]
+            cand.persona = playbook.match_persona(contact.title, chosen.personas)
     if not company.country and "no country" not in cand.flags:
         cand.flags.append("no country")
     cand.flags = [("no country: English and default culture used" if f == "no country"
                    else f) for f in dict.fromkeys(cand.flags)]
-    if channel == "email" and not contact.email:
+    if channel == "email" and not contact.email and need_address:
         return "no email address"
-    if channel == "linkedin" and not contact.linkedin:
+    if channel == "linkedin" and not contact.linkedin and need_address:
         return "no LinkedIn URL"
     if cand.record in open_by_contact:
         return f"has an open outreach item ({open_by_contact[cand.record]})"
@@ -3482,7 +3496,10 @@ def check_item(store: Store, item: Item, config: dict | None = None) -> list[str
     """The hard checks again, on the text as it is now (the person may have
     edited it). The findings and proof it cites stay as the AI declared them."""
     messages = messaging.load_messages(store.root)
-    framework, _ = item_framework(frameworks.load(store.root), item)
+    # A sequence's template text is checked against the channel rules only: no
+    # framework wrote it (spec 6.4). An AI step of a sequence has its approach.
+    framework = (None if item.enrolment and not item.approach
+                 else item_framework(frameworks.load(store.root), item)[0])
     rules = framework_rules(channel_rules(item.channel, messages), framework, item.channel,
                             item.kind)
     opt_out = opt_out_line(store.root, item.kind, item.channel, item.language or "en", rules)
