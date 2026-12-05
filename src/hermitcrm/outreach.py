@@ -4148,17 +4148,14 @@ def sent_by_interaction(root: Path | str, company: str, it) -> list[Item]:
 
 def _sent_in_its_sequence(root, item: Item, it) -> bool:
     """A sequence's item counts as sent by an interaction only when it is that
-    mail (the send path logs it with the item's Message-ID), or when it is the
-    `ready` item of the current, due, manual email step of an active enrolment
-    (you sent it from your own mail program and logged it)."""
+    mail (the send path logs it with the item's Message-ID), or when the step
+    was handed to you (`seqrun.yours_to_send`: a manual step, or an automatic one
+    while sending was off) and you sent it from your own mail program and logged
+    it."""
     if it.message_id and item.message_id and it.message_id == item.message_id:
         return True
-    from . import enrolments
-    e = enrolments.get(root, item.enrolment)
-    step = e.current if e is not None else None
-    return (item.state == "ready" and e is not None and e.state == "active"
-            and step is not None and step.item == item.id and step.state == "due"
-            and step.type == "email" and step.mode == "manual")
+    from . import seqrun
+    return seqrun.yours_to_send(root, item)
 
 
 # ------------------------------------------------------------------- showing

@@ -45,7 +45,7 @@ def test_approve_plans_every_item_and_stamps_the_fingerprint(enrolled):
     assert enrolments.get(root, e.id) == e
     for item in items_of(root, e):
         assert (item.state, item.ready, item.checks) == ("planned", NOW, [])
-        assert item.send_hash == send.item_hash(item)
+        assert item.send_hash == send.approval_hash(store, item)
         assert item.send_hash != send.text_hash(item.subject, item.body, item.attachments)
     with pytest.raises(sequences.SequenceError, match="active"):
         seqrun.approve(store, e.id, now=NOW)

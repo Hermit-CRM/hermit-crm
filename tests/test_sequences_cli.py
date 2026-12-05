@@ -85,10 +85,19 @@ def test_reapprove_shows_before_it_stamps(tmp_path, capsys):
                                                              "handle billing"),
                     encoding="utf-8")
     assert hermit(root, "sequence", "reapprove", e.id) == 1
-    captured = capsys.readouterr()
-    assert "handle billing" in captured.out + captured.err
+    shown = capsys.readouterr().err
+    assert "handle billing" in shown and "To: " in shown
     assert len(seqrun.changed_items(store, e.id)) == 1                       # nothing stamped yet
-    assert hermit(root, "sequence", "reapprove", e.id, "--yes") == 0
+    code = shown.rsplit("--yes ", 1)[1].split()[0]
+    # changed again after it was shown: the code no longer fits, nothing is stamped
+    path.write_text(path.read_text(encoding="utf-8").replace("handle billing", "handle payroll"),
+                    encoding="utf-8")
+    assert hermit(root, "sequence", "reapprove", e.id, "--yes", code) == 1
+    assert "changed again" in capsys.readouterr().err
+    assert len(seqrun.changed_items(store, e.id)) == 1
+    assert hermit(root, "sequence", "reapprove", e.id) == 1
+    code = capsys.readouterr().err.rsplit("--yes ", 1)[1].split()[0]
+    assert hermit(root, "sequence", "reapprove", e.id, "--yes", code) == 0
     assert seqrun.changed_items(store, e.id) == []
 
 

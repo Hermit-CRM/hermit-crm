@@ -2095,7 +2095,8 @@ def _build_parser() -> argparse.ArgumentParser:
     q = q_sub.add_parser("reapprove", help="approve again texts changed outside the app "
                          "(shows them first; --yes approves)")
     q.add_argument("enrolment")
-    q.add_argument("--yes", action="store_true", help="you read them: approve")
+    q.add_argument("--yes", metavar="CODE", default=None,
+                   help="you read them: approve, with the code printed under them")
     q = q_sub.add_parser("decline", help="not this contact after all")
     q.add_argument("enrolment")
     q.add_argument("--reason", required=True)
@@ -2391,11 +2392,11 @@ def _enrolment_texts(root: Path, e) -> list[str]:
 
 def cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, int]:
     """`hermitcrm sequence ...`. A refusal is one line, `error: <why>`, exit 1."""
-    from hermitcrm import outreach, sequences
+    from hermitcrm import outreach, sequences, suppress
 
     try:
         return _cmd_sequence(store, root, config, args)
-    except (sequences.SequenceError, outreach.OutreachError) as exc:
+    except (sequences.SequenceError, outreach.OutreachError, suppress.SuppressError) as exc:
         return (f"error: {exc}", 1)
 
 
@@ -2459,16 +2460,20 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
             lines += seqrun.run(root, store=store, only=e.id)
         return ("\n".join(lines), code)
     if action == "reapprove":
+        from hermitcrm.send import _address
         changed = seqrun.changed_items(store, args.enrolment)
-        if not args.yes and changed:
+        if args.yes is None and changed:
             lines = []
             for item in changed:
-                lines += [f"{item.id}", f"Subject: {item.subject}", item.body.rstrip("\n"), ""]
+                lines += [f"{item.id}", f"To: {_address(store, item)}",
+                          f"Subject: {item.subject}", item.body.rstrip("\n"), ""]
             n = len(changed)
+            code = seqrun.shown_code(store, changed)
             lines.append(f"{n} text{'s' if n != 1 else ''} changed outside the app. Read "
-                         f"{'them' if n != 1 else 'it'}, then run this again with --yes.")
+                         f"{'them' if n != 1 else 'it'}, then approve with: hermitcrm "
+                         f"sequence reapprove {args.enrolment} --yes {code}")
             return ("\n".join(lines), 1)
-        e = seqrun.reapprove(store, args.enrolment)
+        e = seqrun.reapprove(store, args.enrolment, shown=args.yes if changed else None)
         lines = [f"approved again: {e.id} ({len(changed)} text{'s' if len(changed) != 1 else ''})"
                  if changed else f"nothing changed outside the app; {e.id} is {e.state}"]
         lines += seqrun.run(root, store=store, only=e.id)
@@ -2524,7 +2529,8 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
         return ("\n".join(lines), 0)
     if action == "run":
         lines = seqrun.run(root, store=store, dry_run=args.dry_run)
-        return ("\n".join(lines) or "nothing to do", 0)
+        failed = any(": error: " in line or line.startswith("error:") for line in lines)
+        return ("\n".join(lines) or "nothing to do", 1 if failed else 0)
     return (f"error: unknown action {action}", 1)
 
 

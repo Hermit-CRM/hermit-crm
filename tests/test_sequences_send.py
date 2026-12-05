@@ -254,3 +254,103 @@ def test_an_item_outside_a_sequence_is_held_exactly_as_before(tmp_path):
     tick(root, store, queued.send_at, FakeSmtp(), FakeImap())
     held = outreach.get_item(root, item.id)
     assert (held.state, held.send_hash) == ("ready", "")
+
+
+# --- review fixes: what changes while a send is being checked ---------------------
+
+def test_a_stop_while_the_mailbox_is_checked_sends_nothing(tmp_path, monkeypatch):
+    root, store, e = started(tmp_path)
+    smtp, imap = FakeSmtp(), FakeImap()
+    real = send.mailbox_hold
+
+    def slow_mailbox(*args, **kwargs):          # the person stops it meanwhile
+        seqrun.stop(store, e.id)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(send, "mailbox_hold", slow_mailbox)
+    tick(root, store, first(root, e).send_at, smtp, imap)
+    assert smtp.sent == []
+    assert (first(root, e).state, first(root, e).skip_reason) == ("skipped", "sequence-stopped")
+    assert enrolments.get(root, e.id).state == "stopped"
+
+
+def test_a_pause_while_the_mailbox_is_checked_sends_nothing(tmp_path, monkeypatch):
+    root, store, e = started(tmp_path)
+    smtp, imap = FakeSmtp(), FakeImap()
+    real = send.mailbox_hold
+
+    def slow_mailbox(*args, **kwargs):
+        seqrun.pause(store, e.id, "holiday")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(send, "mailbox_hold", slow_mailbox)
+    tick(root, store, first(root, e).send_at, smtp, imap)
+    assert smtp.sent == []
+    assert first(root, e).state == "planned" and first(root, e).send_hash
+    e = enrolments.get(root, e.id)
+    assert (e.state, e.stop_note) == ("paused", "holiday")
+
+
+def test_a_reply_logged_while_the_mailbox_is_checked_sends_nothing(tmp_path, monkeypatch):
+    root, store, e = started(tmp_path)
+    smtp, imap = FakeSmtp(), FakeImap()
+    real = send.mailbox_hold
+
+    def slow_mailbox(*args, **kwargs):
+        store.create_interaction(MARA[0], "email", "in", contact=MARA[1], body="No thanks\n",
+                                 date=NOW + timedelta(minutes=5))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(send, "mailbox_hold", slow_mailbox)
+    tick(root, store, first(root, e).send_at, smtp, imap)
+    assert smtp.sent == []
+    assert enrolments.get(root, e.id).state == "stopped"
+
+
+def test_a_changed_address_after_approval_is_held(tmp_path):
+    root, store, e = started(tmp_path)
+    smtp, imap = FakeSmtp(), FakeImap()
+    store.update_contact(*MARA, email="someone-else@example.org")
+    tick(root, store, first(root, e).send_at, smtp, imap)
+    assert smtp.sent == []
+    item = first(root, e)
+    assert item.state == "planned" and "changed after it was approved" in item.send_error
+    assert enrolments.get(root, e.id).state == "paused"
+
+
+def test_with_sending_off_the_step_is_yours_and_logging_it_is_never_sent_again(tmp_path):
+    from hermitcrm.setup import set_config_values
+    root, store, settings = make_folder(tmp_path, {"send_enabled": False})
+    prepare(root, store)
+    write_trial(root)
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.run(root, now=NOW, store=store)
+    assert first(root, e).state == "ready"                      # yours to send
+    assert seqrun.may_send_now(store, first(root, e))
+    # sent from their own mail program, and logged
+    store.create_interaction(MARA[0], "email", "out", contact=MARA[1],
+                             body="Hi Mara,\n", date=NOW + timedelta(minutes=30))
+    assert first(root, e).state == "sent"
+    set_config_values(root / "config.toml", {"send_enabled": True})
+    seqrun.run(root, now=NOW + timedelta(hours=1), store=store)
+    e = enrolments.get(root, e.id)
+    assert e.steps[0].state == "done" and first(root, e).state == "sent"
+
+
+def test_a_hold_leaves_a_paused_enrolments_own_note(tmp_path):
+    root, store, e = started(tmp_path)
+    seqrun.pause(store, e.id, "holiday")
+    seqrun.after_hold(store, e.steps[0].item, "its sequence is paused", NOW)
+    assert enrolments.get(root, e.id).stop_note == "holiday"
+
+
+def test_an_unreadable_opt_out_list_holds_the_mail(tmp_path):
+    from hermitcrm import suppress
+    root, store, e = started(tmp_path)
+    smtp, imap = FakeSmtp(), FakeImap()
+    (root / suppress.FILE).parent.mkdir(parents=True, exist_ok=True)
+    (root / suppress.FILE).write_text("[[entry]\nnot toml", encoding="utf-8")
+    tick(root, store, first(root, e).send_at, smtp, imap)
+    assert smtp.sent == []
+    assert first(root, e).state == "planned"

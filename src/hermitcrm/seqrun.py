@@ -457,10 +457,10 @@ def skip_items(store: Store, e: Enrolment, *, first_reason: str = "", note: str 
 def changed_items(store: Store, enrolment_id: str) -> list[outreach.Item]:
     """The enrolment's unsent items whose approval fingerprint is missing or no
     longer matches: what someone changed after approval (a hand edit, an agent)."""
-    from .send import item_hash
+    from .send import approval_hash
     e = _get(store, enrolment_id)
     return [i for i in _items(store, e)
-            if i.state in UNSENT and (not i.send_hash or i.send_hash != item_hash(i))]
+            if i.state in UNSENT and (not i.send_hash or i.send_hash != approval_hash(store, i))]
 
 
 def _rules_refusal(store: Store, e: Enrolment, config: dict, now: datetime) -> str:
@@ -483,7 +483,7 @@ def approve(store: Store, enrolment_id: str, *, now: datetime | None = None) -> 
     exit rule stops the enrolment instead; a rule of the preview that cannot be
     lifted, or a text that fails its checks now, refuses and changes nothing.
     Nothing is released here: the next run does that (`run(only=...)`)."""
-    from .send import item_hash
+    from .send import approval_hash
     now = now or store.now()
     config = load_config(store.root)
     with store.lock:
@@ -512,26 +512,42 @@ def approve(store: Store, enrolment_id: str, *, now: datetime | None = None) -> 
             raise sequences.SequenceError(f"not approved: {wrong[0].id} is {wrong[0].state}")
         for item in items:
             item.state, item.ready, item.checks = "planned", now, []
-            item.send_hash = item_hash(item)
+            item.send_hash = approval_hash(store, item)
         e.state, e.approved = "active", now
         _commit(store, f"sequence: {e.id} approved", e, items)
     return e
 
 
-def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None) -> Enrolment:
+def shown_code(store: Store, changed: list[outreach.Item]) -> str:
+    """A short code for exactly these texts and addresses as they are now: the
+    person reads them, then confirms with this code, so a text changed again in
+    between is never approved unseen."""
+    import hashlib
+    from .send import _address
+    parts = sorted(f"{i.id}\n{i.subject}\n{i.body}\n{_address(store, i)}" for i in changed)
+    return hashlib.sha256("\n\n".join(parts).encode("utf-8")).hexdigest()[:8]
+
+
+def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None,
+              shown: str | None = None) -> Enrolment:
     """Approve again the texts that changed after approval (`changed_items`), and
     no other. The caller shows them to the person first: nothing is approved
-    that nobody was shown. A paused enrolment becomes active."""
-    from .send import item_hash
+    that nobody was shown. `shown`: the `shown_code` of what the person read; a
+    text that changed again since is refused. A paused enrolment becomes active."""
+    from .send import approval_hash
     with store.lock:
         e = _get(store, enrolment_id)
         _need(e, "paused", "active", doing="approved again")
         changed = changed_items(store, e.id)
+        if shown is not None and changed and shown_code(store, changed) != shown:
+            raise sequences.SequenceError(
+                "the texts changed again since you read them: run hermitcrm sequence "
+                f"reapprove {e.id} to read them again")
         problems = [f"{i.id}: {p}" for i in changed for p in check(store, i)]
         if problems:
             raise sequences.SequenceError("not approved, a check fails:\n" + "\n".join(problems))
         for item in changed:
-            item.send_hash = item_hash(item)
+            item.send_hash = approval_hash(store, item)
             item.checks, item.send_error, item.send_note = [], "", ""
         if e.state == "paused":
             e.state, e.stop_note, e.paused_until = "active", "", None
@@ -749,8 +765,11 @@ def step_done(store: Store, enrolment_id: str, *, skipped: bool = False,
         e = _get(store, enrolment_id)
         _need(e, "active", doing="ticked off")
         step = e.current
+        handed = (step is not None and step.type == "email" and bool(step.item)
+                  and outreach.get_item(store.root, step.item) is not None
+                  and yours_to_send(store.root, outreach.get_item(store.root, step.item)))
         if (step is None or step.state != "due"
-                or (step.type == "email" and step.mode != "manual")):
+                or (step.type == "email" and step.mode != "manual" and not handed)):
             raise sequences.SequenceError(f"step {e.step} is not a step you can tick off")
         if step.type == "email" and not skipped:
             raise sequences.SequenceError(f"step {step.n} is an email: send it (Send now) or "
@@ -769,14 +788,21 @@ def step_done(store: Store, enrolment_id: str, *, skipped: bool = False,
     return e
 
 
-def may_send_now(store: Store, item: outreach.Item) -> bool:
-    """Send now on a sequence's mail: only the `ready` item of the current, due,
-    manual email step of an active enrolment (the send path checks it again)."""
-    e = enrolments.get(store.root, item.enrolment)
+def yours_to_send(root: Path | str, item: outreach.Item) -> bool:
+    """The `ready` item of the current, due email step of an active enrolment:
+    the step was handed to the person (a manual step, or an automatic one while
+    sending was off), so Send now may send it and a logged mail completes it."""
+    e = enrolments.get(root, item.enrolment)
     step = e.current if e is not None else None
     return (item.state == "ready" and e is not None and e.state == "active"
             and step is not None and step.item == item.id and step.state == "due"
-            and step.type == "email" and step.mode == "manual")
+            and step.type == "email")
+
+
+def may_send_now(store: Store, item: outreach.Item) -> bool:
+    """Send now on a sequence's mail: only one that is yours to send (the send
+    path checks it again)."""
+    return yours_to_send(store.root, item)
 
 
 # ------------------------------------------------------------------ the runner
@@ -1061,9 +1087,8 @@ def after_hold(store: Store, item_id: str, reason: str, now: datetime, *,
                     stop(store, e.id, new.stop_reason, now=now)
                     return
                 pause(store, e.id, reason)
-            elif e.state == "paused" and e.stop_note != reason:
-                e.stop_note = reason
-                _commit(store, f"sequence: {e.id} paused: {reason}", e)
+            # A paused enrolment keeps its own note (resume --all matches on it);
+            # the item's send_error says why the mail was held.
     except Exception:
         logging.getLogger(__name__).exception("after a held sequence mail: %s", item_id)
 
