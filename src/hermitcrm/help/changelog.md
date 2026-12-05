@@ -6,6 +6,14 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
+## Unreleased
+
+- **Sequences, groundwork.** The files a sequence will use exist: definitions
+  in `sequences.toml` and one file per enrolment in `sequences/`. Nothing
+  runs yet. `hermitcrm check` names a `sequences.toml` it cannot read and a
+  sequence with a mistake in it. Your folder moves to format 28; no file
+  changes.
+
 ## 1.5.0 (2026-12-04)
 
 - **Company and contact pages in three columns.** Details on the left, in
