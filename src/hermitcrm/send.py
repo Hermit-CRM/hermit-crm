@@ -41,6 +41,7 @@ from __future__ import annotations
 import hashlib
 import imaplib
 import json
+import logging
 import re
 import smtplib
 import socket
@@ -557,6 +558,8 @@ def imap_date(day: date) -> str:
     return f"{day.day:02d}-{day.strftime('%b')}-{day.year}"
 
 
+logger = logging.getLogger("hermitcrm.send")
+
 def _numbers(data: list) -> list[int]:
     out = []
     for chunk in data:
@@ -642,17 +645,31 @@ class Mailbox:
                 pass
             self.conn = None
 
-    def _search(self, folder: str, *criteria) -> list[bytes]:
+    def _search(self, folder: str, *criteria, refused_ok: bool = False) -> list[bytes] | None:
+        """Message numbers matching `criteria`. `refused_ok`: None when the server
+        answers the search itself with NO or BAD (it does not support the
+        criterion); a lost connection is a SendError either way."""
         quoted = '"' + folder.replace('"', '\\"') + '"'
         try:
             typ, data = self.conn.select(quoted, readonly=True)
             if typ != "OK":
                 raise SendError(TEMPORARY, f"could not open {folder}: {data!r}")
-            typ, data = self.conn.search(None, *criteria)
-            if typ != "OK":
-                raise SendError(TEMPORARY, f"search in {folder} failed: {data!r}")
         except (imaplib.IMAP4.error, OSError) as exc:
             raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
+        try:
+            typ, data = self.conn.search(None, *criteria)
+        except imaplib.IMAP4.abort as exc:
+            raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
+        except imaplib.IMAP4.error as exc:          # BAD: the command itself was refused
+            if refused_ok:
+                return None
+            raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
+        except OSError as exc:
+            raise SendError(TEMPORARY, f"reading {folder} failed: {_imap_text(exc)}") from exc
+        if typ != "OK":
+            if refused_ok:
+                return None
+            raise SendError(TEMPORARY, f"search in {folder} failed: {data!r}")
         return data[0].split() if data and data[0] else []
 
     def scan_folder(self) -> str:
@@ -681,8 +698,17 @@ class Mailbox:
             if not bare:
                 continue
             for header in ("In-Reply-To", "References"):
-                for n in self._search(folder, "HEADER", header, f'"{bare}"', "SINCE",
-                                      imap_date(since)):
+                found = self._search(folder, "HEADER", header, f'"{bare}"', "SINCE",
+                                     imap_date(since), refused_ok=True)
+                if found is None:
+                    # The server refused the criterion itself (not a lost connection):
+                    # that is no sign of a reply. Skip the thread search for this
+                    # send; mail from the contact, the mailbox scan (which reads the
+                    # headers itself) and the CRM checks still apply.
+                    logger.warning("the mail server refused a search on %s (%s); the "
+                                   "thread check is skipped for this send", header, folder)
+                    return self._headers_of(numbers)
+                for n in found:
                     if n not in numbers:
                         numbers.append(n)
         return self._headers_of(numbers)

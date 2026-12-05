@@ -367,6 +367,8 @@ def replies_check(add, root: Path, config: dict, sched: dict) -> None:
     known = mailscan.cursor(root, settings)
     if not settings.imap_host:
         why = "send_imap_host is empty"
+    elif mailscan.interval(config) <= 0:
+        why = "the scan is switched off (send_reply_scan_minutes = 0)"
     elif settings.missing:
         why = f"sending is not set up ({settings.missing})"
     elif not sched.get("send_installed"):

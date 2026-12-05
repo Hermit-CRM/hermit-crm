@@ -215,7 +215,11 @@ def test_doctor_says_why_replies_are_not_read(tmp_path):
     set_config_values(root / "config.toml", {"send_imap_host": ""})
     status, detail = _replies_line(root)
     assert status == "warn" and "send_imap_host is empty" in detail
-    set_config_values(root / "config.toml", {"send_imap_host": "imap.mail.example.com"})
+    set_config_values(root / "config.toml", {"send_imap_host": "imap.mail.example.com",
+                                             "send_reply_scan_minutes": 0})
+    status, detail = _replies_line(root)
+    assert status == "warn" and "the scan is switched off (send_reply_scan_minutes = 0)" in detail
+    set_config_values(root / "config.toml", {"send_reply_scan_minutes": 10})
     send.SendState.load(root).pause(send.AUTH, "535 no", NOW)
     status, detail = _replies_line(root)
     assert status == "warn" and "the login was refused" in detail

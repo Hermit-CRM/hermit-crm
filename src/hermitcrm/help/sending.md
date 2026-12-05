@@ -84,7 +84,7 @@ How many a day, and when:
 | `send_overdue_minutes` | 20 | later than this an item is planned again, never sent in a burst |
 | `send_attachment_max_mb` | 10 | all the files of one email together, in MB (1 to 25); see "Files" below |
 | `send_email_block_countries` | none | countries never emailed (see below) |
-| `send_reply_scan_minutes` | 10 | how often the mailbox is read for replies (see "Replies and out-of-office mail") |
+| `send_reply_scan_minutes` | 10 | how often the mailbox is read for replies (see "Replies and out-of-office mail"); 0 switches it off |
 | `sequence_ooo_days` | 7 | how long a sequence pauses after an out-of-office that names no return date |
 
 The gap between two sends is the window divided by the day's cap, times a factor
@@ -188,14 +188,18 @@ report. Everything else is never fetched or kept, and your own mail is skipped.
   the sequence carries on by itself on that day. "No longer with the company"
   pauses it with no end: look, then resume or stop it. The same mail never
   pauses a sequence twice, and it never undoes a pause you made yourself. A
-  subject that starts with `Re:` or `AW:` is a person, not an out-of-office.
+  subject that starts with `Re:` or `AW:` is a person, not an out-of-office,
+  unless the mail itself says it is an automatic reply.
 - **A bounce** is handled as in "Bounces and opt-outs" above.
 
 A refused login pauses sending, as a send does; any other failure is one line
 in the send log and waits for the next interval. `hermitcrm doctor` says when
 replies are not read and why (no IMAP server, the send job not installed, a
-refused login), and warns when the mailbox has no All Mail folder: a reply you
-move out of the inbox before the scan then goes unseen.
+refused login, the scan switched off), and warns when the mailbox has no All
+Mail folder: a reply you move out of the inbox before the scan then goes unseen.
+`send_reply_scan_minutes = 0` switches the scan off; the check just before each
+send still looks for mail from that contact, and a reply then stops a sequence
+once it is logged (by hand or by the BCC import).
 
 ## LinkedIn
 

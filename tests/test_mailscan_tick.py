@@ -182,3 +182,12 @@ def test_the_scan_does_not_log_a_mail_the_bcc_import_logged(sent):
     found = [i for i in store.get(MARA[0], refresh=True).interactions
              if i.message_id == "<reply1@lindenhof-data.example.com>"]
     assert len(found) == 1 and found[0].source == "bcc-import"
+
+
+def test_zero_minutes_switches_the_scan_off(sent):
+    root, store, settings, e, first = sent
+    configure(root, send_reply_scan_minutes=0)
+    imap = Counting()
+    imap.deliver(ALL, mail(MARA_ADDRESS), LATER.date())
+    assert tick(root, store, LATER, imap) == ["nothing queued"]
+    assert imap.connects == 0 and replies(store) == []

@@ -68,10 +68,13 @@ def test_a_reply_in_an_out_of_office_thread_is_a_person(subject):
     assert not mailscan.is_auto_reply(mail(subject))
 
 
-def test_a_reply_prefix_wins_over_auto_submitted_only_for_the_subject_rule():
-    # A real auto-reply header is still an auto-reply whatever the subject says.
+def test_a_reply_prefix_overrules_only_the_subject_phrases():
+    # A real auto-reply header is an auto-reply whatever the subject says (call 31):
+    # an auto-responder may answer "Re: <our subject>".
     assert mailscan.is_auto_reply(mail("Re: Intro", X_Autoreply="yes"))
-    assert not mailscan.is_auto_reply(mail("Re: Intro", Auto_Submitted="auto-replied"))
+    assert mailscan.is_auto_reply(mail("Re: A question", Auto_Submitted="auto-replied"))
+    assert not mailscan.is_auto_reply(mail("Re: Out of office"))
+    assert not mailscan.is_auto_reply(mail("Re: A question", Auto_Submitted="auto-generated"))
 
 
 def test_a_calendar_acceptance_is_never_an_auto_reply():

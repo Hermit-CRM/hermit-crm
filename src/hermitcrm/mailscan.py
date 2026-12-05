@@ -19,8 +19,10 @@
 One detector, `is_auto_reply`, is shared by the scan and the send-time guard
 (`send.mailbox_hold`). It says "auto-reply" only when it is sure: a message it
 is unsure about counts as a person writing, so the guard holds and the scan
-logs it as a reply. A subject that starts with a reply or forward prefix is
-always a person (someone answering an out-of-office), whatever it says after.
+logs it as a reply. A subject that starts with a reply or forward prefix is a
+person (someone answering an out-of-office), whatever it says after, unless the
+mail itself says it is an automatic reply (`X-Autoreply`, `X-Autorespond`,
+`Precedence: auto_reply`, `Auto-Submitted: auto-replied`).
 """
 
 from __future__ import annotations
@@ -87,12 +89,13 @@ def is_auto_reply(headers: Message) -> bool:
         return True
     if str(headers.get("Precedence") or "").strip().lower() == "auto_reply":
         return True
+    # A person answering an out-of-office never carries this header, so a
+    # "Re: ..." subject with it is still an auto-reply (design call 31).
+    if str(headers.get("Auto-Submitted") or "").strip().lower().startswith("auto-replied"):
+        return True
     subject = _subject(headers)
     if REPLY_PREFIX.match(subject):
-        return False
-    submitted = str(headers.get("Auto-Submitted") or "").strip().lower()
-    if submitted.startswith("auto-replied"):
-        return True
+        return False                # the prefix overrules the subject phrases only
     return bool(_OOO_SUBJECT.match(subject))
 
 
@@ -247,13 +250,14 @@ def last_scan(known: dict) -> datetime | None:
 
 
 def interval(config: dict) -> int:
-    """`send_reply_scan_minutes`, at least 1."""
+    """`send_reply_scan_minutes`; 0 or less means the scan is off."""
     return _minutes(config)
 
 
 def _minutes(config: dict) -> int:
+    """0 or less: the scan is switched off (design call 32)."""
     try:
-        return max(1, int(config.get("send_reply_scan_minutes", 10)))
+        return int(config.get("send_reply_scan_minutes", 10))
     except (TypeError, ValueError):
         return 10
 
@@ -265,13 +269,15 @@ def _recently_sent(items: list, now: datetime) -> list:
 
 
 def due(root: Path | str, settings: send.SendSettings, config: dict, now: datetime) -> bool:
-    """Is a mailbox scan due? Cheapest check first: set up to read the mailbox,
-    not tried in the last `send_reply_scan_minutes`, and something to watch (an
+    """Is a mailbox scan due? Cheapest check first: switched on
+    (`send_reply_scan_minutes` above 0), set up to read the mailbox, not tried
+    in the last `send_reply_scan_minutes`, and something to watch (an
     open enrolment, or a mail sent in the last REPLY_WINDOW_DAYS)."""
-    if not (settings.imap_host and settings.smtp_user) or settings.missing:
+    minutes = _minutes(config)
+    if minutes <= 0 or not (settings.imap_host and settings.smtp_user) or settings.missing:
         return False
     tried = _stamp(cursor(root, settings).get("tried"))
-    if tried is not None and now - tried < timedelta(minutes=_minutes(config)):
+    if tried is not None and now - tried < timedelta(minutes=minutes):
         return False
     if enrolments.any_open(root):
         return True

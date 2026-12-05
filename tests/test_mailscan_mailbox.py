@@ -16,8 +16,13 @@
 """The sending mailbox read by UID for the scan, and the reply guard that
 ignores out-of-office mail and looks for replies in a sequence's thread
 (sequences phase 2, task 2)."""
+import imaplib
+import logging
 from datetime import date, datetime, timedelta
 
+import pytest
+
+import send_fakes
 from hermitcrm import enrolments, outreach, send, sendqueue, seqrun
 from send_fakes import GOOD_PASSWORD, MARA, NOW, FakeImap, FakeSmtp, make_folder, ready_item
 from sequence_fakes import prepare, write_trial
@@ -146,3 +151,55 @@ def test_the_guard_finds_a_colleagues_reply_in_the_thread(tmp_path):
                           2, f"References: <x@example.org>\r\n {sent.message_id}\r\n"), when)
     with mailbox as b:
         assert send.mailbox_hold(follow, MARA_ADDRESS, b, root).startswith("they wrote to you")
+
+
+def _refusing(monkeypatch, answer):
+    """The server answers a HEADER search with `answer` (an exception or a reply)."""
+    real = send_fakes._ImapConn.search
+
+    def search(self, charset, *criteria):
+        if "HEADER" in criteria:
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        return real(self, charset, *criteria)
+
+    monkeypatch.setattr(send_fakes._ImapConn, "search", search)
+
+
+def test_a_server_that_refuses_the_thread_search_skips_it_for_that_send(tmp_path, monkeypatch,
+                                                                        caplog):
+    root, store, settings = make_folder(tmp_path)
+    prepare(root, store)
+    write_trial(root)
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.run(root, now=NOW, store=store)
+    first = outreach.get_item(root, e.steps[0].item)
+    imap = FakeImap()
+    send.SendState.load(root).mark_scan(first.send_at)
+    sendqueue.due(root, now=first.send_at, store=store, smtp_factory=FakeSmtp().factory,
+                  imap_factory=imap.factory, password=GOOD_PASSWORD)
+    sent = outreach.get_item(root, e.steps[0].item)
+    follow = outreach.get_item(root, enrolments.get(root, e.id).steps[2].item)
+    when = sent.sent.date() + timedelta(days=1)
+    imap.deliver(ALL, raw("Jonas Weber <jonas@lindenhof-data.example.com>", "Re: A question",
+                          2, f"In-Reply-To: {sent.message_id}\r\n"), when)
+    mailbox = send.Mailbox(settings, GOOD_PASSWORD, imap.factory)
+    for answer in (imaplib.IMAP4.error("BAD unknown search key"), ("NO", [b"not supported"])):
+        _refusing(monkeypatch, answer)
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger="hermitcrm.send"), mailbox as b:
+            assert send.mailbox_hold(follow, MARA_ADDRESS, b, root) == ""   # no sign of a reply
+        assert [r for r in caplog.records if "thread check is skipped" in r.getMessage()]
+    # mail from the contact herself still holds it
+    imap.deliver(ALL, raw(MARA_ADDRESS, "Re: A question", 3), when)
+    with mailbox as b:
+        assert send.mailbox_hold(follow, MARA_ADDRESS, b, root).startswith("they wrote to you")
+    # a lost connection is not a refusal: the send waits and tries again
+    quiet = FakeImap()
+    _refusing(monkeypatch, imaplib.IMAP4.abort("socket closed"))
+    with send.Mailbox(settings, GOOD_PASSWORD, quiet.factory) as b, \
+            pytest.raises(send.SendError) as err:
+        send.mailbox_hold(follow, MARA_ADDRESS, b, root)
+    assert err.value.kind == send.TEMPORARY

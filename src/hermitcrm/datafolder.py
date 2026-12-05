@@ -143,7 +143,7 @@ CONFIG_DOCS = {
     "send_overdue_minutes": "An item later than this is moved to the next free slot, never sent in a burst.",
     "send_attachment_max_mb": "The most all the files of one email may add up to, in MB (1 to 25). Mail grows by about a third when it is sent, and most mail servers refuse more than 25 MB.",
     "send_email_block_countries": "ISO country codes whose companies are never mailed by email (the card suggests LinkedIn); empty means no country is blocked.",
-    "send_reply_scan_minutes": "How often, in minutes, the send job reads the sending mailbox for replies, out-of-office mail and bounces while a sequence is open or something was sent in the last 30 days.",
+    "send_reply_scan_minutes": "How often, in minutes, the send job reads the sending mailbox for replies, out-of-office mail and bounces while a sequence is open or something was sent in the last 30 days. 0 switches it off; the check just before each send still looks for mail from that contact.",
     "sequence_ooo_days": "How long a sequence pauses after an out-of-office reply that names no return date.",
     "linkedin_invites_per_day": "The most connection invites in a LinkedIn session day.",
     "linkedin_invites_per_week": "The most connection invites in any rolling 7 days.",
