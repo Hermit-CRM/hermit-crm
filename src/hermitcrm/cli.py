@@ -2361,6 +2361,10 @@ def _day(d) -> str:
 def _enrolment_status(e) -> str:
     """`<id> | <state> | step <n> of <m> (<type>) | <when or note>`."""
     current = e.current
+    if not e.is_open:
+        why = e.stop_reason + (f": {e.stop_note}" if e.stop_note else "")
+        return " | ".join(p for p in (e.id, e.state, f"at step {e.step} of {len(e.steps)}",
+                                      why) if p)
     if current is None:
         where, when = f"all {len(e.steps)} steps behind", ""
     else:

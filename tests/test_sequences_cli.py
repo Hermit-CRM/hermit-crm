@@ -55,6 +55,10 @@ def test_enrol_and_approve_from_the_command_line(tmp_path, capsys):
     assert "step 2 | call" in capsys.readouterr().out
     assert hermit(root, "sequence", "stop", eid, "--note", "enough") == 0
     assert enrolments.get(root, eid).stop_reason == "manual"
+    capsys.readouterr()
+    assert hermit(root, "sequence", "show", eid) == 0
+    shown = capsys.readouterr().out.splitlines()[0]
+    assert shown.endswith("| stopped | at step 1 of 4 | manual: enough") and "due" not in shown
     assert hermit(root, "check") == 0
 
 
