@@ -353,6 +353,46 @@ def sequence_checks(add, root: Path, config: dict, sched: dict) -> None:
         add("sequences", WARN, f"{detail}: hermitcrm sequence status says why")
     else:
         add("sequences", OK, detail)
+    if enrolments.any_open(root):
+        replies_check(add, root, config, sched)
+
+
+def replies_check(add, root: Path, config: dict, sched: dict) -> None:
+    """Is the sending mailbox read for replies (`mailscan`)? While it is not, a
+    reply stops a sequence only once it is logged by hand or the BCC import."""
+    from . import mailscan
+
+    settings = send.settings_from_config(config)
+    state = send.SendState.load(root)
+    known = mailscan.cursor(root, settings)
+    if not settings.imap_host:
+        why = "send_imap_host is empty"
+    elif settings.missing:
+        why = f"sending is not set up ({settings.missing})"
+    elif not sched.get("send_installed"):
+        why = "the send job is not installed (hermitcrm schedule install --send)"
+    elif state.paused and state.kind in (send.AUTH, send.REFUSED):
+        why = "sending is paused because the login was refused"
+    elif state.paused and state.kind == "state":
+        why = f"the send state is damaged ({state.message})"
+    else:
+        why = ""
+    if why:
+        add("sequence replies", WARN, f"replies are not read from the sending mailbox: {why}; "
+            "a reply stops a sequence only once it is logged")
+        return
+    folder = str(known.get("folder") or "")
+    if folder.upper() == "INBOX":
+        add("sequence replies", WARN, "the mailbox has no All Mail folder, so only the inbox is "
+            "read: replies moved out of the inbox before the scan are not seen")
+        return
+    scanned = mailscan.last_scan(known)
+    if scanned is None:
+        add("sequence replies", OK, "not read yet; the send job reads it every "
+            f"{mailscan.interval(config)} minutes")
+    else:
+        add("sequence replies", OK, f"read {scanned:%Y-%m-%d %H:%M}"
+            + (f" ({folder})" if folder else ""))
 
 
 def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, env: dict,

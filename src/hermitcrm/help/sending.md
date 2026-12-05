@@ -60,7 +60,9 @@ Before each send it checks again:
   company is still open and not do-not-contact;
 - **nobody there has written to you** since you approved it: in the CRM, and in
   the sending mailbox itself (one IMAP search, only when an item is about to go
-  out). If they did, it goes back to Ready with "they wrote to you on 16 Oct";
+  out). If they did, it goes back to Ready with "they wrote to you on 16 Oct".
+  An out-of-office does not count. For a sequence's mail, a reply from anyone
+  in the thread of its earlier mails counts too;
 - the checks still pass, and, when your playbook has an opt-out line, a cold
   first touch still carries it.
 
@@ -82,6 +84,8 @@ How many a day, and when:
 | `send_overdue_minutes` | 20 | later than this an item is planned again, never sent in a burst |
 | `send_attachment_max_mb` | 10 | all the files of one email together, in MB (1 to 25); see "Files" below |
 | `send_email_block_countries` | none | countries never emailed (see below) |
+| `send_reply_scan_minutes` | 10 | how often the mailbox is read for replies (see "Replies and out-of-office mail") |
+| `sequence_ooo_days` | 7 | how long a sequence pauses after an out-of-office that names no return date |
 
 The gap between two sends is the window divided by the day's cap, times a factor
 between 0.6 and 1.4 that depends only on the item (so the page and the worker
@@ -164,6 +168,34 @@ suppressed address and the worker never sends to one.
 `hermitcrm outreach opt-out company/contact`) puts the address on the list and
 skips every open item for that person. Delete a table from the file to mail an
 address again.
+
+## Replies and out-of-office mail
+
+While a sequence is open, or a mail went out in the last 30 days, the send job
+reads the **new** mail in the sending mailbox every `send_reply_scan_minutes`
+(All Mail where the provider has one, else the inbox), also with sending off or
+paused. Only the headers are read first. A mail is fetched whole only when it
+answers one of the app's own mails (its `In-Reply-To` or `References`), comes
+from a contact in a sequence or mailed in the last 30 days, or is a delivery
+report. Everything else is never fetched or kept, and your own mail is skipped.
+
+- **A reply** is logged on the contact's timeline as an incoming email (source
+  `reply-import`, without the quoted thread), on the contact the mail went to,
+  even when a colleague answered. A sequence stops on it at the next run. The
+  BCC import and the scan never log one mail twice.
+- **An out-of-office** is never logged. It pauses the person's active sequence
+  until the return date it names, or for `sequence_ooo_days` when it names none;
+  the sequence carries on by itself on that day. "No longer with the company"
+  pauses it with no end: look, then resume or stop it. The same mail never
+  pauses a sequence twice, and it never undoes a pause you made yourself. A
+  subject that starts with `Re:` or `AW:` is a person, not an out-of-office.
+- **A bounce** is handled as in "Bounces and opt-outs" above.
+
+A refused login pauses sending, as a send does; any other failure is one line
+in the send log and waits for the next interval. `hermitcrm doctor` says when
+replies are not read and why (no IMAP server, the send job not installed, a
+refused login), and warns when the mailbox has no All Mail folder: a reply you
+move out of the inbox before the scan then goes unseen.
 
 ## LinkedIn
 

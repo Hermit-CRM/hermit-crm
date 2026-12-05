@@ -241,6 +241,16 @@ def _stamp(value) -> datetime | None:
         return None
 
 
+def last_scan(known: dict) -> datetime | None:
+    """When the scan last finished, from a mailbox's cursor."""
+    return _stamp(known.get("scan")) if known.get("scan") else None
+
+
+def interval(config: dict) -> int:
+    """`send_reply_scan_minutes`, at least 1."""
+    return _minutes(config)
+
+
 def _minutes(config: dict) -> int:
     try:
         return max(1, int(config.get("send_reply_scan_minutes", 10)))

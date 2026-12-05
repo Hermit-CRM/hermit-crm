@@ -247,7 +247,9 @@ skip reason `sequence-stopped` and the channel `whatsapp`; on an interaction the
 source `reply-import`. A sequence's enrolment is one file in `sequences/<id>.md`,
 front matter only, and the definitions are in `sequences.toml`. Format 29 adds the
 "Sequences" rules to `CLAUDE.md` / `AGENTS.md`: an agent never approves a sequence.
-The latest format is 29;
+Format 30 lets an enrolment record `auto_replies`, the Message-IDs of the
+out-of-office mails that paused it (absent when none; no file changes).
+The latest format is 30;
 `hermitcrm migrate --dry-run` lists the files first and `git revert` undoes it. A
 folder written by a newer Hermit CRM is refused until you upgrade.
 
