@@ -280,3 +280,71 @@ def test_in_reply_to_decides_which_mail_is_answered(sent):
                  LATER.date())
     assert scan(root, store, settings, imap) == [
         "reply from Mara Keller (lindenhof-data/mara-keller)"]
+
+
+def test_a_message_the_server_never_gives_holds_the_scan_three_tries_at_most(sent,
+                                                                             monkeypatch):
+    """Dovecot answers NO [SERVERBUG] for a corrupt mail, for good: the scan
+    waits for it three times, then skips it and goes on."""
+    root, store, settings, e, first = sent
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Corrupt", n=1), LATER.date())
+    real = send_fakes._ImapConn.uid
+
+    def corrupt(self, command, *args):
+        if command.upper() == "FETCH" and args[0] == "1" and args[1] == "(BODY.PEEK[])":
+            return ("NO", [b"[SERVERBUG] Internal error occurred. Refer to server log."])
+        return real(self, command, *args)
+
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", corrupt)
+    for hour in (11, 12):
+        with pytest.raises(send.SendError):
+            scan(root, store, settings, imap, now=LATER.replace(hour=hour))
+        assert cursor(root)[settings.smtp_user].get("last_uid", 0) == 0
+    lines = scan(root, store, settings, imap, now=LATER.replace(hour=13))
+    assert "mailbox: message 1 skipped after 3 refused tries" in lines
+    assert cursor(root)[settings.smtp_user]["last_uid"] == 1
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", real)
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Fine", n=2), LATER.date())
+    scan(root, store, settings, imap, now=LATER.replace(hour=14))
+    assert [r.subject for r in replies(store)] == ["Fine"]
+    assert cursor(root)[settings.smtp_user]["stuck"] == {}
+
+
+def test_a_set_too_large_falls_back_to_one_message_at_a_time(sent, monkeypatch):
+    """[LIMIT] on the chunked header fetch means fewer at once, not later."""
+    root, store, settings, e, first = sent
+    imap = FakeImap()
+    imap.deliver(ALL, mail(MARA_ADDRESS, "One", n=1), LATER.date())
+    imap.deliver(ALL, mail(MARA_ADDRESS, "Two", n=2, body="Another answer.\n"), LATER.date())
+    real = send_fakes._ImapConn.uid
+
+    def limited(self, command, *args):
+        if command.upper() == "FETCH" and "," in str(args[0]):
+            return ("NO", [b"[LIMIT] Too many UIDs in set"])
+        return real(self, command, *args)
+
+    monkeypatch.setattr(send_fakes._ImapConn, "uid", limited)
+    scan(root, store, settings, imap)
+    assert sorted(r.subject for r in replies(store)) == ["One", "Two"]
+
+
+def test_a_colleague_who_is_also_a_test_contact_is_still_a_colleague_on_a_prospects_thread():
+    from email import message_from_bytes, policy
+    from types import SimpleNamespace
+    item = SimpleNamespace(company="lindenhof-data", contact="mara-keller", id="a1",
+                           message_id="<a1@mail.example.com>", sent=None)
+    watched = {MARA_ADDRESS: ("lindenhof-data", "mara-keller"),
+               "kim@mail.example.com": ("our-own", "kim")}
+    headers = message_from_bytes(
+        b"From: kim@mail.example.com\r\nSubject: Re: Fwd: A question\r\n"
+        b"In-Reply-To: <a1@mail.example.com>\r\n\r\n", policy=policy.default)
+    ours = {"<a1@mail.example.com>": item}
+    assert mailscan._classify(1, headers, ours, set(), {"mail.example.com"}, watched) is None
+    # on a thread of a mail to kim herself, her answer is a reply
+    kim_item = SimpleNamespace(company="our-own", contact="kim", id="k1",
+                               message_id="<k1@mail.example.com>", sent=None)
+    headers.replace_header("In-Reply-To", "<k1@mail.example.com>")
+    hit = mailscan._classify(1, headers, {"<k1@mail.example.com>": kim_item}, set(),
+                             {"mail.example.com"}, watched)
+    assert hit is not None and hit.contact == "kim"

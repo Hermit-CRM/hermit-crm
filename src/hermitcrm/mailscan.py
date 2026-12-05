@@ -137,8 +137,8 @@ def referenced_ids(headers: Message) -> set[str]:
 
 
 def has_left(text: str) -> bool:
-    """Does an auto-reply say the person has left the company? Asked only when
-    it names no return date."""
+    """Does an auto-reply say the person has left the company? It wins over a
+    return date ("as of 31 December I am no longer with ...")."""
     return bool(_LEFT.search(text[:RETURN_TEXT_CHARS]))
 
 
@@ -216,6 +216,7 @@ REPLY_WINDOW_DAYS = 30        # a contact mailed this recently is watched for re
 FIRST_SCAN_DAYS = 14          # how far back a first scan (or a lost cursor) looks
 MAX_HEADERS = 2000            # headers read per scan; the rest wait for the next one
 MAX_FULL = 200                # whole mails fetched per scan
+REFUSED_TRIES = 3             # scans a message the server will not give holds the cursor
 _STAMP = "%Y-%m-%dT%H:%M"
 
 
@@ -379,12 +380,10 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
     ours = {i.message_id.strip().lower(): i for i in items if i.message_id}
     mine = my_addresses(settings)
     watched = _watched(store, items, now) if uids else {}
-    # A domain one of the contacts uses is theirs too (a test sequence to a
-    # colleague, a provider missing from bcc.FREEMAIL): never skipped as ours.
-    own = own_domains(settings) - {a.rpartition("@")[2] for a in watched}
+    own = own_domains(settings)
     found: list[_Found] = []
     lines: list[str] = []
-    refused = 0
+    refused: list[int] = []
     for uid in uids:
         headers = heads.get(uid)
         if headers is None:
@@ -402,17 +401,29 @@ def _read(store: Store, settings: send.SendSettings, now: datetime,
                     break          # this one and the rest wait for the next scan
                 hit.raw = box.raw(folder, uid)
                 if hit.raw is None:
-                    refused += 1
+                    refused.append(uid)
                     lines.append(f"mailbox: message {uid} skipped (the server did not give it)")
                 else:
                     found.append(hit)
         last = max(last, uid)
-    if refused and not found:
-        # Every mail worth reading was refused: a server problem, not one bad
-        # message. Nothing moves; the next scan tries again. A message refused
-        # while others come through is skipped, so it cannot stall the scan.
-        raise send.SendError(send.TEMPORARY, f"the server refused every message in {folder}")
-    return found, lines, {"folder": folder, "validity": validity, "last_uid": last}
+    moved = {"folder": folder, "validity": validity, "last_uid": last}
+    # The server gave no header at all, or refused every mail worth reading:
+    # likelier a server problem than bad messages, so nothing moves and the next
+    # scan tries again; after REFUSED_TRIES scans on the same message it is
+    # skipped, so it cannot hold the scan for good. A message refused while
+    # others come through is skipped at once.
+    held = uids[0] if uids and not heads else (refused[0] if refused and not found else None)
+    stuck = known.get("stuck") if isinstance(known.get("stuck"), dict) else {}
+    if held is not None:
+        tries = int(stuck.get("tries") or 0) + 1 if stuck.get("uid") == held else 1
+        if tries < REFUSED_TRIES:
+            _save_cursor(root, settings.smtp_user, stuck={"uid": held, "tries": tries})
+            raise send.SendError(send.TEMPORARY,
+                                 f"the server refused message {held} in {folder}")
+        lines.append(f"mailbox: message {held} skipped after {tries} refused tries")
+    if stuck:
+        moved["stuck"] = {}
+    return found, lines, moved
 
 
 def my_addresses(settings: send.SendSettings) -> set[str]:
@@ -465,8 +476,14 @@ def _classify(uid: int, headers: Message, ours: dict, mine: set, own: set,
         return None                    # a read receipt: nobody wrote
     item = _answered(headers, ours)
     if item is not None:
-        if sender not in watched and sender.rpartition("@")[2] in own:
-            return None                # a colleague answering a forward of our mail
+        domain = sender.rpartition("@")[2]
+        theirs = {a.rpartition("@")[2] for a, who in watched.items()
+                  if who == (item.company, item.contact)}
+        if domain in own and domain not in theirs:
+            # A colleague answering a forward of our mail. Not when the person
+            # mailed shares the domain (a test sequence to a colleague, a mail
+            # provider missing from bcc.FREEMAIL).
+            return None
         return _Found(uid, headers, company=item.company, contact=item.contact, item=item)
     if sender in watched and not is_list_mail(headers):
         company, contact = watched[sender]
