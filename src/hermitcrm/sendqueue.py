@@ -187,10 +187,13 @@ def _schedulable(store: Store, item, settings: send.SendSettings, config: dict) 
 
 
 def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
-             now: datetime | None = None, *, dry_run: bool = False) -> ScheduleResult:
+             now: datetime | None = None, *, dry_run: bool = False,
+             keep_hash: bool = False) -> ScheduleResult:
     """Approved items into the queue, with a time each. What cannot be scheduled is
     listed with the reason and left alone. One commit; `dry_run` writes nothing and
-    shows the times."""
+    shows the times. `keep_hash` (the sequence runner): the approval fingerprint
+    stamped at approval stays, an item without one is refused, and only then is a
+    sequence's item accepted."""
     config = load_config(store.root)
     settings = settings or send.settings_from_config(config)
     now = now or store.now()
@@ -204,6 +207,13 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
         item = outreach.get_item(store.root, item_id)
         if item is None:
             result.refused[item_id] = "no such outreach item"
+            continue
+        if item.enrolment and not keep_hash:
+            result.refused[item_id] = ("it belongs to a sequence: the sequence releases it "
+                                       "on its day")
+            continue
+        if keep_hash and not item.send_hash:
+            result.refused[item_id] = send.NEVER_APPROVED
             continue
         try:
             why = _schedulable(store, item, settings, config)
@@ -234,7 +244,8 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
                 result.refused[old.id] = "it changed while it was being scheduled"
                 continue
             item.state, item.queued, item.send_at = "queued", now, None
-            item.send_hash = send.text_hash(item.subject, item.body, item.attachments)
+            if not keep_hash:
+                item.send_hash = send.text_hash(item.subject, item.body, item.attachments)
             item.send_note = item.send_error = ""
             outreach.write_item(store.root, item)
             queued_now.append(item)
@@ -253,7 +264,7 @@ def schedule_all_ready(store: Store, settings: send.SendSettings | None = None,
                        now: datetime | None = None, *, dry_run: bool = False) -> ScheduleResult:
     """Every ready email item, oldest approval first."""
     ready = sorted((i for i in outreach.items(store.root)
-                    if i.state == "ready" and i.channel == "email"),
+                    if i.state == "ready" and i.channel == "email" and not i.enrolment),
                    key=lambda i: (i.ready or datetime.min, i.id))
     return schedule(store, [i.id for i in ready], settings, now, dry_run=dry_run)
 
@@ -263,6 +274,7 @@ def unschedule(store: Store, item_id: str, now: datetime | None = None) -> outre
     the plan is harmless, and moving them would change what the page showed."""
     with store.lock:
         item = outreach._refresh(store, item_id)         # under the lock: a tick may have sent it
+        outreach.refuse_sequence_item(item, "pause the sequence (hermitcrm sequence pause)")
         if item.state != "queued":
             raise outreach.OutreachError(f"{item.id} is {item.state}; only a queued item can "
                                          "be unscheduled")
@@ -277,6 +289,7 @@ def unschedule(store: Store, item_id: str, now: datetime | None = None) -> outre
 def retry(store: Store, item_id: str) -> outreach.Item:
     """A failed item back to ready, to schedule or send again."""
     item = outreach._refresh(store, item_id)
+    outreach.refuse_sequence_item(item, "resume the sequence (hermitcrm sequence resume)")
     if item.state != "failed":
         raise outreach.OutreachError(f"{item.id} is {item.state}; only a failed item can "
                                      "be retried")
@@ -295,6 +308,7 @@ def move_to_front(store: Store, item_id: str, settings: send.SendSettings | None
     (the whole queue is planned again, with this one first)."""
     settings = settings or send.settings_from_config(load_config(store.root))
     item = outreach._refresh(store, item_id)
+    outreach.refuse_sequence_item(item, "a sequence's mail goes out on its own day")
     if item.state != "queued":
         raise outreach.OutreachError(f"{item.id} is {item.state}; only a queued item can "
                                      "be moved")
@@ -602,7 +616,8 @@ def _tick(store: Store, settings: send.SendSettings, config: dict, state: send.S
     for item in due_now[:MAX_PER_TICK]:
         if dry_run:
             try:
-                why = send.local_hold(store, item, settings, scheduled=True, config=config)
+                why = send.local_hold(store, item, settings, scheduled=True, config=config,
+                                        now=now)
             except send.SendError as err:
                 why = err.text
             lines.append(f"would send {item.id}" if not why else

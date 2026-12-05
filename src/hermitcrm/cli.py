@@ -630,6 +630,10 @@ def cmd_check(store: Store) -> tuple[str, int]:
     # ... and an enrolment file (sequences/<id>.md) that cannot be read.
     from hermitcrm import enrolments
     extension += enrolments.problems(store.root)
+    # ... and an outreach item whose sequence is gone or over, or an open
+    # enrolment that names an item that does not exist.
+    from hermitcrm import seqrun
+    extension += seqrun.problems(store.root)
     # Files kept with notes: a reference to a file that is gone is an error, the
     # rest (an unused file, a changed one, one over the limit) is said.
     file_errors, file_warnings = attachments_mod.audit(store)
@@ -2067,6 +2071,54 @@ def _build_parser() -> argparse.ArgumentParser:
     s_sub.add_parser("pause", help="the kill switch: nothing goes out from the next tick")
     s_sub.add_parser("resume", help="lift the pause (the button and any automatic one)")
 
+    p_seq = sub.add_parser("sequence", help="sequences: several steps (email, call, task) to "
+                           "one person over days: list, enrol, review, approve, run, status, "
+                           "pause, stop")
+    q_sub = p_seq.add_subparsers(dest="action", required=True)
+    q_sub.add_parser("list", help="the sequences you can use (shipped and sequences.toml)")
+    q_sub.add_parser("validate", help="check sequences.toml; exit 1 with problems")
+    q = q_sub.add_parser("enrol", help="enrol contacts in a sequence (they wait in review "
+                         "until you approve)")
+    q.add_argument("sequence")
+    q.add_argument("--contact", action="append", default=[], metavar="company/contact",
+                   help="a contact to enrol (repeat for more)")
+    q.add_argument("--anyway", action="append", default=[], metavar="company/contact",
+                   help="enrol although a judgement rule left them out (never a fact such "
+                        "as do-not-contact)")
+    q.add_argument("--dry-run", action="store_true", help="show who would be enrolled; "
+                   "write nothing")
+    q = q_sub.add_parser("review", help="the enrolments waiting for you, or one with its texts")
+    q.add_argument("enrolment", nargs="?", default="")
+    q = q_sub.add_parser("approve", help="approve an enrolment: its emails then go out on "
+                         "their days")
+    q.add_argument("enrolment", nargs="+")
+    q = q_sub.add_parser("reapprove", help="approve again texts changed outside the app "
+                         "(shows them first; --yes approves)")
+    q.add_argument("enrolment")
+    q.add_argument("--yes", metavar="CODE", default=None,
+                   help="you read them: approve, with the code printed under them")
+    q = q_sub.add_parser("decline", help="not this contact after all")
+    q.add_argument("enrolment")
+    q.add_argument("--reason", required=True)
+    q.add_argument("--note", default="")
+    for verb, text in (("pause", "hold an enrolment (or --all)"),
+                       ("resume", "carry on with a paused enrolment (or --all)")):
+        q = q_sub.add_parser(verb, help=text)
+        q.add_argument("enrolment", nargs="?", default="")
+        q.add_argument("--all", action="store_true")
+        q.add_argument("--note", default="")
+    for verb, text in (("stop", "end an enrolment for good; its open items are skipped"),
+                       ("done", "tick off the current call, task or manual email step"),
+                       ("skip", "skip the current step")):
+        q = q_sub.add_parser(verb, help=text)
+        q.add_argument("enrolment")
+        q.add_argument("--note", default="")
+    q_sub.add_parser("status", help="every open enrolment: its state and step")
+    q_sub.add_parser("show", help="one enrolment in full").add_argument("enrolment")
+    q = q_sub.add_parser("run", help="advance the sequences now (the send job does this "
+                         "every few minutes)")
+    q.add_argument("--dry-run", action="store_true", help="say what would happen; write nothing")
+
     p_learn = sub.add_parser("learn", help="learn from your edits and outcomes: report, "
                              "status, run, import, accept, reject, retire, move, suggest, "
                              "apply (nothing changes until you accept)")
@@ -2262,7 +2314,13 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
     action = args.action
     if action == "due":
         from datetime import datetime
-        lines = sendqueue.due(root, dry_run=args.dry_run)
+
+        from hermitcrm import seqrun
+        # The sequences first, and whatever sending's state: a call or task step
+        # comes due with sending off, and a stop must not wait for a send.
+        now = datetime.now().replace(second=0, microsecond=0)
+        lines = seqrun.run(root, dry_run=args.dry_run) if seqrun.due_now(root, now) else []
+        lines += sendqueue.due(root, dry_run=args.dry_run)
         stamp = f"{datetime.now():%Y-%m-%d %H:%M}"       # launchd appends every tick to one log
         return ("\n".join(f"{stamp} {line}" for line in lines), 0)
     if action == "test":
@@ -2294,6 +2352,200 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
     except Exception:
         pass
     return ("\n".join(lines), 0)
+
+
+def _day(d) -> str:
+    return f"{d:%a} {d.day} {d:%b}" if d else "?"
+
+
+def _enrolment_status(e) -> str:
+    """`<id> | <state> | step <n> of <m> (<type>) | <when or note>`."""
+    current = e.current
+    if not e.is_open:
+        why = e.stop_reason + (f": {e.stop_note}" if e.stop_note else "")
+        return " | ".join(p for p in (e.id, e.state, f"at step {e.step} of {len(e.steps)}",
+                                      why) if p)
+    if current is None:
+        where, when = f"all {len(e.steps)} steps behind", ""
+    else:
+        where = f"step {current.n} of {len(e.steps)} ({current.type})"
+        when = (f"due since {current.due:%Y-%m-%d}" if current.state == "due" and current.due
+                else "waiting for its day" if e.state == "active" else "")
+    when = e.stop_note or when
+    return " | ".join(p for p in (e.id, e.state, where, when) if p)
+
+
+def _enrolment_texts(root: Path, e) -> list[str]:
+    from hermitcrm import outreach
+
+    lines = [f"{e.id} | {e.state} | {e.record} | {e.name or e.sequence} ({e.language})"]
+    for s in e.steps:
+        head = f"step {s.n} {s.type}" + (f" ({s.mode})" if s.mode else "")
+        head += f": {s.state}" + (f", {s.note}" if s.note else "")
+        if s.title:
+            head += f": {s.title}"
+        lines.append("")
+        lines.append(head)
+        item = outreach.get_item(root, s.item) if s.item else None
+        if item is not None:
+            lines.append(f"  {item.id} ({item.state})")
+            lines.append(f"  Subject: {item.subject}")
+            lines += ["  " + line if line else "" for line in item.body.rstrip("\n").split("\n")]
+    return lines
+
+
+def cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, int]:
+    """`hermitcrm sequence ...`. A refusal is one line, `error: <why>`, exit 1."""
+    from hermitcrm import outreach, sequences, suppress
+
+    try:
+        return _cmd_sequence(store, root, config, args)
+    except (sequences.SequenceError, outreach.OutreachError, suppress.SuppressError) as exc:
+        return (f"error: {exc}", 1)
+
+
+def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, int]:
+    from hermitcrm import enrolments, outreach, seqrun, sequences
+
+    action = args.action
+    if action == "list":
+        library = sequences.load(root, config)
+        lines = [f"{s.id} | {s.name} | {len(s.steps)} step{'s' if len(s.steps) != 1 else ''}: "
+                 f"{', '.join(st.type for st in s.steps)}"
+                 for s in sorted(library.sequences.values(), key=lambda s: s.id)]
+        lines += [f"problem: {p}" for p in library.problems]
+        return ("\n".join(lines) or "no sequences", 0)
+    if action == "validate":
+        problems = sequences.validate(root)
+        return ("\n".join(problems), 1) if problems else (f"{sequences.FILENAME} is fine", 0)
+    if action == "enrol":
+        asked = list(args.contact) + [r for r in args.anyway if r not in args.contact]
+        if not asked:
+            return ("error: name a contact with --contact company/contact", 1)
+        plan = seqrun.preview(store, args.sequence, asked, anyway=args.anyway, config=config)
+        lines = []
+        for row in plan.rows:
+            dates = ", ".join(f"step {n} {_day(d)}" for n, d in sorted(row.dates.items()))
+            lines.append(f"in: {row.record} ({row.language}; earliest: {dates})")
+            lines += [f"  skips step {n}: {why}" for n, why in sorted(row.skipped.items())]
+            lines += [f"  note: {w}" for w in row.warnings]
+        for row in plan.left_out:
+            lines.append(f"out: {row.record}: {row.reason}"
+                         + (" (--anyway lifts this)" if row.overridable else ""))
+        if args.dry_run or not plan.rows:
+            if not plan.rows:
+                lines.append("nobody to enrol")
+            return ("\n".join(lines), 0 if plan.rows or args.dry_run else 1)
+        made = seqrun.enrol(store, plan)
+        lines += [f"enrolled: {e.id}" for e in made]
+        if made:
+            lines.append("They wait in review: read the texts (hermitcrm sequence review "
+                         "<id>), then hermitcrm sequence approve <id>.")
+        return ("\n".join(lines), 0)
+    if action == "review":
+        if not args.enrolment:
+            waiting = [e for e in enrolments.every(root) if e.state == "review"]
+            return ("\n".join(f"{e.id} | {e.record} | {e.name or e.sequence}" for e in waiting)
+                    or "nothing to review", 0)
+        e = enrolments.get(root, args.enrolment)
+        if e is None:
+            return (f"error: no enrolment {args.enrolment!r}", 1)
+        return ("\n".join(_enrolment_texts(root, e)), 0)
+    if action == "approve":
+        lines, code = [], 0
+        for eid in args.enrolment:
+            try:
+                e = seqrun.approve(store, eid)
+            except sequences.SequenceError as exc:
+                lines.append(f"error: {eid}: {exc}")
+                code = 1
+                continue
+            lines.append(f"approved: {e.id}")
+            lines += seqrun.run(root, store=store, only=e.id)
+        return ("\n".join(lines), code)
+    if action == "reapprove":
+        from hermitcrm.send import _address
+        changed = seqrun.changed_items(store, args.enrolment)
+        if args.yes is None and changed:
+            lines = []
+            for item in changed:
+                lines += [f"{item.id}", f"To: {_address(store, item)}",
+                          f"Subject: {item.subject}", item.body.rstrip("\n"), ""]
+            n = len(changed)
+            code = seqrun.shown_code(store, changed)
+            lines.append(f"{n} text{'s' if n != 1 else ''} changed outside the app. Read "
+                         f"{'them' if n != 1 else 'it'}, then approve with: hermitcrm "
+                         f"sequence reapprove {args.enrolment} --yes {code}")
+            return ("\n".join(lines), 1)
+        if not changed:
+            e = seqrun.reapprove(store, args.enrolment)       # checks the id and the state
+            hint = (f"; resume it with hermitcrm sequence resume {e.id}"
+                    if e.state == "paused" else "")
+            return (f"nothing changed outside the app; {e.id} is {e.state}{hint}", 0)
+        e = seqrun.reapprove(store, args.enrolment, shown=args.yes)
+        n = len(changed)
+        lines = [f"approved again: {e.id} ({n} text{'s' if n != 1 else ''})"]
+        if e.state == "paused":
+            blocked = seqrun._crm_refusal(store, e)
+            lines.append(f"still paused: {e.stop_note}" + ("" if blocked else
+                         f"; resume it with hermitcrm sequence resume {e.id}"))
+        else:
+            lines += seqrun.run(root, store=store, only=e.id)
+        return ("\n".join(lines), 0)
+    if action == "decline":
+        e = seqrun.decline(store, args.enrolment, args.reason, args.note)
+        return (f"declined: {e.id}", 0)
+    if action in ("pause", "resume"):
+        if args.all:
+            done = (seqrun.pause_all(store, args.note) if action == "pause"
+                    else seqrun.resume_all(store, args.note))
+            word = "paused" if action == "pause" else "resumed"
+            return (f"{word} {len(done)} enrolment{'s' if len(done) != 1 else ''}", 0)
+        if not args.enrolment:
+            return ("error: name the enrolment, or --all", 1)
+        if action == "pause":
+            e = seqrun.pause(store, args.enrolment, args.note)
+            return (f"paused: {e.id}", 0)
+        e = seqrun.resume(store, args.enrolment)
+        return ("\n".join([f"resumed: {e.id}", *seqrun.run(root, store=store, only=e.id)]), 0)
+    if action == "stop":
+        e = seqrun.stop(store, args.enrolment, "manual", args.note)
+        return (f"stopped: {e.id}", 0)
+    if action in ("done", "skip"):
+        before = enrolments.get(root, args.enrolment)
+        e = seqrun.step_done(store, args.enrolment, skipped=action == "skip", note=args.note)
+        n = before.step if before is not None else e.step - 1
+        lines = [f"step {n} {'skipped' if action == 'skip' else 'done'}"]
+        lines += seqrun.run(root, store=store, only=e.id)
+        return ("\n".join(lines), 0)
+    if action == "status":
+        every = [e for e in enrolments.every(root) if e.is_open]
+        return ("\n".join(_enrolment_status(e) for e in every) or "no open enrolments", 0)
+    if action == "show":
+        e = enrolments.get(root, args.enrolment)
+        if e is None:
+            return (f"error: no enrolment {args.enrolment!r}", 1)
+        lines = [_enrolment_status(e)]
+        for s in e.steps:
+            parts = [f"step {s.n}", s.type + (f" ({s.mode})" if s.mode else ""), s.state]
+            if s.due:
+                parts.append(f"due {s.due:%Y-%m-%d}")
+            if s.done:
+                parts.append(f"{'skipped' if s.state == 'skipped' else 'done'} {s.done:%Y-%m-%d}")
+            if s.item:
+                item = outreach.get_item(root, s.item)
+                parts.append(f"{s.item} ({item.state if item else 'missing'})")
+            if s.note:
+                parts.append(s.note)
+            lines.append("  " + " | ".join(parts))
+        if e.stop_reason:
+            lines.append(f"stopped: {e.stop_reason}" + (f" ({e.stop_note})" if e.stop_note else ""))
+        return ("\n".join(lines), 0)
+    if action == "run":
+        lines = seqrun.run(root, store=store, dry_run=args.dry_run)
+        failed = any(": error: " in line or line.startswith("error:") for line in lines)
+        return ("\n".join(lines) or "nothing to do", 1 if failed else 0)
+    return (f"error: unknown action {action}", 1)
 
 
 def cmd_outreach_send(store: Store, root: Path, config: dict, args) -> tuple[str, int]:
@@ -2753,6 +3005,14 @@ def main(argv: list[str] | None = None, root: Path | None = None, stdin=None) ->
         config = load_config(root)
         store.on_write = _writer(store, root, config)
         text, code = cmd_send(store, root, config, args)
+        print(text, file=sys.stderr if code else sys.stdout)
+        return code
+
+    if args.command == "sequence":
+        config = load_config(root)
+        if args.action not in ("list", "validate", "review", "status", "show"):
+            store.on_write = _writer(store, root, config)
+        text, code = cmd_sequence(store, root, config, args)
         print(text, file=sys.stderr if code else sys.stdout)
         return code
 

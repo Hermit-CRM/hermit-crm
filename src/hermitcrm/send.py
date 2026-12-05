@@ -70,6 +70,10 @@ TOO_LARGE, ATTACHMENT = "too-large", "attachment"
 RETRY_MINUTES = 15       # a temporary error moves send_at this far
 MAX_TRIES = 3            # then the item is failed
 TIMEOUT = 30.0
+# Why a mail is held when its approval fingerprint does not match. A sequence pauses
+# with these words as its note, and only then does `sequence reapprove` resume it.
+NEVER_APPROVED = "it was never approved in the app"
+CHANGED_AFTER_APPROVAL = "the text or the address changed after it was approved"
 SEND_NOW_WAIT = 10.0     # seconds Send now waits for a tick that holds the lock
 STATE_FILE = "hermitcrm-send.json"
 LOCK_FILE = "hermitcrm-send.lock"
@@ -343,6 +347,28 @@ def text_hash(subject: str, body: str, attachments=()) -> str:
     if attachments:
         text += "\n" + "\n".join(a.file for a in attachments)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
+
+
+def item_hash(item, address: str = "") -> str:
+    """The approval fingerprint of an item. For an item outside a sequence it is
+    exactly `text_hash` (nothing changes for those). A sequence's item is
+    approved once and sent days later, so its fingerprint also covers who it goes
+    to and where it belongs: the company, the contact, the address the mail goes
+    to (`address`, the contact's email; see `approval_hash`), the mailbox, the
+    enrolment and the step. A change to any of them needs a new approval."""
+    base = text_hash(item.subject, item.body, item.attachments)
+    if not item.enrolment:
+        return base
+    text = "\n".join((base, item.company, item.contact, address, item.mailbox, item.enrolment,
+                      str(item.step)))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
+
+
+def approval_hash(store: Store, item) -> str:
+    """`item_hash` with the address the mail would go to now: what approval
+    stamps and what sending compares, so a contact whose email changed after
+    approval is held."""
+    return item_hash(item, _address(store, item) if item.enrolment else "")
 
 
 def new_message_id(domain: str) -> str:
@@ -832,18 +858,34 @@ def opt_out_problem(store: Store, item) -> str:
     return ""
 
 
+def blocked_country(settings: SendSettings, company) -> str:
+    """The company's country when email to it is switched off in Settings >
+    Sending, else "". Used at send time and by a sequence's preview."""
+    country = (company.country or "").upper()
+    return country if country and country in settings.block_countries else ""
+
+
 def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
-               config: dict | None = None) -> str:
+               config: dict | None = None, now: datetime | None = None) -> str:
     """The guards that need no mailbox. '' = nothing holds it, else the reason in
     plain words (it becomes the item's `send_note`)."""
     if item.channel != "email":
         return "only email is sent from the app (LinkedIn is a session)"
+    if item.enrolment:
+        # A sequence's mail: its enrolment first, and its approval whether it goes
+        # out on its own or by Send now (spec 6.4).
+        why = _sequence_check(store, item, now)
+        if why:
+            return why
+        if not item.send_hash:
+            return NEVER_APPROVED
+        if item.send_hash != approval_hash(store, item):
+            return CHANGED_AFTER_APPROVAL
     if scheduled and not item.send_hash:
         # The app always stamps the hash when it schedules; an empty one means a hand- or
         # AI-edited file that nobody approved in the app.
         return "it was never scheduled in the app (no approval fingerprint)"
-    if scheduled and item.send_hash != text_hash(
-            item.subject, item.body, item.attachments):
+    if scheduled and item.send_hash != approval_hash(store, item):
         return "the text changed after it was scheduled"
     for att in item.attachments:
         path = store.attachment_path(item.company, att.file)
@@ -885,12 +927,17 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
             dq = playbook.disqualify(company, approach)
             if dq.reasons:
                 return "disqualified: " + "; ".join(dq.reasons)
-    country = (company.country or "").upper()
-    if country and country in settings.block_countries:
+    country = blocked_country(settings, company)
+    if country:
         return (f"email to {country} is switched off in Settings > Sending; "
                 "use LinkedIn for this one")
     if item.ready is not None:
-        wrote = [i for i in company.interactions if i.direction == "in" and i.date is not None
+        # From disk, not this Store's memory: the send job, a BCC import or the mailbox
+        # scan may have logged a reply from another process a moment ago.
+        fresh = store.get(item.company, refresh=True)
+        if fresh is None:           # gone, or its file no longer reads: never guess
+            return "the contact is not in the CRM any more"
+        wrote = [i for i in fresh.interactions if i.direction == "in" and i.date is not None
                  and i.date > item.ready]
         if wrote:
             latest = max(i.date for i in wrote)
@@ -906,18 +953,32 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
     return ""
 
 
-def mailbox_hold(item, address: str, box: Mailbox) -> str:
+def mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
     """The reply guard against the sending mailbox itself: mail from the contact
-    since the day the item was approved."""
-    if item.ready is not None and box.replied_since(address, item.ready.date()):
-        return (f"they wrote to you since {dateformat.fmt(item.ready)} (found in the sending "
+    since the day the item was approved; for a sequence's mail, since the day it
+    was enrolled (a reply while it waited in review counts)."""
+    since = item.ready
+    if item.enrolment and root is not None:
+        from . import enrolments
+        e = enrolments.get(root, item.enrolment)
+        if e is not None and e.created is not None:
+            since = e.created
+    if since is not None and box.replied_since(address, since.date()):
+        return (f"they wrote to you since {dateformat.fmt(since)} (found in the sending "
                 "mailbox)")
     return ""
 
 
-def hold(store: Store, item, reason: str, now: datetime) -> outreach.Item:
+def hold(store: Store, item, reason: str, now: datetime, *,
+         replied: bool = False) -> outreach.Item:
     """Put a queued item back to `ready` with the reason; nothing is dropped
-    silently, the person decides. One commit."""
+    silently, the person decides. One commit. A sequence's mail goes back to
+    `planned` instead, its approval kept, and its enrolment pauses or stops."""
+    if item.enrolment:
+        from . import seqrun
+        fresh = seqrun.put_back(store, item, reason)
+        seqrun.after_hold(store, item.id, reason, now, replied=replied)
+        return fresh
     fresh = outreach._refresh(store, item.id)
     fresh.state, fresh.send_note = "ready", reason
     fresh.queued = fresh.send_at = None
@@ -973,11 +1034,12 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
     warnings: list[str] = []
     attempted = bool(item.message_id)       # written before SMTP: it may have gone out
     wrote = False                           # this run counted its try (see _write_attempt)
+    replied = False                         # the reason is mail from them in the mailbox
     try:
         # A new send checks the cheap guards first. One that was attempted before asks
         # Sent first: if it went out, log it, whatever the guards would say now.
         why = "" if attempted else local_hold(store, item, settings, scheduled=scheduled,
-                                              config=config)
+                                              config=config, now=now)
         if why:
             return _held(store, item, why, now, scheduled)
         pw = password or get_password(settings, root)
@@ -988,19 +1050,27 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                     return Outcome("recovered", outreach._refresh(store, item.id),
                                    "it had gone out before the last run stopped; logged now")
                 if attempted:
-                    why = local_hold(store, item, settings, scheduled=scheduled, config=config)
-                why = why or mailbox_hold(item, _address(store, item), box)
+                    why = local_hold(store, item, settings, scheduled=scheduled, config=config,
+                                     now=now)
+                if not why:
+                    why = mailbox_hold(item, _address(store, item), box, root)
+                    replied = bool(why)
         elif attempted and scheduled:
             # No incoming server, so Sent cannot be asked whether the last try went
             # out. The sender never guesses: the person looks and decides (Send now).
             why = UNCHECKABLE
         elif attempted:
-            why = local_hold(store, item, settings, scheduled=scheduled, config=config)
+            why = local_hold(store, item, settings, scheduled=scheduled, config=config, now=now)
         if why:
-            return _held(store, item, why, now, scheduled)
+            return _held(store, item, why, now, scheduled, replied=replied)
         if not scheduled:
             warnings += [w for w in (opt_out_problem(store, item),) if w]
-        _write_attempt(store, item, settings, new_id)
+        changed = _write_attempt(store, item, settings, new_id, now=now)
+        if changed:
+            fresh = outreach._refresh(store, item.id)
+            if changed == _CHANGED_MEANWHILE:
+                return Outcome("held", fresh, changed)      # the person's change stands
+            return _held(store, fresh, changed, now, scheduled)
         wrote = True
         sent = SmtpSender(store, settings, pw, smtp_factory).send(item)
         OutreachLogger(store, now).log(item, sent)
@@ -1016,18 +1086,52 @@ def _address(store: Store, item) -> str:
     return normalise_email(contact.email) if contact is not None else ""
 
 
-def _write_attempt(store: Store, item, settings: SendSettings, new_id) -> None:
-    """Step 2: the Message-ID and the try, on disk and committed, before SMTP."""
-    item.message_id = item.message_id or new_id(settings.domain)
-    item.send_tries += 1
+def _sequence_check(store: Store, item, now: datetime | None) -> str:
+    """`seqrun.send_check`, and a reason to hold when it cannot be done (an
+    opt-out list that cannot be read, a broken enrolment file): never a send."""
+    from . import seqrun
+    try:
+        return seqrun.send_check(store, item, now or store.now())
+    except Exception as exc:
+        return f"its sequence could not be checked ({exc})"
+
+
+_CHANGED_MEANWHILE = "it changed while it was being checked; nothing was sent"
+
+
+def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
+                   now: datetime | None = None) -> str:
+    """Step 2: the Message-ID and the try, on disk and committed, before SMTP.
+
+    The checks before took seconds (the mailbox), and someone may have stopped,
+    paused, unscheduled or edited the item meanwhile. So under the lock the file
+    is read again: when its state, text or approval moved, nothing is written and
+    the reason comes back (the change made meanwhile stands). A sequence's mail is
+    checked against its enrolment once more here, at the last moment. Returns ""
+    when the attempt was written and SMTP may go ahead."""
     with store.lock:
+        fresh = outreach.get_item(store.root, item.id)
+        if (fresh is None or fresh.state != item.state or fresh.send_hash != item.send_hash
+                or fresh.message_id != item.message_id
+                or item_hash(fresh) != item_hash(item)):
+            return _CHANGED_MEANWHILE
+        if item.enrolment:
+            why = _sequence_check(store, item, now)
+            if not why and item.send_hash != approval_hash(store, item):
+                why = CHANGED_AFTER_APPROVAL
+            if why:
+                return why
+        item.message_id = item.message_id or new_id(settings.domain)
+        item.send_tries += 1
         outreach.write_item(store.root, item)
         store.notify(f"outreach: sending {item.record} ({item.id})", [item.path])
+    return ""
 
 
-def _held(store: Store, item, reason: str, now: datetime, scheduled: bool) -> Outcome:
-    if scheduled:
-        return Outcome("held", hold(store, item, reason, now), reason)
+def _held(store: Store, item, reason: str, now: datetime, scheduled: bool, *,
+          replied: bool = False) -> Outcome:
+    if scheduled or item.enrolment:     # a sequence's mail by Send now too (spec 6.4)
+        return Outcome("held", hold(store, item, reason, now, replied=replied), reason)
     return Outcome("held", item, reason)       # Send now: say why, change nothing
 
 
@@ -1054,7 +1158,7 @@ def _failed_send(store: Store, item, err: SendError, settings: SendSettings, now
                           prefix=f"gave up after {item.send_tries} tries: ")
     item.state, item.send_error = "queued", err.text
     item.queued = item.queued or now
-    item.send_hash = item.send_hash or text_hash(item.subject, item.body, item.attachments)
+    item.send_hash = item.send_hash or item_hash(item)
     item.send_at = (now + timedelta(minutes=RETRY_MINUTES)).replace(second=0, microsecond=0)
     with store.lock:
         outreach.write_item(store.root, item)
@@ -1066,9 +1170,15 @@ def _failed_send(store: Store, item, err: SendError, settings: SendSettings, now
 
 def _fail_item(store: Store, item, err: SendError, now: datetime, suppressed: bool,
                prefix: str = "") -> Outcome:
+    """The item failed for good. A sequence's mail goes back to `planned` with its
+    approval kept (the enrolment pauses, or stops after a bounce); everything else
+    here (the suppression after a hard bounce) is the same for both."""
     item.state, item.send_error = "failed", prefix + err.text
     item.queued = item.send_at = None
-    item.send_hash = ""
+    if item.enrolment:
+        item.state = "planned"
+    else:
+        item.send_hash = ""
     paths = [item.path]
     if suppressed:
         company = store.get(item.company)
@@ -1083,6 +1193,9 @@ def _fail_item(store: Store, item, err: SendError, now: datetime, suppressed: bo
     with store.lock:
         outreach.write_item(store.root, item)
         store.notify(f"outreach: failed {item.record}: {err.text}", paths)
+    if item.enrolment:
+        from . import seqrun
+        seqrun.after_hold(store, item.id, item.send_error, now)
     return Outcome("failed", item, item.send_error)
 
 
@@ -1099,6 +1212,12 @@ def send_now(store: Store, item_id: str, *, settings: SendSettings | None = None
     config = load_config(store.root)
     settings = settings or settings_from_config(config)
     now = now or store.now()
+    item = outreach._refresh(store, item_id)
+    if item.enrolment:
+        from . import seqrun
+        if not seqrun.may_send_now(store, item):
+            outreach.refuse_sequence_item(item, "it goes out on its own day; only a manual "
+                                                "email step that is due can be sent now")
     if not settings.enabled:
         raise outreach.OutreachError("sending is off: turn it on in Settings > Sending")
     if settings.missing:

@@ -292,6 +292,22 @@ AGENT_SEND_RULES = """Sending mail (`hermitcrm help sending`):
 
 AGENT_RULES += "\n" + AGENT_SEND_RULES
 
+# Sequences (`hermitcrm sequence`): approving an enrolment is sending. Its own
+# constant so migration 29 can add it to CLAUDE.md and AGENTS.md files written before it.
+AGENT_SEQUENCE_RULES = """Sequences (`hermitcrm sequence`):
+- A sequence sends several messages to one person over days. Approving an enrolment is
+  sending: every email in it then goes out on its day without another question. You
+  never approve or reapprove (`hermitcrm sequence approve`, `sequence reapprove`). The
+  person reads the texts and approves them.
+- You enrol, pause, resume, stop or run a sequence (`sequence enrol`, `pause`, `resume`,
+  `stop`, `run`) only when the person asks for it in this conversation.
+- You may edit the definitions in `sequences.toml` when asked. Never edit a file in
+  `sequences/`, or an outreach file that has an `enrolment:` key: a file changed outside
+  the app is held back and its sequence pauses until the person has read it again.
+"""
+
+AGENT_RULES += "\n" + AGENT_SEQUENCE_RULES
+
 # The Claude Code skill behind `/hermit <request>`, which the Adjust handoff
 # types in. Only a pointer: the recipes live in the package's help topics, so
 # the skill never goes stale when Hermit is upgraded.

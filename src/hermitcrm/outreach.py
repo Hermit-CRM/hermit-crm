@@ -2391,12 +2391,14 @@ def due_followups(store: Store, today: date | None = None,
     config = config if config is not None else load_config(store.root)
     nudge = nudge_days(config)
     done = set() if include_done else set(followups.load_done(store.root))
+    enrolled = followups.enrolled_pairs(store.root)
     out = []
     for company in store.companies.values():
         if company.is_sample:
             continue
         for cslug in company.contacts:
-            row = followups.for_contact(company, cslug, today, nudge_after=nudge)
+            row = followups.for_contact(company, cslug, today, nudge_after=nudge,
+                                        enrolled=(company.slug, cslug) in enrolled)
             if (row is not None and row.kind == followups.NUDGE and row.contact is not None
                     and row.key not in done):
                 out.append(row)
@@ -2459,8 +2461,11 @@ def kind_for(store: Store, company, contact, today: date | None = None,
         return REPLY
     if not company.is_sample:
         config = config if config is not None else load_config(store.root)
+        from . import enrolments
         row = followups.for_contact(company, contact.slug, today or store.today(),
-                                    nudge_after=nudge_days(config))
+                                    nudge_after=nudge_days(config),
+                                    enrolled=bool(enrolments.open_for(store.root, company.slug,
+                                                                      contact.slug)))
         if row is not None and row.kind == followups.NUDGE:
             return FOLLOW_UP
     return FIRST_TOUCH
@@ -2772,7 +2777,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
            contacts: list[str] | None = None, config: dict | None = None,
            today: date | None = None,
            include_closed: set[str] | list[str] | None = None,
-           override: bool = False) -> Selection:
+           override: bool = False, need_approach: bool = True,
+           need_address: bool = True, ignore=()) -> Selection:
     """Who a batch would go to, in order, and why the rest would not. No AI, no
     writes. `contacts` ("company/contact") replaces the filter: the per-contact
     Generate outreach button. A company whose stage is not open keeps its
@@ -2784,7 +2790,13 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     them out (the picked approach's ideal customer, see `_soft`), with a warning.
     Ignored unless exactly one contact is named. Do-not-contact, the suppression
     list, tag disqualifiers and the sample account are never lifted (a refusal
-    that can be lifted has `overridable`, one that never can has `never_lifted`)."""
+    that can be lifted has `overridable`, one that never can has `never_lifted`).
+    `need_approach=False` (a sequence of template texts): a contact that fits no
+    approach is picked with `approach=""` (one that every approach disqualifies by
+    tag is still left out), and a playbook that is not ready sets no `gate`.
+    `need_address=False`: a contact without an address on `channel` is not left
+    out for that (the sequence skips its steps on that channel instead).
+    `ignore`: item ids not counted (an enrolment's own items, at its approval)."""
     if channel not in CHANNELS:
         raise OutreachError(f"channel {channel!r}: use email or linkedin")
     if kind not in KINDS:
@@ -2799,6 +2811,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     threshold = int(_config(config, "outreach_high_fit"))
     cooldown = int(_config(config, "outreach_cooldown_days"))
     approaches, gate = _ready_approaches(root, approach)
+    if not need_approach:
+        gate = ""
     sel = Selection(channel=channel, kind=kind, limit=limit, where=list(where or []),
                     gate=gate, approaches=[a.name for a in approaches],
                     high_fit_threshold=threshold, fit_field=fit_field)
@@ -2830,7 +2844,7 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
             if not any(i.is_touch for i in c.interactions):
                 sel.high_fit_untouched += 1
 
-    every = items(root)
+    every = [i for i in items(root) if i.id not in set(ignore)]
     open_items = [i for i in every if i.is_open]
     open_by_contact = {i.record: i.id for i in open_items}
     open_by_company: dict[str, str] = {}
@@ -2870,7 +2884,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
                              today, open_by_contact, open_by_company, dupes,
                              bad_fit, skipped_by_contact, interest, earlier, due, nudge,
                              named=bool(contacts), done=done,
-                             stage_ok=one_named or c.record in confirmed, override=lift)
+                             stage_ok=one_named or c.record in confirmed, override=lift,
+                             need_approach=need_approach, need_address=need_address)
 
         cand.reason = check(cand, override and one_named)
         if one_named and not override and cand.reason and cand.overridable:
@@ -2913,7 +2928,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
 def _excluded(store, cand: Candidate, approaches, forced: str, channel, kind, cooldown,
               today, open_by_contact, open_by_company, dupes, bad_fit=None,
               skipped_by_contact=None, interest=None, earlier=None, due=None,
-              nudge=5, named=False, done=None, stage_ok=False, override=False) -> str:
+              nudge=5, named=False, done=None, stage_ok=False, override=False,
+              need_approach=True, need_address=True) -> str:
     """Why this contact gets no item this time, or "" (and its approach and flags).
     A company whose stage is not open keeps a first touch or follow-up out, but
     not a reply (they wrote to you): with `stage_ok` it is lifted on purpose (a
@@ -2945,7 +2961,7 @@ def _excluded(store, cand: Candidate, approaches, forced: str, channel, kind, co
     reason = _excluded_rest(store, cand, approaches, forced, channel, kind, cooldown, today,
                             open_by_contact, open_by_company, dupes, bad_fit,
                             skipped_by_contact, interest, earlier, due, nudge, named, done,
-                            override)
+                            override, need_approach, need_address)
     if reason:
         return reason
     if stage_text:   # all else is fine: only the stage keeps them out
@@ -2976,7 +2992,8 @@ def _closest_approach(company, approaches):
 
 def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kind, cooldown,
                    today, open_by_contact, open_by_company, dupes, bad_fit, skipped_by_contact,
-                   interest, earlier, due, nudge, named, done, override=False) -> str:
+                   interest, earlier, due, nudge, named, done, override=False,
+                   need_approach=True, need_address=True) -> str:
     """The rules of `_excluded` after the stage check. A judgement rule goes
     through `_soft`; a fact or safety rule sets `never_lifted`."""
     company, contact = cand.company, cand.contact
@@ -3057,23 +3074,26 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
                 if closest is None:
                     cand.never_lifted = True
                     return why
-                text = "; ".join(playbook.fit(company, closest)[1])
-                lifted = _soft(cand, override, why,
-                               f"outside {closest.name}'s ideal customer ({text}): it fits "
-                               "no approach, this is the closest; drafted anyway, so check it fits")
-                if lifted:
-                    return lifted
-                cand.approach = closest.name
-        chosen = next(a for a in approaches if a.name == cand.approach)
-        cand.flags += [u for u in playbook.fit(company, chosen)[2] if u not in cand.flags]
-        cand.persona = playbook.match_persona(contact.title, chosen.personas)
+                if need_approach:
+                    text = "; ".join(playbook.fit(company, closest)[1])
+                    lifted = _soft(cand, override, why,
+                                   f"outside {closest.name}'s ideal customer ({text}): it fits "
+                                   "no approach, this is the closest; drafted anyway, so check "
+                                   "it fits")
+                    if lifted:
+                        return lifted
+                    cand.approach = closest.name
+        if cand.approach:   # none for a template sequence's contact that fits no approach
+            chosen = next(a for a in approaches if a.name == cand.approach)
+            cand.flags += [u for u in playbook.fit(company, chosen)[2] if u not in cand.flags]
+            cand.persona = playbook.match_persona(contact.title, chosen.personas)
     if not company.country and "no country" not in cand.flags:
         cand.flags.append("no country")
     cand.flags = [("no country: English and default culture used" if f == "no country"
                    else f) for f in dict.fromkeys(cand.flags)]
-    if channel == "email" and not contact.email:
+    if channel == "email" and not contact.email and need_address:
         return "no email address"
-    if channel == "linkedin" and not contact.linkedin:
+    if channel == "linkedin" and not contact.linkedin and need_address:
         return "no LinkedIn URL"
     if cand.record in open_by_contact:
         return f"has an open outreach item ({open_by_contact[cand.record]})"
@@ -3459,6 +3479,15 @@ def _apply_draft(item: Item, draft: Draft, fallback: bool, when: datetime) -> st
             f"{_verdict(draft.problems)}")
 
 
+
+def refuse_sequence_item(item: Item, hint: str = "") -> None:
+    """A sequence's item is changed through its enrolment (seqrun), never by the
+    generic item actions: they would wipe its approval or move it where the
+    enrolment does not look (spec 6.4)."""
+    if item.enrolment:
+        raise OutreachError(f"{item.id} belongs to a sequence: "
+                            f"{hint or 'use hermitcrm sequence'}")
+
 def _refresh(store: Store, item_id: str) -> Item:
     item = get_item(store.root, item_id)
     if item is None:
@@ -3482,7 +3511,10 @@ def check_item(store: Store, item: Item, config: dict | None = None) -> list[str
     """The hard checks again, on the text as it is now (the person may have
     edited it). The findings and proof it cites stay as the AI declared them."""
     messages = messaging.load_messages(store.root)
-    framework, _ = item_framework(frameworks.load(store.root), item)
+    # A sequence's template text is checked against the channel rules only: no
+    # framework wrote it (spec 6.4). An AI step of a sequence has its approach.
+    framework = (None if item.enrolment and not item.approach
+                 else item_framework(frameworks.load(store.root), item)[0])
     rules = framework_rules(channel_rules(item.channel, messages), framework, item.channel,
                             item.kind)
     opt_out = opt_out_line(store.root, item.kind, item.channel, item.language or "en", rules)
@@ -3515,6 +3547,7 @@ def mark_ready(store: Store, item_id: str, sender: Sender | None = None,
     text as edited on the Outreach page, saved in the same commit; a changed
     text is a tracked edit with `note` as its explainer."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "approve the enrolment (hermitcrm sequence approve)")
     if item.state != "drafted":
         raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
                             "marked ready")
@@ -3551,6 +3584,7 @@ def unready(store: Store, item_id: str) -> Item:
     go back to ready first (unschedule, retry). One commit; nothing is sent."""
     with store.lock:
         item = _refresh(store, item_id)    # under the lock: a send tick may have queued it
+        refuse_sequence_item(item, "pause or stop the sequence (hermitcrm sequence pause)")
         if item.state != "ready":
             hint = {"queued": " (unschedule it first)",
                     "failed": " (retry it first)"}.get(item.state, "")
@@ -3567,6 +3601,8 @@ def skip(store: Store, item_id: str, reason: str, note: str = "") -> Item:
     them), `note` optional free text. One commit. `company-closed` is the system's
     (skip_open_for_company), not a choice offered to the person."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "skip the step or stop the sequence "
+                               "(hermitcrm sequence skip, hermitcrm sequence stop)")
     if not item.is_open:
         raise OutreachError(f"{item.id} is {item.state}; only an open item can be skipped")
     reason = (reason or "").strip().lower()
@@ -3632,6 +3668,7 @@ def set_attachments(store: Store, item_id: str, add=(), remove=(), reuse=()) -> 
     (the repository keeps the old copy)."""
     with store.lock:
         item = _refresh(store, item_id)
+        refuse_sequence_item(item, "a sequence's mail carries no files")
         if item.channel != "email":
             raise OutreachError("only an email can carry files; a LinkedIn message cannot")
         if item.state not in ("drafted", "ready"):
@@ -3735,6 +3772,8 @@ def mark_sent(store: Store, item_id: str) -> Item:
     """You sent it (`hermitcrm outreach sent`): the state only; nothing is
     logged. Logging the message does the same by itself (sent_by_interaction)."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "log the mail you sent, or tick off the step "
+                               "(hermitcrm sequence done)")
     if item.state not in ("drafted", "ready", "queued", "failed"):
         raise OutreachError(f"{item.id} is {item.state}; only a drafted, ready, queued or "
                             "failed item can be marked sent")
@@ -3889,6 +3928,8 @@ def save_text(store: Store, item_id: str, subject: str | None = None,
     critic's score never becomes a check. A changed text is also one tracked
     edit, with `note` as its explainer (see track_edit). One commit."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "its text is approved with the enrolment; stop it and enrol "
+                               "again to change it")
     if item.state != "drafted":
         raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
                             "edited")
@@ -3927,6 +3968,8 @@ def redraft(store: Store, item_id: str, drafter: Drafter,
     cannot write leaves the item skipped as bad-draft, as a build does. A
     `critic` scores the new draft in the same step."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "its text comes from the sequence; stop it and enrol again "
+                               "to change it")
     if item.state != "drafted":
         raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
                             "regenerated")
@@ -4096,9 +4139,23 @@ def sent_by_interaction(root: Path | str, company: str, it) -> list[Item]:
                 and item.contact == it.contact
                 and item.channel == it.channel and item.ready is not None
                 and it.date >= item.ready):
+            if item.enrolment and not _sent_in_its_sequence(root, item, it):
+                continue
             item.state, item.sent, item.sent_with = "sent", it.date, it.id
             out.append(item)
     return out
+
+
+def _sent_in_its_sequence(root, item: Item, it) -> bool:
+    """A sequence's item counts as sent by an interaction only when it is that
+    mail (the send path logs it with the item's Message-ID), or when the step
+    was handed to you (`seqrun.yours_to_send`: a manual step, or an automatic one
+    while sending was off) and you sent it from your own mail program and logged
+    it."""
+    if it.message_id and item.message_id and it.message_id == item.message_id:
+        return True
+    from . import seqrun
+    return seqrun.yours_to_send(root, item)
 
 
 # ------------------------------------------------------------------- showing

@@ -184,6 +184,10 @@ def run_checks(root: Path, *, online: bool = False, env: dict | None = None,
 
     sending_checks(add, root, config, state, online=online, env=env, runner=runner,
                    platform=platform, send_smtp=send_smtp, send_imap=send_imap, now=now)
+    try:
+        sequence_checks(add, root, config, state)
+    except Exception as exc:
+        add("sequences", WARN, f"could not check: {exc}")
 
     try:
         kept = [p for p in root.glob("companies/*/attachments/*")
@@ -322,6 +326,33 @@ def mac_sleep_minutes(runner, platform: str) -> int | None:
             except ValueError:
                 return None
     return None
+
+
+def sequence_checks(add, root: Path, config: dict, sched: dict) -> None:
+    """One line, and only once the folder has an enrolment file: how many are
+    active, in review and paused, and a warning when an active one waits for an
+    email that nothing will send."""
+    from . import enrolments
+
+    if not any((root / enrolments.DIR).glob("*.md")):
+        return
+    every = enrolments.every(root)
+    count = {s: sum(e.state == s for e in every) for s in ("active", "review", "paused")}
+    detail = f"{count['active']} active, {count['review']} to review, {count['paused']} paused"
+    settings = send.settings_from_config(config)
+    sends = settings.enabled and not settings.missing and sched.get("send_installed")
+    waiting = [e for e in every if e.state == "active" and any(
+        s.type == "email" and s.mode == "auto" and s.state in ("pending", "due")
+        for s in e.steps if s.n >= e.step)]
+    if waiting and not sends:
+        n = len(waiting)
+        add("sequences", WARN, f"{detail}; {n} enrolment{'s' if n != 1 else ''} wait for an "
+            "email that nothing will send: turn sending on or install the job "
+            "(hermitcrm schedule install --send)")
+    elif count["paused"]:
+        add("sequences", WARN, f"{detail}: hermitcrm sequence status says why")
+    else:
+        add("sequences", OK, detail)
 
 
 def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, env: dict,

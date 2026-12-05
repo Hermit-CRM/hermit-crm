@@ -209,13 +209,25 @@ def _row(company, it: Interaction | None, today: date, reply_after: int,
 
 
 def for_contact(company, cslug: str, today: date, reply_after: int = 1,
-                nudge_after: int = 5, any_stage: bool = False) -> Followup | None:
+                nudge_after: int = 5, any_stage: bool = False,
+                enrolled: bool = False) -> Followup | None:
     """The radar's verdict on one person: the same rule as `radar()`, applied
-    to the latest touch with this contact rather than with the company."""
+    to the latest touch with this contact rather than with the company.
+    `enrolled`: the contact is in an open sequence, which does the nudging; a
+    reply you owe them is still shown."""
     dated = [i for i in company.interactions
              if i.date and i.is_touch and i.contact == cslug]
     it = max(dated, key=lambda i: i.date) if dated else None
-    return _row(company, it, today, reply_after, nudge_after, any_stage)
+    row = _row(company, it, today, reply_after, nudge_after, any_stage)
+    if row is not None and enrolled and row.kind == NUDGE:
+        return None
+    return row
+
+
+def enrolled_pairs(root) -> set[tuple[str, str]]:
+    """(company, contact) of every open enrolment: read once per radar."""
+    from . import enrolments
+    return {(e.company, e.contact) for e in enrolments.every(root) if e.is_open}
 
 
 def radar(store: Store, today: date | None = None, reply_after: int = 1,
@@ -229,13 +241,18 @@ def radar(store: Store, today: date | None = None, reply_after: int = 1,
     """
     today = today or store.today()
     done = set() if include_done else set(load_done(store.root))
+    enrolled = enrolled_pairs(store.root)
     rows: list[Followup] = []
     for company in store.companies.values():
         if not company.is_active:
             continue
         row = _row(company, latest(company), today, reply_after, nudge_after)
-        if row is not None and not (row.kind == NUDGE and row.key in done):
-            rows.append(row)
+        if row is None:
+            continue
+        if row.kind == NUDGE and (row.key in done or (company.slug, row.interaction.contact)
+                                  in enrolled):
+            continue        # done, or a sequence does the nudging for this contact
+        rows.append(row)
     rows.sort(key=lambda r: (r.kind != REPLY, -r.days, r.company.name.lower()))
     return rows
 

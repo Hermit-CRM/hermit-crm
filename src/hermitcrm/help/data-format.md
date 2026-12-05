@@ -239,7 +239,15 @@ the skip reason `company-closed`, and format 23 reserves the outreach item key
 [Sending](/help/sending)); none changes a file. Formats 24 and 25 reserve the key
 `lead_rule` on outreach items and then on interactions (absent when empty; a
 hand-written one is trimmed and put in lower case, and an empty one or one that is not
-shaped like a rule id is dropped). The latest format is 25;
+shaped like a rule id is dropped). Format 26 lets an interaction record a call
+outcome and a call type. Formats 27 and 28 reserve what sequences write, and change
+no file: on an outreach item the keys `enrolment`, `step` and `mailbox` (absent when
+empty), the state `planned` (a sequence's approved mail waiting for its day), the
+skip reason `sequence-stopped` and the channel `whatsapp`; on an interaction the
+source `reply-import`. A sequence's enrolment is one file in `sequences/<id>.md`,
+front matter only, and the definitions are in `sequences.toml`. Format 29 adds the
+"Sequences" rules to `CLAUDE.md` / `AGENTS.md`: an agent never approves a sequence.
+The latest format is 29;
 `hermitcrm migrate --dry-run` lists the files first and `git revert` undoes it. A
 folder written by a newer Hermit CRM is refused until you upgrade.
 

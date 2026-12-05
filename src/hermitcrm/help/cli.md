@@ -95,6 +95,18 @@ hermitcrm send test [--to ADDRESS]         log in over SMTP and IMAP and mail a 
 hermitcrm send status                      on/off, today's count against the cap, the queue, why paused
 hermitcrm send due [--dry-run]             one tick of the worker (at most one email per run)
 hermitcrm send pause | resume              the kill switch, and lifting any pause
+hermitcrm sequence list | validate         the sequences you can use; check sequences.toml
+hermitcrm sequence enrol SEQ --contact C/S [--anyway C/S] [--dry-run]
+                                        enrol people (they wait in review)
+hermitcrm sequence review [ID]             what waits for you, or one enrolment's texts
+hermitcrm sequence approve ID...           approve: its emails go out on their days
+hermitcrm sequence reapprove ID [--yes]    texts changed outside the app: read, then --yes
+hermitcrm sequence decline ID --reason R   not this contact after all
+hermitcrm sequence pause|resume ID|--all   hold or carry on (--all: every enrolment)
+hermitcrm sequence stop ID                 end it; its open items are skipped
+hermitcrm sequence done|skip ID            tick off or skip the current call, task or manual email
+hermitcrm sequence status | show ID        the open enrolments; one in full
+hermitcrm sequence run [--dry-run]         advance the sequences now (the send job does it too)
 ```
 
 See [Sending](/help/sending) for how it works.

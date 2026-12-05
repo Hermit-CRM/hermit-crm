@@ -419,8 +419,10 @@ counts. `hermitcrm outreach show` prints the same line.
 ## The files
 
 `outreach/<id>.md`, one per item. The front matter holds `state`
-(`researching`, `drafted`, `ready`, `sent`, `skipped`; `logged` is for later; a
-skip's `skip_reason` is one of the six above, or `company-closed`), the
+(`researching`, `drafted`, `ready`, `sent`, `skipped`, and `planned` for a
+sequence's approved mail waiting for its day; `logged` is for later; a skip's
+`skip_reason` is one of the six above, `company-closed`, or `sequence-stopped`
+when its sequence stopped), the sequence it belongs to (`enrolment`, `step`), the
 channel, contact, company, the reply it answers (`reply_to`) or the message it
 follows up (`follows`), approach,
 findings, check results, the critic's scores (`critic`, `critic_reason`,

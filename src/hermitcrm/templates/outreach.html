@@ -428,7 +428,20 @@
   </details>
   {% endif %}
 
-  {% if i.state == 'drafted' %}
+  {% if i.enrolment and i.state in ('planned', 'queued', 'ready', 'failed') %}
+  {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
+  <p class="send-when"><strong>Sequence step {{ i.step }}: {% if i.state == 'planned' %}waiting for its day{% elif i.state == 'queued' %}{% if i.send_at %}goes out {{ i.send_at.strftime('%a') }} {{ fmt_date(i.send_at) }}, {{ i.send_at.strftime('%H:%M') }}{% else %}no free slot in the next 60 days{% endif %}{% elif i.state == 'ready' %}yours to send{% else %}not sent{% endif %}</strong>{% if i.send_error %} <span class="small warning">held: {{ i.send_error }}</span>{% endif %}</p>
+  <pre class="outreach-text" id="body-{{ i.id }}">{{ i.body }}</pre>
+  {% if i.state == 'ready' and send_on %}
+  <div class="draft-actions">
+    <form method="post" action="/outreach/{{ i.id }}/send-now" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" data-busy="Sending&hellip;" title="Send it now through your sending mailbox. It counts toward today's cap.">Send now</button>
+    </form>
+  </div>
+  {% endif %}
+  {{ history(card) }}
+  {% elif i.state == 'drafted' %}
   <form method="post" action="/outreach/{{ i.id }}/ready">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if i.channel == 'email' %}<label>subject <input name="subject" value="{{ i.subject }}"></label>{% endif %}
@@ -503,11 +516,6 @@
     {% endcall %}
   </div>
   {{ skip_panel(i) }}
-  {{ history(card) }}
-  {% elif i.state == 'planned' %}
-  {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
-  <p class="send-when"><strong>Sequence step {{ i.step }}: waiting for its day</strong>{% if i.send_error %} <span class="small warning">held: {{ i.send_error }}</span>{% endif %}</p>
-  <pre class="outreach-text" id="body-{{ i.id }}">{{ i.body }}</pre>
   {{ history(card) }}
   {% elif i.state in ('queued', 'failed') %}
   {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}

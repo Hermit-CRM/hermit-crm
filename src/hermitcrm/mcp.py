@@ -50,6 +50,11 @@ from . import __version__
 from .help import TOPICS as HELP_TOPICS
 
 PROTOCOL_VERSION = "2025-06-18"
+
+# What `undo` answers for a commit of a sequence or of the opt-out list.
+UNDO_SEQUENCE = ("This commit belongs to a sequence or to the opt-out list, so it is not "
+                 "undone from here: undoing a stop or an opt-out would let mail go out "
+                 "again. The person can undo it in the app.")
 SERVER_INFO = {"name": "hermitcrm", "version": __version__}
 
 # JSON-RPC error codes we use; the rest of the space is not ours.
@@ -754,6 +759,8 @@ def build_tools(root: Path, store) -> list[Tool]:
         sha = str(args.get("sha") or "").strip()
         if not sha:
             raise ToolError("sha is required: the commit to undo")
+        if sequence_commit(sha):
+            raise ToolError(UNDO_SEQUENCE)
         try:
             new, subject = history.undo(writable(), sha)
         except history.UndoError as exc:
@@ -761,6 +768,19 @@ def build_tools(root: Path, store) -> list[Tool]:
         gitops().push_async()
         return (f"Undone in a new commit {new}: {subject}. "
                 f"To bring the change back: undo({new})")
+
+    def sequence_commit(sha: str) -> bool:
+        """A commit of a sequence or of the opt-out list: undoing a stop or an
+        opt-out from here would let mail go out again."""
+        from . import suppress
+
+        shown = subprocess.run(["git", "show", "--name-only", "--format=%s", sha, "--"],
+                               cwd=root, capture_output=True, text=True)
+        if shown.returncode != 0:
+            return False            # history.undo says what is wrong with the sha
+        subject, *paths = [line for line in shown.stdout.splitlines() if line.strip()] or [""]
+        return (subject.startswith("sequence:")
+                or any(p.startswith("sequences/") or p == suppress.FILE for p in paths))
 
     def no_link(rel: str) -> Path:
         """The file in the folder, refusing a link that leads out of it."""

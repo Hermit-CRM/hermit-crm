@@ -343,7 +343,7 @@ def test_the_call_fields_migration_returns_an_unchanged_file_as_it_is():
 
 def test_interactions_have_migration_26():
     steps = {m.version: m for m in migrations.MIGRATIONS}
-    assert migrations.LATEST == 28
+    assert migrations.LATEST == 29
     assert steps[26].glob == "companies/*/interactions/*.md"
     assert steps[26].title == "interactions may record a call outcome and a call type"
 
