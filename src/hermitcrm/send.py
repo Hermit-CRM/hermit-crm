@@ -898,9 +898,7 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
         return (f"the attachments add up to {attachments_mod.human_size(total)}, more than "
                 f"one email may carry ({settings.attachment_max_mb} MB, "
                 "send_attachment_max_mb)")
-    # From disk, not this Store's memory: the send job, a BCC import or the mailbox
-    # scan may have logged a reply from another process a moment ago.
-    company = store.get(item.company, refresh=True)
+    company = store.get(item.company)
     contact = company.contacts.get(item.contact) if company is not None else None
     if company is None or contact is None:
         return "the contact is not in the CRM any more"
@@ -934,7 +932,10 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
         return (f"email to {country} is switched off in Settings > Sending; "
                 "use LinkedIn for this one")
     if item.ready is not None:
-        wrote = [i for i in company.interactions if i.direction == "in" and i.date is not None
+        # From disk, not this Store's memory: the send job, a BCC import or the mailbox
+        # scan may have logged a reply from another process a moment ago.
+        fresh = store.get(item.company, refresh=True) or company
+        wrote = [i for i in fresh.interactions if i.direction == "in" and i.date is not None
                  and i.date > item.ready]
         if wrote:
             latest = max(i.date for i in wrote)
