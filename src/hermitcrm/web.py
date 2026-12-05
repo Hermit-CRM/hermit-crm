@@ -1340,6 +1340,10 @@ def create_app(root: Path, config: dict | None = None,
                 store.requalify_due()
             except Exception:
                 logger.exception("requalify sweep failed")
+            # Sequences move on when the app is opened too (at most every few
+            # minutes; it never raises): a laptop may sleep through the job.
+            from . import seqrun
+            seqrun.run_on_view(store, app.state.config)
             # A server that stays up for weeks still hears of a release.
             app.state.update_notice.tick(app.state.config)
         return await call_next(request)

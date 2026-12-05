@@ -1018,3 +1018,31 @@ def put_back(store: Store, item, reason: str) -> outreach.Item:
         outreach.write_item(store.root, fresh)
         store.notify(f"outreach: hold {fresh.record}: {reason}", [fresh.path])
     return fresh
+
+
+VIEW_EVERY_MINUTES = 5
+
+
+def run_on_view(store: Store, config: dict, now: datetime | None = None) -> None:
+    """A page view runs the sequences at most every few minutes, and only when
+    something may have changed (`due_now`): so a laptop that sleeps through the
+    launchd tick still moves on when the person opens the app. Never raises."""
+    import logging
+    try:
+        root = Path(store.root)
+        now = now or store.now()
+        viewed = (_read_state(root) or {}).get("viewed")
+        if viewed:
+            try:
+                last = datetime.strptime(str(viewed), "%Y-%m-%dT%H:%M")
+                if timedelta(0) <= now - last < timedelta(minutes=VIEW_EVERY_MINUTES):
+                    return
+            except ValueError:
+                pass
+        if not enrolments.any_open(root):
+            return
+        write_state(root, viewed=f"{now:%Y-%m-%dT%H:%M}")
+        if due_now(root, now):
+            run(root, now=now, store=store)
+    except Exception:
+        logging.getLogger(__name__).exception("running the sequences on a page view failed")

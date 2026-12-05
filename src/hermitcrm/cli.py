@@ -2262,7 +2262,13 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
     action = args.action
     if action == "due":
         from datetime import datetime
-        lines = sendqueue.due(root, dry_run=args.dry_run)
+
+        from hermitcrm import seqrun
+        # The sequences first, and whatever sending's state: a call or task step
+        # comes due with sending off, and a stop must not wait for a send.
+        now = datetime.now().replace(second=0, microsecond=0)
+        lines = seqrun.run(root, dry_run=args.dry_run) if seqrun.due_now(root, now) else []
+        lines += sendqueue.due(root, dry_run=args.dry_run)
         stamp = f"{datetime.now():%Y-%m-%d %H:%M}"       # launchd appends every tick to one log
         return ("\n".join(f"{stamp} {line}" for line in lines), 0)
     if action == "test":
