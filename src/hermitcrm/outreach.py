@@ -3571,7 +3571,8 @@ def skip(store: Store, item_id: str, reason: str, note: str = "") -> Item:
         raise OutreachError(f"{item.id} is {item.state}; only an open item can be skipped")
     reason = (reason or "").strip().lower()
     if reason not in SKIP_REASONS or reason == SEQUENCE_STOPPED:
-        raise OutreachError(f"say why with one of: {', '.join(SKIP_REASONS)} (--reason), "
+        offered = [r for r in SKIP_REASONS if r != SEQUENCE_STOPPED]
+        raise OutreachError(f"say why with one of: {', '.join(offered)} (--reason), "
                             "plus --note for anything else")
     item.state, item.skip_reason, item.skipped = "skipped", reason, store.now()
     item.skip_note = " ".join((note or "").split())

@@ -110,7 +110,7 @@ class StepRun:
                 return None
             try:
                 return int(value)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):   # OverflowError: .inf
                 raise ValidationError({"steps": f"{key} is not a whole number"}) from None
 
         n = whole("n")
@@ -211,7 +211,7 @@ def from_text(enrolment_id: str, text: str) -> Enrolment:
     step = meta.get("step")
     try:
         step = int(step) if step not in (None, "") and not isinstance(step, bool) else 1
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError({"step": "step is not a whole number"}) from None
     return Enrolment(
         id=enrolment_id, state=state, sequence=s("sequence").strip(), name=s("name"),
@@ -236,7 +236,7 @@ def folder(root: Path | str) -> Path:
 
 
 def file_path(root: Path | str, enrolment_id: str) -> Path | None:
-    if not _ID.match(enrolment_id or ""):
+    if not _ID.fullmatch(enrolment_id or ""):
         return None
     return contained(folder(root), f"{enrolment_id}.md")
 
@@ -282,10 +282,10 @@ def any_open(root: Path | str) -> bool:
             with path.open(encoding="utf-8") as f:
                 for line in f:
                     if line.startswith("state:"):
-                        if line.split(":", 1)[1].strip() in OPEN_STATES:
+                        if line.split(":", 1)[1].strip().strip("'\"") in OPEN_STATES:
                             return True
                         break
-        except OSError:
+        except (OSError, ValueError):   # ValueError: not UTF-8; `check` reports it
             continue
     return False
 

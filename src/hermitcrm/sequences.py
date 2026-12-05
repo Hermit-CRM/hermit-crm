@@ -135,9 +135,22 @@ def fields_in(text: str) -> list[str]:
     return out
 
 
+def stray_brace(text: str) -> bool:
+    """A `{` or `}` that is neither a field nor a doubled literal brace: a typo
+    such as `{first` that would otherwise go out as it is."""
+    return bool(re.search(r"[{}]", _TOKEN.sub("", text or "")))
+
+
+STRAY = "a lone { or } (a field is {name}; write {{ or }} for a brace itself)"
+
+
 def render(template: str, fields: dict[str, str]) -> str:
     """`template` with every `{field}` filled from `fields`. An unknown field or
-    an empty value raises SequenceError: a text with a hole is never written."""
+    an empty value raises SequenceError: a text with a hole is never written.
+    So does a lone brace."""
+    if stray_brace(template):
+        raise SequenceError(STRAY)
+
     def fill(m: re.Match) -> str:
         whole = m.group(0)
         if whole == "{{":
@@ -233,6 +246,8 @@ def _step(table, n: int, sid: str, first_email: bool, filename: str,
                 bad("subject is required on the first email and on a new thread")
             for key in TEXT_FIELDS:
                 for lang, value in texts[key].items():
+                    if stray_brace(value):
+                        bad(f"{key}: {STRAY}")
                     for name in fields_in(value):
                         if name not in known_fields:
                             bad(f"{key}: unknown field {{{name}}}")
@@ -368,6 +383,12 @@ def load(root: Path | str | None, config: dict | None = None) -> Library:
         except (OSError, UnicodeDecodeError) as exc:
             mine = Library({}, [f"{FILENAME}: cannot be read ({exc})"])
         library.problems += mine.problems
+        # A folder sequence with a problem is unusable, also when the shipped
+        # library has one with its id: the person meant theirs, not ours.
+        for problem in mine.problems:
+            m = re.match(rf"{re.escape(FILENAME)}: sequence '([^']*)'", problem)
+            if m:
+                library.sequences.pop(m.group(1), None)
         library.sequences.update(mine.sequences)
     return library
 

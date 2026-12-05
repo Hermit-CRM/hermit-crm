@@ -89,3 +89,29 @@ def test_check_names_a_broken_enrolment_file(tmp_path, capsys):
     assert cli.main(["--data", str(root), "check"]) == 1
     out = capsys.readouterr()
     assert "sequences/bad.md" in out.out + out.err
+
+
+@pytest.mark.parametrize("text", [
+    "---\nstate: active\nstep: .inf\n---\n",
+    "---\nstate: active\nsteps:\n- {n: .inf, type: email, wait_days: 0, state: pending}\n---\n",
+    "---\nstate: active\nsteps:\n- {n: 1, type: email, wait_days: .nan, state: pending}\n---\n",
+])
+def test_an_infinite_number_is_a_problem_not_a_crash(tmp_path, text):
+    folder = tmp_path / "sequences"
+    folder.mkdir()
+    (folder / "a.md").write_text(text, encoding="utf-8")
+    assert enrolments.every(tmp_path) == [] and enrolments.get(tmp_path, "a") is None
+    assert any("sequences/a.md" in p for p in enrolments.problems(tmp_path))
+
+
+def test_any_open_reads_a_quoted_state_and_skips_a_file_that_is_not_utf8(tmp_path):
+    folder = tmp_path / "sequences"
+    folder.mkdir()
+    (folder / "a.md").write_bytes(b"---\nstate: \xff\xfe\n---\n")
+    assert enrolments.any_open(tmp_path) is False
+    (folder / "b.md").write_text("---\nstate: 'active'\n---\n", encoding="utf-8")
+    assert enrolments.any_open(tmp_path) is True
+
+
+def test_an_id_with_a_new_line_has_no_path(tmp_path):
+    assert enrolments.file_path(tmp_path, "abc\n") is None

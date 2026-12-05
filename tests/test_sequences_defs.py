@@ -119,3 +119,22 @@ def test_check_reports_a_broken_sequences_file(tmp_path, capsys):
     assert cli.main(["--data", str(root), "check"]) == 1
     out = capsys.readouterr()
     assert "sequences.toml" in out.out + out.err
+
+
+def test_a_lone_brace_is_a_problem_and_never_rendered(tmp_path):
+    write_trial(tmp_path, TRIAL.replace("Hi {first},", "Hi {first,", 1))
+    [problem] = sequences.validate(tmp_path)
+    assert "step 1" in problem and "a lone { or }" in problem
+    with pytest.raises(sequences.SequenceError, match="a lone"):
+        sequences.render("Hi {first, and {company}", {"first": "Mara", "company": "L"})
+    with pytest.raises(sequences.SequenceError, match="a lone"):
+        sequences.render("Hi first}", {})
+    assert sequences.render("{{x}} and {{", {}) == "{x} and {"
+
+
+def test_a_broken_folder_sequence_also_hides_the_shipped_one_with_its_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(sequences, "default_text", lambda: TRIAL)
+    assert sequences.load(tmp_path).get("trial") is not None
+    write_trial(tmp_path, TRIAL.replace("wait_days = 3", "wait_days = 99"))
+    lib = sequences.load(tmp_path)
+    assert lib.get("trial") is None and any("'trial' step 3" in p for p in lib.problems)
