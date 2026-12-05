@@ -199,6 +199,45 @@ def test_send_now_checks_the_fingerprint_too(tmp_path):
     assert first(root, e).state == "planned"
 
 
+def _other_process(root):
+    """A second Store on the same folder, as the send job or a BCC import has: what
+    it commits is on disk, not in the first Store's memory."""
+    from hermitcrm.store import Store, load_config
+    from outreach_fakes import _writer
+    other = Store(root, clock=lambda: NOW)
+    other.load()
+    other.on_write = _writer(other, root, {**load_config(root), "push_enabled": False})
+    return other
+
+
+def test_send_now_sees_a_reply_another_process_logged(tmp_path):
+    manual = TRIAL.replace('wait_days = 0\n  text = "template"',
+                           'wait_days = 0\n  mode = "manual"\n  text = "template"')
+    root, store, e = started(tmp_path, text=manual)       # `store` is the web page's
+    smtp, imap = FakeSmtp(), FakeImap()
+    _other_process(root).create_interaction(MARA[0], "email", "in", contact=MARA[1],
+                                            body="Not now, thanks.\n",
+                                            date=NOW + timedelta(minutes=1))
+    outcome = send.send_now(store, e.steps[0].item, smtp_factory=smtp.factory,
+                            imap_factory=imap.factory, password=GOOD_PASSWORD,
+                            now=NOW + timedelta(minutes=2))
+    assert smtp.sent == [] and outcome.kind == "held"
+    e = enrolments.get(root, e.id)
+    assert (e.state, e.stop_reason) == ("stopped", "replied")
+
+
+def test_the_guard_sees_a_reply_another_process_logged_outside_a_sequence(tmp_path):
+    from send_fakes import ready_item
+    root, store, settings = make_folder(tmp_path)
+    item = ready_item(root, store)
+    _other_process(root).create_interaction(MARA[0], "email", "in", contact=MARA[1],
+                                            body="Not now, thanks.\n",
+                                            date=NOW + timedelta(minutes=1))
+    why = send.local_hold(store, outreach.get_item(root, item.id), settings, scheduled=False,
+                          now=NOW + timedelta(minutes=2))
+    assert why.startswith("they wrote to you on")
+
+
 def test_send_now_sends_the_manual_step_and_it_is_done(tmp_path):
     manual = TRIAL.replace('wait_days = 0\n  text = "template"',
                            'wait_days = 0\n  mode = "manual"\n  text = "template"')

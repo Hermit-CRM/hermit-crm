@@ -261,12 +261,71 @@ def test_reapprove_stamps_only_what_changed_and_resume_asks_for_it(enrolled):
     path.write_text(path.read_text(encoding="utf-8").replace("handle onboarding",
                                                              "handle billing"), encoding="utf-8")
     assert [i.id for i in seqrun.changed_items(store, e.id)] == [first.id]
-    seqrun.pause(store, e.id, "the text changed after it was approved")
+    seqrun.pause(store, e.id, send.CHANGED_AFTER_APPROVAL)       # as the send path pauses it
     with pytest.raises(sequences.SequenceError, match="reapprove"):
         seqrun.resume(store, e.id)
     seqrun.reapprove(store, e.id, now=NOW)
     assert seqrun.changed_items(store, e.id) == [] and enrolments.get(root, e.id).state == "active"
     assert outreach.get_item(root, second.id).send_hash == second.send_hash      # untouched
+
+
+def _edit_first(root, e):
+    first = items_of(root, e)[0]
+    path = root / "outreach" / f"{first.id}.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("handle onboarding",
+                                                             "handle billing"), encoding="utf-8")
+    return first
+
+
+@pytest.mark.parametrize("note", [send.NEVER_APPROVED, send.CHANGED_AFTER_APPROVAL])
+def test_reapprove_resumes_only_a_pause_for_the_fingerprint(enrolled, note):
+    root, store, e = enrolled
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.run(root, now=NOW, store=store)            # step 1 due (and queued)
+    _edit_first(root, e)
+    seqrun.pause(store, e.id, note)
+    later = NOW + timedelta(days=3)                   # Monday 19 October
+    e = seqrun.reapprove(store, e.id, now=later)
+    assert (e.state, e.stop_note, e.paused_until) == ("active", "", None)
+    assert enrolments.get(root, e.id).current.due == later.date()     # restarts, as Resume does
+
+
+def test_reapprove_leaves_a_pause_by_the_person_paused(enrolled):
+    root, store, e = enrolled
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.run(root, now=NOW, store=store)
+    _edit_first(root, e)
+    seqrun.pause(store, e.id, "on holiday")
+    e = seqrun.reapprove(store, e.id, now=NOW)
+    assert (e.state, e.stop_note) == ("paused", "on holiday")
+    assert enrolments.get(root, e.id).state == "paused"
+    assert seqrun.changed_items(store, e.id) == []                    # the text is stamped
+    seqrun.run(root, now=NOW, store=store, only=e.id)
+    assert enrolments.get(root, e.id).state == "paused"
+    assert all(i.state != "queued" for i in items_of(root, e))
+
+
+def test_reapprove_with_nothing_changed_changes_nothing(enrolled):
+    from outreach_fakes import git
+    root, store, e = enrolled
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.pause(store, e.id, send.CHANGED_AFTER_APPROVAL)
+    head = git(root, "rev-parse", "HEAD")
+    e = seqrun.reapprove(store, e.id, now=NOW)
+    assert e.state == "paused" and enrolments.get(root, e.id).state == "paused"
+    assert git(root, "rev-parse", "HEAD") == head
+
+
+def test_reapprove_on_a_closed_company_stamps_and_says_why_it_stays_paused(enrolled):
+    root, store, e = enrolled
+    seqrun.approve(store, e.id, now=NOW)
+    _edit_first(root, e)
+    seqrun.pause(store, e.id, send.CHANGED_AFTER_APPROVAL)
+    store.update_company(MARA[0], stage="disqualified", lost_reason="too small",
+                         keep_drafts=True)
+    e = seqrun.reapprove(store, e.id, now=NOW)
+    assert (e.state, e.stop_note) == ("paused", "the company is disqualified now")
+    assert seqrun.changed_items(store, e.id) == []
 
 
 # ------------------------------------------------------------------- the pages

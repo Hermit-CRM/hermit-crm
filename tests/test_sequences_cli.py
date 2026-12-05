@@ -105,6 +105,31 @@ def test_reapprove_shows_before_it_stamps(tmp_path, capsys):
     assert seqrun.changed_items(store, e.id) == []
 
 
+def test_reapprove_leaves_a_pause_alone_and_resume_all_still_finds_it(tmp_path, capsys):
+    root, store = folder(tmp_path)
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    seqrun.approve(store, e.id, now=NOW)
+    assert hermit(root, "sequence", "pause", "--all") == 0
+    capsys.readouterr()
+    assert hermit(root, "sequence", "reapprove", e.id) == 0           # nothing changed
+    assert f"nothing changed outside the app; {e.id} is paused" in capsys.readouterr().out
+    assert enrolments.get(root, e.id).state == "paused"
+    path = root / "outreach" / f"{e.steps[0].item}.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("handle onboarding",
+                                                             "handle billing"),
+                    encoding="utf-8")
+    assert hermit(root, "sequence", "reapprove", e.id) == 1
+    code = capsys.readouterr().err.rsplit("--yes ", 1)[1].split()[0]
+    assert hermit(root, "sequence", "reapprove", e.id, "--yes", code) == 0
+    out = capsys.readouterr().out
+    assert f"still paused: {seqrun.PAUSE_ALL_NOTE}; resume it with hermitcrm sequence resume {e.id}" in out
+    after = enrolments.get(root, e.id)
+    assert (after.state, after.stop_note) == ("paused", seqrun.PAUSE_ALL_NOTE)
+    assert outreach.get_item(root, e.steps[0].item).state == "planned"   # nothing queued
+    assert hermit(root, "sequence", "resume", "--all") == 0
+    assert enrolments.get(root, e.id).state == "active"
+
+
 def test_errors_are_one_plain_line(tmp_path, capsys):
     root, store = folder(tmp_path)
     assert hermit(root, "sequence", "approve", "no-such-enrolment") == 1

@@ -351,7 +351,7 @@ def facts(store: Store, e: Enrolment, now: datetime, config: dict) -> seqengine.
     from .models import do_not_contact
     root = Path(store.root)
     settings = _send_settings(config)
-    company = store.get(e.company)
+    company = store.get(e.company, refresh=True)     # from disk: another process may have logged a reply
     contact = company.contacts.get(e.contact) if company is not None else None
     items: dict[str, seqengine.ItemFact] = {}
     for s in e.steps:
@@ -533,12 +533,21 @@ def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None,
     """Approve again the texts that changed after approval (`changed_items`), and
     no other. The caller shows them to the person first: nothing is approved
     that nobody was shown. `shown`: the `shown_code` of what the person read; a
-    text that changed again since is refused. A paused enrolment becomes active."""
-    from .send import approval_hash
+    text that changed again since is refused. Nothing changed: nothing is written.
+
+    A paused enrolment becomes active only when its pause was for these very
+    texts (its note is one of the fingerprint reasons the send path gives) and
+    nothing else stands in the way (`_crm_refusal`, which then becomes its note);
+    the due step then restarts as for Resume. Paused for anything else (by the
+    person, `pause --all`, an out-of-office) it stays paused with its note."""
+    from .send import CHANGED_AFTER_APPROVAL, NEVER_APPROVED, approval_hash
+    now = now or store.now()
     with store.lock:
         e = _get(store, enrolment_id)
         _need(e, "paused", "active", doing="approved again")
         changed = changed_items(store, e.id)
+        if not changed:
+            return e
         if shown is not None and changed and shown_code(store, changed) != shown:
             raise sequences.SequenceError(
                 "the texts changed again since you read them: run hermitcrm sequence "
@@ -549,8 +558,17 @@ def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None,
         for item in changed:
             item.send_hash = approval_hash(store, item)
             item.checks, item.send_error, item.send_note = [], "", ""
-        if e.state == "paused":
-            e.state, e.stop_note, e.paused_until = "active", "", None
+        if e.state == "paused" and e.stop_note in (NEVER_APPROVED, CHANGED_AFTER_APPROVAL):
+            why = _crm_refusal(store, e)
+            if why:
+                e.stop_note = why
+            else:
+                stamped = {i.id: i for i in changed}
+                for item in _resumed(store, e, now):
+                    if item.id in stamped:      # keep the new stamp; reset its tries
+                        stamped[item.id].send_tries = 0
+                    else:
+                        changed.append(item)
         _commit(store, f"sequence: {e.id} approved again", e, changed)
     return e
 
@@ -595,12 +613,19 @@ def _unqueue(store: Store, e: Enrolment) -> list[outreach.Item]:
     return out
 
 
-def _resume_refusal(store: Store, e: Enrolment) -> str:
+def _crm_refusal(store: Store, e: Enrolment) -> str:
     company = store.get(e.company)
     if company is None or e.contact not in company.contacts:
         return f"{e.record} is not in the CRM any more"
     if not store.stages.is_open(company.stage):
         return f"the company is {company.stage} now"
+    return ""
+
+
+def _resume_refusal(store: Store, e: Enrolment) -> str:
+    why = _crm_refusal(store, e)
+    if why:
+        return why
     changed = changed_items(store, e.id)
     if changed:
         n = len(changed)
@@ -928,8 +953,11 @@ def _release(store: Store, e: Enrolment, item_id: str, queue: bool, now: datetim
     from . import sendqueue
     root = Path(store.root)
     item = outreach.get_item(root, item_id)
-    if item is None or item.state not in ("planned", "ready") or not item.send_hash:
-        return f"{item_id} was never approved in the app"
+    if item is None or item.state not in ("planned", "ready"):
+        return f"{item_id} is not waiting to go out ({item.state if item else 'missing'})"
+    if not item.send_hash:
+        from .send import NEVER_APPROVED
+        return NEVER_APPROVED
     step = next((s for s in e.steps if s.item == item_id), None)
     if step is not None and step.type == "email" and step.thread == "reply":
         sent = [outreach.get_item(root, s.item) for s in e.steps

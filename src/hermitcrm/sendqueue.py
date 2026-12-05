@@ -213,7 +213,7 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
                                        "on its day")
             continue
         if keep_hash and not item.send_hash:
-            result.refused[item_id] = "it was never approved in the app"
+            result.refused[item_id] = send.NEVER_APPROVED
             continue
         try:
             why = _schedulable(store, item, settings, config)

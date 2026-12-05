@@ -70,6 +70,10 @@ TOO_LARGE, ATTACHMENT = "too-large", "attachment"
 RETRY_MINUTES = 15       # a temporary error moves send_at this far
 MAX_TRIES = 3            # then the item is failed
 TIMEOUT = 30.0
+# Why a mail is held when its approval fingerprint does not match. A sequence pauses
+# with these words as its note, and only then does `sequence reapprove` resume it.
+NEVER_APPROVED = "it was never approved in the app"
+CHANGED_AFTER_APPROVAL = "the text or the address changed after it was approved"
 SEND_NOW_WAIT = 10.0     # seconds Send now waits for a tick that holds the lock
 STATE_FILE = "hermitcrm-send.json"
 LOCK_FILE = "hermitcrm-send.lock"
@@ -874,9 +878,9 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
         if why:
             return why
         if not item.send_hash:
-            return "it was never approved in the app"
+            return NEVER_APPROVED
         if item.send_hash != approval_hash(store, item):
-            return "the text or the address changed after it was approved"
+            return CHANGED_AFTER_APPROVAL
     if scheduled and not item.send_hash:
         # The app always stamps the hash when it schedules; an empty one means a hand- or
         # AI-edited file that nobody approved in the app.
@@ -894,7 +898,9 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
         return (f"the attachments add up to {attachments_mod.human_size(total)}, more than "
                 f"one email may carry ({settings.attachment_max_mb} MB, "
                 "send_attachment_max_mb)")
-    company = store.get(item.company)
+    # From disk, not this Store's memory: the send job, a BCC import or the mailbox
+    # scan may have logged a reply from another process a moment ago.
+    company = store.get(item.company, refresh=True)
     contact = company.contacts.get(item.contact) if company is not None else None
     if company is None or contact is None:
         return "the contact is not in the CRM any more"
@@ -1109,7 +1115,7 @@ def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
         if item.enrolment:
             why = _sequence_check(store, item, now)
             if not why and item.send_hash != approval_hash(store, item):
-                why = "the text or the address changed after it was approved"
+                why = CHANGED_AFTER_APPROVAL
             if why:
                 return why
         item.message_id = item.message_id or new_id(settings.domain)
