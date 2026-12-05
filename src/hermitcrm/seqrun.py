@@ -592,15 +592,55 @@ def decline(store: Store, enrolment_id: str, reason: str, note: str = "") -> Enr
     return e
 
 
+def _ooo_paused(e: Enrolment) -> bool:
+    """Paused by an out-of-office mail: it resumes by itself on `paused_until`."""
+    return e.state == "paused" and e.paused_until is not None
+
+
 def pause(store: Store, enrolment_id: str, note: str = "") -> Enrolment:
     """Hold the enrolment. A mail of it in the send queue goes back to `planned`
-    with its approval kept, so nothing of a paused enrolment waits to go out."""
+    with its approval kept, so nothing of a paused enrolment waits to go out.
+    An out-of-office pause becomes the person's: it no longer ends by itself."""
     with store.lock:
         e = _get(store, enrolment_id)
-        _need(e, "active", doing="paused")
+        if not _ooo_paused(e):
+            _need(e, "active", doing="paused")
         items = _unqueue(store, e)
         e.state, e.stop_note, e.paused_until = "paused", note or "paused by you", None
         _commit(store, f"sequence: {e.id} paused", e, items)
+    return e
+
+
+OOO_LEFT_NOTE = "out of office: they may have left the company"
+
+
+def pause_for_auto_reply(store: Store, enrolment_id: str, message_id: str,
+                         until: date | None, *, note: str = "",
+                         now: datetime | None = None) -> Enrolment | None:
+    """An out-of-office mail (`message_id`) pauses an active enrolment until
+    `until`, when the engine resumes it; `until=None` (the person has left) is a
+    pause with no end. None, and nothing written, when this mail paused it
+    before or the enrolment is not active (a pause by the person stays theirs).
+    The unsent items lose any held note, so nothing old pauses it again on the
+    return day."""
+    with store.lock:
+        e = _get(store, enrolment_id)
+        if message_id in e.auto_replies or e.state != "active":
+            return None
+        items = _unqueue(store, e)
+        queued = {i.id for i in items}
+        for item in _items(store, e):
+            if item.state in UNSENT and (item.send_error or item.send_note):
+                fresh = next((i for i in items if i.id == item.id), item)
+                fresh.send_error = fresh.send_note = ""
+                if fresh.id not in queued:
+                    items.append(fresh)
+        e.state, e.paused_until = "paused", until
+        e.stop_note = note or (f"out of office until {until:%a %d %b}" if until
+                               else OOO_LEFT_NOTE)
+        e.auto_replies = [*e.auto_replies, message_id]
+        what = f"until {until:%Y-%m-%d}" if until else "they may have left"
+        _commit(store, f"sequence: {e.id} paused (out of office {what})", e, items)
     return e
 
 
@@ -671,7 +711,8 @@ def pause_all(store: Store, note: str = "") -> list[str]:
     note = note or PAUSE_ALL_NOTE
     done: list[str] = []
     with store.lock:
-        every = [e for e in enrolments.every(store.root) if e.state == "active"]
+        every = [e for e in enrolments.every(store.root)
+                 if e.state == "active" or _ooo_paused(e)]
         if not every:
             return []
         message = f"sequence: paused {len(every)} enrolment{'s' if len(every) != 1 else ''}"
