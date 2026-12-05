@@ -2773,7 +2773,7 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
            today: date | None = None,
            include_closed: set[str] | list[str] | None = None,
            override: bool = False, need_approach: bool = True,
-           need_address: bool = True) -> Selection:
+           need_address: bool = True, ignore=()) -> Selection:
     """Who a batch would go to, in order, and why the rest would not. No AI, no
     writes. `contacts` ("company/contact") replaces the filter: the per-contact
     Generate outreach button. A company whose stage is not open keeps its
@@ -2790,7 +2790,8 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     approach is picked with `approach=""` (one that every approach disqualifies by
     tag is still left out), and a playbook that is not ready sets no `gate`.
     `need_address=False`: a contact without an address on `channel` is not left
-    out for that (the sequence skips its steps on that channel instead)."""
+    out for that (the sequence skips its steps on that channel instead).
+    `ignore`: item ids not counted (an enrolment's own items, at its approval)."""
     if channel not in CHANNELS:
         raise OutreachError(f"channel {channel!r}: use email or linkedin")
     if kind not in KINDS:
@@ -2838,7 +2839,7 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
             if not any(i.is_touch for i in c.interactions):
                 sel.high_fit_untouched += 1
 
-    every = items(root)
+    every = [i for i in items(root) if i.id not in set(ignore)]
     open_items = [i for i in every if i.is_open]
     open_by_contact = {i.record: i.id for i in open_items}
     open_by_company: dict[str, str] = {}
@@ -3473,6 +3474,15 @@ def _apply_draft(item: Item, draft: Draft, fallback: bool, when: datetime) -> st
             f"{_verdict(draft.problems)}")
 
 
+
+def refuse_sequence_item(item: Item, hint: str = "") -> None:
+    """A sequence's item is changed through its enrolment (seqrun), never by the
+    generic item actions: they would wipe its approval or move it where the
+    enrolment does not look (spec 6.4)."""
+    if item.enrolment:
+        raise OutreachError(f"{item.id} belongs to a sequence: "
+                            f"{hint or 'use hermitcrm sequence'}")
+
 def _refresh(store: Store, item_id: str) -> Item:
     item = get_item(store.root, item_id)
     if item is None:
@@ -3532,6 +3542,7 @@ def mark_ready(store: Store, item_id: str, sender: Sender | None = None,
     text as edited on the Outreach page, saved in the same commit; a changed
     text is a tracked edit with `note` as its explainer."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "approve the enrolment (hermitcrm sequence approve)")
     if item.state != "drafted":
         raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
                             "marked ready")
@@ -3568,6 +3579,7 @@ def unready(store: Store, item_id: str) -> Item:
     go back to ready first (unschedule, retry). One commit; nothing is sent."""
     with store.lock:
         item = _refresh(store, item_id)    # under the lock: a send tick may have queued it
+        refuse_sequence_item(item, "pause or stop the sequence (hermitcrm sequence pause)")
         if item.state != "ready":
             hint = {"queued": " (unschedule it first)",
                     "failed": " (retry it first)"}.get(item.state, "")
@@ -3584,6 +3596,8 @@ def skip(store: Store, item_id: str, reason: str, note: str = "") -> Item:
     them), `note` optional free text. One commit. `company-closed` is the system's
     (skip_open_for_company), not a choice offered to the person."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "skip the step or stop the sequence "
+                               "(hermitcrm sequence skip, hermitcrm sequence stop)")
     if not item.is_open:
         raise OutreachError(f"{item.id} is {item.state}; only an open item can be skipped")
     reason = (reason or "").strip().lower()
@@ -3649,6 +3663,7 @@ def set_attachments(store: Store, item_id: str, add=(), remove=(), reuse=()) -> 
     (the repository keeps the old copy)."""
     with store.lock:
         item = _refresh(store, item_id)
+        refuse_sequence_item(item, "a sequence's mail carries no files")
         if item.channel != "email":
             raise OutreachError("only an email can carry files; a LinkedIn message cannot")
         if item.state not in ("drafted", "ready"):
@@ -3752,6 +3767,8 @@ def mark_sent(store: Store, item_id: str) -> Item:
     """You sent it (`hermitcrm outreach sent`): the state only; nothing is
     logged. Logging the message does the same by itself (sent_by_interaction)."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "log the mail you sent, or tick off the step "
+                               "(hermitcrm sequence done)")
     if item.state not in ("drafted", "ready", "queued", "failed"):
         raise OutreachError(f"{item.id} is {item.state}; only a drafted, ready, queued or "
                             "failed item can be marked sent")
@@ -3906,6 +3923,8 @@ def save_text(store: Store, item_id: str, subject: str | None = None,
     critic's score never becomes a check. A changed text is also one tracked
     edit, with `note` as its explainer (see track_edit). One commit."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "its text is approved with the enrolment; stop it and enrol "
+                               "again to change it")
     if item.state != "drafted":
         raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
                             "edited")
@@ -3944,6 +3963,8 @@ def redraft(store: Store, item_id: str, drafter: Drafter,
     cannot write leaves the item skipped as bad-draft, as a build does. A
     `critic` scores the new draft in the same step."""
     item = _refresh(store, item_id)
+    refuse_sequence_item(item, "its text comes from the sequence; stop it and enrol again "
+                               "to change it")
     if item.state != "drafted":
         raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
                             "regenerated")
@@ -4113,9 +4134,26 @@ def sent_by_interaction(root: Path | str, company: str, it) -> list[Item]:
                 and item.contact == it.contact
                 and item.channel == it.channel and item.ready is not None
                 and it.date >= item.ready):
+            if item.enrolment and not _sent_in_its_sequence(root, item, it):
+                continue
             item.state, item.sent, item.sent_with = "sent", it.date, it.id
             out.append(item)
     return out
+
+
+def _sent_in_its_sequence(root, item: Item, it) -> bool:
+    """A sequence's item counts as sent by an interaction only when it is that
+    mail (the send path logs it with the item's Message-ID), or when it is the
+    `ready` item of the current, due, manual email step of an active enrolment
+    (you sent it from your own mail program and logged it)."""
+    if it.message_id and item.message_id and it.message_id == item.message_id:
+        return True
+    from . import enrolments
+    e = enrolments.get(root, item.enrolment)
+    step = e.current if e is not None else None
+    return (item.state == "ready" and e is not None and e.state == "active"
+            and step is not None and step.item == item.id and step.state == "due"
+            and step.type == "email" and step.mode == "manual")
 
 
 # ------------------------------------------------------------------- showing

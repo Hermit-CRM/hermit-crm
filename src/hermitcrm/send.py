@@ -345,6 +345,20 @@ def text_hash(subject: str, body: str, attachments=()) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
 
 
+def item_hash(item) -> str:
+    """The approval fingerprint of an item. For an item outside a sequence it is
+    exactly `text_hash` (nothing changes for those). A sequence's item is
+    approved once and sent days later, so its fingerprint also covers who it goes
+    to and where it belongs: the company, the contact, the mailbox, the
+    enrolment and the step. A hand edit to any of them needs a new approval."""
+    base = text_hash(item.subject, item.body, item.attachments)
+    if not item.enrolment:
+        return base
+    text = "\n".join((base, item.company, item.contact, item.mailbox, item.enrolment,
+                      str(item.step)))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
+
+
 def new_message_id(domain: str) -> str:
     return make_msgid(domain=domain or "localhost")
 
@@ -849,8 +863,7 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
         # The app always stamps the hash when it schedules; an empty one means a hand- or
         # AI-edited file that nobody approved in the app.
         return "it was never scheduled in the app (no approval fingerprint)"
-    if scheduled and item.send_hash != text_hash(
-            item.subject, item.body, item.attachments):
+    if scheduled and item.send_hash != item_hash(item):
         return "the text changed after it was scheduled"
     for att in item.attachments:
         path = store.attachment_path(item.company, att.file)
@@ -1061,7 +1074,7 @@ def _failed_send(store: Store, item, err: SendError, settings: SendSettings, now
                           prefix=f"gave up after {item.send_tries} tries: ")
     item.state, item.send_error = "queued", err.text
     item.queued = item.queued or now
-    item.send_hash = item.send_hash or text_hash(item.subject, item.body, item.attachments)
+    item.send_hash = item.send_hash or item_hash(item)
     item.send_at = (now + timedelta(minutes=RETRY_MINUTES)).replace(second=0, microsecond=0)
     with store.lock:
         outreach.write_item(store.root, item)
@@ -1106,6 +1119,12 @@ def send_now(store: Store, item_id: str, *, settings: SendSettings | None = None
     config = load_config(store.root)
     settings = settings or settings_from_config(config)
     now = now or store.now()
+    item = outreach._refresh(store, item_id)
+    if item.enrolment:
+        from . import seqrun
+        if not seqrun.may_send_now(store, item):
+            outreach.refuse_sequence_item(item, "it goes out on its own day; only a manual "
+                                                "email step that is due can be sent now")
     if not settings.enabled:
         raise outreach.OutreachError("sending is off: turn it on in Settings > Sending")
     if settings.missing:

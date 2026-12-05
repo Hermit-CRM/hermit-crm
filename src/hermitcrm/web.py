@@ -5196,8 +5196,21 @@ def create_app(root: Path, config: dict | None = None,
             return item.state in states and OUTREACH_KIND_TAB.get(item.kind, "drafts") == tab
         return item.state in states
 
+    # A sequence's mail is not a draft to edit or a ready card to schedule: it is
+    # approved and released with its enrolment. Its open states show on the
+    # Scheduled tab only (a manual email step on its day: "yours to send").
+    SEQUENCE_HIDDEN_TABS = ("replies", "follow-ups", "drafts", "ready")
+
+    def on_tab(item, tab: str) -> bool:
+        if item.enrolment:
+            if tab in SEQUENCE_HIDDEN_TABS:
+                return False
+            if tab == "scheduled":
+                return item.state in ("planned", "queued", "ready", "failed")
+        return in_tab(item, tab)
+
     def outreach_tab(item) -> str:
-        return next(t for t, _, _ in OUTREACH_TABS if in_tab(item, t))
+        return next((t for t, _, _ in OUTREACH_TABS if on_tab(item, t)), "scheduled")
 
     def outreach_where(text: str) -> list[str]:
         """The filter box: conditions separated by ";" (`stage=prospect;
@@ -5401,7 +5414,7 @@ def create_app(root: Path, config: dict | None = None,
         if tab not in {t for t, _, _ in OUTREACH_TABS}:
             tab = "drafts"
         every = outreach.items(root)
-        shown = [i for i in every if in_tab(i, tab)]
+        shown = [i for i in every if on_tab(i, tab)]
         if tab in ("drafts", "replies"):   # the oldest draft first: review in the order built
             shown.reverse()
         elif tab == "scheduled":           # the next to go out first
@@ -5410,7 +5423,7 @@ def create_app(root: Path, config: dict | None = None,
         waiting = [r for r in reply_rows if r["item"] is None
                    and (r["reply"].interested or r["reply"].to_confirm)]
         due_rows = outreach_due(every)
-        counts = {t: sum(1 for i in every if in_tab(i, t)) for t, _, _ in OUTREACH_TABS}
+        counts = {t: sum(1 for i in every if on_tab(i, t)) for t, _, _ in OUTREACH_TABS}
         counts["replies"] += len(waiting)
         counts["follow-ups"] += len(due_rows)
         send_on = bool(config.get("send_enabled"))
