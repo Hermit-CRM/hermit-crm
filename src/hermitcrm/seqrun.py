@@ -679,6 +679,29 @@ def stop(store: Store, enrolment_id: str, reason: str = "manual", note: str = ""
     return e
 
 
+def problems(root: Path | str) -> list[str]:
+    """For `hermitcrm check`: an open outreach item whose enrolment is missing
+    or over, and an open enrolment that names an item that does not exist."""
+    root = Path(root)
+    known = {e.id: e for e in enrolments.every(root)}
+    out: list[str] = []
+    for item in outreach.items(root):
+        if not item.enrolment or not item.is_open:
+            continue
+        e = known.get(item.enrolment)
+        if e is None:
+            out.append(f"outreach/{item.id}.md: its sequence {item.enrolment} is missing")
+        elif not e.is_open:
+            out.append(f"outreach/{item.id}.md: its sequence {item.enrolment} is {e.state}")
+    for e in known.values():
+        if not e.is_open:
+            continue
+        for s in e.steps:
+            if s.item and outreach.get_item(root, s.item) is None:
+                out.append(f"{e.path}: step {s.n} names {s.item}, which does not exist")
+    return out
+
+
 def stop_for_stage(store: Store, slug: str, stage: str, keep_drafts: bool) -> list[str]:
     """The company moved to a closed or parked stage: its open enrolments stop
     (reason `stage`), or with `keep_drafts` its active ones pause, the same

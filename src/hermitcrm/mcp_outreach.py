@@ -159,7 +159,9 @@ def tools(folder: Folder) -> list[Tool]:
         Tool("list_outreach",
              "The Outreach drafts by status: drafted (default, the ones waiting on "
              "the user), open (anything not yet sent or skipped), ready, queued, "
-             "failed, skipped, sent, logged, researching, or all. Newest first.",
+             "planned (a sequence's approved mail waiting for its day), failed, "
+             "skipped, sent, logged, researching, or all. Newest first. An item with "
+             "an enrolment belongs to a sequence: leave it to the person.",
              schema({"status": text(description="Which drafts (default drafted).",
                                     enum=list(statuses())),
                      **paging_fields()}),

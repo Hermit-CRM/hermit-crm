@@ -8,11 +8,21 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
-- **Sequences, groundwork.** The files a sequence will use exist: definitions
-  in `sequences.toml` and one file per enrolment in `sequences/`. Nothing
-  runs yet. `hermitcrm check` names a `sequences.toml` it cannot read and a
-  sequence with a mistake in it. Your folder moves to format 28; no file
-  changes.
+- **Sequences, first part.** Define a sequence of email, call and task steps
+  in `sequences.toml`, then enrol people and approve them from the command
+  line (`hermitcrm sequence`). Approving is sending: each email then goes out
+  on its working day through the send queue, and the sequence stops by itself
+  when they reply, book a meeting, bounce, opt out or their company closes. A
+  mail is checked again at the moment it goes out. There are no pages yet; the
+  Outreach page shows a sequence's mail on the Scheduled tab.
+- **Sequences, groundwork.** The files a sequence uses: definitions in
+  `sequences.toml` and one file per enrolment in `sequences/`.
+  `hermitcrm check` names a `sequences.toml` it cannot read and a sequence
+  with a mistake in it.
+- **Agents learn the rules for sequences.** Your folder moves to format 29:
+  `CLAUDE.md` and `AGENTS.md` get a short "Sequences" section (an agent never
+  approves one). The `undo` tool for agents leaves a sequence's commits and
+  the opt-out list alone; Undo in the app still works.
 
 ## 1.5.0 (2026-12-04)
 
