@@ -25,10 +25,17 @@ always a person (someone answering an out-of-office), whatever it says after.
 
 from __future__ import annotations
 
+import json
+import os
 import re
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from email.message import Message
 from email.utils import getaddresses
+from pathlib import Path
+
+from . import bcc, enrolments, outreach, send, suppress
+from .store import Store, load_config
 
 RETURN_MAX_DAYS = 60          # a "return date" further ahead than this is not one
 RETURN_TEXT_CHARS = 2000      # an out-of-office says when it is back near the top
@@ -179,3 +186,284 @@ def return_date(text: str, today: date) -> date | None:
                 found.append(d)
     ahead = [d for d in found if today < d <= today + timedelta(days=RETURN_MAX_DAYS)]
     return max(ahead) if ahead else None
+
+
+# ------------------------------------------------------------------ the scan
+
+CURSOR_FILE = "hermitcrm-mailscan.json"   # in send.runtime_dir: never committed
+REPLY_WINDOW_DAYS = 30        # a contact mailed this recently is watched for replies
+FIRST_SCAN_DAYS = 14          # how far back a first scan (or a lost cursor) looks
+MAX_HEADERS = 2000            # headers read per scan; the rest wait for the next one
+MAX_FULL = 200                # whole mails fetched per scan
+_STAMP = "%Y-%m-%dT%H:%M"
+
+
+def _cursor_path(root: Path | str) -> Path:
+    return send.runtime_dir(root) / CURSOR_FILE
+
+
+def load_cursors(root: Path | str) -> dict:
+    """Every mailbox's cursor; a file that cannot be read counts as empty (the
+    next scan then looks back FIRST_SCAN_DAYS, and what it finds twice changes
+    nothing twice)."""
+    try:
+        data = json.loads(_cursor_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def cursor(root: Path | str, settings: send.SendSettings) -> dict:
+    found = load_cursors(root).get(settings.smtp_user)
+    return found if isinstance(found, dict) else {}
+
+
+def _save_cursor(root: Path | str, user: str, **values) -> None:
+    data = load_cursors(root)
+    entry = data.get(user) if isinstance(data.get(user), dict) else {}
+    data[user] = {**entry, **values}
+    path = _cursor_path(root)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _stamp(value) -> datetime | None:
+    try:
+        return datetime.strptime(str(value), _STAMP)
+    except ValueError:
+        return None
+
+
+def _minutes(config: dict) -> int:
+    try:
+        return max(1, int(config.get("send_reply_scan_minutes", 10)))
+    except (TypeError, ValueError):
+        return 10
+
+
+def _recently_sent(items: list, now: datetime) -> list:
+    since = now - timedelta(days=REPLY_WINDOW_DAYS)
+    return [i for i in items if i.state == "sent" and i.message_id
+            and i.sent is not None and i.sent >= since]
+
+
+def due(root: Path | str, settings: send.SendSettings, config: dict, now: datetime) -> bool:
+    """Is a mailbox scan due? Cheapest check first: set up to read the mailbox,
+    not tried in the last `send_reply_scan_minutes`, and something to watch (an
+    open enrolment, or a mail sent in the last REPLY_WINDOW_DAYS)."""
+    if not (settings.imap_host and settings.smtp_user) or settings.missing:
+        return False
+    tried = _stamp(cursor(root, settings).get("tried"))
+    if tried is not None and now - tried < timedelta(minutes=_minutes(config)):
+        return False
+    if enrolments.any_open(root):
+        return True
+    return bool(_recently_sent(outreach.items(root), now))
+
+
+@dataclass
+class _Found:
+    """A message the scan fetches whole: a delivery report, or mail with an owner."""
+    uid: int
+    headers: Message
+    bounce: bool = False
+    company: str = ""
+    contact: str = ""
+    item: outreach.Item | None = None   # the item of ours it answers (case 3)
+    raw: bytes | None = None
+
+
+def _sender(headers: Message) -> str:
+    found = getaddresses([str(headers.get("From") or "")])
+    return send.normalise_email(found[0][1]) if found else ""
+
+
+def _watched(store: Store, items: list, now: datetime) -> dict[str, tuple[str, str]]:
+    """{address: (company, contact)} of the contacts with an open enrolment or
+    a mail sent to them in the last REPLY_WINDOW_DAYS."""
+    who = {(e.company, e.contact) for e in enrolments.every(store.root) if e.is_open}
+    who |= {(i.company, i.contact) for i in _recently_sent(items, now)}
+    out = {}
+    for company_slug, contact_slug in sorted(who):
+        company = store.get(company_slug)
+        person = company.contacts.get(contact_slug) if company is not None else None
+        address = send.normalise_email(person.email) if person is not None else ""
+        if address:
+            out.setdefault(address, (company_slug, contact_slug))
+    return out
+
+
+def scan(store: Store, settings: send.SendSettings, state: send.SendState, now: datetime,
+         imap_factory=None, password: str | None = None, *, box: send.Mailbox | None = None,
+         config: dict | None = None) -> list[str]:
+    """Read the new mail in the sending mailbox: log the replies from people in
+    a sequence or mailed lately, pause a sequence on an out-of-office, suppress
+    what bounced. Only mail that has an owner (or is a delivery report) is read
+    whole; nothing else is fetched or kept. Returns the report lines. Raises
+    send.SendError only when the mailbox cannot be opened or searched; a message
+    that breaks is one line and the scan goes on."""
+    config = config if config is not None else load_config(store.root)
+    _save_cursor(store.root, settings.smtp_user, tried=now.strftime(_STAMP))
+    if box is not None:
+        found, lines, moved = _read(store, settings, now, box)
+    else:
+        pw = password or send.get_password(settings, store.root)
+        with send.Mailbox(settings, pw, imap_factory) as opened:
+            found, lines, moved = _read(store, settings, now, opened)
+    lines += _write(store, state, now, found, config)
+    _save_cursor(store.root, settings.smtp_user, scan=now.strftime(_STAMP), **moved)
+    return lines
+
+
+def _read(store: Store, settings: send.SendSettings, now: datetime,
+          box: send.Mailbox) -> tuple[list[_Found], list[str], dict]:
+    """Phase A, no lock held: which new messages matter, and their raw bytes.
+    Returns them, the skip lines, and the cursor fields to save."""
+    root = store.root
+    known = cursor(root, settings)
+    folder = box.scan_folder()
+    validity, uids = box.new_uids(folder, known, (now - timedelta(days=FIRST_SCAN_DAYS)).date())
+    same = known.get("folder") == folder and known.get("validity") == validity
+    last = int(known.get("last_uid") or 0) if same else 0
+    uids = uids[:MAX_HEADERS]
+    heads = box.headers(folder, uids) if uids else {}
+    items = outreach.items(root)
+    ours = {i.message_id.strip().lower(): i for i in items if i.message_id}
+    mine = {send.normalise_email(a) for a in (*settings.my_addresses, settings.from_addr,
+                                              settings.smtp_user) if a}
+    watched = _watched(store, items, now) if uids else {}
+    found: list[_Found] = []
+    lines: list[str] = []
+    for uid in uids:
+        headers = heads.get(uid)
+        if headers is not None:
+            try:
+                hit = _classify(uid, headers, ours, mine, watched)
+            except Exception as exc:   # one bad message must not stop the scan
+                lines.append(f"mailbox: message {uid} skipped ({type(exc).__name__})")
+                hit = None
+            if hit is not None:
+                if len(found) >= MAX_FULL:
+                    break          # this one and the rest wait for the next scan
+                hit.raw = box.raw(folder, uid)
+                found.append(hit)
+        # A uid whose header the server did not give (deleted since the search)
+        # counts as handled.
+        last = max(last, uid)
+    return found, lines, {"folder": folder, "validity": validity, "last_uid": last}
+
+
+def _classify(uid: int, headers: Message, ours: dict, mine: set,
+              watched: dict) -> _Found | None:
+    sender = _sender(headers)
+    if sender in mine:
+        return None                    # our own mail (a follow-up, a copy in All Mail)
+    own_id = str(headers.get("Message-ID") or "").strip().lower()
+    if own_id and own_id in ours:
+        return None
+    if is_delivery_report(headers):
+        return _Found(uid, headers, bounce=True)
+    item = next((ours[r] for r in sorted(referenced_ids(headers)) if r in ours), None)
+    if item is not None:
+        return _Found(uid, headers, company=item.company, contact=item.contact, item=item)
+    if sender in watched:
+        company, contact = watched[sender]
+        return _Found(uid, headers, company=company, contact=contact)
+    return None
+
+
+def _write(store: Store, state: send.SendState, now: datetime, found: list[_Found],
+           config: dict) -> list[str]:
+    """Phase B: every write in one commit."""
+    from . import sendqueue, seqrun          # sendqueue's tick calls this module
+    todo = [f for f in found if f.raw]
+    if not todo:
+        return []
+    lines: list[str] = []
+    counts = {"reply": 0, "ooo": 0, "bounce": 0}
+    with store.batch("mailbox") as ctx:
+        for f in todo:
+            try:
+                if f.bounce:
+                    for bounce in suppress.parse_dsn(f.raw):
+                        done = sendqueue.apply_bounce(store, bounce, now)
+                        if done:
+                            lines.append(done)
+                            counts["bounce"] += 1
+                    continue
+                mail = bcc.parse_mail(f.raw, now, mode="off")
+                if is_auto_reply(f.headers):
+                    lines += _out_of_office(store, seqrun, f, mail, now, config, counts)
+                    continue
+                line = _reply(store, f, mail)
+                if line:
+                    lines.append(line)
+                    counts["reply"] += 1
+            except Exception as exc:   # one bad message must not stop the scan
+                lines.append(f"mailbox: message {f.uid} skipped ({type(exc).__name__})")
+        ctx["message"] = _commit_message(counts)
+    if counts["bounce"]:
+        lines += sendqueue.bounce_check(store, state, now)
+    return lines
+
+
+def _commit_message(counts: dict) -> str:
+    parts = []
+    if counts["reply"]:
+        parts.append(f"{counts['reply']} repl{'y' if counts['reply'] == 1 else 'ies'} read")
+    if counts["ooo"]:
+        parts.append(f"{counts['ooo']} out of office")
+    if counts["bounce"]:
+        parts.append(f"{counts['bounce']} bounced")
+    return "mailbox: " + ", ".join(parts or ["read"])
+
+
+def _out_of_office(store: Store, seqrun, f: _Found, mail, now: datetime, config: dict,
+                   counts: dict) -> list[str]:
+    """Pause the active enrolments this out-of-office answers; the mail itself
+    is never logged."""
+    if f.item is not None:
+        e = enrolments.get(store.root, f.item.enrolment) if f.item.enrolment else None
+        targets = [e] if e is not None else []
+    else:
+        targets = enrolments.open_for(store.root, f.company, f.contact)
+    day = mail.date.date()
+    lines = []
+    for e in targets:
+        if e.state != "active" or e.created is None or day < e.created.date():
+            continue
+        if has_left(mail.text):
+            until = None
+        else:
+            until = return_date(mail.text, now.date()) or (
+                now.date() + timedelta(days=_ooo_days(config)))
+        if seqrun.pause_for_auto_reply(store, e.id, mail.message_id, until, now=now):
+            counts["ooo"] += 1
+            lines.append(f"out of office: {e.id} paused until {until:%Y-%m-%d}" if until
+                         else f"out of office: {e.id} paused: they may have left the company")
+    return lines
+
+
+def _ooo_days(config: dict) -> int:
+    try:
+        return max(1, int(config.get("sequence_ooo_days", 7)))
+    except (TypeError, ValueError):
+        return 7
+
+
+def _reply(store: Store, f: _Found, mail) -> str:
+    """Log the reply on the owner's timeline, once: '' when it is there already."""
+    company = store.get(f.company)
+    person = company.contacts.get(f.contact) if company is not None else None
+    if person is None:
+        raise LookupError(f"{f.company}/{f.contact} is not in the CRM any more")
+    if bcc.logged_in_company(company, mail.message_id):
+        return ""
+    when = mail.date
+    if f.item is not None and f.item.sent is not None:
+        when = max(when, f.item.sent)
+    store.create_interaction(f.company, "email", "in", subject=mail.subject,
+                             contact=f.contact, date=when, body=bcc.strip_quoted(mail.text),
+                             source="reply-import", message_id=mail.message_id)
+    return f"reply from {person.name} ({f.company}/{f.contact})"

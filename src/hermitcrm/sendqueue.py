@@ -458,14 +458,20 @@ def scan_bounces(store: Store, settings: send.SendSettings, state: send.SendStat
             if done:
                 lines.append(done)
     state.mark_scan(now)
+    return lines + bounce_check(store, state, now)
+
+
+def bounce_check(store: Store, state: send.SendState, now: datetime) -> list[str]:
+    """Pause sending when too many of the last mails bounced (after a scan that
+    applied bounces): the pause line, or nothing."""
     sends, bounced = bounce_counts(store.root)
-    if suppress.bounce_pause(sends, bounced):
-        text = (f"{bounced} of the last {sends} emails bounced (more than {suppress.BOUNCE_MAX}, "
-                f"or over {suppress.BOUNCE_RATE:.0%}). That is a list-quality problem: check "
-                "where the addresses came from")
-        state.pause("bounces", text, now)
-        lines.append("paused: " + text)
-    return lines
+    if not suppress.bounce_pause(sends, bounced):
+        return []
+    text = (f"{bounced} of the last {sends} emails bounced (more than {suppress.BOUNCE_MAX}, "
+            f"or over {suppress.BOUNCE_RATE:.0%}). That is a list-quality problem: check "
+            "where the addresses came from")
+    state.pause("bounces", text, now)
+    return ["paused: " + text]
 
 
 def opt_out(store: Store, company: str, contact: str, now: datetime | None = None) -> str:

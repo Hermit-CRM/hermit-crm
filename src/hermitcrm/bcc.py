@@ -687,6 +687,15 @@ def _similar_reason(company_slug: str, contacts: list) -> str:
         f"{company_slug}/{c.slug}" + (f" ({c.email})" if c.email else "") for c in contacts)
 
 
+def logged_in_company(company, message_id: str) -> bool:
+    """Is this mail on the company's timeline already, on whichever contact? The
+    mailbox scan logs a reply from someone else in the thread on the contact
+    the mail went to, so a per-contact check would log it twice."""
+    wanted = (message_id or "").strip().lower()
+    return bool(wanted) and any((i.message_id or "").strip().lower() == wanted
+                                for i in company.interactions)
+
+
 def log_entry(store: Store, company_slug: str, contact_slug: str, entry: Entry):
     return store.create_interaction(
         company_slug, channel=entry.channel, direction=entry.direction,
