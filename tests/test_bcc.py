@@ -799,3 +799,15 @@ def test_discard_route(client, repo):
     r = client.post(f"/inbox/{item_id}/discard")
     assert r.status_code == 303 and last_commit(repo) == f"bcc: {item_id} discarded"
     assert (repo / "inbox/discarded.tsv").read_text() == "<m1@work.example.com>\ty@gmail.com\n"
+
+
+def test_a_mail_sent_to_two_people_at_one_company_is_logged_on_both(store, messages):
+    # The company-wide duplicate check (a reply the mailbox scan logged) is for
+    # mail that came in; a mail you sent has one interaction per person.
+    seed(store)
+    raw = raw_mail(to="Jane Doe <jane@acme.de>, Ann Lee <ann@acme.de>")
+    result = bcc.import_mails(store, inbox_for(store), [raw], SETTINGS, apply=True)
+    assert (result.logged, result.duplicates) == (2, 0)
+    assert sorted(i.contact for i in store.companies["acme"].interactions) == ["ann-lee", "jane-doe"]
+    again = bcc.import_mails(store, inbox_for(store), [raw], SETTINGS, apply=True)
+    assert (again.logged, again.duplicates) == (0, 2)

@@ -228,6 +228,12 @@ def _save_cursor(root: Path | str, user: str, **values) -> None:
     os.replace(tmp, path)
 
 
+def mark_tried(root: Path | str, settings: send.SendSettings, now: datetime) -> None:
+    """A scan was tried now (also one that cannot log in): the next waits
+    `send_reply_scan_minutes`."""
+    _save_cursor(root, settings.smtp_user, tried=now.strftime(_STAMP))
+
+
 def _stamp(value) -> datetime | None:
     try:
         return datetime.strptime(str(value), _STAMP)
@@ -304,7 +310,7 @@ def scan(store: Store, settings: send.SendSettings, state: send.SendState, now: 
     send.SendError only when the mailbox cannot be opened or searched; a message
     that breaks is one line and the scan goes on."""
     config = config if config is not None else load_config(store.root)
-    _save_cursor(store.root, settings.smtp_user, tried=now.strftime(_STAMP))
+    mark_tried(store.root, settings, now)
     if box is not None:
         found, lines, moved = _read(store, settings, now, box)
     else:

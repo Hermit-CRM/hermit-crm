@@ -442,15 +442,20 @@ def apply_bounce(store: Store, bounce: suppress.Bounce, now: datetime) -> str:
 
 
 def scan_bounces(store: Store, settings: send.SendSettings, state: send.SendState,
-                 now: datetime, imap_factory=None, password: str | None = None) -> list[str]:
+                 now: datetime, imap_factory=None, password: str | None = None, *,
+                 box: send.Mailbox | None = None) -> list[str]:
     """Read the delivery reports that came in since the last scan, suppress what bounced
     and pause sending when too many did. Raises send.SendError when the mailbox cannot
-    be read; the scan time moves only after a scan that worked."""
+    be read; the scan time moves only after a scan that worked. `box`: a mailbox the
+    caller has open (the tick shares one login with the reply scan)."""
     since = (datetime.strptime(state.bounce_scan, "%Y-%m-%dT%H:%M") - timedelta(days=1)
              if state.bounce_scan else now - timedelta(days=SCAN_FIRST_DAYS)).date()
-    pw = password or send.get_password(settings, store.root)
-    with send.Mailbox(settings, pw, imap_factory) as box:
+    if box is not None:
         raws = box.reports_since(since)
+    else:
+        pw = password or send.get_password(settings, store.root)
+        with send.Mailbox(settings, pw, imap_factory) as opened:
+            raws = opened.reports_since(since)
     lines = []
     for raw in raws:
         for bounce in suppress.parse_dsn(raw):
@@ -517,24 +522,25 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
         smtp_factory=None, imap_factory=None, password: str | None = None,
         store: Store | None = None) -> list[str]:
     """One tick of `hermitcrm send due`: returns the report lines. At most one
-    mail per tick. `dry_run` writes and sends nothing and says what it would do."""
+    mail per tick. `dry_run` writes and sends nothing and says what it would do.
+    The mailbox is read for replies (`mailscan`) whatever sending's state, so a
+    sequence stops on a reply with sending off or paused; only a refused login,
+    or a damaged send state, stops that too."""
+    from . import mailscan                  # it uses this module's apply_bounce
     root = Path(root)
     now = now or datetime.now().replace(second=0, microsecond=0)
     config = load_config(root)
     settings = send.settings_from_config(config)
-    if not settings.enabled:
-        return ["sending is off (Settings > Sending)"]
-    if settings.paused:
-        return ["paused: the Pause button is on"]
     state = send.SendState.load(root)
-    if state.is_paused(now):
-        return [f"paused ({state.kind}): {state.message}"]
-    if settings.missing:
-        return [settings.missing]
-    queue = queued_items(root)
+    blocked = state.is_paused(now) and state.kind in (send.AUTH, send.REFUSED, "state")
+    reply = not blocked and mailscan.due(root, settings, config, now)
+    stop = _stopped(settings, state, now)
+    queue = [] if stop else queued_items(root)
     soon = [i for i in queue if i.send_at is None or i.send_at <= now]
-    scan = _scan_due(root, settings, state, queue, now)
-    if not soon and not scan:
+    scan = not stop and _scan_due(root, settings, state, queue, now)
+    if not reply and not scan and not soon:
+        if stop:
+            return [stop]
         if not queue:
             return ["nothing queued"]
         return [f"nothing due; next at {queue[0].send_at:%a %d %b %H:%M} ({len(queue)} queued)"]
@@ -546,12 +552,18 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
                 store, pusher = open_store(root, config)
             try:
                 lines = []
-                if scan:
-                    lines += (["would read the sending mailbox for delivery reports"]
-                              if dry_run else _scan(store, settings, state, now, imap_factory,
-                                                    password))
-                    if not dry_run and state.is_paused(now):
+                if dry_run:
+                    if scan:
+                        lines.append("would read the sending mailbox for delivery reports")
+                    elif reply:
+                        lines.append("would read the sending mailbox for replies")
+                elif reply or scan:
+                    lines += _read_mailbox(store, settings, state, config, now, imap_factory,
+                                           password, replies=reply, bounces=scan)
+                    if not stop and state.is_paused(now):
                         return lines + [f"paused ({state.kind}): {state.message}"]
+                if stop:
+                    return lines + [stop]
                 if soon:
                     lines += _tick(store, settings, config, state, now, dry_run, smtp_factory,
                                    imap_factory, password)
@@ -563,6 +575,52 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
             return lines
     except send.SendBusy:
         return ["another send is running; this tick does nothing"]
+
+
+def _stopped(settings: send.SendSettings, state: send.SendState, now: datetime) -> str:
+    """Why nothing is sent this tick, or '' when sending may go ahead."""
+    if not settings.enabled:
+        return "sending is off (Settings > Sending)"
+    if settings.paused:
+        return "paused: the Pause button is on"
+    if state.is_paused(now):
+        return f"paused ({state.kind}): {state.message}"
+    return settings.missing
+
+
+def _read_mailbox(store: Store, settings: send.SendSettings, state: send.SendState,
+                  config: dict, now: datetime, imap_factory, password, *, replies: bool,
+                  bounces: bool) -> list[str]:
+    """The reply scan and the bounce scan on one login. A refused login pauses
+    sending; anything else is one line and the next try waits its interval."""
+    from . import mailscan
+    if replies:
+        mailscan.mark_tried(store.root, settings, now)
+    try:
+        pw = password or send.get_password(settings, store.root)
+    except send.SendError as err:
+        if not bounces:                     # sending may be off: no pause for this alone
+            return [f"replies are not read: {err.text}"]
+        state.pause(err.kind, err.text, now)
+        return [f"paused: {err.text}"]
+    lines: list[str] = []
+    try:
+        with send.Mailbox(settings, pw, imap_factory) as box:
+            if replies:
+                lines += mailscan.scan(store, settings, state, now, box=box, config=config)
+            if bounces:
+                lines += scan_bounces(store, settings, state, now, box=box)
+    except send.SendError as err:
+        if err.kind in (send.AUTH, send.REFUSED):
+            state.pause(err.kind, err.text, now)
+            return lines + [f"paused: {err.text}"]
+        what = "the sending mailbox" if replies else "delivery reports"
+        return lines + [f"could not read {what} ({err.text}); trying again next time"]
+    except Exception:                       # a bug must not stop the sends
+        logger.exception("reading the sending mailbox failed")
+        return lines + ["could not read the sending mailbox (an unexpected error; see the "
+                        "log); trying again next time"]
+    return lines
 
 
 def _scan_due(root: Path, settings: send.SendSettings, state: send.SendState, queue: list,

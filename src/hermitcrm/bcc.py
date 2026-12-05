@@ -978,6 +978,13 @@ def handle_entry(store: Store, inbox: Inbox, entry: Entry, seen: set, planned: d
         result.logged += 1
         return f"{planned[entry.address]} | log"
     match = match_address(store, entry.address)
+    # A mail that came in has one entry, its sender; the mailbox scan may have
+    # logged it on another contact (a colleague answering in the thread). A mail
+    # you sent is logged once per person it went to, so it keeps the check below.
+    if (entry.direction == "in" and match.company
+            and logged_in_company(store.companies[match.company], entry.message_id)):
+        result.duplicates += 1
+        return f"{match.company} | already imported"
     if match.action == "log":
         company = store.companies[match.company]
         if any(i.message_id == entry.message_id and i.contact == match.contact
