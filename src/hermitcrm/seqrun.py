@@ -603,8 +603,9 @@ def _resumed(store: Store, e: Enrolment, now: datetime) -> list[outreach.Item]:
         current.due = now.date()
     if current is not None and current.item:
         item = outreach.get_item(store.root, current.item)
-        if item is not None and (item.send_error or item.send_note):
+        if item is not None and (item.send_error or item.send_note or item.send_tries):
             item.send_error = item.send_note = ""
+            item.send_tries = 0         # as Retry does: the tries start again
             out.append(item)
     return out
 
@@ -953,3 +954,67 @@ def _one(store: Store, e: Enrolment, now: datetime, config: dict, dry_run: bool)
             ctx["message"] = f"sequence: {e.id} {first}" + (
                 "\n\n" + "\n".join(rest) if rest else "")
     return [f"{e.id}: {line}" for line in lines]
+
+
+# ---------------------------------------------------------- at the moment of sending
+
+
+def send_check(store: Store, item: outreach.Item, now: datetime) -> str:
+    """Read-only: "" when this sequence mail may go out now, else why not, in
+    plain words. Whatever released it, a mail of a sequence is never sent on the
+    strength of an earlier decision: the enrolment is read again, and the exit
+    rules run again on fresh facts (a reply logged a minute ago counts)."""
+    e = enrolments.get(store.root, item.enrolment)
+    if e is None:
+        return f"its sequence {item.enrolment} is missing"
+    if e.state != "active":
+        return f"its sequence is {e.state}"
+    step = e.current
+    if step is None or step.item != item.id or step.state != "due":
+        return "it is not this step's turn in its sequence"
+    new, _, _ = seqengine.advance(e, facts(store, e, now, load_config(store.root)))
+    if new.state == "stopped":
+        return f"its sequence stopped ({new.stop_reason})"
+    if new.state == "paused":
+        return new.stop_note or "its sequence is paused"
+    return ""
+
+
+def after_hold(store: Store, item_id: str, reason: str, now: datetime, *,
+               replied: bool = False) -> None:
+    """A sequence mail was held or failed (it is back to `planned` already): stop
+    its enrolment when an exit rule says so, else pause it with the reason. One
+    commit. Never raises: the send path never does."""
+    import logging
+    try:
+        with store.lock:
+            item = outreach.get_item(store.root, item_id)
+            e = enrolments.get(store.root, item.enrolment) if item is not None else None
+            if e is None or not e.is_open:
+                return          # `hermitcrm check` names a planned item without an open enrolment
+            if replied:
+                stop(store, e.id, "replied", note="found in the sending mailbox", now=now)
+                return
+            if e.state == "active":
+                new, _, _ = seqengine.advance(e, facts(store, e, now, load_config(store.root)))
+                if new.state == "stopped":
+                    stop(store, e.id, new.stop_reason, now=now)
+                    return
+                pause(store, e.id, reason)
+            elif e.state == "paused" and e.stop_note != reason:
+                e.stop_note = reason
+                _commit(store, f"sequence: {e.id} paused: {reason}", e)
+    except Exception:
+        logging.getLogger(__name__).exception("after a held sequence mail: %s", item_id)
+
+
+def put_back(store: Store, item, reason: str) -> outreach.Item:
+    """A held or failed sequence mail back to `planned`, its approval kept, the
+    reason in `send_error`. One commit."""
+    with store.lock:
+        fresh = outreach.get_item(store.root, item.id) or item
+        fresh.state, fresh.send_error = "planned", reason
+        fresh.queued = fresh.send_at = None
+        outreach.write_item(store.root, fresh)
+        store.notify(f"outreach: hold {fresh.record}: {reason}", [fresh.path])
+    return fresh

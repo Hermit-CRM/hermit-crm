@@ -616,7 +616,8 @@ def _tick(store: Store, settings: send.SendSettings, config: dict, state: send.S
     for item in due_now[:MAX_PER_TICK]:
         if dry_run:
             try:
-                why = send.local_hold(store, item, settings, scheduled=True, config=config)
+                why = send.local_hold(store, item, settings, scheduled=True, config=config,
+                                        now=now)
             except send.SendError as err:
                 why = err.text
             lines.append(f"would send {item.id}" if not why else
