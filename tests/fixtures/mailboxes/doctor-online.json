@@ -1,0 +1,32 @@
+[
+ [
+  "imap login",
+  "warn",
+  "skipped: BCC capture not set up"
+ ],
+ [
+  "send password",
+  "ok",
+  "found (not shown)"
+ ],
+ [
+  "smtp login",
+  "ok",
+  "sam@mail.example.com on smtp.gmail.com"
+ ],
+ [
+  "send imap login",
+  "ok",
+  "sam@mail.example.com on imap.gmail.com"
+ ],
+ [
+  "send job",
+  "warn",
+  "nothing sends the queue; run hermitcrm schedule install --send (or Settings > Sending > Turn on scheduled sending)"
+ ],
+ [
+  "send queue",
+  "ok",
+  "0 queued, nothing overdue"
+ ]
+]

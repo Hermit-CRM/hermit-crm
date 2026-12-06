@@ -300,7 +300,8 @@
     {%- call m.hint('send-help', 'What goes out') %} You still approve every message. Mail is plain text only: no links, no tracking pixel.{% endcall %}</p>
   <p class="meta">Use a separate mailbox, ideally on its own domain: cold email can hurt the reputation of the domain it is sent from. 50 a day is the plan; a new mailbox starts at 10 and steps up over the ramp below.</p>
   {% for problem in send_problems %}<p class="warning-box">Config: {{ problem }}</p>{% endfor %}{% if send_form.per_mailbox %}
-  <p class="meta">Mail goes from {{ send_mailboxes | length }} mailbox{{ 'es' if send_mailboxes | length != 1 }}{% if send_mailboxes %} ({{ send_mailboxes | join(', ') }}){% endif %}, each with its own address, login and app password. <a href="/settings/mailboxes">Mailboxes</a></p>{% endif %}
+  <p class="meta">Mail goes from {{ send_mailboxes | length }} mailbox{{ 'es' if send_mailboxes | length != 1 }}{% if send_mailboxes %} ({{ send_mailboxes | join(', ') }}){% endif %}, each with its own address, login and app password. <a href="/settings/mailboxes">Mailboxes</a></p>{% else %}
+  <p class="meta">Send from more than one mailbox: <a href="/settings/mailboxes">Mailboxes</a></p>{% endif %}
   {% if send_cap_note %}<p class="warning-box">{{ send_cap_note }}</p>{% endif %}
   {% if send_form.enabled %}
   <p class="meta">{{ send_status.line }}</p>

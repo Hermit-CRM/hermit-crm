@@ -913,10 +913,18 @@ def save_mailbox(data_dir: Path, form: dict, password: str = "", use_keychain: b
         if bound:
             result.ok = False
             more = f" and {len(bound) - 3} more" if len(bound) > 3 else ""
+            tried = [b for b in bound if b.endswith("has a try to send it open")]
+            advice = []
+            if len(tried) < len(bound):
+                advice.append(f"The send job pins {'the rest' if tried else 'such mail'} to "
+                              "its mailbox on its next run; try again after that.")
+            if tried:
+                advice.append("Mail with a try open is not pinned: it waits on its try, which "
+                              "is checked in the Sent folder or held. To end that wait, Move "
+                              "its enrolment to a mailbox.")
             errors["heir"] = (
                 "The heir stays where it is while mail names no mailbox: it would go from "
-                "the new heir. " + "; ".join(bound[:3]) + more + ". The send job pins such "
-                "mail to its mailbox on its next run; try again after that.")
+                "the new heir. " + "; ".join(bound[:3]) + more + ". " + " ".join(advice))
             return result
 
     entry: dict = {"id": box_id, "from": from_addr}
@@ -1045,12 +1053,13 @@ def set_mailbox_paused(data_dir: Path, box_id: str, paused: bool) -> StepResult:
 
 def remove_mailbox(data_dir: Path, box_id: str, *, store=None, now=None) -> StepResult:
     """Take a mailbox off the list and drop its app password from .secrets.toml.
-    Refused for the heir while other boxes exist, a box with open work, and a box
-    that sent in the last 30 days (its replies are still read: pause it instead).
+    Refused for the heir while other boxes exist, a box with an open enrolment or
+    unsent mail, and a box that sent in the last 30 days (its replies are still read:
+    pause it instead), but for the last one on the Sending settings' own account.
     The last box takes the key with it: sending is on the Sending settings again."""
     from datetime import datetime
 
-    from . import mailboxes
+    from . import mailboxes, send
     data_dir = Path(data_dir)
     config = load_config(data_dir)
     raw = _raw_mailboxes(config) or []
@@ -1060,7 +1069,8 @@ def remove_mailbox(data_dir: Path, box_id: str, *, store=None, now=None) -> Step
     if roster.get(box_id) is not None:
         store = _load_store(data_dir, store)
         problem = mailboxes.removal_problem(store, roster, box_id, mailboxes.sent_map(store),
-                                            now or datetime.now())
+                                            now or datetime.now(),
+                                            base=send.settings_from_config(config))
         if problem:
             return StepResult(ok=False, errors={"remove": f"Mailbox {box_id} stays: {problem}."})
     entries = [_ordered_entry(e, roster.get(str(e.get("id")))) for e in raw

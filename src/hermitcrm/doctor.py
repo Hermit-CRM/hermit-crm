@@ -426,12 +426,19 @@ def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, 
     settings = send.settings_from_config(config)
     if not settings.enabled:
         return
-    if settings.missing:
+    listed = "mailboxes" in config
+    if settings.missing and not listed:
         add("sending", FAIL, settings.missing)
         return
+    if settings.missing:
+        # With a list the Sending form has no address field, and each mailbox has
+        # its own: say where those are, and go on to check each one.
+        add("sending", FAIL, settings.missing.replace(
+            " in Settings > Sending", " in config.toml (the heir's address; the mailboxes "
+            "and their addresses are under Settings > Sending > Mailboxes)"))
     for problem in settings.problems:
         add("sending config", WARN, problem)
-    if "mailboxes" in config:
+    if listed:
         mailbox_checks(add, root, config, settings, online=online, env=env, runner=runner,
                        platform=platform, send_smtp=send_smtp, send_imap=send_imap, now=now)
     else:

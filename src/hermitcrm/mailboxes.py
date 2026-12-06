@@ -524,14 +524,16 @@ def heir_bound(store, roster: Roster, sent_map: dict) -> list[str]:
     or queued email items that resolve through the heir, and active or paused
     enrolments with no mailbox (one in review gets its box at approval). Moving
     `heir = true` to another box would move them, so Settings refuses that while
-    there is any; the first tick with a list pins them (`pin_unpinned`)."""
+    there is any; the first tick with a list pins them (`pin_unpinned`), but for mail
+    with a try open (a Message-ID), which waits on its try."""
     from . import enrolments
     out: list[str] = []
     for item in sorted(outreach.items(store.root), key=lambda i: i.id):
         if (item.channel == "email" and item.state in PIN_STATES
                 and str(item.mailbox or "").strip() in ("", DEFAULT_ID)
                 and wanted(item, sent_map, store) in ("", DEFAULT_ID)):
-            out.append(f"{item.id} ({item.record}) names no mailbox")
+            out.append(f"{item.id} ({item.record}) names no mailbox"
+                       + (" and has a try to send it open" if item.message_id else ""))
     for e in sorted(enrolments.every(store.root), key=lambda e: e.id):
         if e.state in ("active", "paused") and str(e.mailbox or "").strip() in ("", DEFAULT_ID):
             out.append(f"enrolment {e.id} ({e.record}) names no mailbox")
@@ -543,16 +545,7 @@ def open_work(store, roster: Roster, box_id: str, sent_map: dict) -> list[str]:
     it, and every email item resolving to it that is queued or has a try open (a
     Message-ID, not sent). Settings refuses to change the box's identity while there
     is any."""
-    from . import enrolments
-    box = roster.get(box_id)
-    out: list[str] = []
-    for e in sorted(enrolments.every(store.root), key=lambda e: e.id):
-        if not e.is_open:
-            continue
-        mine = str(e.mailbox or "").strip()
-        if mine == box_id or (e.state in ("active", "paused") and box is not None
-                              and roster.resolve(mine) is box):
-            out.append(f"enrolment {e.id} ({e.record}) is pinned to it")
+    out = _pinned_enrolments(store, roster, box_id)
     for item in sorted(outreach.items(store.root), key=lambda i: i.id):
         if item.channel != "email":
             continue
@@ -564,6 +557,34 @@ def open_work(store, roster: Roster, box_id: str, sent_map: dict) -> list[str]:
             continue
         out.append(f"{item.id} ({item.record}) " + (
             "has a try to send it open" if attempted else "is queued"))
+    return out
+
+
+def _pinned_enrolments(store, roster: Roster, box_id: str) -> list[str]:
+    """Every open enrolment pinned to this box (or, active or paused with no
+    mailbox, going from it as the heir), one line each."""
+    from . import enrolments
+    box = roster.get(box_id)
+    out: list[str] = []
+    for e in sorted(enrolments.every(store.root), key=lambda e: e.id):
+        if not e.is_open:
+            continue
+        mine = str(e.mailbox or "").strip()
+        if mine == box_id or (e.state in ("active", "paused") and box is not None
+                              and roster.resolve(mine) is box):
+            out.append(f"enrolment {e.id} ({e.record}) is pinned to it")
+    return out
+
+
+def unsent_mail(store, roster: Roster, box_id: str, sent_map: dict) -> list:
+    """The email items not sent yet that go from this box: approved (planned, ready,
+    queued, failed), a try open or not. Without the box they would be held."""
+    out = []
+    for item in sorted(outreach.items(store.root), key=lambda i: i.id):
+        if item.channel == "email" and item.state in PIN_STATES:
+            found = item_box(roster, item, sent_map, store)
+            if found is not None and found.id == box_id:
+                out.append(item)
     return out
 
 
@@ -618,22 +639,40 @@ _ASK = object()     # removal_problem: work the last send out
 
 
 def removal_problem(store, roster: Roster, box_id: str, smap: dict, now: datetime,
-                    last_sent=_ASK) -> str:
+                    last_sent=_ASK, base: send.SendSettings | None = None) -> str:
     """'' when this box may be removed from the list, else why not: the heir while
-    other boxes exist, open work (`open_work`), or a send in the last RECENT_DAYS
-    (its replies are still read: pause it instead). `last_sent`: the box's last send
-    (None: never) from `health`, when the caller has it."""
+    other boxes exist, an open enrolment pinned to it, email not sent yet that goes
+    from it (it would be held), or a send in the last RECENT_DAYS (its replies are
+    still read: pause it instead). The last box on the Sending settings' own account
+    may go however recently it sent: sending and reading go back to that same
+    mailbox. `last_sent`: the box's last send (None: never) from `health`, when the
+    caller has it. `base`: the Sending settings (read from config.toml when not
+    given)."""
     box = roster.get(box_id)
     if box is None:
         return ""
     if box.heir and len(roster.boxes) > 1:
         return ("it is the heir: mail that names no mailbox goes from it. To remove it, "
                 "make another mailbox the heir first")
-    work = open_work(store, roster, box_id, smap)
-    if work:
-        more = f" and {len(work) - 2} more" if len(work) > 2 else ""
-        return ("it still has work: " + "; ".join(work[:2]) + more
-                + ". Move the enrolments to another mailbox first")
+    work = _pinned_enrolments(store, roster, box_id)
+    mail = unsent_mail(store, roster, box_id, smap)
+    if work or mail:
+        parts = []
+        if work:
+            more = f" and {len(work) - 2} more" if len(work) > 2 else ""
+            parts.append("; ".join(work[:2]) + more)
+        if mail:
+            ids = [i.id for i in mail[:2]]
+            more = f" and {len(mail) - 2} more" if len(mail) > 2 else ""
+            parts.append(f"{len(mail)} email{'s' if len(mail) != 1 else ''} not sent yet "
+                         f"go{'es' if len(mail) == 1 else ''} from it ({', '.join(ids)}{more})"
+                         ", and without it would be held")
+        return ("it still has work: " + "; ".join(parts) + ". Move the enrolments to "
+                "another mailbox, or wait until the mail is sent (or skip it)")
+    if len(roster.boxes) == 1 and box.heir:
+        base = base if base is not None else send.settings_from_config(load_config(store.root))
+        if same_account(box, base):
+            return ""
     if last_sent is _ASK:
         mine = [s for s in history_for(roster, send.sent_history(store, smap))
                 if s.mailbox == box_id]

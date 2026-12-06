@@ -261,6 +261,19 @@ def test_the_heir_moves_only_when_no_mail_names_no_mailbox(folder):
     assert roster.heir == "b" and not roster.get("a").heir
 
 
+def test_the_heir_move_with_an_open_try_says_the_mail_waits_on_it(folder):
+    root, store = folder
+    two_boxes(root)
+    ready_item(root, None, item_id="t-1", message_id="<t-1@mail.example.com>")
+    result = save(root, box_form("b", "lee@example.com", heir="1"), editing="b", store=store)
+    text = result.text()
+    assert not result.ok and "t-1" in text and "has a try to send it open" in text
+    # The send job never pins mail with a try open: no "try again after its next run".
+    assert "next run" not in text
+    assert "checked in the Sent folder" in text and "Move" in text
+    assert mailboxes.load(load_config(root)).heir == "a"
+
+
 def test_a_new_id_already_named_by_earlier_mail_is_warned_about(folder):
     root, store = folder
     assert save(root, box_form("a", "kim@example.com")).ok
@@ -303,6 +316,66 @@ def test_remove_refuses_the_heir_open_work_and_a_recent_sender(folder):
     assert "b" in mailboxes.load(load_config(root)).ids
     result = st.remove_mailbox(root, "b", store=store, now=NOW + timedelta(days=2))
     assert result.ok, result.errors
+
+
+@pytest.mark.parametrize("state, tried", [("planned", False), ("ready", False),
+                                          ("failed", False), ("ready", True)])
+def test_remove_refuses_while_unsent_mail_goes_from_it(folder, state, tried):
+    root, store = folder
+    two_boxes(root)
+    extra = {"message_id": "<u-1@example.com>"} if tried else {}
+    item = ready_item(root, None, item_id="u-1", state=state, mailbox="b", **extra)
+    result = st.remove_mailbox(root, "b", store=store, now=NOW)
+    text = result.text()
+    assert not result.ok and "1 email not sent yet" in text and "u-1" in text
+    assert "Move" in text and "b" in mailboxes.load(load_config(root)).ids
+    item.state = "skipped"
+    outreach.write_item(root, item)
+    assert st.remove_mailbox(root, "b", store=store, now=NOW).ok
+
+
+def test_the_last_box_is_not_removed_while_mail_would_be_held(folder):
+    root, store = folder
+    assert save(root, box_form("a", "kim@example.com")).ok
+    ready_item(root, None, item_id="p-1", mailbox="a")      # held "gone" without the list
+    ready_item(root, None, item_id="p-2")                  # names none: the heir's
+    result = st.remove_mailbox(root, "a", store=store, now=NOW)
+    assert not result.ok and "2 emails not sent yet" in result.text()
+    assert "mailboxes" in load_config(root)
+
+
+def sent_from(root, store, box, when, item_id="s-1"):
+    it = store.create_interaction("lindenhof-data", "email", "out", "Hello", contact="mara-keller",
+                                  date=when, source="outreach", body="Hi\n")
+    outreach.write_item(root, outreach.Item(
+        id=item_id, state="sent", channel="email", company="lindenhof-data",
+        contact="mara-keller", subject="Hello", body="Hi\n", mailbox=box, sent=when,
+        sent_with=it.id, created=when))
+    store.load()
+
+
+def test_the_last_box_on_the_send_account_goes_despite_a_recent_send(folder):
+    root, store = folder
+    # The Sending settings' own account: removing it sends from that same mailbox again.
+    assert save(root, box_form("a", "sam@mail.example.com")).ok
+    sent_from(root, store, "a", NOW - timedelta(days=1))
+    ready_item(root, None, item_id="w-1", mailbox="a")
+    result = st.remove_mailbox(root, "a", store=store, now=NOW)
+    assert not result.ok and "not sent yet" in result.text()    # other refusals still apply
+    item = outreach.get_item(root, "w-1")
+    item.state = "skipped"
+    outreach.write_item(root, item)
+    result = st.remove_mailbox(root, "a", store=store, now=NOW)
+    assert result.ok, result.errors
+    assert "mailboxes" not in load_config(root)
+
+
+def test_the_last_box_on_another_account_keeps_the_thirty_days(folder):
+    root, store = folder
+    assert save(root, box_form("a", "kim@example.com")).ok
+    sent_from(root, store, "a", NOW - timedelta(days=1))
+    result = st.remove_mailbox(root, "a", store=store, now=NOW)
+    assert not result.ok and "Pause it instead" in result.text()
 
 
 def test_remove_drops_the_box_and_its_password(folder):
@@ -425,6 +498,19 @@ def test_pause_resume_test_and_remove_on_the_page(env):
     resp = post(client, "/settings/mailboxes/b/remove")
     assert "Mailbox b removed" in flash(resp)
     assert mailboxes.load(load_config(root)).ids == ("a",)
+
+
+def test_a_first_box_on_the_send_account_shows_its_password_stored(env):
+    root, store, client, smtp, kc = env
+    secrets.set("send_password", PASSWORD, root)      # saved before the list
+    form = {"id": "a", "from_addr": "sam@mail.example.com"}
+    assert st.save_mailbox(root, form, "", runner=kc, platform="darwin", env={}).ok
+    commit(root, "first box")
+    assert not secrets.get("send_password_a", root, {}, env={})
+    page = client.get("/settings/mailboxes").text
+    row = re.search(r"<tbody>.*?</tbody>", page, re.S).group(0)
+    assert "<td>stored</td>" in row and ">none<" not in row
+    assert PASSWORD not in page
 
 
 def test_the_page_says_why_a_box_cannot_be_removed(env):

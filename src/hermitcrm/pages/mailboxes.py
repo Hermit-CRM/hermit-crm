@@ -57,7 +57,7 @@ def _rows(request: Request, roster, config: dict) -> list[dict]:
         row.update(box=box, stored=send.password_stored(
             settings, c.root, runner=state.setup_runner, platform=state.setup_platform),
             remove=mailboxes.removal_problem(c.store, roster, box.id, smap, now,
-                                             row["last_sent"]))
+                                             row["last_sent"], base=base))
         rows.append(row)
     return rows
 
