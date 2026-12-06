@@ -84,6 +84,7 @@
     </div>
     {% if outreach_open %}{% set oi = outreach_open %}<a class="button ai" href="/outreach?tab={{ 'ready' if oi.state == 'ready' else 'scheduled' if oi.state == 'planned' else ('replies' if oi.kind == 'reply-to-interest' else ('follow-ups' if oi.kind == 'follow-up' else 'drafts')) }}#item-{{ oi.id }}" title="A {{ oi.kind | replace('-', ' ') }} by {{ oi.channel }} is {{ oi.state }}">{{ icon('sparkles') }}Open outreach draft</a> <span class="small quiet">{{ oi.state }}</span>
     {% else %}<a class="button ai" href="/outreach?contact={{ company.slug }}/{{ contact.slug }}#generate" title="{% if outreach_problem %}{{ outreach_problem }}{% else %}Open Outreach with {{ contact.first_name or contact.name }} ready to generate: nothing runs until you press Generate{% endif %}">{{ icon('sparkles') }}Generate outreach</a>{% endif %}
+    <a class="button" href="/sequences/enrol?contact={{ company.slug }}/{{ contact.slug }}" title="Preview who would be enrolled and when each step runs: nothing is written until you press Enrol">{{ icon('sequences') }}Enrol in a sequence</a>
     <span class="quiet">
       {% if contact.linkedin and 'linkedin' not in hide %}<a href="{{ contact.linkedin | href }}" target="_blank" rel="noopener">linkedin</a>{% endif %}
       {% if enricher and enricher.available %}

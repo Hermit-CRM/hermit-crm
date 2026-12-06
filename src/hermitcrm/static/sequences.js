@@ -1,0 +1,25 @@
+// Copyright 2026 Gijs Bos
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+/* Sequences pages (pages/sequences.py), linked from their templates only.
+   Progressive: every form works without it. The enrol preview runs again when
+   the sequence or an Enrol anyway box changes. */
+(function () {
+  "use strict";
+  document.addEventListener("change", function (event) {
+    var form = event.target.form;
+    if (!form || !form.hasAttribute("data-autosubmit")) return;
+    if (event.target.name === "sequence" || event.target.name === "anyway") form.submit();
+  });
+})();

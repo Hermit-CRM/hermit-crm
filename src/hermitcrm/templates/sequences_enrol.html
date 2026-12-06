@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{# /sequences/enrol (pages/sequences.py): who would be enrolled in a sequence and
+   who would be left out, with the earliest day of each step. The preview is a
+   GET form and writes nothing; Enrol posts the contacts shown here. #}
+{% block title %}Enrol in a sequence{% endblock %}
+{% block content %}
+<script src="/static/sequences.js?v={{ asset_version }}" defer></script>
+<p class="small"><a href="/sequences">&larr; Sequences</a></p>
+<h1>Enrol in a sequence</h1>
+<p class="small">Nothing is written until you press Enrol. Everyone enrolled waits in <a href="/sequences?tab=review">Review</a> until you approve their texts; nothing is sent before that.</p>
+
+{% if not refs %}
+<p class="empty">No contacts picked. Start from a contact or company page, or from the <a href="/contacts">Contacts</a> table (filter it, then Enrol these in a sequence).</p>
+{% endif %}
+{% if cut > 0 %}<p class="flash">{{ cut + max_enrol }} contacts picked: only the first {{ max_enrol }} are shown. Enrol them, then come back for the rest.</p>{% endif %}
+
+<form method="get" action="/sequences/enrol" class="sequence-enrol" data-autosubmit>
+  {% for ref in refs %}<input type="hidden" name="contact" value="{{ ref }}">{% endfor %}
+  <p class="sequence-enrol-pick">
+    <label>Sequence
+      <select name="sequence">
+        {% if not chosen %}<option value="">Pick a sequence</option>{% endif %}
+        {% for s in choices %}<option value="{{ s.id }}"{% if s.id == chosen %} selected{% endif %}>{{ s.name }} ({{ s.steps | length }} step{{ 's' if s.steps | length != 1 }})</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="secondary">Preview again</button>
+  </p>
+  {% if not choices %}<p class="empty">No sequence yet. Write one in <code>sequences.toml</code> in your data folder (<a href="/help/sending#sequences">how</a>).{% for p in library_problems %}<br>{{ p }}{% endfor %}</p>{% endif %}
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if plan %}{% set seq = plan.sequence %}
+  <section aria-labelledby="enrol-in">
+    <h2 id="enrol-in">In <span class="today-count">{{ plan.rows | length }}</span></h2>
+    {% if plan.rows %}
+    <div class="table-scroll">
+    <table class="sequences-table">
+      <thead><tr><th scope="col">Who</th><th scope="col">Language</th><th scope="col">Steps, earliest day</th><th scope="col">Notes</th></tr></thead>
+      <tbody>
+      {% for row in plan.rows %}{% set who = names.get(row.record, (row.contact, row.company)) %}
+      <tr>
+        <td data-label="Who"><a href="/companies/{{ row.company }}/contacts/{{ row.contact }}">{{ who[0] }}</a> <span class="small">{{ who[1] }}</span></td>
+        <td data-label="Language">{{ row.language }}</td>
+        <td data-label="Steps">
+          <ol class="sequence-steps">
+          {% for s in seq.steps %}
+            <li>{{ s.type }}{% if s.action %} {{ s.action }}{% endif %}{% if s.title %}: {{ s.title }}{% endif %}{% if s.text == 'ai' %} <span class="tag">AI</span>{% endif %}
+              {%- if s.n in row.skipped %} <span class="small">skipped: {{ row.skipped[s.n] }}</span>
+              {%- elif s.n in row.dates %} <span class="small">earliest {{ fmt_date(row.dates[s.n]) }}</span>{% endif %}</li>
+          {% endfor %}
+          </ol>
+        </td>
+        <td data-label="Notes">{% if row.record in anyway %}<label class="check"><input type="checkbox" name="anyway" value="{{ row.record }}" checked> Enrol anyway</label>{% endif %}{% for w in row.warnings %}<span class="small">{{ w }}</span>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="empty">Nobody would be enrolled.</p>{% endif %}
+  </section>
+
+  {% if plan.left_out %}
+  <section aria-labelledby="enrol-out">
+    <h2 id="enrol-out">Left out <span class="today-count">{{ plan.left_out | length }}</span></h2>
+    <div class="table-scroll">
+    <table class="sequences-table">
+      <thead><tr><th scope="col">Who</th><th scope="col">Why</th><th scope="col">Enrol anyway</th></tr></thead>
+      <tbody>
+      {% for row in plan.left_out %}{% set who = names.get(row.record, (row.contact, row.company)) %}
+      <tr>
+        <td data-label="Who"><a href="/companies/{{ row.company }}/contacts/{{ row.contact }}">{{ who[0] }}</a> <span class="small">{{ who[1] }}</span></td>
+        <td data-label="Why">{{ row.reason }}</td>
+        <td data-label="Enrol anyway">{% if row.overridable %}<label class="check"><input type="checkbox" name="anyway" value="{{ row.record }}"{% if row.record in anyway %} checked{% endif %}> Enrol anyway</label>{% else %}<span class="small">cannot be lifted</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+</form>
+
+{% if plan and plan.rows %}
+<form method="post" action="/sequences/enrol" class="sequence-enrol-go">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="sequence" value="{{ chosen }}">
+  {% for row in plan.rows %}<input type="hidden" name="contact" value="{{ row.record }}">{% endfor %}
+  {% for ref in anyway %}<input type="hidden" name="anyway" value="{{ ref }}">{% endfor %}
+  {% if plan.ai_drafts %}<p class="small">This costs {{ plan.ai_drafts }} AI draft{{ 's' if plan.ai_drafts != 1 }}: they are written in the background after you press Enrol, then wait in Review.</p>{% endif %}
+  {% if outlook %}<p class="small">{{ outlook }}.</p>{% endif %}
+  {% if no_opt_out %}<p class="small">The email steps go out without an opt-out line: your playbook has none (<code>opt_out</code> in MESSAGING.md).</p>{% endif %}
+  <button type="submit" data-busy="Enrolling&hellip;">Enrol {{ plan.rows | length }}</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -25,9 +25,10 @@ from datetime import date
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.datastructures import QueryParams
 
-from .. import enrolments, outreach, seqrun, seqtoday, sequences, suppress  # noqa: F401  (seqtoday registers)
+from .. import enrolments, messaging, outreach, seqrun, seqtoday, sequences, suppress  # noqa: F401  (seqtoday registers)
 from ._ctx import ctx
 
 router = APIRouter()
@@ -54,6 +55,184 @@ def _step(step: str) -> int:
     if n < 1:
         raise HTTPException(status_code=400, detail="say which step (the form sends it)")
     return n
+
+
+# ------------------------------------------------------------------ enrol
+#
+# The preview is a GET and writes nothing; Enrol is a POST that carries the
+# contacts the preview resolved (never the filter again), so what is enrolled
+# is what was shown. Enrolments with AI steps are prepared in one background job.
+
+MAX_ENROL = 200
+
+
+def _refs(c, params, defs) -> tuple[list[str], int]:
+    """The contacts a preview is for ("company/contact"), in order, at most
+    MAX_ENROL; and how many were asked for in all."""
+    refs = list(params.getlist("contact"))
+    slug = params.get("company", "")
+    company = c.store.get(slug) if slug else None
+    if company is not None:
+        refs += [f"{company.slug}/{p}" for p in company.contacts]
+    if params.get("from") == "contacts":
+        from ..web import contact_listing  # web imports this package
+        found = contact_listing(c.store, params, defs=defs, q=params.get("q", ""))
+        refs += [f"{r.company.slug}/{r.slug}" for r in found.rows]
+    seen: list[str] = []
+    for ref in refs:
+        if ref and ref not in seen:
+            seen.append(ref)
+    return seen[:MAX_ENROL], len(seen)
+
+
+def _names(store, refs) -> dict[str, tuple[str, str]]:
+    out = {}
+    for ref in refs:
+        cslug, _, pslug = ref.partition("/")
+        company = store.get(cslug)
+        contact = company.contacts.get(pslug) if company is not None else None
+        out[ref] = ((contact.name if contact is not None else pslug),
+                    (company.name if company is not None else cslug))
+    return out
+
+
+def _opt_out_missing(root, plan) -> bool:
+    """An email step goes out without an opt-out line: the playbook has none."""
+    if not any(s.type == "email" for s in plan.sequence.steps):
+        return False
+    rules = outreach.channel_rules("email", messaging.load_messages(root))
+    langs = {r.language or "en" for r in plan.rows} or {"en"}
+    return any(not outreach.opt_out_line(root, outreach.FIRST_TOUCH, "email", lang, rules)
+               for lang in langs)
+
+
+def ai_tools(request: Request):
+    """(researcher, drafter) for preparing, as the Outreach page builds them, or
+    (None, why the AI cannot draft now)."""
+    from .. import routines
+    c = ctx(request)
+    app = request.app
+    enricher = app.state.enricher.with_tier("medium")
+    if not enricher.available:
+        return None, f"The AI CLI is not available: {enricher.unavailable_reason()}"
+    problem = routines.ai_problem(enricher)
+    if problem:
+        return None, problem
+    level = str(c.config.get("outreach_research") or "").strip().lower()
+    level = level if level in outreach.LEVELS else "scrape"
+    if level == "ai-web" and enricher.web_only_problem():
+        return None, enricher.web_only_problem()
+    researcher = outreach.researcher_for(
+        level, enricher, fetcher=getattr(app.state, "outreach_fetcher", None),
+        today=c.store.today(), timeout=float(c.config.get("fetch_timeout", 10)),
+        escalate=True)
+    return (researcher, outreach.AIDrafter(c.store, enricher, c.config)), ""
+
+
+def preparing_job(request: Request, eid: str):
+    """The running prepare job that holds this enrolment, or None."""
+    return next((j for j in request.app.state.jobs.active()
+                 if j.active and j.kind == seqrun.PREPARE_KIND
+                 and eid in (j.params or {}).get("ids", [])), None)
+
+
+def _start_prepare(request: Request, ids: list[str], batch: str):
+    """One job that prepares `ids`; (job, "") or (None, why not)."""
+    tools, problem = ai_tools(request)
+    if tools is None:
+        return None, problem
+    store = ctx(request).store
+    researcher, drafter = tools
+    n = len(ids)
+    job = request.app.state.jobs.start(
+        seqrun.PREPARE_KIND, f"Prepare {n} enrolment{'s' if n != 1 else ''}",
+        lambda report: seqrun.prepare_all(store, ids, researcher, drafter, report),
+        back="/sequences?tab=review", params={"ids": list(ids), "batch": batch})
+    return job, ""
+
+
+def _goto(path: str) -> RedirectResponse:
+    return RedirectResponse(path, status_code=303)
+
+
+@router.get("/sequences/enrol", response_class=HTMLResponse)
+def enrol_page(request: Request):
+    c = ctx(request)
+    params = request.query_params
+    refs, asked = _refs(c, params, getattr(request.app.state, "custom_fields", None))
+    library = sequences.load(c.root, c.config)
+    choices = sorted(library.sequences.values(), key=lambda s: s.name.lower())
+    chosen = params.get("sequence", "") or (choices[0].id if len(choices) == 1 else "")
+    anyway = [a for a in params.getlist("anyway") if a in refs]
+    plan, error = None, ""
+    if chosen and refs:
+        try:
+            plan = seqrun.preview(c.store, chosen, refs, anyway=anyway, config=c.config)
+        except (sequences.SequenceError, outreach.OutreachError) as exc:
+            error = str(exc)
+    outlook = seqrun.connect_outlook(c.store, plan, c.config, c.store.now()) if plan else ""
+    return c.render(request, "sequences_enrol.html", {
+        "refs": refs, "cut": asked - len(refs), "max_enrol": MAX_ENROL,
+        "names": _names(c.store, refs), "choices": choices, "chosen": chosen,
+        "anyway": anyway, "plan": plan, "error": error, "outlook": outlook,
+        "library_problems": library.problems,
+        "no_opt_out": bool(plan and plan.rows and _opt_out_missing(c.root, plan)),
+    })
+
+
+@router.post("/sequences/enrol")
+async def enrol_post(request: Request, csrf_token: str = Form(""), sequence: str = Form(""),
+                     contact: list[str] = Form([]), anyway: list[str] = Form([])):
+    c = ctx(request)
+    c.check_csrf(csrf_token)
+    again = "/sequences/enrol?" + str(QueryParams(
+        [("sequence", sequence)] + [("contact", r) for r in contact]
+        + [("anyway", a) for a in anyway]))
+    refs = list(dict.fromkeys(contact))[:MAX_ENROL]
+
+    def work():
+        plan = seqrun.preview(c.store, sequence, refs, anyway=anyway, config=c.config)
+        return plan, (seqrun.enrol(c.store, plan) if plan.rows else [])
+
+    try:
+        plan, made = await run_in_threadpool(work)
+    except (sequences.SequenceError, outreach.OutreachError) as exc:
+        return _flashed(again, f"Not enrolled: {exc}")
+    if not made:
+        names = _names(c.store, [r.record for r in plan.left_out])
+        why = "; ".join(f"{names[r.record][0]}: {r.reason}" for r in plan.left_out[:5])
+        return _flashed(again, f"Nobody enrolled. {why}".rstrip())
+    done = f"Enrolled {len(made)}"
+    left = f" ({len(plan.left_out)} left out)" if plan.left_out else ""
+    preparing = [e.id for e in made if e.state == "preparing"]
+    if not preparing:
+        return _flashed("/sequences?tab=review", f"{done}{left}: they wait in Review.")
+    job, problem = _start_prepare(request, preparing, made[0].batch)
+    if job is None:
+        return _flashed("/sequences?tab=review",
+                        f"{done}{left}. {len(preparing)} wait to be prepared: {problem}. "
+                        "Prepare them again here when the AI is available.")
+    return _goto(f"/jobs/{job.id}")
+
+
+@router.post("/sequences/{eid}/prepare")
+async def prepare_again(request: Request, eid: str, csrf_token: str = Form("")):
+    c = ctx(request)
+    c.check_csrf(csrf_token)
+    e = enrolments.get(c.root, eid)
+    if e is None:
+        raise HTTPException(status_code=404, detail=f"unknown enrolment {eid!r}")
+    back = "/sequences?tab=review"
+    if e.state != "preparing":
+        return _flashed(back, f"Not done: {eid} is {e.state}; only an enrolment that is "
+                              "preparing can be prepared")
+    running = preparing_job(request, eid)
+    if running is not None:
+        return _goto(f"/jobs/{running.id}")
+    job, problem = _start_prepare(request, [eid], e.batch)
+    if job is None:
+        return _flashed(back, f"Not done: {problem}")
+    return _goto(f"/jobs/{job.id}")
 
 
 async def _act(request: Request, eid: str, back: str, work, done: str):

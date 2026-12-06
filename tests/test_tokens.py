@@ -30,7 +30,8 @@ HELP = Path(__file__).resolve().parents[1] / "src" / "hermitcrm" / "help" / "set
 TOKENS = (STATIC / "tokens.css").read_text(encoding="utf-8")
 STYLE = (STATIC / "style.css").read_text(encoding="utf-8")
 # Each feature's own stylesheet (base.html loads them after style.css): same rules.
-FEATURE_CSS = ("live.css", "palette.css", "jobs.css", "today.css", "record.css")
+FEATURE_CSS = ("live.css", "palette.css", "jobs.css", "today.css", "record.css",
+               "sequences.css")
 APP_CSS = {"style.css": STYLE} | {name: (STATIC / name).read_text(encoding="utf-8")
                                   for name in FEATURE_CSS}
 
