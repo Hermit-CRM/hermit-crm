@@ -129,6 +129,8 @@
 </aside>
 {{ r.groups_boot() }}
 <section class="record-main" aria-label="Activity">
+  {% set seq_lines = sequence_lines(company.slug) %}{% set seq_back = '/companies/' ~ company.slug %}{% set show_who = True %}
+  {% include "sequence_line.html" %}
   {% include "assist_chips.html" %}
   {%- set middle = layout_side('company', 'middle') %}
   {%- for section in middle %}{% if section == 'quick-add' %}

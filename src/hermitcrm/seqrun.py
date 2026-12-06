@@ -946,6 +946,47 @@ def earliest_dates(e: Enrolment, today: date, days: tuple[int, ...]) -> dict[int
         last = out[s.n]
     return out
 
+
+def _day(d: date) -> str:
+    return f"{d:%a} {d.day} {d:%b}"
+
+
+def status_line(store: Store, e: Enrolment, *, today: date | None = None,
+                days: tuple[int, ...] | None = None) -> str:
+    """Where an open enrolment stands, in one line for a contact or company page:
+    `In sequence <name>: step 2 of 6, next: call on Tue 8 Dec`."""
+    head = f"In sequence {e.name or e.sequence}"
+    if e.state == "preparing":
+        return f"{head}: being prepared"
+    if e.state == "review":
+        return f"{head}: in review"
+    of = len(e.steps)
+    at = f"step {min(e.step, of)} of {of}"
+    if e.state == "paused":
+        if _ooo_paused(e):
+            return f"{head}: {at}, paused until {_day(e.paused_until)} (out of office)"
+        return f"{head}: {at}, paused: {e.stop_note or 'by you'}"
+    nxt = next((s for s in e.steps if not s.is_closed), None)
+    if nxt is None:
+        return f"{head}: {at}, nothing left to do"
+    if days is None:
+        days = _send_settings(load_config(store.root)).days
+    when = earliest_dates(e, today or store.today(), days).get(nxt.n)
+    kind = nxt.type + (f" {nxt.action}" if nxt.action else "")
+    return f"{head}: {at}, next: {kind}" + (f" on {_day(when)}" if when else "")
+
+
+def record_lines(store: Store, company: str, contact: str = "") -> list[dict]:
+    """The open enrolments of a company (or one of its contacts) with their
+    status lines, for the record pages: [{"e", "line", "ooo"}]."""
+    found = enrolments.open_for(store.root, company, contact) if contact \
+        else enrolments.open_for(store.root, company)
+    if not found:
+        return []
+    days = _send_settings(load_config(store.root)).days
+    return [{"e": e, "line": status_line(store, e, days=days), "ooo": _ooo_paused(e)}
+            for e in found]
+
 # ------------------------------------------------------------------ facts
 
 

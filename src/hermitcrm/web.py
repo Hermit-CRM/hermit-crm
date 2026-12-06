@@ -1527,6 +1527,8 @@ def create_app(root: Path, config: dict | None = None,
         open_drafts=lambda slug: sum(1 for i in outreach.items(root)
                                      if i.company == slug and i.is_open),
         disqualify_stage=lambda slug: outreach.disqualify_stage(store, slug),
+        sequence_lines=lambda slug, cslug="": seqrun.record_lines(store, slug, cslug),
+        sequence_of=lambda eid: seq_enrolments.get(root, eid) if eid else None,
         company_name=lambda slug: (store.get(slug).name if store.get(slug) else slug),
         stage_keeps=lambda name: stage_keeps(store.stages, name),
         stages=list(store.stages.names),   # config_reloaded keeps it current in place

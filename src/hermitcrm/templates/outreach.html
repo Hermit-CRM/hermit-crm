@@ -430,7 +430,7 @@
 
   {% if i.enrolment and i.state in ('planned', 'queued', 'ready', 'failed') %}
   {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
-  <p class="send-when"><strong>Sequence step {{ i.step }}: {% if i.state == 'planned' %}waiting for its day{% elif i.state == 'queued' %}{% if i.send_at %}goes out {{ i.send_at.strftime('%a') }} {{ fmt_date(i.send_at) }}, {{ i.send_at.strftime('%H:%M') }}{% else %}no free slot in the next 60 days{% endif %}{% elif i.state == 'ready' %}yours to send{% else %}not sent{% endif %}</strong>{% if i.send_error %} <span class="small warning">held: {{ i.send_error }}</span>{% endif %}</p>
+  {% set seq = sequence_of(i.enrolment) %}<p class="send-when"><strong>{% if seq %}<a href="/sequences/{{ seq.id }}">{{ seq.name or seq.sequence }}, step {{ i.step }} of {{ seq.steps | length }}</a>{% else %}Sequence step {{ i.step }}{% endif %}: {% if i.state == 'planned' %}waiting for its day{% elif i.state == 'queued' %}{% if i.send_at %}goes out {{ i.send_at.strftime('%a') }} {{ fmt_date(i.send_at) }}, {{ i.send_at.strftime('%H:%M') }}{% else %}no free slot in the next 60 days{% endif %}{% elif i.state == 'ready' %}yours to send{% else %}not sent{% endif %}</strong>{% if i.send_error %} <span class="small warning">held: {{ i.send_error }}</span>{% endif %}</p>
   <pre class="outreach-text" id="body-{{ i.id }}">{{ i.body }}</pre>
   {% if i.state == 'ready' and send_on and i.channel == 'email' %}
   <div class="draft-actions">

@@ -76,3 +76,9 @@
   .sequence-actions form.inline, .sequence-regenerate { width: 100%; }
   .sequence-actions select, .sequence-actions input, .sequence-regenerate input { flex: 1 1 10ch; min-width: 0; }
 }
+
+/* The sequence line on a contact or company page */
+.sequence-lines { margin: 0 0 10px; }
+.sequence-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 4px; }
+.sequence-line .icon { color: var(--accent); }
+.sequence-line form.inline { display: inline; margin: 0; }
