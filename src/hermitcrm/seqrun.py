@@ -24,6 +24,7 @@ outreach item per email step, in one commit per contact.
 from __future__ import annotations
 
 import copy
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -883,54 +884,133 @@ def stop_for_stage(store: Store, slug: str, stage: str, keep_drafts: bool) -> li
     return done
 
 
-def step_done(store: Store, enrolment_id: str, *, skipped: bool = False,
-              note: str = "") -> Enrolment:
-    """Tick off (or skip) the current step: a call, a task, or a manual email.
-    An email step can only be skipped here: it is done when the mail is sent
-    (Send now) or the mail you sent is logged."""
+STEP_LOCK_WAIT = 10.0      # seconds an action waits for a send or run (send.SEND_NOW_WAIT)
+_YOURS = {"call": "", "task": "",
+          "email": "is an email: send it (Send now) or log the mail you sent, or skip the step",
+          "linkedin": "is a linkedin step: mark it on the LinkedIn session, or skip the step",
+          "whatsapp": "is a whatsapp step: open WhatsApp, send it and press Sent, or skip the step"}
+
+
+@contextmanager
+def _held(store: Store):
+    """The send lock, then the store lock: the order every send and run takes
+    them, so an action never lands between a send's checks and its write."""
+    from .send import SendBusy, SendLock
+    lock = SendLock(store.root, wait=STEP_LOCK_WAIT)
+    try:
+        lock.__enter__()
+    except SendBusy:
+        raise sequences.SequenceError("a send is running; try again in a moment") from None
+    try:
+        with store.lock:
+            yield
+    finally:
+        lock.__exit__(None, None, None)
+
+
+def _due_step(e: Enrolment, n: int | None) -> StepRun:
+    """The current step, which must be due; `n` (from a page that may be old)
+    must name it."""
+    step = e.current
+    if n is not None and (step is None or step.n != n):
+        asked = e.step_at(n)
+        if asked is not None and asked.state in ("done", "skipped"):
+            raise sequences.SequenceError(f"step {n} is already done or skipped")
+        raise sequences.SequenceError(f"step {n} is not the step that is due")
+    if step is None or step.state != "due":
+        raise sequences.SequenceError(f"step {e.step} is not a step you can tick off")
+    return step
+
+
+def step_done(store: Store, enrolment_id: str, *, step: int | None = None,
+              skipped: bool = False, note: str = "") -> Enrolment:
+    """Tick off (Done) or skip the current step. Done is for a call or a task;
+    the other steps are done when their message is sent (an email by Send now,
+    the send worker or a logged mail; WhatsApp by Sent; LinkedIn on the LinkedIn
+    session). Any due step can be skipped, except an automatic email that is not
+    yours to send (pause or stop the enrolment instead). `step`: the step number
+    the page showed; a stale one changes nothing."""
     now = store.now()
-    with store.lock:
+    with _held(store):
         e = _get(store, enrolment_id)
-        _need(e, "active", doing="ticked off")
-        step = e.current
-        handed = (step is not None and step.type == "email" and bool(step.item)
-                  and outreach.get_item(store.root, step.item) is not None
-                  and yours_to_send(store.root, outreach.get_item(store.root, step.item)))
-        if (step is None or step.state != "due"
-                or (step.type == "email" and step.mode != "manual" and not handed)):
-            raise sequences.SequenceError(f"step {e.step} is not a step you can tick off")
-        if step.type == "email" and not skipped:
-            raise sequences.SequenceError(f"step {step.n} is an email: send it (Send now) or "
-                                          "log the mail you sent, or skip the step")
+        _need(e, "active", doing="skipped" if skipped else "ticked off")
+        current = _due_step(e, step)
+        item = outreach.get_item(store.root, current.item) if current.item else None
+        if (current.type == "email" and current.mode != "manual"
+                and not (item is not None and yours_to_send(store.root, item))):
+            raise sequences.SequenceError(f"step {current.n} is not a step you can tick off")
+        if not skipped and _YOURS.get(current.type, "x"):
+            raise sequences.SequenceError(f"step {current.n} "
+                                          + (_YOURS.get(current.type) or "cannot be ticked off"))
         items = []
-        if step.item:
-            item = outreach.get_item(store.root, step.item)
-            if item is not None and item.is_open:
-                _skip(item, outreach.SEQUENCE_STOPPED, "", now)
-                items.append(item)
-        step.state, step.done = ("skipped" if skipped else "done"), now
-        step.note = " ".join((note or "").split()) or ("skipped by you" if skipped else "")
-        e.step = step.n + 1
-        _commit(store, f"sequence: {e.id} step {step.n} {'skipped' if skipped else 'done'}",
-                e, items)
+        if item is not None and item.is_open:
+            _skip(item, outreach.SEQUENCE_STOPPED, note if skipped else "", now)
+            items.append(item)
+        current.state, current.done = ("skipped" if skipped else "done"), now
+        current.note = " ".join((note or "").split()) or ("skipped by you" if skipped else "")
+        e.step = current.n + 1
+        _commit(store, f"sequence: {e.id} step {current.n} "
+                       f"{'skipped' if skipped else 'done'}", e, items)
     return e
 
 
+def skip_step(store: Store, enrolment_id: str, step: int, note: str = "") -> Enrolment:
+    """Skip step `step` (it must be the one that is due); its open item is skipped."""
+    return step_done(store, enrolment_id, step=step, skipped=True, note=note)
+
+
+def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,
+                  now: datetime | None = None) -> outreach.Item:
+    """You sent the step's WhatsApp message from the link: one outbound WhatsApp
+    interaction with the exact approved text, and the item `sent`, in one commit.
+    The next run closes the step. Held like a mail: the enrolment must be active
+    and at this step, nothing may stop it now, and the text and number must be the
+    ones you approved."""
+    from .send import CHANGED_AFTER_APPROVAL, approval_hash
+    now = now or store.now()
+    with _held(store):
+        e = _get(store, enrolment_id)
+        _need(e, "active", doing="marked sent")
+        current = _due_step(e, step)
+        if current.type != "whatsapp":
+            raise sequences.SequenceError(f"step {current.n} is not a WhatsApp step")
+        item = outreach.get_item(store.root, current.item) if current.item else None
+        if item is None or item.state != "ready":
+            raise sequences.SequenceError(f"step {current.n} has no WhatsApp message ready")
+        why = send_check(store, item, now)
+        if why:
+            raise sequences.SequenceError(f"not logged: {why}")
+        if not item.send_hash or item.send_hash != approval_hash(store, item):
+            raise sequences.SequenceError(f"not logged: {CHANGED_AFTER_APPROVAL}")
+        message = f"outreach: sent WhatsApp to {item.record} (sequence {e.id} step {current.n})"
+        with store.batch(message):
+            it = store.create_interaction(item.company, "whatsapp", "out", contact=item.contact,
+                                          date=now, body=item.body, source="outreach",
+                                          approach=item.approach)
+            item = outreach.get_item(store.root, item.id)   # the log may have marked it sent
+            if item.state != "sent":
+                item.state, item.sent, item.sent_with = "sent", now, it.id
+            outreach.write_item(store.root, item)
+            store.notify(message, [item.path])
+    return item
+
+
 def yours_to_send(root: Path | str, item: outreach.Item) -> bool:
-    """The `ready` item of the current, due email step of an active enrolment:
-    the step was handed to the person (a manual step, or an automatic one while
-    sending was off), so Send now may send it and a logged mail completes it."""
+    """The `ready` item of the current, due email or WhatsApp step of an active
+    enrolment: the step was handed to the person (a manual email, an automatic
+    one while sending was off, any WhatsApp step), so a message you send
+    yourself and log completes it, and Send now may send an email."""
     e = enrolments.get(root, item.enrolment)
     step = e.current if e is not None else None
     return (item.state == "ready" and e is not None and e.state == "active"
             and step is not None and step.item == item.id and step.state == "due"
-            and step.type == "email")
+            and step.type in ("email", "whatsapp"))
 
 
 def may_send_now(store: Store, item: outreach.Item) -> bool:
-    """Send now on a sequence's mail: only one that is yours to send (the send
-    path checks it again)."""
-    return yours_to_send(store.root, item)
+    """Send now on a sequence's mail: only an email that is yours to send (the
+    send path checks it again)."""
+    return item.channel == "email" and yours_to_send(store.root, item)
 
 
 # ------------------------------------------------------------------ the runner

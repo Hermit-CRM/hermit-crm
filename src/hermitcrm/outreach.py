@@ -4161,12 +4161,16 @@ def _sent_in_its_sequence(root, item: Item, it) -> bool:
     """A sequence's item counts as sent by an interaction only when it is that
     mail (the send path logs it with the item's Message-ID), or when the step
     was handed to you (`seqrun.yours_to_send`: a manual step, or an automatic one
-    while sending was off) and you sent it from your own mail program and logged
-    it."""
+    while sending was off, a WhatsApp step) and you sent it yourself and logged
+    it on or after the day the step was due."""
     if it.message_id and item.message_id and it.message_id == item.message_id:
         return True
-    from . import seqrun
-    return seqrun.yours_to_send(root, item)
+    from . import enrolments, seqrun
+    if not seqrun.yours_to_send(root, item):
+        return False
+    # One logged before the step was due is an earlier message, not this step's.
+    step = enrolments.get(root, item.enrolment).current
+    return step.due is None or it.date.date() >= step.due
 
 
 # ------------------------------------------------------------------- showing
