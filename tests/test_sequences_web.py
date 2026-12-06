@@ -132,23 +132,6 @@ def test_a_back_to_another_site_goes_to_today(trial):
     assert resp.headers["location"].startswith("/today?")
 
 
-def test_the_sequences_page_lists_due_review_and_paused(tmp_path, monkeypatch):
-    root, store, e = folder(tmp_path, monkeypatch, TRIAL, "trial")
-    client = client_for(root)
-    page = client.get("/sequences").text
-    assert "Waiting for your review" in page and f"hermitcrm sequence approve {e.id}" in page
-    seqrun.approve(store, e.id, now=NOW)
-    seqrun.pause(store, e.id, "holiday")
-    page = client.get("/sequences").text
-    assert 'id="needs"' in page and "holiday" in page and f"resume {e.id}" in page
-    assert "The full Sequences page comes in a later version" in page
-
-
-def test_the_sequences_page_without_enrolments(tmp_path):
-    root, store, settings = make_folder(tmp_path)
-    assert "Nobody is in a sequence" in client_for(root).get("/sequences").text
-
-
 # ------------------------------------------------------------------- Today
 
 
@@ -210,12 +193,12 @@ def test_review_and_needs_you_counts(tmp_path, monkeypatch):
     root, store, e = folder(tmp_path, monkeypatch, TRIAL, "trial")
     [row] = rows(root)
     assert (row.kind, row.title, row.href) == (seqtoday.SEQ_REVIEW, "1 enrolment to review",
-                                               "/sequences#review")
+                                               "/sequences?tab=review")
     seqrun.approve(store, e.id, now=NOW)
     seqrun.pause(store, e.id, "holiday")
     [row] = rows(root)
     assert (row.kind, row.title, row.href) == (seqtoday.SEQ_NEEDS, "1 sequence needs you",
-                                               "/sequences#needs")
+                                               "/sequences?tab=needs")
 
 
 def test_the_rows_sit_under_one_heading_before_prepared_for_you():
@@ -271,7 +254,7 @@ def test_a_whatsapp_text_changed_after_approval_has_no_link(social):
     change_body(root, e.steps[2].item)
     [row] = rows(root)
     assert [a.label for a in row.actions] == ["Skip"]
-    assert f"changed after it was approved: hermitcrm sequence reapprove {e.id}" in row.reason
+    assert f"changed after it was approved: read it and approve it again on /sequences/{e.id}" in row.reason
 
 
 def test_a_reply_logged_a_minute_ago_takes_the_links_away(social):

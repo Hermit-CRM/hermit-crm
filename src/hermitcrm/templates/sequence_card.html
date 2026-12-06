@@ -1,0 +1,161 @@
+{# One enrolment's card (pages/sequences.py `card`): who, every step with its
+   text and day, problems, and what can be done now. Import with context:
+   {% from "sequence_card.html" import card, reapprove_card with context %} #}
+
+{% macro step_head(s, e) -%}
+<span class="sequence-step-n">Step {{ s.run.n }}</span> {{ s.run.type }}{% if s.run.action %} {{ s.run.action }}{% endif %}{% if s.run.mode %} ({{ s.run.mode }}){% endif %}{% if s.ai %} <span class="tag">AI</span>{% elif s.item %} <span class="tag">template</span>{% endif %}
+<span class="small">
+  {%- if s.run.state == 'done' %} done{% if s.run.done %} {{ fmt_date(s.run.done) }}{% endif %}
+  {%- elif s.run.state == 'skipped' %} skipped{% if s.run.note %}: {{ s.run.note }}{% endif %}
+  {%- elif s.run.state == 'due' %} due {{ fmt_date(s.date) if s.date }}
+  {%- elif s.date %} earliest {{ fmt_date(s.date) }}{% endif %}
+</span>
+{%- endmacro %}
+
+{% macro text_view(item) -%}
+{% if item.subject %}<p class="sequence-subject"><strong>{{ item.subject }}</strong></p>{% endif %}
+<pre class="sequence-text">{{ item.body }}</pre>
+{% if item.pitch %}<p class="small">After they accept:</p><pre class="sequence-text">{{ item.pitch }}</pre>{% endif %}
+{%- endmacro %}
+
+{% macro card(c, back) -%}
+{% set e = c.e %}
+<article class="sequence-card card" id="enrolment-{{ e.id }}" aria-labelledby="who-{{ e.id }}">
+  <header class="sequence-card-head">
+    <h3 id="who-{{ e.id }}">{% if c.contact %}<a href="/companies/{{ e.company }}/contacts/{{ e.contact }}">{{ c.contact.name }}</a>{% else %}{{ e.record }}{% endif %}
+      {% if c.company %}<span class="small">{{ c.company.name }}</span>{% endif %}</h3>
+    <p class="small">{{ e.name or e.sequence }} &middot; {{ e.language }} &middot; {{ e.state }}{% if e.stop_note and e.state != 'preparing' %}: {{ e.stop_note }}{% endif %}{% if e.approach %} &middot; approach {{ e.approach }}{% endif %} &middot; <a href="/sequences/{{ e.id }}">{{ e.id }}</a></p>
+  </header>
+
+  {% if c.preparing %}
+  <p class="sequence-preparing{% if c.preparing.state == 'failed' %} error{% endif %}">
+    {% if c.preparing.state == 'running' %}Being prepared: <a href="/jobs/{{ c.preparing.job.id }}">see the job</a>.
+    {% else %}{{ c.preparing.text }}{% endif %}</p>
+  {% endif %}
+
+  {% if c.blocked and e.state == 'review' %}<p class="flash error" role="status">Not ready to approve: {{ c.blocked }}.</p>{% endif %}
+
+  <ol class="sequence-step-list">
+  {% for s in c.steps %}
+    <li class="sequence-step{% if s.run.is_closed %} closed{% endif %}">
+      <p class="sequence-step-head">{{ step_head(s, e) }}</p>
+      {% if s.run.title %}<p>{{ s.run.title }}</p>{% endif %}
+      {% if s.run.brief and not s.item %}<p class="small">{{ s.run.brief }}</p>{% endif %}
+      {% for p in s.problems %}<p class="small error">{{ p }}</p>{% endfor %}
+      {% if s.item %}{% set item = s.item %}
+        {% if s.editable %}
+        <form method="post" action="/sequences/{{ e.id }}/edit/{{ s.run.n }}" class="sequence-edit">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="back" value="{{ back }}">
+          {% if item.channel == 'email' %}<label>Subject <input name="subject" value="{{ item.subject }}"></label>{% endif %}
+          <label>Text <textarea name="body" rows="{{ [item.body.count('\n') + 2, 14] | min }}">{{ item.body }}</textarea></label>
+          {% if item.channel == 'linkedin' and s.run.action == 'connect' %}<label>After they accept <textarea name="pitch" rows="3">{{ item.pitch }}</textarea></label>{% endif %}
+          {% if s.ai %}<label>Why you changed it <input name="note" placeholder="optional: what the AI got wrong"></label>{% endif %}
+          <button type="submit" class="secondary">Save</button>
+        </form>
+        {% else %}{{ text_view(item) }}{% endif %}
+        {% if s.ai and e.state == 'review' and item.state == 'drafted' %}
+        <form method="post" action="/sequences/{{ e.id }}/regenerate/{{ s.run.n }}" class="inline sequence-regenerate">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="back" value="{{ back }}">
+          <input name="note" aria-label="Why regenerate" placeholder="why (optional)">
+          <button type="submit" class="secondary" data-busy="Writing&hellip;">Regenerate</button>
+        </form>
+        {% endif %}
+        {% if item.earlier %}<details class="small"><summary>Earlier versions ({{ item.earlier | length }})</summary>
+          {% for old in item.earlier %}<pre class="sequence-text">{{ old.ai_body }}</pre>{% if old.why %}<p class="small">Why: {{ old.why }}</p>{% endif %}{% endfor %}
+        </details>{% endif %}
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+
+  {% if c.findings %}
+  <details class="sequence-findings"><summary>What the AI texts were written from ({{ c.findings | length }})</summary>
+    <ul>{% for f in c.findings %}<li>{{ f.text }}{% if f.source and f.source != 'crm' %} <a class="small" href="{{ f.source | href }}" target="_blank" rel="noopener">source</a>{% endif %}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+
+  <div class="sequence-actions">
+  {% if e.state == 'review' %}
+    <form method="post" action="/sequences/{{ e.id }}/approve" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <input type="hidden" name="shown" value="{{ c.code }}">
+      <button type="submit"{% if c.blocked %} disabled title="{{ c.blocked }}"{% endif %}>Approve</button>
+    </form>
+  {% endif %}
+  {% if e.state == 'preparing' and c.preparing and c.preparing.state != 'running' %}
+    <form method="post" action="/sequences/{{ e.id }}/prepare" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">Prepare again</button>
+    </form>
+  {% endif %}
+  {% if e.state in ('review', 'preparing') %}
+    <form method="post" action="/sequences/{{ e.id }}/decline" class="inline sequence-decline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <select name="reason" aria-label="Why decline" required>
+        <option value="">Why?</option>
+        {% for r in skip_reasons %}<option value="{{ r }}">{{ r | replace('-', ' ') }}</option>{% endfor %}
+      </select>
+      <input name="note" aria-label="A note" placeholder="note (optional)">
+      <button type="submit" class="secondary" onclick="return confirm('Decline this enrolment? Nothing of it is sent.')">Decline</button>
+    </form>
+  {% endif %}
+  {% if e.state == 'active' %}
+    <form method="post" action="/sequences/{{ e.id }}/pause" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <button type="submit" class="secondary">Pause</button>
+    </form>
+  {% endif %}
+  {% if e.state == 'paused' and not c.ooo %}
+    <form method="post" action="/sequences/{{ e.id }}/resume" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <button type="submit">Resume</button>
+    </form>
+  {% endif %}
+  {% if e.state in ('active', 'paused') %}
+    <form method="post" action="/sequences/{{ e.id }}/stop" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <button type="submit" class="secondary" onclick="return confirm('Stop this sequence for good? Nothing more of it is sent.')">Stop</button>
+    </form>
+  {% endif %}
+  </div>
+</article>
+{%- endmacro %}
+
+{% macro reapprove_card(c, back) -%}
+{% set e = c.e %}
+<article class="sequence-card card sequence-reapprove" id="reapprove-{{ e.id }}" aria-labelledby="reapprove-who-{{ e.id }}">
+  <header class="sequence-card-head">
+    <h3 id="reapprove-who-{{ e.id }}">Read and approve again: {% if c.contact %}<a href="/companies/{{ e.company }}/contacts/{{ e.contact }}">{{ c.contact.name }}</a>{% else %}{{ e.record }}{% endif %}{% if c.company %} <span class="small">{{ c.company.name }}</span>{% endif %}</h3>
+    <p class="small">{{ e.name or e.sequence }} &middot; {{ e.state }}{% if e.stop_note %}: {{ e.stop_note }}{% endif %}. These texts changed after you approved them (an edit to the file, or the address they go to). Nothing of them is sent until you approve them again.</p>
+  </header>
+  {% for ch in c.changed %}{% set item = ch.item %}
+  <section class="sequence-step">
+    <p class="sequence-step-head"><span class="sequence-step-n">Step {{ item.step }}</span> {{ item.channel }} &middot; to <strong>{{ ch.address or 'no address' }}</strong></p>
+    {{ text_view(item) }}
+    {% if item.attachments %}<p class="small">Files: {% for a in item.attachments %}{{ a.name or a }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  </section>
+  {% endfor %}
+  <div class="sequence-actions">
+    <form method="post" action="/sequences/{{ e.id }}/reapprove" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <input type="hidden" name="shown" value="{{ c.changed_code }}">
+      <button type="submit">Approve these texts again</button>
+    </form>
+    {% if e.state in ('active', 'paused') %}
+    <form method="post" action="/sequences/{{ e.id }}/stop" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <button type="submit" class="secondary" onclick="return confirm('Stop this sequence for good? Nothing more of it is sent.')">Stop</button>
+    </form>
+    {% endif %}
+  </div>
+</article>
+{%- endmacro %}

@@ -55,7 +55,7 @@ def _held(store, e: enrolments.Enrolment, item: outreach.Item | None) -> str:
         return ""                    # no row for it anyway
     why = seqrun.hand_over_check(store, item, store.now())
     if why == send.CHANGED_AFTER_APPROVAL:
-        why += f": hermitcrm sequence reapprove {e.id}"
+        why += f": read it and approve it again on /sequences/{e.id}"
     return f"; held: {why}" if why else ""
 
 
@@ -147,15 +147,15 @@ def items(store, config: dict, today_: date) -> list[today.Item]:
             kind=SEQ_REVIEW, company=None, contact=None,
             title=f"{review} enrolment{'s' if review != 1 else ''} to review",
             reason="Read the texts and approve them; nothing goes out before you do",
-            due=today_, href="/sequences#review", count=review, key="sequence-review",
-            actions=(today.Action("Review", "/sequences#review"),)))
+            due=today_, href="/sequences?tab=review", count=review, key="sequence-review",
+            actions=(today.Action("Review", "/sequences?tab=review"),)))
     if needs:
         out.append(today.Item(
             kind=SEQ_NEEDS, company=None, contact=None,
             title=f"{needs} sequence{'s need' if needs != 1 else ' needs'} you",
             reason="Paused: a mail was held, or you paused it; resume or stop it",
-            due=today_, href="/sequences#needs", count=needs, key="sequence-needs",
-            actions=(today.Action("See them", "/sequences#needs"),)))
+            due=today_, href="/sequences?tab=needs", count=needs, key="sequence-needs",
+            actions=(today.Action("See them", "/sequences?tab=needs"),)))
     return out
 
 

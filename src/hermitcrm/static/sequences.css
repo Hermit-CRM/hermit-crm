@@ -27,3 +27,52 @@
 .sequences-table .tag, .sequence-card .tag {
   background: var(--subtle); border-radius: 3px; padding: 0 5px; font-size: 12px;
 }
+
+/* The page head and its tabs */
+.sequences-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.sequences-head h1 { margin: 0; }
+.sequences-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sequences-ready { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+.sequences-pager a { margin-left: 8px; }
+.sequences-row-actions { white-space: nowrap; }
+.sequences-row-actions form.inline { display: inline; }
+.sequences-ready-list { margin: 10px 0 14px; padding-left: 18px; }
+.sequences-cancel { margin-left: 10px; }
+
+/* A review card: one enrolment, its steps in order, then its actions */
+.sequence-card { max-width: 860px; margin: 0 0 14px; padding: 12px 14px; }
+.sequence-card-head h3 { margin: 0 0 2px; }
+.sequence-card-head p { margin: 0 0 8px; }
+.sequence-step-list { list-style: none; margin: 0; padding: 0; }
+.sequence-step { border-top: 1px solid var(--line); padding: 8px 0; }
+.sequence-step.closed { color: var(--muted); }
+.sequence-step-head { margin: 0 0 4px; }
+.sequence-step-n { font-weight: 600; }
+.sequence-subject { margin: 2px 0; }
+.sequence-text {
+  white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--sans); font-size: 13px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 3px;
+  padding: 6px 8px; margin: 2px 0 6px;
+}
+.sequence-edit { display: grid; gap: 6px; }
+.sequence-edit label { margin: 0; }
+.sequence-edit input, .sequence-edit textarea { width: 100%; font-family: var(--sans); }
+.sequence-edit button { justify-self: start; }
+.sequence-regenerate { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.sequence-regenerate input { width: auto; min-width: 16ch; margin: 0; }
+.sequence-preparing { margin: 4px 0 8px; }
+.sequence-preparing.error { color: var(--danger); }
+.sequence-findings { margin: 6px 0; font-size: 13px; }
+.sequence-findings ul { margin: 4px 0; padding-left: 18px; }
+.sequence-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+.sequence-actions form.inline { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sequence-actions select, .sequence-actions input { width: auto; margin: 0; }
+.sequence-reapprove { border-color: var(--warn-line); }
+.sequence-def { max-width: 860px; }
+.sequences-ooo { padding-left: 18px; }
+
+@media (max-width: 600px) {
+  .sequence-card { padding: 10px; }
+  .sequence-actions form.inline, .sequence-regenerate { width: 100%; }
+  .sequence-actions select, .sequence-actions input, .sequence-regenerate input { flex: 1 1 10ch; min-width: 0; }
+}
