@@ -1258,7 +1258,8 @@ def _pick_box(store: Store, e: Enrolment, config: dict, now: datetime) -> str:
     if roster.implicit:
         return ""
     box = mailboxes.pick(store, roster, SendState.load(store.root), e.pool, e.company, now,
-                         mailboxes.sent_map(store), exclude=e.id)
+                         mailboxes.sent_map(store), exclude=e.id,
+                         days=_send_settings(config).days)
     if box is None:
         raise sequences.SequenceError(f"not approved: no mailbox in pool '{e.pool}' "
                                       "(Settings > Sending > Mailboxes)")
@@ -1305,7 +1306,8 @@ def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None,
         for item in changed:
             item.send_hash = approval_hash(store, item)
             item.checks, item.send_error, item.send_note = [], "", ""
-        if e.state == "paused" and e.stop_note in (NEVER_APPROVED, CHANGED_AFTER_APPROVAL):
+        if e.state == "paused" and (e.stop_note in (NEVER_APPROVED, CHANGED_AFTER_APPROVAL)
+                                    or _moved_note(e.stop_note)):
             why = _crm_refusal(store, e)
             if why:
                 e.stop_note = why
@@ -2150,7 +2152,8 @@ class _Unreadable(Exception):
         self.where, self.why = where, why
 
 
-def _in_sent(store: Store, item: outreach.Item, roster, base, imap_factory) -> tuple[bool, str]:
+def _in_sent(store: Store, item: outreach.Item, roster, base, state, now: datetime,
+             imap_factory) -> tuple[bool, str]:
     """(is the item's open try in Sent, the address asked) in the mailbox that tried
     it. A try with no mailbox (or `default`) was made before the list existed, from
     the `send_*` account, which need not be a box of the list. Raises _Unreadable."""
@@ -2165,6 +2168,8 @@ def _in_sent(store: Store, item: outreach.Item, roster, base, imap_factory) -> t
         if box is None:
             raise _Unreadable(f"mailbox {name}", "it is not in config.toml any more")
         settings, where = mailboxes.settings_for(base, box), box.from_addr
+        if mailboxes.login_paused(state, box.id, now):   # no login with a refused password
+            raise _Unreadable(where, f"its login is paused: {state.box_paused(box.id, now)}")
     if not settings.imap_host:
         raise _Unreadable(where, "no incoming mail server is set for it")
     try:
@@ -2174,6 +2179,14 @@ def _in_sent(store: Store, item: outreach.Item, roster, base, imap_factory) -> t
         raise _Unreadable(where, str(exc)) from None
 
 
+MOVED_NOTE = "moved to mailbox {}; read and approve its texts again"
+
+
+def _moved_note(note: str) -> bool:
+    return note.startswith(MOVED_NOTE.split("{}")[0]) and note.endswith(
+        MOVED_NOTE.split("{}")[1])
+
+
 def _mailbox_note(note: str) -> bool:
     """Was the enrolment paused because its mail's mailbox could not be used?"""
     from . import mailboxes
@@ -2181,9 +2194,24 @@ def _mailbox_note(note: str) -> bool:
         mailboxes.GONE, mailboxes.GONE_TRIED, mailboxes.SENT_ELSEWHERE)))
 
 
+def open_tries(store: Store, enrolment_id: str) -> list[outreach.Item]:
+    """The enrolment's emails with a try to send them open (a Message-ID, not sent)."""
+    e = _get(store, enrolment_id)
+    return [i for i in _items(store, e)
+            if i.channel == "email" and i.message_id and i.state in UNSENT]
+
+
+def tries_code(tries: list[outreach.Item]) -> str:
+    """A short code for exactly these open tries: `sequence move --checked CODE` puts
+    back only what the person was shown."""
+    import hashlib
+    parts = sorted(f"{i.id}\n{i.message_id}\n{i.mailbox}" for i in tries)
+    return hashlib.sha256("\n\n".join(parts).encode("utf-8")).hexdigest()[:8]
+
+
 def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool = False,
-                 now: datetime | None = None, imap_factory=None,
-                 report: list | None = None) -> Enrolment:
+                 now: datetime | None = None, imap_factory=None, report: list | None = None,
+                 shown: str | None = None) -> Enrolment:
     """Move an active or paused enrolment to another mailbox of its pool (spec 6.8).
 
     A mail of it with a try open (a Message-ID, no result) is looked up first in the
@@ -2193,16 +2221,22 @@ def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool 
     Then the enrolment and its unsent emails get the new mailbox. When the mail before
     went from another mailbox, the next email starts a new thread: no In-Reply-To, and
     a subject `Re: <first subject>` loses its `Re: `. Their fingerprints change, so
-    they are read and approved again before anything is sent. One commit. `report`
-    gets what was done, a line each. `imap_factory`: for tests."""
+    they are read and approved again before anything is sent: the enrolment pauses
+    with a note that names the move, and Approve again resumes it. With nothing left
+    to approve (every open try was in Sent) a pause for its mailbox is lifted. One
+    commit. `report` gets what was done, a line each. `shown` (the command line):
+    `checked` counts only when it is the `tries_code` of the tries as they are now.
+    `imap_factory`: for tests."""
     from . import mailboxes
-    from .send import CHANGED_AFTER_APPROVAL, OutreachLogger
+    from .send import CHANGED_AFTER_APPROVAL, NEVER_APPROVED, OutreachLogger, SendState
+    from .send import approval_hash
     now = now or store.now()
     lines = report if report is not None else []
     with held(store):
         config = load_config(store.root)
         base = _send_settings(config)
         roster = mailboxes.load(config, base)
+        state = SendState.load(store.root)
         e = _get(store, enrolment_id)
         _need(e, "active", "paused", doing="moved to another mailbox")
         if roster.implicit:
@@ -2217,11 +2251,14 @@ def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool 
                                           f"{e.id} goes from pool '{e.pool}'")
         items = _items(store, e)
         tried = [i for i in items if i.channel == "email" and i.message_id and i.state in UNSENT]
+        if checked and shown is not None and tries_code(tried) != shown:
+            raise sequences.SequenceError("not moved: its open tries changed since you read "
+                                          "them; look again")
         found: dict[str, tuple[bool, str]] = {}
         you_checked: set[str] = set()
         for item in tried:
             try:
-                found[item.id] = _in_sent(store, item, roster, base, imap_factory)
+                found[item.id] = _in_sent(store, item, roster, base, state, now, imap_factory)
             except _Unreadable as exc:
                 if not checked:
                     raise sequences.SequenceError(
@@ -2285,10 +2322,26 @@ def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool 
                         item.subject = first_subject
                 lines.append(text + ")")
             e.mailbox = box.id
-            if e.state == "paused" and _mailbox_note(e.stop_note):
-                e.stop_note = CHANGED_AFTER_APPROVAL       # Approve again resumes it
+            unapproved = [i for i in changed
+                          if not i.send_hash or i.send_hash != approval_hash(store, i)]
+            ours = e.state == "active" or (e.state == "paused" and (
+                _mailbox_note(e.stop_note) or _moved_note(e.stop_note)
+                or e.stop_note in (NEVER_APPROVED, CHANGED_AFTER_APPROVAL)))
+            if unapproved and ours:
+                # Approve again resumes it (`reapprove`); a pause by the person stays theirs.
+                e.state, e.stop_note, e.paused_until = "paused", MOVED_NOTE.format(box.id), None
+            elif not unapproved and e.state == "paused" and _mailbox_note(e.stop_note) \
+                    and not _crm_refusal(store, e):
+                for back in _resumed(store, e, now):
+                    mine = next((i for i in changed if i.id == back.id), None)
+                    if mine is None:
+                        changed.append(back)
+                    else:           # keep this copy's changes; reset what held it
+                        mine.send_error = mine.send_note = ""
+                        mine.send_tries = 0
+                lines.append("resumed: nothing of it needs approving again")
             lines.insert(0, f"moved to mailbox {box.id} ({box.from_addr})")
-            if changed:
+            if unapproved:
                 lines.append("read and approve its texts again (Needs you); nothing of it is "
                              "sent before you do")
             paths = [enrolments.write(store.root, e)]

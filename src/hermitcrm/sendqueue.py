@@ -648,6 +648,8 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
         send.refuse_password_override(config, password)
     except send.SendError as err:
         return [f"error: {err.text}"]
+    if not dry_run and not roster.implicit:
+        _pin_first(root, config, settings, roster, now, store)
     state = send.SendState.load(root)
     blocked = state.is_paused(now) and state.kind in (send.AUTH, send.REFUSED, "state")
     readers = [] if blocked else _readers(roster, settings, state, now)
@@ -856,6 +858,28 @@ def _tick(store: Store, settings: send.SendSettings, config: dict, state: send.S
         lines += _send_one(store, item, settings, settings, config, state, now, dry_run,
                            smtp_factory, imap_factory, password, roster=roster)
     return lines
+
+
+def _pin_first(root: Path, config: dict, settings: send.SendSettings,
+               roster: mailboxes.Roster, now: datetime, store: Store | None) -> None:
+    """Pin mail approved before the list (`mailboxes.pin_unpinned`) on every tick with a
+    list, whether or not anything is due and whether or not sending is on, so a later
+    change of the heir never moves it. Under the send lock (a busy lock: the next tick);
+    the store is opened only when something needs pinning."""
+    if roster.problems or not mailboxes.needs_pin(root):
+        return
+    try:
+        with send.SendLock(root):
+            pusher = None
+            if store is None:
+                store, pusher = open_store(root, config)
+            try:
+                _pin(store, settings, now, roster)
+            finally:
+                if pusher is not None:
+                    pusher.push()
+    except send.SendBusy:
+        return
 
 
 def _pin(store: Store, settings: send.SendSettings, now: datetime,

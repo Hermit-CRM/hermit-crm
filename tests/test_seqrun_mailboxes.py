@@ -199,6 +199,15 @@ def test_two_contacts_of_one_company_get_the_same_mailbox(tmp_path):
                           send.SendState.load(root2), "main", MARA[0], NOW,
                           mailboxes.sent_map(store2))
     assert pick.id == "a"
+    # two open enrolments of the company: the one approved last decides
+    older = hand_enrolment(root2, MARA[0], "jonas-weber", mailbox="b")
+    older.approved = NOW - timedelta(days=3)
+    enrolments.write(root2, older)
+    newer = enrolments.every(root2)
+    assert {e.mailbox for e in newer} == {"", "b"}
+    assert mailboxes.pick(store2, mailboxes.load(load_config(root2)),
+                          send.SendState.load(root2), "main", MARA[0], NOW,
+                          mailboxes.sent_map(store2)).id == "a"      # "" (the heir), newer
     # the company's box paused: the lowest load of the boxes that may send instead
     state.pause_box("b", send.AUTH, "535 b refused", NOW)
     assert mailboxes.pick(store, roster, send.SendState.load(root), "main", MARA[0],
@@ -351,8 +360,11 @@ def test_move_needs_a_reapproval_and_starts_a_new_thread(tmp_path):
     assert item(root, e, 1).mailbox == "a"                       # what went out stays
     assert [i.id for i in seqrun.changed_items(store, e.id)] == [third.id]
     assert any("new thread" in line and "Re: " in line for line in lines), lines
+    paused = enrolments.get(root, e.id)               # the note names the move
+    assert (paused.state, paused.stop_note) == ("paused", seqrun.MOVED_NOTE.format("b"))
     assert git(root, "log", "-1", "--format=%s").strip() == f"sequence: {e.id} moved to mailbox b"
     seqrun.reapprove(store, e.id, now=NOW + timedelta(hours=1))
+    assert enrolments.get(root, e.id).state == "active"      # Approve again resumes it
     walk_to_step_3(root, store, e, smtp, imap, first.send_at)
     assert froms(smtp) == ["Sam Example <sam@mail.example.com>", "Sam Example <kim@example.com>"]
     second = smtp.sent[1]
@@ -418,6 +430,13 @@ def test_move_of_an_unreadable_old_box_needs_i_checked(tmp_path):
     e = approved(store)
     tried = _attempt(root, e, 1, "<tried@mail.example.com>")
     head = git(root, "rev-parse", "HEAD")
+    # a's login is paused: its Sent is not asked (no login with a refused password)
+    send.SendState.load(root).pause_box("a", send.AUTH, "535 a refused", NOW)
+    quiet = FakeImap()
+    with pytest.raises(sequences.SequenceError, match="its login is paused.*Move with I checked"):
+        seqrun.move_mailbox(store, e.id, "b", now=NOW, imap_factory=quiet.factory)
+    assert quiet.logins == [] and git(root, "rev-parse", "HEAD") == head
+    send.SendState.load(root).resume_box("a")
     bad = FakeImap(login_errors={"sam@mail.example.com": imap_error()})
     with pytest.raises(sequences.SequenceError) as caught:
         seqrun.move_mailbox(store, e.id, "b", now=NOW, imap_factory=bad.factory)
@@ -563,3 +582,102 @@ def test_open_work_names_what_a_box_still_has(tmp_path):
     assert any(e.id in line for line in lines), lines
     assert any(item(root, e, 1).id in line for line in lines), lines
     assert mailboxes.open_work(store, roster, "b", mailboxes.sent_map(store)) == []
+
+
+def test_a_list_pins_on_the_first_tick_with_nothing_due_or_sending_paused(tmp_path):
+    for name, extra in (("idle", {}), ("paused", {"send_paused": True})):
+        root, store, settings = folder(tmp_path, name=name)
+        e = approved(store)
+        first = item(root, e, 1)
+        configure(root, store, mailboxes=two(), **extra)
+        imap = FakeImap()
+        lines = tick(root, store, first.send_at - timedelta(minutes=30), FakeSmtp(), imap)
+        assert not any(line.startswith("sent") for line in lines), lines
+        pins = [m for m in git(root, "log", "--format=%s").splitlines()
+                if m.startswith("send: pinned")]
+        assert pins == ["send: pinned 2 queued mails to their mailbox"], (name, lines)
+        assert [item(root, e, n).mailbox for n in (1, 3)] == ["a", "a"]
+        assert enrolments.get(root, e.id).mailbox == "a"
+        third = item(root, e, 3)
+        assert third.send_hash == send.approval_hash(store, third)
+        tick(root, store, first.send_at - timedelta(minutes=27), FakeSmtp(), imap)
+        assert git(root, "log", "--format=%s").count("send: pinned") == 1   # once
+
+
+def test_a_box_without_an_incoming_server_still_asks_the_others(tmp_path):
+    from send_fakes import ready_item
+    root, store, settings = folder(tmp_path, two(a={"imap_host": ""},
+                                                 imap_host="imap.example.org"))
+    sent_before(root, store, *MARA, NOW - timedelta(days=31), "b", "old-b")
+    ready_item(root, store, item_id="fresh", mailbox="a", ready=NOW)
+    sendqueue.schedule(store, ["fresh"], None, NOW)
+    when = outreach.get_item(root, "fresh").send_at or NOW
+    smtp = FakeSmtp()
+    bad = ByHost("imap.example.org", FakeImap(login_error=imap_error()), FakeImap())
+    out = send.deliver(store, "fresh", settings=settings, now=when, smtp_factory=smtp.factory,
+                       imap_factory=bad.factory)
+    assert out.kind == "held" and out.detail.startswith("could not read mailbox b"), out
+    sendqueue.schedule(store, ["fresh"], None, NOW)
+    imap_b = FakeImap()
+    imap_b.deliver("[Gmail]/All Mail", raw_mail("mara@lindenhof-data.example.com",
+                                                "kim@example.com", "Re: Hello"), NOW)
+    out = send.deliver(store, "fresh", settings=settings, now=when, smtp_factory=smtp.factory,
+                       imap_factory=ByHost("imap.example.org", imap_b, FakeImap()).factory)
+    assert out.kind == "held" and "they wrote to you" in out.detail, out
+    assert smtp.sent == []
+
+
+def test_a_move_with_every_try_in_sent_needs_no_approval(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    e = approved(store)
+    one = item(root, e, 1)                       # step 1 was skipped by hand earlier
+    one.state = "skipped"
+    outreach.write_item(root, one)
+    tried = _attempt(root, e, 3, "<third@mail.example.com>")
+    seqrun.pause(store, e.id, mailboxes.SENT_ELSEWHERE.format("sam@mail.example.com"))
+    imap = FakeImap()
+    imap.deliver("[Gmail]/Sent Mail", raw_mail("sam@mail.example.com",
+                                               "mara@lindenhof-data.example.com", "Re: x",
+                                               message_id=tried.message_id), NOW)
+    lines: list[str] = []
+    moved = seqrun.move_mailbox(store, e.id, "b", now=NOW, imap_factory=imap.factory,
+                                report=lines)
+    assert item(root, e, 3).state == "sent"
+    assert (moved.state, moved.stop_note) == ("active", ""), lines
+    assert seqrun.changed_items(store, e.id) == []
+    assert any("resumed" in line for line in lines), lines
+
+
+def test_i_checked_needs_the_code_on_the_command_line_and_a_tick_on_the_page(tmp_path, capsys):
+    root, store, settings = folder(tmp_path, two())
+    e = approved(store)
+    tried = _attempt(root, e, 1, "<tried@mail.example.com>")
+    send.SendState.load(root).pause_box("a", send.AUTH, "535 a refused", NOW)
+    head = git(root, "rev-parse", "HEAD")
+    args = ["--data", str(root), "sequence", "move", e.id, "--mailbox", "b", "--checked"]
+    assert cli.main(args) == 1
+    printed = capsys.readouterr()
+    out = printed.out + printed.err
+    code = seqrun.tries_code([item(root, e, 1)])
+    assert tried.message_id in out and f"--checked {code}" in out, out
+    assert git(root, "rev-parse", "HEAD") == head and item(root, e, 1).message_id
+    assert cli.main([*args[:-1], "--checked", "wrong123"]) == 1
+    assert git(root, "rev-parse", "HEAD") == head
+    capsys.readouterr()
+    assert cli.main([*args, code]) == 0, capsys.readouterr()
+    assert (item(root, e, 1).message_id, item(root, e, 1).mailbox) == ("", "b")
+    # the page: a person ticks "I checked" (with the CSRF token)
+    root, store, settings = folder(tmp_path, two(), name="page")
+    e = approved(store)
+    _attempt(root, e, 1, "<page@mail.example.com>")
+    send.SendState.load(root).pause_box("a", send.AUTH, "535 a refused", NOW)
+    client = client_for(root)
+    page = client.get(f"/sequences/{e.id}").text
+    assert 'name="checked"' in page
+    token = client.app.state.csrf_token
+    refused = client.post(f"/sequences/{e.id}/move", data={"csrf_token": token, "mailbox": "b"})
+    assert "Move with I checked" in flash(refused) and item(root, e, 1).message_id
+    done = client.post(f"/sequences/{e.id}/move",
+                       data={"csrf_token": token, "mailbox": "b", "checked": "1"})
+    assert flash(done).startswith("Moved to mailbox b"), flash(done)
+    assert (item(root, e, 1).message_id, item(root, e, 1).mailbox) == ("", "b")

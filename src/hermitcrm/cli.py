@@ -2122,9 +2122,10 @@ def _build_parser() -> argparse.ArgumentParser:
                          "(a new thread; approve its texts again)")
     q.add_argument("enrolment")
     q.add_argument("--mailbox", required=True, metavar="ID", help="the mailbox id")
-    q.add_argument("--checked", action="store_true",
-                   help="you looked in Sent of the old mailbox yourself: a try that may have "
-                        "gone out did not")
+    q.add_argument("--checked", nargs="?", const="", default=None, metavar="CODE",
+                   help="you looked in Sent of the old mailbox yourself and a try that may "
+                        "have gone out is not there: shows those tries first; with the code "
+                        "printed under them it puts them back")
     q_sub.add_parser("status", help="every open enrolment: its state and step")
     q_sub.add_parser("show", help="one enrolment in full").add_argument("enrolment")
     q = q_sub.add_parser("run", help="advance the sequences now (the send job does this "
@@ -2547,9 +2548,20 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
         e = seqrun.stop(store, args.enrolment, "manual", args.note)
         return (f"stopped: {e.id}", 0)
     if action == "move":
+        tries = seqrun.open_tries(store, args.enrolment) if args.checked is not None else []
+        code = seqrun.tries_code(tries)
+        if tries and args.checked != code:
+            lines = [f"step {i.step}: {i.id}, Message-ID {i.message_id}, tried from mailbox "
+                     f"{i.mailbox or 'default (send_from, before the list)'}" for i in tries]
+            n = len(tries)
+            lines.append(f"{n} tr{'ies' if n != 1 else 'y'} to send may have gone out. Look in "
+                         "Sent of that mailbox yourself; only if it is not there, put "
+                         f"{'them' if n != 1 else 'it'} back and move with: hermitcrm sequence "
+                         f"move {args.enrolment} --mailbox {args.mailbox} --checked {code}")
+            return ("\n".join(lines), 1)
         moved: list[str] = []
-        e = seqrun.move_mailbox(store, args.enrolment, args.mailbox, checked=args.checked,
-                                report=moved)
+        e = seqrun.move_mailbox(store, args.enrolment, args.mailbox, checked=bool(tries),
+                                report=moved, shown=code if tries else None)
         lines = [f"moved: {e.id} to " + moved[0].removeprefix("moved to "), *moved[1:]]
         if seqrun.changed_items(store, e.id):
             lines.append(f"then: hermitcrm sequence reapprove {e.id}")

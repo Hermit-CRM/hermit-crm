@@ -662,11 +662,11 @@ def test_a_move_while_the_mailbox_is_checked_sends_nothing(tmp_path, monkeypatch
     ids = queued(root, store, ["b"])
     real = send.mailbox_hold
 
-    def moved(item, address, box, root_=None):
+    def moved(item, address, box, root_=None, *, others=()):
         found = outreach.get_item(root, item.id)
         found.mailbox = "a"
         outreach.write_item(root, found)
-        return real(item, address, box, root_)
+        return real(item, address, box, root_, others=others)
 
     monkeypatch.setattr(send, "mailbox_hold", moved)
     smtp, imap = FakeSmtp(), FakeImap()

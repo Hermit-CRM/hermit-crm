@@ -1335,8 +1335,13 @@ def mailbox_hold(item, address: str, box: Mailbox, root=None, *, others=()) -> s
     `others` (a mailboxes list): (id, a function that opens it) for every other
     mailbox that sent to this contact, asked the same; one that cannot be read holds
     the mail (`UNREAD_BOX`), as a reply may be waiting there."""
-    why = _mailbox_hold(item, address, box, root)
-    for box_id, open_box in () if why else others:
+    return _mailbox_hold(item, address, box, root) or others_hold(item, address, others, root)
+
+
+def others_hold(item, address: str, others, root=None) -> str:
+    """`mailbox_hold` in the other mailboxes that sent to this contact (`others`: id,
+    a function that opens it); one that cannot be read holds (`UNREAD_BOX`)."""
+    for box_id, open_box in others:
         try:
             with open_box() as other:
                 why = _mailbox_hold(item, address, other, root)
@@ -1344,7 +1349,7 @@ def mailbox_hold(item, address: str, box: Mailbox, root=None, *, others=()) -> s
             return UNREAD_BOX.format(box_id) + f" ({_text(exc)})"
         if why:
             return why
-    return why
+    return ""
 
 
 def _mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
@@ -1499,8 +1504,7 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                     why = _guards(store, item, settings, scheduled=scheduled, config=config,
                                   now=now)
                 if not why:
-                    more = {"others": others} if others else {}
-                    why = mailbox_hold(item, _address(store, item), mbox, root, **more)
+                    why = mailbox_hold(item, _address(store, item), mbox, root, others=others)
                     replied = bool(why) and not why.startswith(UNREAD_PREFIX)
         elif attempted and scheduled:
             # No incoming server, so Sent cannot be asked whether the last try went
@@ -1508,6 +1512,10 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
             why = UNCHECKABLE
         elif attempted:
             why = _guards(store, item, settings, scheduled=scheduled, config=config, now=now)
+        if not why and others and not settings.imap_host:
+            # This box cannot be read, but the others that wrote to them can (or hold).
+            why = others_hold(item, _address(store, item), others, root)
+            replied = bool(why) and not why.startswith(UNREAD_PREFIX)
         if why:
             return _held(store, item, why, now, scheduled, replied=replied)
         if not scheduled:

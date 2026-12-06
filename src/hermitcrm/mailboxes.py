@@ -358,9 +358,10 @@ def _company_box(store, roster: Roster, company: str, sent_map: dict,
     """The mailbox a company already has: another open enrolment's (an empty one is the
     heir's), else the one that last sent to it. None when it has neither."""
     from . import enrolments
-    for e in enrolments.open_for(store.root, company):       # newest first
-        if e.id != exclude:
-            return e.mailbox or DEFAULT_ID
+    others = [e for e in enrolments.open_for(store.root, company) if e.id != exclude]
+    if others:      # the newest: approved last (one in review: enrolled last), then by id
+        newest = max(others, key=lambda e: (e.approved or e.created or datetime.min, e.id))
+        return newest.mailbox or DEFAULT_ID
     found = store.get(company)
     if found is None:
         return None
@@ -368,14 +369,13 @@ def _company_box(store, roster: Roster, company: str, sent_map: dict,
     return None if last is None else (last or DEFAULT_ID)
 
 
-def _loads(store, roster: Roster, boxes: list[Box], now: datetime, sent_map: dict
-           ) -> dict[str, float]:
+def _loads(store, roster: Roster, boxes: list[Box], now: datetime, sent_map: dict,
+           days: tuple[int, ...]) -> dict[str, float]:
     """{box id: load}: its planned and queued email items due within LOAD_DAYS, over its
-    daily cap (a cap of 0 is full)."""
+    daily cap (a cap of 0 is full). `days`: the sending days (send_days)."""
     from . import enrolments, seqrun
     end = now + timedelta(days=LOAD_DAYS)
     counts = {b.id: 0 for b in boxes}
-    days = None
     plans: dict[str, dict] = {}
     for item in outreach.items(store.root):
         if item.channel != "email" or item.state not in ("planned", "queued"):
@@ -391,8 +391,6 @@ def _loads(store, roster: Roster, boxes: list[Box], now: datetime, sent_map: dic
                 continue
             if item.enrolment not in plans:
                 e = enrolments.get(store.root, item.enrolment)
-                if days is None:
-                    days = seqrun._send_settings(load_config(store.root)).days
                 plans[item.enrolment] = (seqrun.earliest_dates(e, now.date(), days)
                                          if e is not None and e.is_open else {})
             when = plans[item.enrolment].get(item.step)
@@ -404,13 +402,15 @@ def _loads(store, roster: Roster, boxes: list[Box], now: datetime, sent_map: dic
 
 
 def pick(store, roster: Roster, state: send.SendState, pool: str, company: str,
-         now: datetime, sent_map: dict, *, exclude: str = "") -> Box | None:
+         now: datetime, sent_map: dict, *, exclude: str = "",
+         days: tuple[int, ...] | None = None) -> Box | None:
     """The mailbox an enrolment of `company` in `pool` goes from (spec 6.8), decided
     when it is approved: (1) the company's box (another open enrolment's, else the one
     that last sent to it) when it is in the pool and may send; (2) else the pool's
     box with the lowest load that may send (ties by id); (3) else the same over every
     box of the pool. None only for a pool with no box. `exclude`: the enrolment being
-    approved, which is not "another"."""
+    approved, which is not "another". `days`: the sending days (read from config.toml
+    when not given)."""
     boxes = sorted(roster.pool(pool), key=lambda b: b.id)
     if not boxes:
         return None
@@ -419,7 +419,9 @@ def pick(store, roster: Roster, state: send.SendState, pool: str, company: str,
         found = roster.resolve(own)
         if found is not None and found.pool == pool and not usable(found, state, now):
             return found
-    loads = _loads(store, roster, boxes, now, sent_map)
+    if days is None:
+        days = send.settings_from_config(load_config(store.root)).days
+    loads = _loads(store, roster, boxes, now, sent_map, days)
     ready = [b for b in boxes if not usable(b, state, now)] or boxes
     return min(ready, key=lambda b: (loads[b.id], b.id))
 
@@ -469,6 +471,19 @@ def pin_unpinned(store, roster: Roster, sent_map: dict, now: datetime) -> list[s
             paths += [enrolments.write(store.root, e) for e in changed_e.values()]
             store.notify(message, paths)
     return [i.id for i in pinned]
+
+
+def needs_pin(root) -> bool:
+    """Cheap, without a store: is there approved mail, or an approved enrolment, that
+    names no mailbox (what `pin_unpinned` would pin)?"""
+    from . import enrolments
+    for item in outreach.items(root):
+        if (item.channel == "email" and item.state in PIN_STATES and not item.message_id
+                and str(item.mailbox or "").strip() in ("", DEFAULT_ID)):
+            return True
+    return any(e.state in ("active", "paused")
+               and str(e.mailbox or "").strip() in ("", DEFAULT_ID)
+               for e in enrolments.every(root))
 
 
 def open_work(store, roster: Roster, box_id: str, sent_map: dict) -> list[str]:
