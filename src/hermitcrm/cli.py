@@ -2321,6 +2321,8 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
         now = datetime.now().replace(second=0, microsecond=0)
         lines = seqrun.run(root, dry_run=args.dry_run) if seqrun.due_now(root, now) else []
         lines += sendqueue.due(root, dry_run=args.dry_run)
+        if not args.dry_run and seqrun.due_now(root, now):
+            lines += seqrun.run(root)            # a reply the tick just read stops it now
         stamp = f"{datetime.now():%Y-%m-%d %H:%M}"       # launchd appends every tick to one log
         return ("\n".join(f"{stamp} {line}" for line in lines), 0)
     if action == "test":

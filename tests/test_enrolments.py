@@ -39,7 +39,7 @@ def sample(**kw):
 
 
 def test_same_data_same_bytes_and_every_key_is_written():
-    text = enrolments.to_text(sample())
+    text = enrolments.to_text(sample(auto_replies=["<away1@lindenhof-data.example.com>"]))
     assert enrolments.to_text(enrolments.from_text("x", text)) == text
     keys = [line.split(":")[0] for line in text.splitlines() if line and line[0].isalpha()]
     assert keys == list(enrolments.KEYS)

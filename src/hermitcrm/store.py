@@ -242,6 +242,8 @@ DEFAULT_CONFIG = {
     "send_overdue_minutes": 20,
     "send_attachment_max_mb": 10,
     "send_email_block_countries": [],
+    "send_reply_scan_minutes": 10,
+    "sequence_ooo_days": 7,
     # The LinkedIn session (hermitcrm/linkedin.py): you click Send, Hermit paces it.
     "linkedin_invites_per_day": 20,
     "linkedin_invites_per_week": 80,

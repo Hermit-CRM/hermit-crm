@@ -677,6 +677,8 @@ MIGRATIONS = [
               "companies/*/interactions/*.md", _noop),
     Migration(29, "agents learn the rules for sequences (CLAUDE.md, AGENTS.md)",
               "CLAUDE.md", folder=m29_agent_sequences),
+    Migration(30, "sequence enrolments may record the out-of-office mails that paused them (nothing to change in a file)",
+              "sequences/*.md", _noop),
 ]
 LATEST = MIGRATIONS[-1].version
 

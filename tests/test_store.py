@@ -36,7 +36,7 @@ def fresh(store):
 
 
 # Sending (part 08) is pinned in test_send_foundations.py; these tests carry the keys along.
-SEND_DEFAULTS = {k: v for k, v in DEFAULT_CONFIG.items() if k.startswith(("send_", "linkedin_"))}
+SEND_DEFAULTS = {k: v for k, v in DEFAULT_CONFIG.items() if k.startswith(("send_", "linkedin_", "sequence_"))}
 
 
 # ------------------------------------------------------------------ config

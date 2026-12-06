@@ -14,7 +14,11 @@
 
 """`hermitcrm sequence`, `hermitcrm check` and `hermitcrm doctor` on sequences."""
 
-from hermitcrm import cli, doctor, enrolments, outreach, seqrun
+import json
+
+from hermitcrm import cli, doctor, enrolments, mailscan, outreach, send, seqrun
+from hermitcrm.setup import set_config_values
+from hermitcrm.store import load_config
 from send_fakes import MARA, NOW, make_folder
 from sequence_fakes import prepare, write_trial
 
@@ -192,3 +196,47 @@ def test_doctor_warns_when_nothing_will_send_an_approved_email(tmp_path):
     seqrun.pause(store, e.id)
     line = _doctor(root, tmp_path)["sequences"]
     assert line.status == "warn" and "hermitcrm sequence status says why" in line.detail
+
+
+def _replies_line(root, sched=None):
+    rows = []
+    doctor.sequence_checks(lambda *row: rows.append(row), root, load_config(root),
+                           sched if sched is not None else {"send_installed": True})
+    return {name: (status, detail) for name, status, detail in rows}.get("sequence replies")
+
+
+def test_doctor_says_why_replies_are_not_read(tmp_path):
+    root, store = folder(tmp_path)
+    assert "sequence replies" not in _doctor(root, tmp_path)   # nothing open: no line
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    line = _doctor(root, tmp_path)["sequence replies"]          # the send job is not installed
+    assert line.status == "warn" and "the send job is not installed" in line.detail
+    assert "a reply stops a sequence only once it is logged" in line.detail
+    set_config_values(root / "config.toml", {"send_imap_host": ""})
+    status, detail = _replies_line(root)
+    assert status == "warn" and "send_imap_host is empty" in detail
+    set_config_values(root / "config.toml", {"send_imap_host": "imap.mail.example.com",
+                                             "send_reply_scan_minutes": 0})
+    status, detail = _replies_line(root)
+    assert status == "warn" and "the scan is switched off (send_reply_scan_minutes = 0)" in detail
+    set_config_values(root / "config.toml", {"send_reply_scan_minutes": 10})
+    send.SendState.load(root).pause(send.AUTH, "535 no", NOW)
+    status, detail = _replies_line(root)
+    assert status == "warn" and "the login was refused" in detail
+    send.SendState.load(root).resume()
+    (send.runtime_dir(root) / mailscan.CURSOR_FILE).write_text(json.dumps(
+        {"sam@mail.example.com": {"folder": "INBOX", "scan": "2026-10-19T10:00"}}))
+    status, detail = _replies_line(root)
+    assert status == "warn" and "no All Mail folder" in detail
+    assert "replies moved out of the inbox before the scan are not seen" in detail
+    seqrun.stop(store, e.id)
+    assert _replies_line(root) is None
+
+
+def test_doctor_says_when_the_mailbox_was_read(tmp_path):
+    root, store = folder(tmp_path)
+    seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    assert _replies_line(root) == ("ok", "not read yet; the send job reads it every 10 minutes")
+    (send.runtime_dir(root) / mailscan.CURSOR_FILE).write_text(json.dumps(
+        {"sam@mail.example.com": {"folder": "[Gmail]/All Mail", "scan": "2026-10-19T10:00"}}))
+    assert _replies_line(root) == ("ok", "read 2026-10-19 10:00 ([Gmail]/All Mail)")

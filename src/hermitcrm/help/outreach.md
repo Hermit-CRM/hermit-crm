@@ -104,7 +104,9 @@ their page, on their timeline and on the company's. A finding is a note.
 
 Someone answered and wants to know more. The tab lists every reply you owe an
 answer (the follow-up radar's "you owe a reply", per person, from the day it
-came in) and what is known about it:
+came in), also one the send job read from the sending mailbox (see
+[Sending](/help/sending), "Replies and out-of-office mail"), and what is known
+about it:
 
 - **Logged with the outcome `interested`**: listed as it is, no AI needed.
   Set the outcome when you log the reply (Settings > Outcomes offers the
