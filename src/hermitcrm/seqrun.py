@@ -1235,12 +1235,34 @@ def approve(store: Store, enrolment_id: str, *, now: datetime | None = None,
         wrong = [i for i in items if i.state != "drafted"]
         if wrong:
             raise sequences.SequenceError(f"not approved: {wrong[0].id} is {wrong[0].state}")
+        box = _pick_box(store, e, config, now)
+        if box:                 # a mailboxes list: the company's mailbox, on every email
+            e.mailbox = box
+            for item in items:
+                if item.channel == "email":
+                    item.mailbox = box
         for item in items:
             item.state, item.ready, item.checks = "planned", now, []
             item.send_hash = approval_hash(store, item)
         e.state, e.approved = "active", now
         _commit(store, f"sequence: {e.id} approved", e, items)
     return e
+
+
+def _pick_box(store: Store, e: Enrolment, config: dict, now: datetime) -> str:
+    """The mailbox the enrolment is pinned to at approval (`mailboxes.pick`); "" without
+    a mailboxes list (nothing is written then, as before)."""
+    from . import mailboxes
+    from .send import SendState
+    roster = mailboxes.load(config, _send_settings(config))
+    if roster.implicit:
+        return ""
+    box = mailboxes.pick(store, roster, SendState.load(store.root), e.pool, e.company, now,
+                         mailboxes.sent_map(store), exclude=e.id)
+    if box is None:
+        raise sequences.SequenceError(f"not approved: no mailbox in pool '{e.pool}' "
+                                      "(Settings > Sending > Mailboxes)")
+    return box.id
 
 
 def shown_code(store: Store, changed: list[outreach.Item]) -> str:
@@ -2080,6 +2102,199 @@ def put_back(store: Store, item, reason: str) -> outreach.Item:
         outreach.write_item(store.root, fresh)
         store.notify(f"outreach: hold {fresh.record}: {reason}", [fresh.path])
     return fresh
+
+
+# ---------------------------------------------------------------- mailboxes (spec 6.8)
+#
+# With a mailboxes list an enrolment is pinned to one mailbox when it is approved
+# (`approve`, `mailboxes.pick`). If that mailbox cannot send, the enrolment waits and
+# shows under Needs you (`mailbox_wait`); it is never moved by itself, because a
+# follow-up from another address breaks the thread. The person moves it
+# (`move_mailbox`): its next email starts a new thread and its texts are read and
+# approved again (the mailbox is in the fingerprint).
+
+MOVE_CHECK = "check Sent in {} yourself, then Move with I checked"
+
+
+def _next_email(store: Store, e: Enrolment) -> outreach.Item | None:
+    mails = [i for i in _items(store, e)
+             if i.channel == "email" and i.state in UNSENT and i.state != "drafted"]
+    return min(mails, key=lambda i: (i.step, i.id)) if mails else None
+
+
+def mailbox_wait(store: Store, e: Enrolment, roster, state, now: datetime, *,
+                 sent_map: dict | None = None) -> str:
+    """"" or "waiting on mailbox <id>: <why>": the mailbox the enrolment's next email
+    goes from is paused (in config.toml, a refused login, its quota) or no longer in
+    the list. Without a list, or with a problem in it (nothing is sent then at all),
+    "". `sent_map`: `mailboxes.sent_map`, when the caller has it."""
+    from . import mailboxes
+    if roster.implicit or roster.problems or e.state not in ("active", "paused"):
+        return ""
+    item = _next_email(store, e)
+    if item is None:
+        return ""
+    if sent_map is None:
+        sent_map = mailboxes.sent_map(store) if not str(item.mailbox or "").strip() else {}
+    box = mailboxes.item_box(roster, item, sent_map, store)
+    if box is None:
+        name = mailboxes.wanted(item, sent_map, store) or mailboxes.DEFAULT_ID
+        return f"waiting on mailbox {name}: it is not in config.toml any more"
+    why = mailboxes.usable(box, state, now)
+    return f"waiting on mailbox {box.id}: {why}" if why else ""
+
+
+class _Unreadable(Exception):
+    def __init__(self, where: str, why: str):
+        super().__init__(why)
+        self.where, self.why = where, why
+
+
+def _in_sent(store: Store, item: outreach.Item, roster, base, imap_factory) -> tuple[bool, str]:
+    """(is the item's open try in Sent, the address asked) in the mailbox that tried
+    it. A try with no mailbox (or `default`) was made before the list existed, from
+    the `send_*` account, which need not be a box of the list. Raises _Unreadable."""
+    import imaplib
+    from . import mailboxes
+    from .send import Mailbox, SendError, get_password
+    name = str(item.mailbox or "").strip()
+    if name in ("", mailboxes.DEFAULT_ID):
+        settings, where = base, base.from_addr or "the send_from mailbox"
+    else:
+        box = roster.get(name)
+        if box is None:
+            raise _Unreadable(f"mailbox {name}", "it is not in config.toml any more")
+        settings, where = mailboxes.settings_for(base, box), box.from_addr
+    if not settings.imap_host:
+        raise _Unreadable(where, "no incoming mail server is set for it")
+    try:
+        with Mailbox(settings, get_password(settings, store.root), imap_factory) as mbox:
+            return mbox.has_sent(item.message_id), where
+    except (SendError, OSError, imaplib.IMAP4.error) as exc:
+        raise _Unreadable(where, str(exc)) from None
+
+
+def _mailbox_note(note: str) -> bool:
+    """Was the enrolment paused because its mail's mailbox could not be used?"""
+    from . import mailboxes
+    return note.startswith(tuple(t.split("{}")[0] for t in (
+        mailboxes.GONE, mailboxes.GONE_TRIED, mailboxes.SENT_ELSEWHERE)))
+
+
+def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool = False,
+                 now: datetime | None = None, imap_factory=None,
+                 report: list | None = None) -> Enrolment:
+    """Move an active or paused enrolment to another mailbox of its pool (spec 6.8).
+
+    A mail of it with a try open (a Message-ID, no result) is looked up first in the
+    Sent folder of the mailbox that tried it: found, it is logged as sent; not found,
+    the try is put back. When that mailbox cannot be read (or is gone) nothing is done
+    and the person is asked to look themselves; `checked` (they did) puts the try back.
+    Then the enrolment and its unsent emails get the new mailbox. When the mail before
+    went from another mailbox, the next email starts a new thread: no In-Reply-To, and
+    a subject `Re: <first subject>` loses its `Re: `. Their fingerprints change, so
+    they are read and approved again before anything is sent. One commit. `report`
+    gets what was done, a line each. `imap_factory`: for tests."""
+    from . import mailboxes
+    from .send import CHANGED_AFTER_APPROVAL, OutreachLogger
+    now = now or store.now()
+    lines = report if report is not None else []
+    with held(store):
+        config = load_config(store.root)
+        base = _send_settings(config)
+        roster = mailboxes.load(config, base)
+        e = _get(store, enrolment_id)
+        _need(e, "active", "paused", doing="moved to another mailbox")
+        if roster.implicit:
+            raise sequences.SequenceError("there is no mailboxes list in config.toml, so "
+                                          "there is no other mailbox to move it to")
+        box = roster.get(box_id)
+        if box is None:
+            raise sequences.SequenceError(f"no mailbox {box_id!r} in config.toml (there are: "
+                                          f"{', '.join(roster.ids) or 'none'})")
+        if box.pool != e.pool:
+            raise sequences.SequenceError(f"mailbox {box.id} is in pool '{box.pool}'; "
+                                          f"{e.id} goes from pool '{e.pool}'")
+        items = _items(store, e)
+        tried = [i for i in items if i.channel == "email" and i.message_id and i.state in UNSENT]
+        found: dict[str, tuple[bool, str]] = {}
+        you_checked: set[str] = set()
+        for item in tried:
+            try:
+                found[item.id] = _in_sent(store, item, roster, base, imap_factory)
+            except _Unreadable as exc:
+                if not checked:
+                    raise sequences.SequenceError(
+                        f"not moved: step {item.step} may have gone out from {exc.where}, and "
+                        f"its Sent folder could not be read ({exc.why}); "
+                        + MOVE_CHECK.format(exc.where)) from None
+                found[item.id] = (False, exc.where)
+                you_checked.add(item.id)
+        unsent = [i for i in items if i.channel == "email" and i.state in UNSENT]
+        if not tried and e.mailbox == box.id and all(i.mailbox == box.id for i in unsent):
+            raise sequences.SequenceError(f"{e.id} already goes from mailbox {box.id}")
+        message = f"sequence: {e.id} moved to mailbox {box.id}"
+        with store.batch(message):
+            for item in tried:
+                was_sent, where = found[item.id]
+                if not was_sent:
+                    lines.append(f"step {item.step}: " + (
+                        f"you checked Sent in {where}" if item.id in you_checked else
+                        f"its earlier try is not in Sent in {where}") + "; it was not sent")
+                    continue
+                # So the log marks this very item sent (outreach.sent_by_interaction).
+                if item.state not in ("ready", "queued", "failed"):
+                    item.state = "queued"
+                if item.ready is None or item.ready > now:
+                    item.ready = now
+                outreach.write_item(store.root, item)
+                OutreachLogger(store, now).log(item, outreach.SendResult(True, "in Sent"))
+                lines.append(f"step {item.step} was in Sent in {where}: logged as sent")
+            put_back = {i.id for i in tried if not found[i.id][0]}
+            in_sent = {i.id for i in tried if found[i.id][0]}
+            fresh = _items(store, e)
+            smap = mailboxes.sent_map(store)
+            sent = [i for i in fresh if i.channel == "email" and i.state == "sent" and i.sent_with]
+            last = max(sent, key=lambda i: (i.sent or datetime.min, i.id)) if sent else None
+            last_box = roster.resolve(smap.get(last.sent_with, "")) if last is not None else None
+            new_thread = last is not None and (last_box is None or last_box.id != box.id)
+            first_run = _first_email_run(e)
+            first_item = next((i for i in fresh if first_run is not None
+                               and i.step == first_run.n), None)
+            first_subject = first_item.subject if first_item is not None else ""
+            # A try found in Sent never moves, even if its log did not mark it sent: the
+            # send path finds it in its own Sent folder again.
+            changed = sorted((i for i in fresh if i.channel == "email" and i.state in UNSENT
+                              and i.id not in in_sent), key=lambda i: (i.step, i.id))
+            for n, item in enumerate(changed):
+                item.mailbox = box.id
+                if item.id in put_back:
+                    item.message_id = ""
+                if item.state == "queued":
+                    item.state, item.queued, item.send_at = "planned", None, None
+                if n or not new_thread:
+                    continue
+                run_ = e.step_at(item.step)
+                item.follows = ""
+                text = f"step {item.step} starts a new thread from {box.from_addr} (no In-Reply-To"
+                if run_ is not None and run_.thread != "new":
+                    run_.thread = "new"
+                    if first_subject and item.subject in ("", f"Re: {first_subject}"):
+                        if item.subject:
+                            text += "; its subject loses its 'Re: '"
+                        item.subject = first_subject
+                lines.append(text + ")")
+            e.mailbox = box.id
+            if e.state == "paused" and _mailbox_note(e.stop_note):
+                e.stop_note = CHANGED_AFTER_APPROVAL       # Approve again resumes it
+            lines.insert(0, f"moved to mailbox {box.id} ({box.from_addr})")
+            if changed:
+                lines.append("read and approve its texts again (Needs you); nothing of it is "
+                             "sent before you do")
+            paths = [enrolments.write(store.root, e)]
+            paths += [outreach.write_item(store.root, i) for i in changed]
+            store.notify(message, paths)
+    return e
 
 
 VIEW_EVERY_MINUTES = 5

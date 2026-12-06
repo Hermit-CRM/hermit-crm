@@ -544,7 +544,7 @@ def test_a_sequence_mail_keeps_its_approval_when_its_box_is_stamped(tmp_path):
     e = seqrun.approve(store, e.id, now=NOW)
     seqrun.run(root, now=NOW, store=store)
     item = outreach.get_item(root, e.steps[0].item)
-    assert item.state == "queued" and item.mailbox == ""
+    assert item.state == "queued" and item.mailbox == "a"         # pinned at approval (task 4)
     temporary = data_error(451, b"4.3.0 Temporary server error, try again later")
     smtp, imap = FakeSmtp(send_errors=[temporary]), FakeImap()
     tick(root, store, item.send_at, smtp, imap)
@@ -676,15 +676,40 @@ def test_a_move_while_the_mailbox_is_checked_sends_nothing(tmp_path, monkeypatch
     assert smtp.sent == [] and item.mailbox == "a" and not item.message_id
 
 
-def test_a_global_pause_stops_the_other_boxes_in_the_same_tick(tmp_path):
+def test_a_global_pause_stops_the_other_boxes_in_the_same_tick(tmp_path, monkeypatch):
     root, store, settings = folder(tmp_path, two())
-    ids = queued(root, store, ["b"])
-    send.SendState.load(root).pause(send.REFUSED, "the suppression list cannot be read", AT)
+    ids = queued(root, store, ["a", "b"])
+    real, asked = send.local_hold, []
+
+    def unreadable(store_, item, *args, **kwargs):     # a's mail: the list cannot be read
+        asked.append(item.id)
+        if item.id == ids[0]:
+            raise send.SendError(send.REFUSED, "the suppression list cannot be read")
+        return real(store_, item, *args, **kwargs)
+
+    monkeypatch.setattr(send, "local_hold", unreadable)
+    send.SendState.load(root).mark_scan(AT)
     smtp, imap = FakeSmtp(), FakeImap()
-    out = send.deliver(store, ids[0], settings=settings, now=AT, smtp_factory=smtp.factory,
-                       imap_factory=imap.factory)
-    assert out.kind == "paused" and "suppression list" in out.detail
-    assert smtp.connections == 0 and outreach.get_item(root, ids[0]).state == "queued"
+    lines = tick(root, store, AT, smtp, imap)
+    state = send.SendState.load(root)
+    assert state.paused and state.kind == send.REFUSED and not state.boxes   # everyone's
+    assert asked == [ids[0]], lines                 # b's mail was not even checked
+    assert any(line.startswith(f"mailbox a: paused: {ids[0]}") for line in lines), lines
+    assert any(line.startswith(f"mailbox b: paused: {ids[1]}") and "suppression list" in line
+               for line in lines), lines
+    assert smtp.connections == 0
+    assert [outreach.get_item(root, i).state for i in ids] == ["queued", "queued"]
+
+
+def test_a_state_change_that_changes_nothing_writes_no_file(tmp_path):
+    root, store, settings = folder(tmp_path)
+    state = send.SendState.load(root)
+    assert state.resume() is False and not state.path.exists()
+    assert state.resume_box("b") is False and not state.path.exists()
+    smtp, imap = FakeSmtp(), FakeImap()
+    result = send.send_test(root, smtp_factory=smtp.factory, imap_factory=imap.factory, now=MON)
+    assert result.ok and len(smtp.sent) == 1
+    assert not state.path.exists()                  # byte for byte as before: no file
 
 
 def test_resuming_a_box_also_paused_in_config_says_so(tmp_path):

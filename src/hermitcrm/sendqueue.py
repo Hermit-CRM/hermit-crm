@@ -174,7 +174,10 @@ def replan(store: Store, settings: send.SendSettings, now: datetime, *, front: s
     """Give every queued item a time. By default an item keeps the time it was shown
     unless it is overdue or outside the window; `everything` re-plans all of them,
     `front` puts one item first. Returns {id: send_at} for the whole queue and,
-    with `write`, saves the ones that changed in one commit."""
+    with `write`, saves the ones that changed in one commit. With a mailboxes list,
+    approved mail that names no mailbox is pinned first (`mailboxes.pin_unpinned`)."""
+    if write:
+        _pin(store, settings, now)
     planned = plan_now(store, settings, now, front=front, everything=everything)
     times, queue = planned.times, planned.queue
     if not write:
@@ -855,6 +858,16 @@ def _tick(store: Store, settings: send.SendSettings, config: dict, state: send.S
     return lines
 
 
+def _pin(store: Store, settings: send.SendSettings, now: datetime,
+         roster: mailboxes.Roster | None = None) -> list[str]:
+    """`mailboxes.pin_unpinned` with a mailboxes list; nothing without one."""
+    roster = roster if roster is not None else mailboxes.load(load_config(store.root),
+                                                              settings)
+    if roster.implicit:
+        return []
+    return mailboxes.pin_unpinned(store, roster, mailboxes.sent_map(store), now)
+
+
 def _replan_late(store: Store, settings: send.SendSettings, now: datetime, dry_run: bool,
                  late: list) -> str:
     times = replan(store, settings, now, write=not dry_run)
@@ -873,6 +886,10 @@ def _tick_boxes(store: Store, settings: send.SendSettings, config: dict,
     mail of a paused box waits, neither planned again nor counted overdue."""
     lines: list[str] = []
     root = store.root
+    if not dry_run:
+        # Mail approved before the list: pinned to the box it goes from now, so a later
+        # change of the heir never moves it.
+        _pin(store, settings, now, roster)
     smap = mailboxes.sent_map(store)
     box_of: dict = {}
 

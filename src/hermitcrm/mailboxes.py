@@ -43,10 +43,11 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import outreach, send, sendplan
 from .models import normalise_email, valid_email
+from .store import load_config
 
 DEFAULT_ID = "default"
 DEFAULT_POOL = "main"
@@ -221,13 +222,11 @@ def settings_for(base: send.SendSettings, box: Box) -> send.SendSettings:
     """The SendSettings that send as this box. The implicit box is `base` itself."""
     if box.id == DEFAULT_ID:
         return base
-    same_account = (box.heir and box.smtp_user == base.smtp_user.lower()
-                    and box.smtp_host.lower() == base.smtp_host.lower())
     return dataclasses.replace(
         base, from_addr=box.from_addr, owner_name=box.name, smtp_host=box.smtp_host,
         smtp_port=box.smtp_port, smtp_user=box.smtp_user, imap_host=box.imap_host,
         daily_cap=box.daily_cap, ramp=box.ramp, mailbox=box.id, secret=secret_name(box.id),
-        fallback_secret="send_password" if same_account else "")
+        fallback_secret="send_password" if box.heir and same_account(box, base) else "")
 
 
 # ------------------------------------------------------------------ planning
@@ -346,3 +345,172 @@ def plan_configs(roster: Roster, settings: send.SendSettings, state: send.SendSt
     base = settings.plan
     return {b.id: dataclasses.replace(base, daily_cap=b.daily_cap, ramp=b.ramp)
             for b in roster.boxes if not usable(b, state, now)}
+
+
+# ------------------------------------------------------------------ pinning
+
+LOAD_DAYS = 7           # the load of a box: its mail due in this many days, over its cap
+PIN_STATES = ("planned", "ready", "queued", "failed")    # approved, not sent
+
+
+def _company_box(store, roster: Roster, company: str, sent_map: dict,
+                 exclude: str = "") -> str | None:
+    """The mailbox a company already has: another open enrolment's (an empty one is the
+    heir's), else the one that last sent to it. None when it has neither."""
+    from . import enrolments
+    for e in enrolments.open_for(store.root, company):       # newest first
+        if e.id != exclude:
+            return e.mailbox or DEFAULT_ID
+    found = store.get(company)
+    if found is None:
+        return None
+    last = _last_sender(found, sent_map)
+    return None if last is None else (last or DEFAULT_ID)
+
+
+def _loads(store, roster: Roster, boxes: list[Box], now: datetime, sent_map: dict
+           ) -> dict[str, float]:
+    """{box id: load}: its planned and queued email items due within LOAD_DAYS, over its
+    daily cap (a cap of 0 is full)."""
+    from . import enrolments, seqrun
+    end = now + timedelta(days=LOAD_DAYS)
+    counts = {b.id: 0 for b in boxes}
+    days = None
+    plans: dict[str, dict] = {}
+    for item in outreach.items(store.root):
+        if item.channel != "email" or item.state not in ("planned", "queued"):
+            continue
+        box = item_box(roster, item, sent_map, store)
+        if box is None or box.id not in counts:
+            continue
+        if item.state == "queued":
+            if item.send_at is not None and item.send_at > end:
+                continue
+        else:
+            if not item.enrolment:
+                continue
+            if item.enrolment not in plans:
+                e = enrolments.get(store.root, item.enrolment)
+                if days is None:
+                    days = seqrun._send_settings(load_config(store.root)).days
+                plans[item.enrolment] = (seqrun.earliest_dates(e, now.date(), days)
+                                         if e is not None and e.is_open else {})
+            when = plans[item.enrolment].get(item.step)
+            if when is None or when > end.date():
+                continue
+        counts[box.id] += 1
+    return {b.id: (counts[b.id] / b.daily_cap if b.daily_cap else float("inf"))
+            for b in boxes}
+
+
+def pick(store, roster: Roster, state: send.SendState, pool: str, company: str,
+         now: datetime, sent_map: dict, *, exclude: str = "") -> Box | None:
+    """The mailbox an enrolment of `company` in `pool` goes from (spec 6.8), decided
+    when it is approved: (1) the company's box (another open enrolment's, else the one
+    that last sent to it) when it is in the pool and may send; (2) else the pool's
+    box with the lowest load that may send (ties by id); (3) else the same over every
+    box of the pool. None only for a pool with no box. `exclude`: the enrolment being
+    approved, which is not "another"."""
+    boxes = sorted(roster.pool(pool), key=lambda b: b.id)
+    if not boxes:
+        return None
+    own = _company_box(store, roster, company, sent_map, exclude)
+    if own is not None:
+        found = roster.resolve(own)
+        if found is not None and found.pool == pool and not usable(found, state, now):
+            return found
+    loads = _loads(store, roster, boxes, now, sent_map)
+    ready = [b for b in boxes if not usable(b, state, now)] or boxes
+    return min(ready, key=lambda b: (loads[b.id], b.id))
+
+
+def pin_unpinned(store, roster: Roster, sent_map: dict, now: datetime) -> list[str]:
+    """Pin approved mail that names no mailbox (approved before the list existed) to
+    the box it resolves to now (`item_box`: the heir, or the box of the mail it
+    follows), so a later change of the heir never moves it. A sequence's mail whose
+    approval matched keeps it (stamped again with the box); one that did not match
+    stays unapproved. An item with an open try (a Message-ID) is left alone: the
+    send path decides about it. Its enrolment (and any approved one with no
+    mailbox) gets the box too. One commit; none when nothing changed. Returns the ids
+    of the items pinned. Without a list, or with a problem in it, nothing is done."""
+    from . import enrolments
+    if roster.implicit or roster.problems:
+        return []
+    pinned: list = []
+    with store.lock:
+        changed_e: dict = {}
+        for item in outreach.items(store.root):
+            if (item.channel != "email" or item.state not in PIN_STATES or item.message_id
+                    or str(item.mailbox or "").strip() not in ("", DEFAULT_ID)):
+                continue
+            box = item_box(roster, item, sent_map, store)
+            if box is None:
+                continue            # held by the send path, never sent from another box
+            send.pin_box(store, item, box.id)
+            pinned.append(item)
+            if item.enrolment and item.enrolment not in changed_e:
+                e = enrolments.get(store.root, item.enrolment)
+                if (e is not None and e.is_open
+                        and str(e.mailbox or "").strip() in ("", DEFAULT_ID)):
+                    e.mailbox = box.id
+                    changed_e[e.id] = e
+        heir = roster.get(roster.heir) if roster.heir else None
+        for e in enrolments.every(store.root):
+            if (heir is not None and e.state in ("active", "paused") and e.id not in changed_e
+                    and str(e.mailbox or "").strip() in ("", DEFAULT_ID)):
+                e.mailbox = heir.id
+                changed_e[e.id] = e
+        if not pinned and not changed_e:
+            return []
+        message = (f"send: pinned {len(pinned)} queued mail{'s' if len(pinned) != 1 else ''} "
+                   "to their mailbox")
+        with store.batch(message):
+            paths = [outreach.write_item(store.root, i) for i in pinned]
+            paths += [enrolments.write(store.root, e) for e in changed_e.values()]
+            store.notify(message, paths)
+    return [i.id for i in pinned]
+
+
+def open_work(store, roster: Roster, box_id: str, sent_map: dict) -> list[str]:
+    """What still depends on this box, one line each: every open enrolment pinned to
+    it, and every email item resolving to it that is queued or has a try open (a
+    Message-ID, not sent). Settings refuses to change the box's identity while there
+    is any."""
+    from . import enrolments
+    box = roster.get(box_id)
+    out: list[str] = []
+    for e in sorted(enrolments.every(store.root), key=lambda e: e.id):
+        if not e.is_open:
+            continue
+        mine = str(e.mailbox or "").strip()
+        if mine == box_id or (e.state in ("active", "paused") and box is not None
+                              and roster.resolve(mine) is box):
+            out.append(f"enrolment {e.id} ({e.record}) is pinned to it")
+    for item in sorted(outreach.items(store.root), key=lambda i: i.id):
+        if item.channel != "email":
+            continue
+        attempted = bool(item.message_id) and item.state in PIN_STATES
+        if item.state != "queued" and not attempted:
+            continue
+        found = item_box(roster, item, sent_map, store)
+        if found is None or found.id != box_id:
+            continue
+        out.append(f"{item.id} ({item.record}) " + (
+            "has a try to send it open" if attempted else "is queued"))
+    return out
+
+
+def senders(store, roster: Roster, item, sent_map: dict) -> list[str]:
+    """The ids of the boxes of the list that sent mail to this item's contact (mail
+    from before the list counts as the heir's), sorted."""
+    company = store.get(item.company)
+    if company is None:
+        return []
+    out = set()
+    for it in company.interactions:
+        if (it.source == "outreach" and it.channel == "email" and it.direction == "out"
+                and it.contact == item.contact):
+            box = roster.resolve(sent_map.get(it.id, ""))
+            if box is not None:
+                out.add(box.id)
+    return sorted(out)

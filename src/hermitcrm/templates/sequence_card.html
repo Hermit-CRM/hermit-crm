@@ -36,6 +36,7 @@
     {% else %}{{ c.preparing.text }}{% endif %}</p>
   {% endif %}
 
+  {% if c.move and c.move.wait %}<p class="flash error" role="status">This enrolment is {{ c.move.wait }}. It is not moved by itself: a mail from another address starts a new thread. Move it below, or wait for the mailbox.</p>{% endif %}
   {% if c.broken %}<p class="flash error" role="status">A file of this enrolment cannot be read ({{ c.broken }}). Fix the file; until then nothing of it can be approved.</p>{% endif %}
   {% if c.blocked and e.state == 'review' and not c.broken %}<p class="flash error" role="status">Not ready to approve: {{ c.blocked }}.</p>{% endif %}
 
@@ -125,6 +126,17 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="back" value="{{ back }}">
       <button type="submit" class="secondary" onclick="return confirm('Stop this sequence for good? Nothing more of it is sent.')">Stop</button>
+    </form>
+  {% endif %}
+  {% if c.move and c.move.boxes %}
+    <form method="post" action="/sequences/{{ e.id }}/move" class="inline sequence-move">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <label>Move to mailbox <select name="mailbox" required>
+        {% for b in c.move.boxes %}<option value="{{ b.id }}">{{ b.id }} ({{ b.from_addr }})</option>{% endfor %}
+      </select></label>
+      {% if c.move.checked %}<label><input type="checkbox" name="checked" value="1"> I checked: a try to send one of its mails may have gone out, and it is not in Sent in the old mailbox</label>{% endif %}
+      <button type="submit" class="secondary" onclick="return confirm('Move it to this mailbox? Its next email starts a new thread, and you read and approve its texts again before anything is sent.')">Move</button>
     </form>
   {% endif %}
   </div>

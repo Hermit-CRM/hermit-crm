@@ -85,7 +85,7 @@
 {% if rows %}
 <div class="table-scroll">
 <table class="sequences-table">
-  <thead><tr><th scope="col">Who</th><th scope="col">Sequence</th><th scope="col">Step</th><th scope="col">Next</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <thead><tr><th scope="col">Who</th><th scope="col">Sequence</th><th scope="col">Step</th><th scope="col">Next</th>{% if mailbox_column %}<th scope="col">Mailbox</th>{% endif %}<th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr>
@@ -93,6 +93,7 @@
     <td data-label="Sequence"><a href="/sequences/{{ r.e.id }}">{{ r.e.name or r.e.sequence }}</a></td>
     <td data-label="Step">{{ r.e.step if r.e.step <= r.of else r.of }} of {{ r.of }}</td>
     <td data-label="Next">{% if r.next %}{{ r.next.type }}{% if r.next.title %}: {{ r.next.title }}{% endif %}{% if r.when %}, {{ 'due' if r.next.state == 'due' else 'earliest' }} {{ fmt_date(r.when) }}{% endif %}{% else %}nothing left{% endif %}</td>
+    {% if mailbox_column %}<td data-label="Mailbox">{{ r.mailbox }}</td>{% endif %}
     <td data-label="Actions" class="sequences-row-actions">
       <form method="post" action="/sequences/{{ r.e.id }}/pause" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -117,7 +118,7 @@
 <section aria-label="Needs you">
 {% for c in cards %}
   {% if c.changed %}{{ reapprove_card(c, '/sequences?tab=needs') }}{% endif %}
-  {% if c.e.state == 'paused' %}{{ card(c, '/sequences?tab=needs') }}{% endif %}
+  {% if c.e.state == 'paused' or (c.move and c.move.wait) %}{{ card(c, '/sequences?tab=needs') }}{% endif %}
 {% else %}<p class="empty">Nothing needs you.</p>{% endfor %}
 {% if ooo %}
 <h2>Out of office <span class="today-count">{{ ooo | length }}</span></h2>

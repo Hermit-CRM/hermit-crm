@@ -131,6 +131,29 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
                       key=f"sequence-{e.id}")
 
 
+def waiting(store, config: dict, active: list) -> dict[str, str]:
+    """{enrolment id: why} for the active enrolments whose mailbox cannot send now
+    (`seqrun.mailbox_wait`); empty without a mailboxes list. Never raises."""
+    import logging
+    from . import mailboxes, send, seqrun
+    if not active or "mailboxes" not in (config or {}):
+        return {}
+    try:
+        roster = mailboxes.load(config)
+        state = send.SendState.load(store.root)
+        now = store.now()
+        smap = mailboxes.sent_map(store)
+        out = {}
+        for e in active:
+            why = seqrun.mailbox_wait(store, e, roster, state, now, sent_map=smap)
+            if why:
+                out[e.id] = why
+        return out
+    except Exception:
+        logging.getLogger(__name__).exception("reading the mailbox waits failed")
+        return {}
+
+
 def items(store, config: dict, today_: date) -> list[today.Item]:
     """The rows for Today: due steps, then the review and needs-you counts."""
     from . import seqrun
@@ -142,6 +165,8 @@ def items(store, config: dict, today_: date) -> list[today.Item]:
                            for e in every if e.state == "active") if row is not None]
     review = sum(1 for e in every if e.state == "review")
     needs = sum(1 for e in every if e.state == "paused" and not seqrun._ooo_paused(e))
+    waits = len(waiting(store, config, [e for e in every if e.state == "active"]))
+    needs += waits
     if review:
         out.append(today.Item(
             kind=SEQ_REVIEW, company=None, contact=None,
@@ -153,7 +178,9 @@ def items(store, config: dict, today_: date) -> list[today.Item]:
         out.append(today.Item(
             kind=SEQ_NEEDS, company=None, contact=None,
             title=f"{needs} sequence{'s need' if needs != 1 else ' needs'} you",
-            reason="Paused: a mail was held, or you paused it; resume or stop it",
+            reason=("Paused, or waiting on a mailbox that cannot send: resume, move to "
+                    "another mailbox or stop it" if waits else
+                    "Paused: a mail was held, or you paused it; resume or stop it"),
             due=today_, href="/sequences?tab=needs", count=needs, key="sequence-needs",
             actions=(today.Action("See them", "/sequences?tab=needs"),)))
     return out

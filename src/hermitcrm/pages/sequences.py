@@ -363,6 +363,10 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
                       "ai": bool(item is not None and item.ai_body),
                       "flags": list(item.flags) if item is not None else []})
     blocked = no_text or ("fix the problems first" if problems else "")
+    try:
+        move = _move(c, e, items)
+    except Exception as exc:          # a broken list or file: the card stays up
+        move = {"boxes": [], "checked": False, "wait": f"the mailboxes cannot be read ({exc})"}
     return {
         "e": e, "company": company, "contact": contact, "steps": steps,
         "problems": problems, "blocked": blocked,
@@ -373,6 +377,29 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
         "changed": [{"item": i, "address": _channel_address(c.store, i)} for i in changed],
         "changed_code": seqrun.shown_code(c.store, changed) if changed else "",
         "ooo": seqrun._ooo_paused(e),
+        "move": move,
+    }
+
+
+def _move(c, e: enrolments.Enrolment, items: dict) -> dict | None:
+    """With a mailboxes list, for an active or paused enrolment: why it waits on its
+    mailbox (`seqrun.mailbox_wait`, "" when it does not), the other mailboxes of its
+    pool it can be moved to, and whether a try of one of its mails is open (Move then
+    offers "I checked"). None without a list."""
+    from .. import mailboxes, send
+    if e.state not in ("active", "paused") or "mailboxes" not in c.config:
+        return None
+    roster = mailboxes.load(c.config)
+    if roster.implicit:
+        return None
+    current = roster.resolve(e.mailbox)
+    return {
+        "boxes": [b for b in sorted(roster.pool(e.pool), key=lambda b: b.id)
+                  if current is None or b.id != current.id],
+        "checked": any(i.channel == "email" and i.message_id and i.state in seqrun.UNSENT
+                       for i in items.values()),
+        "wait": seqrun.mailbox_wait(c.store, e, roster, send.SendState.load(c.root),
+                                    c.store.now()),
     }
 
 
@@ -382,7 +409,7 @@ def _broken_card(c, e, company, contact, exc) -> dict:
     return {"e": e, "company": company, "contact": contact, "steps": [], "problems": {},
             "blocked": f"a file of it cannot be read ({exc}); fix the file", "code": "",
             "findings": [], "preparing": None, "changed": [], "changed_code": "",
-            "ooo": seqrun._ooo_paused(e), "broken": str(exc)}
+            "ooo": seqrun._ooo_paused(e), "broken": str(exc), "move": None}
 
 
 def _changed_safe(store, e) -> list:
@@ -420,7 +447,9 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
     active = sorted((e for e in every if e.state == "active"), key=_created)
     paused = sorted((e for e in every if e.state == "paused"), key=_created)
     changed = [e for e in active if _changed_safe(c.store, e)]
-    needs = [e for e in paused if not seqrun._ooo_paused(e)] + changed
+    waits = seqtoday.waiting(c.store, c.config, active)
+    needs = [e for e in paused if not seqrun._ooo_paused(e)] + changed + [
+        e for e in active if e.id in waits and e not in changed]
     ooo = [e for e in paused if seqrun._ooo_paused(e)]
     finished = sorted((e for e in every if e.state in ("finished", "stopped")),
                       key=lambda e: (e.finished.isoformat() if e.finished else "", e.id),
@@ -447,6 +476,12 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
         out["ready"] = len(seqrun.ready_to_approve(c.store))
     elif tab == "active":
         out["rows"] = [_row(c.store, e, today_, days) for e in active]
+        if "mailboxes" in c.config:         # which mailbox each goes from
+            from .. import mailboxes
+            heir = mailboxes.load(c.config).heir
+            out["mailbox_column"] = True
+            for r in out["rows"]:
+                r["mailbox"] = r["e"].mailbox or heir
     elif tab == "needs":
         out["cards"] = [card(request, e) for e in needs]
         out["ooo"] = [_row(c.store, e, today_, days) for e in ooo]
@@ -623,6 +658,21 @@ async def stop(request: Request, eid: str, csrf_token: str = Form(""),
     return await _act(request, eid, back,
                       lambda store: seqrun.stop(store, eid, "manual", note),
                       "Stopped: nothing more of it is sent.", default=_here(request, eid))
+
+
+@router.post("/sequences/{eid}/move")
+async def move(request: Request, eid: str, csrf_token: str = Form(""),
+               mailbox: str = Form(""), checked: str = Form(""), back: str = Form("")):
+    ctx(request).check_csrf(csrf_token)
+    lines: list[str] = []
+
+    def done(_) -> str:
+        return " ".join(line[:1].upper() + line[1:] + "." for line in lines)
+
+    return await _act(request, eid, back,
+                      lambda store: seqrun.move_mailbox(store, eid, mailbox,
+                                                        checked=bool(checked), report=lines),
+                      done, default="/sequences?tab=needs", hold=False)
 
 
 def _edited(result) -> str:

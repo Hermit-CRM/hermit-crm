@@ -511,9 +511,10 @@ class SmtpSender:
     `message_id` must already be written (see deliver)."""
 
     def __init__(self, store: Store, settings: SendSettings, password: str,
-                 smtp_factory=None, timeout: float = TIMEOUT):
+                 smtp_factory=None, timeout: float = TIMEOUT, new_thread: bool = False):
         self.store, self.settings, self.password = store, settings, password
         self.smtp_factory, self.timeout = smtp_factory, timeout
+        self.new_thread = new_thread    # no In-Reply-To: what it follows went from another box
 
     def message_for(self, item) -> EmailMessage:
         company = self.store.get(item.company)
@@ -523,7 +524,7 @@ class SmtpSender:
         to = normalise_email(contact.email)
         if not valid_email(to):
             raise SendError(RECIPIENT, f"{contact.name} has no email address")
-        reply_to, refs = thread_refs(company, item)
+        reply_to, refs = ("", "") if self.new_thread else thread_refs(company, item)
         return build_message(item, to, self.settings, message_id=item.message_id,
                              in_reply_to=reply_to, references=refs, when=self.store.now(),
                              attachments=self.files_of(item))
@@ -977,17 +978,24 @@ class SendState:
         os.replace(tmp, self.path)
         self.damaged = False
 
+    def _values(self) -> tuple:
+        return (self.paused, self.kind, self.message, self.since, self.until,
+                self.bounce_scan, json.dumps(self.boxes, sort_keys=True))
+
     @classmethod
     def update(cls, root: Path | str, fn) -> "SendState":
         """Under a lock (fcntl, in .git): read the file again, apply `fn` to it, save
-        it. Returns the state as saved."""
+        it when `fn` changed something (a folder that never paused keeps no file).
+        Returns the state as it is now."""
         handle = open(runtime_dir(root) / STATE_LOCK_FILE, "a") if fcntl is not None else None
         try:
             if handle is not None:
                 fcntl.flock(handle, fcntl.LOCK_EX)
             state = cls.load(root)
+            before = state._values()
             fn(state)
-            state.save()
+            if state._values() != before:
+                state.save()
             return state
         finally:
             if handle is not None:
@@ -1312,13 +1320,34 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
     return ""
 
 
-def mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
+UNREAD_BOX = "could not read mailbox {} for replies"
+UNREAD_PREFIX = UNREAD_BOX.split("{}")[0]
+
+
+def mailbox_hold(item, address: str, box: Mailbox, root=None, *, others=()) -> str:
     """The reply guard against the sending mailbox itself: mail from the contact
     since the day the item was approved; for a sequence's mail, since the day it
     was enrolled (a reply while it waited in review counts), and also a reply
     from any address in the thread of the sequence's mails sent so far. An
     out-of-office does not count (`mailscan.is_auto_reply`); anything it is not
-    sure about, or a header that cannot be read, does."""
+    sure about, or a header that cannot be read, does.
+
+    `others` (a mailboxes list): (id, a function that opens it) for every other
+    mailbox that sent to this contact, asked the same; one that cannot be read holds
+    the mail (`UNREAD_BOX`), as a reply may be waiting there."""
+    why = _mailbox_hold(item, address, box, root)
+    for box_id, open_box in () if why else others:
+        try:
+            with open_box() as other:
+                why = _mailbox_hold(item, address, other, root)
+        except (SendError, OSError, imaplib.IMAP4.error) as exc:
+            return UNREAD_BOX.format(box_id) + f" ({_text(exc)})"
+        if why:
+            return why
+    return why
+
+
+def _mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
     from .mailscan import is_auto_reply
     since = item.ready
     sent_ids: list[str] = []
@@ -1428,6 +1457,8 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
     config = config if config is not None else load_config(root)
     refuse_password_override(config, password)
     roster = roster if roster is not None else mailboxes.load(config, settings)
+    if not roster.implicit and sent_map is None:
+        sent_map = mailboxes.sent_map(store)
     box, gone, stop = box_check(store, item, roster, settings, state, now,
                                 sent_map=sent_map, history=history)
     if stop:
@@ -1435,7 +1466,17 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
     if gone:
         return _held(store, item, gone, now, scheduled)
     own = "" if roster.implicit else box.id          # a box of a list pauses on its own
-    settings = mailboxes.settings_for(settings, box)
+    base, settings = settings, mailboxes.settings_for(settings, box)
+    others, new_thread = [], False
+    if not roster.implicit:
+        # Every other box that wrote to them may hold their reply (spec 6.8).
+        for other_id in mailboxes.senders(store, roster, item, sent_map):
+            if other_id != box.id:
+                others.append((other_id, _opener(roster.get(other_id), base, state, now,
+                                                 imap_factory, root)))
+        if item.follows:            # what it follows went from another box: a new thread
+            followed = roster.resolve(sent_map.get(item.follows, ""))
+            new_thread = followed is None or followed.id != box.id
     warnings: list[str] = []
     attempted = bool(item.message_id)       # written before SMTP: it may have gone out
     wrote = False                           # this run counted its try (see _write_attempt)
@@ -1458,8 +1499,9 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                     why = _guards(store, item, settings, scheduled=scheduled, config=config,
                                   now=now)
                 if not why:
-                    why = mailbox_hold(item, _address(store, item), mbox, root)
-                    replied = bool(why)
+                    more = {"others": others} if others else {}
+                    why = mailbox_hold(item, _address(store, item), mbox, root, **more)
+                    replied = bool(why) and not why.startswith(UNREAD_PREFIX)
         elif attempted and scheduled:
             # No incoming server, so Sent cannot be asked whether the last try went
             # out. The sender never guesses: the person looks and decides (Send now).
@@ -1477,7 +1519,7 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                 return Outcome("held", fresh, changed)      # the person's change stands
             return _held(store, fresh, changed, now, scheduled)
         wrote = True
-        sent = SmtpSender(store, settings, pw, smtp_factory).send(item)
+        sent = SmtpSender(store, settings, pw, smtp_factory, new_thread=new_thread).send(item)
         OutreachLogger(store, now).log(item, sent)
     except SendError as err:
         # A guard that failed before any mailbox was asked (the suppression list cannot
@@ -1486,6 +1528,22 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                             state, counted=wrote,
                             box="" if getattr(err, "everywhere", False) else own)
     return Outcome("sent", outreach._refresh(store, item.id), sent.detail, warnings)
+
+
+def _opener(box, base: SendSettings, state: SendState, now: datetime, imap_factory, root):
+    """A function that opens another box of the list to read it for replies; it raises
+    a SendError when that box cannot be read (its login is paused, no password)."""
+    from . import mailboxes
+
+    def open_box() -> Mailbox:
+        if mailboxes.login_paused(state, box.id, now):
+            raise SendError(AUTH, f"its login is paused: {state.box_paused(box.id, now)}")
+        own = mailboxes.settings_for(base, box)
+        if not own.imap_host:
+            raise SendError(TEMPORARY, "no incoming mail server is set for it")
+        return Mailbox(own, get_password(own, root), imap_factory)
+
+    return open_box
 
 
 def _guards(store: Store, item, settings: SendSettings, **kw) -> str:
@@ -1583,14 +1641,25 @@ def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
             if why:
                 return why
         if mailbox and item.mailbox != mailbox:
-            item.mailbox = mailbox
-            if item.enrolment:
-                item.send_hash = approval_hash(store, item)
+            pin_box(store, item, mailbox)
         item.message_id = item.message_id or new_id(settings.domain)
         item.send_tries += 1
         outreach.write_item(store.root, item)
         store.notify(f"outreach: sending {item.record} ({item.id})", [item.path])
     return ""
+
+
+def pin_box(store: Store, item, box_id: str) -> None:
+    """Write `box_id` as the item's mailbox (in memory; the caller writes the file). A
+    sequence's mail is approved with the box it resolved to, so when its fingerprint
+    matched before, it is stamped again with the box written out; one that did not
+    match (changed after approval) stays unapproved. Outside a sequence the mailbox is
+    not in the fingerprint."""
+    matched = (bool(item.enrolment) and bool(item.send_hash)
+               and item.send_hash == approval_hash(store, item))
+    item.mailbox = box_id
+    if matched:
+        item.send_hash = approval_hash(store, item)
 
 
 def _held(store: Store, item, reason: str, now: datetime, scheduled: bool, *,

@@ -2118,6 +2118,13 @@ def _build_parser() -> argparse.ArgumentParser:
         q = q_sub.add_parser(verb, help=text)
         q.add_argument("enrolment")
         q.add_argument("--note", default="")
+    q = q_sub.add_parser("move", help="move an enrolment to another mailbox of its pool "
+                         "(a new thread; approve its texts again)")
+    q.add_argument("enrolment")
+    q.add_argument("--mailbox", required=True, metavar="ID", help="the mailbox id")
+    q.add_argument("--checked", action="store_true",
+                   help="you looked in Sent of the old mailbox yourself: a try that may have "
+                        "gone out did not")
     q_sub.add_parser("status", help="every open enrolment: its state and step")
     q_sub.add_parser("show", help="one enrolment in full").add_argument("enrolment")
     q = q_sub.add_parser("run", help="advance the sequences now (the send job does this "
@@ -2539,6 +2546,15 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
     if action == "stop":
         e = seqrun.stop(store, args.enrolment, "manual", args.note)
         return (f"stopped: {e.id}", 0)
+    if action == "move":
+        moved: list[str] = []
+        e = seqrun.move_mailbox(store, args.enrolment, args.mailbox, checked=args.checked,
+                                report=moved)
+        lines = [f"moved: {e.id} to " + moved[0].removeprefix("moved to "), *moved[1:]]
+        if seqrun.changed_items(store, e.id):
+            lines.append(f"then: hermitcrm sequence reapprove {e.id}")
+        lines += seqrun.run(root, store=store, only=e.id)
+        return ("\n".join(lines), 0)
     if action in ("done", "skip"):
         before = enrolments.get(root, args.enrolment)
         e = seqrun.step_done(store, args.enrolment, skipped=action == "skip", note=args.note)
