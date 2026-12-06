@@ -2063,13 +2063,18 @@ def _build_parser() -> argparse.ArgumentParser:
     s_sub = p_send.add_subparsers(dest="action", required=True)
     s_test = s_sub.add_parser("test", help="log in over SMTP and IMAP and mail a test to yourself")
     s_test.add_argument("--to", default="", help="another address (default: owner_email)")
+    s_test.add_argument("--mailbox", default="", metavar="ID",
+                        help="the mailbox of the mailboxes list to test (default: the heir)")
     s_sub.add_parser("status", help="on/off, today's count against the cap, the queue, why paused")
     s_due = s_sub.add_parser("due", help="one tick of the worker: send the next queued email "
                              "when it is time (what the launchd job runs every 3 minutes)")
     s_due.add_argument("--dry-run", action="store_true",
                        help="say what would happen; send and write nothing")
     s_sub.add_parser("pause", help="the kill switch: nothing goes out from the next tick")
-    s_sub.add_parser("resume", help="lift the pause (the button and any automatic one)")
+    s_resume = s_sub.add_parser("resume", help="lift the pause (the button and any automatic "
+                                "one, every mailbox's included)")
+    s_resume.add_argument("--mailbox", default="", metavar="ID",
+                          help="only this mailbox's own pause (a refused login, its quota)")
 
     p_seq = sub.add_parser("sequence", help="sequences: several steps (email, call, task) to "
                            "one person over days: list, enrol, review, approve, run, status, "
@@ -2326,7 +2331,7 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
         stamp = f"{datetime.now():%Y-%m-%d %H:%M}"       # launchd appends every tick to one log
         return ("\n".join(f"{stamp} {line}" for line in lines), 0)
     if action == "test":
-        result = send.send_test(root, config, to=args.to)
+        result = send.send_test(root, config, to=args.to, box_id=args.mailbox)
         return (result.text(), 0 if result.ok else 1)
     settings = send.settings_from_config(config)
     if action == "pause":
@@ -2334,8 +2339,15 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
         return ("Sending is paused: nothing goes out from the next tick. "
                 "hermitcrm send resume lifts it.", 0)
     if action == "resume":
-        lifted = sendqueue.resume(store)
-        return (("Resumed: " + "; ".join(lifted) + ".") if lifted else "Sending was not paused.", 0)
+        from hermitcrm import outreach
+        try:
+            lifted = sendqueue.resume(store, args.mailbox)
+        except outreach.OutreachError as exc:
+            return (f"error: {exc}", 1)
+        if lifted:
+            return ("Resumed: " + "; ".join(lifted) + ".", 0)
+        return (f"Mailbox {args.mailbox} was not paused." if args.mailbox
+                else "Sending was not paused.", 0)
     info = sendqueue.status(store, settings)
     lines = [sendqueue.strip_line(info)]
     if info["missing"] and info["enabled"]:
@@ -2344,6 +2356,9 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
         lines.append(f"{info['overdue']} queued item(s) are overdue; the next tick plans them again.")
     if info["last_sent"]:
         lines.append(f"Last sent: {info['last_sent']:%Y-%m-%d %H:%M}")
+    for box in info.get("boxes") or []:
+        lines.append(f"Mailbox {box['id']} ({box['from']}): {box['count']}/{box['cap']} today"
+                     + (f", paused: {box['paused']}" if box["paused"] else ""))
     lines += [f"Config: {p}" for p in info["problems"]]
     from hermitcrm import schedule
     try:

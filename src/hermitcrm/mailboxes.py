@@ -261,24 +261,52 @@ def _last_sender(company, sent_map: dict, contact: str = "") -> str | None:
     return sent_map.get(last.id, "")
 
 
-def item_box(roster: Roster, item, sent_map: dict, store=None) -> Box | None:
-    """The box an email item goes from. Its own `mailbox` when set; a follow-up from
-    the box that sent the message it follows; a reply to their reply from the box that
-    last wrote to that contact (else to the company); anything else from the heir.
-    None when that names a box that is not in the list (the item is held, never sent
-    from another address)."""
+def wanted(item, sent_map: dict, store=None) -> str:
+    """The mailbox id an email item asks for, before it is looked up: its own
+    `mailbox` when set; for a follow-up the box that sent the message it follows; for
+    a reply to their reply the box that last wrote to that contact (else to the
+    company); "" (the heir) for anything else."""
     if str(item.mailbox or "").strip():
-        return roster.resolve(item.mailbox)
+        return str(item.mailbox).strip()
     if item.follows:
-        return roster.resolve(sent_map.get(item.follows, ""))
+        return sent_map.get(item.follows, "")
     if item.reply_to and store is not None:
         company = store.get(item.company)
         if company is not None:
             last = _last_sender(company, sent_map, item.contact)
             if last is None:
                 last = _last_sender(company, sent_map)
-            return roster.resolve(last or "")
-    return roster.resolve("")
+            return last or ""
+    return ""
+
+
+def item_box(roster: Roster, item, sent_map: dict, store=None) -> Box | None:
+    """The box an email item goes from (see `wanted`). None when that names a box
+    that is not in the list: the item is held, never sent from another address."""
+    return roster.resolve(wanted(item, sent_map, store))
+
+
+GONE = ("its mailbox {} is not in config.toml any more; move it to another mailbox or add "
+        "that one back")
+
+
+def gone(item, sent_map: dict, store=None) -> str:
+    """Why an item whose mailbox resolves to nothing is held."""
+    return GONE.format(wanted(item, sent_map, store) or DEFAULT_ID)
+
+
+def problem_line(roster: Roster) -> str:
+    """'' when the list is fine, else why nothing is sent (reading goes on)."""
+    if not roster.problems:
+        return ""
+    return f"the mailboxes in config.toml have a problem: {roster.problems[0]}"
+
+
+def login_paused(state: send.SendState, box_id: str, now: datetime) -> bool:
+    """Is this box paused because its login (or its server) refused us? Such a box is
+    not read either; a box paused in config.toml or for its quota still is."""
+    entry = state.boxes.get(box_id) or {}
+    return entry.get("kind") in (send.AUTH, send.REFUSED) and bool(state.box_paused(box_id, now))
 
 
 def usable(box: Box, state: send.SendState, now: datetime) -> str:

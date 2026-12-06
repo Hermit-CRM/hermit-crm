@@ -91,10 +91,13 @@ hermitcrm outreach send-now ID             send one approved email now (same che
 hermitcrm outreach opt-out COMPANY/CONTACT
                                         they asked not to be written to: suppress the address and skip
                                         their open items
-hermitcrm send test [--to ADDRESS]         log in over SMTP and IMAP and mail a test to yourself
+hermitcrm send test [--to ADDRESS] [--mailbox ID]
+                                        log in over SMTP and IMAP and mail a test to yourself (one
+                                        mailbox of a mailboxes list; by default the heir)
 hermitcrm send status                      on/off, today's count against the cap, the queue, why paused
-hermitcrm send due [--dry-run]             one tick of the worker (at most one email per run)
-hermitcrm send pause | resume              the kill switch, and lifting any pause
+hermitcrm send due [--dry-run]             one tick of the worker (at most one email per mailbox per run)
+hermitcrm send pause | resume [--mailbox ID]
+                                        the kill switch, and lifting any pause (or one mailbox's own)
 hermitcrm sequence list | validate         the sequences you can use; check sequences.toml
 hermitcrm sequence enrol SEQ --contact C/S [--anyway C/S] [--dry-run]
                                         enrol people (they wait in review)

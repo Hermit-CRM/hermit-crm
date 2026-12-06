@@ -82,6 +82,14 @@
       <button type="submit"{% if not send.paused %} class="secondary" title="The kill switch: nothing goes out from the next tick"{% endif %}>{{ 'Resume' if send.paused else 'Pause' }}</button>
     </form>
   </div>
+  {% for box in send.boxes or [] %}{% if box.paused %}
+  <p class="send-line small">Mailbox <strong>{{ box.id }}</strong> ({{ box.from }}): <span class="tag warn">paused</span> {{ box.paused }} &middot; {{ box.count }}/{{ box.cap }} today
+    {% if box.resumable %}<form method="post" action="/outreach/send/resume" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="mailbox" value="{{ box.id }}">
+      <button type="submit" class="secondary">Resume</button>
+    </form>{% endif %}</p>
+  {% endif %}{% endfor %}
   {% if send.missing %}<p class="warning-box">Sending cannot start: {{ send.missing }} <a href="/settings#send">Settings &gt; Sending</a></p>{% endif %}
   {% if send.overdue %}<p class="small warning">{{ send.overdue }} queued {{ 'email is' if send.overdue == 1 else 'emails are' }} overdue (the Mac may have been asleep). The next tick plans them again, one at a time.</p>{% endif %}
 {% else %}

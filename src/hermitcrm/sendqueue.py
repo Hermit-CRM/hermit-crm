@@ -27,6 +27,8 @@ The worker runs every few minutes (launchd or a systemd timer), so it is cheap
 when there is nothing to do: it looks at the queued items first and opens the
 store (every company) only when one is due. One send per tick, whatever is
 overdue: a Mac that slept for two hours re-plans, it does not catch up in a burst.
+With a mailboxes list (mailboxes.py) that is one send per mailbox per tick, each
+from its own address and paused on its own.
 """
 
 from __future__ import annotations
@@ -359,9 +361,12 @@ def pause(store: Store) -> None:
     _set_paused(store, True)
 
 
-def resume(store: Store) -> list[str]:
-    """Lift both pauses: the button and any automatic one (login, quota, bounces).
-    Returns what was lifted, for the message."""
+def resume(store: Store, mailbox: str = "") -> list[str]:
+    """Lift both pauses: the button and any automatic one (login, quota, bounces),
+    the automatic pause of each mailbox of a list included. Returns what was lifted,
+    for the message. `mailbox`: only that mailbox's own pause (see resume_box)."""
+    if mailbox:
+        return resume_box(store, mailbox)
     lifted = []
     if load_config(store.root).get("send_paused"):
         _set_paused(store, False)
@@ -370,6 +375,33 @@ def resume(store: Store) -> list[str]:
     if state.paused:
         lifted.append(state.message or f"the {state.kind} pause")
         state.resume()
+    for box_id, entry in sorted(state.boxes.items()):
+        if state.resume_box(box_id):
+            lifted.append(f"mailbox {box_id} ({entry.get('message') or entry.get('kind')})")
+    return lifted
+
+
+def resume_box(store: Store, mailbox: str) -> list[str]:
+    """Lift one mailbox's automatic pause (a refused login, its quota). A mailbox
+    paused in config.toml stays paused: that is changed in Settings. Without a
+    mailboxes list there is no mailbox to name: plain resume is the way."""
+    roster = mailboxes.load(load_config(store.root))
+    if roster.implicit:
+        raise outreach.OutreachError("config.toml has no mailboxes list; resume sending "
+                                     "without naming a mailbox")
+    state = send.SendState.load(store.root)
+    box = roster.get(mailbox)
+    if box is None and mailbox not in state.boxes:
+        known = ", ".join(roster.ids) or "none"
+        raise outreach.OutreachError(f"there is no mailbox {mailbox} in config.toml "
+                                     f"(known: {known})")
+    entry = state.boxes.get(mailbox) or {}
+    lifted = []
+    if state.resume_box(mailbox):
+        lifted.append(f"mailbox {mailbox} ({entry.get('message') or entry.get('kind')})")
+    if box is not None and box.paused and not lifted:
+        raise outreach.OutreachError(f"mailbox {mailbox} is paused in config.toml "
+                                     "(paused = true); change that in Settings > Sending")
     return lifted
 
 
@@ -385,7 +417,8 @@ def status(store: Store, settings: send.SendSettings, now: datetime | None = Non
     """What the strip on the Outreach page and `send status` show."""
     now = now or store.now()
     state = send.SendState.load(store.root)
-    history = send.sent_history(store)
+    roster = mailboxes.load(load_config(store.root), settings)
+    history = send.sent_history(store, {} if roster.implicit else mailboxes.sent_map(store))
     count, cap = send.cap_status(store, settings, now, history)
     queue = queued_items(store.root)
     timed = [i.send_at for i in queue if i.send_at is not None]
@@ -402,33 +435,41 @@ def status(store: Store, settings: send.SendSettings, now: datetime | None = Non
             "window": f"{settings.window[0] // 60:02d}:{settings.window[0] % 60:02d}-"
                       f"{settings.window[1] // 60:02d}:{settings.window[1] % 60:02d}",
             "days": ", ".join(sendplan.WEEKDAYS[d].capitalize() for d in settings.days),
-            "problems": list(settings.problems), **_box_status(store, settings, state, now)}
+            "problems": [*settings.problems, *(f"mailboxes: {p}" for p in roster.problems)],
+            **_box_status(store, settings, state, now, roster, history)}
 
 
 def _box_status(store: Store, settings: send.SendSettings, state: send.SendState,
-                now: datetime) -> dict:
-    """{"boxes": [{id, count, cap, paused}]} with a mailboxes list (`paused` is why the
-    box may not send, "" when it may); {} without one."""
-    roster = mailboxes.load(load_config(store.root))
+                now: datetime, roster: mailboxes.Roster, history: list) -> dict:
+    """{"boxes": [{id, from, count, cap, paused, resumable}]} with a mailboxes list
+    (`paused` is why the box may not send, "" when it may; `resumable` when that is
+    an automatic pause Resume lifts); {} without one. `history` carries mailboxes."""
     if roster.implicit:
         return {}
-    history = mailboxes.history_for(roster, send.sent_history(store, mailboxes.sent_map(store)))
+    history = mailboxes.history_for(roster, history)
     rows = []
     for box in roster.boxes:
-        count, cap = send.cap_status(store, mailboxes.settings_for(settings, box), now, history)
-        rows.append({"id": box.id, "count": count, "cap": cap,
-                     "paused": mailboxes.usable(box, state, now)})
+        count, cap = send.cap_status(store, mailboxes.settings_for(settings, box), now, history,
+                                     roster=roster)
+        rows.append({"id": box.id, "from": box.from_addr, "count": count, "cap": cap,
+                     "paused": mailboxes.usable(box, state, now),
+                     "resumable": bool(state.box_paused(box.id, now))})
     return {"boxes": rows}
 
 
 def strip_line(info: dict) -> str:
-    """'Email: on · 23/35 today · next 10:42 · 08:30-17:30 · [Pause]' as text."""
+    """'Email: on · 23/35 today · next 10:42 · 08:30-17:30 · [Pause]' as text, and
+    each paused mailbox of a list after it."""
     if not info["enabled"]:
         return "Email sending: off"
     head = "paused: " + info["paused_by"] if info["paused"] else "on"
     nxt = f" · next {info['next']:%a %H:%M}" if info["next"] and not info["paused"] else ""
-    return (f"Email: {head} · {info['sent_today']}/{info['cap']} today · "
+    line = (f"Email: {head} · {info['sent_today']}/{info['cap']} today · "
             f"{info['queued']} queued{nxt} · {info['days']} {info['window']}")
+    for box in info.get("boxes") or []:
+        if box["paused"]:
+            line += f" · mailbox {box['id']} paused: {box['paused']}"
+    return line
 
 
 # ------------------------------------------------- bounces and opt-outs (M3)
@@ -497,9 +538,12 @@ def scan_bounces(store: Store, settings: send.SendSettings, state: send.SendStat
     """Read the delivery reports that came in since the last scan, suppress what bounced
     and pause sending when too many did. Raises send.SendError when the mailbox cannot
     be read; the scan time moves only after a scan that worked. `box`: a mailbox the
-    caller has open (the tick shares one login with the reply scan)."""
-    since = (datetime.strptime(state.bounce_scan, "%Y-%m-%dT%H:%M") - timedelta(days=1)
-             if state.bounce_scan else now - timedelta(days=SCAN_FIRST_DAYS)).date()
+    caller has open (the tick shares one login with the reply scan). A mailbox of a
+    list keeps its own scan time, next to its reply cursor."""
+    from . import mailscan
+    stamp = _bounce_stamp(store.root, settings, state)
+    since = (datetime.strptime(stamp, "%Y-%m-%dT%H:%M") - timedelta(days=1)
+             if stamp else now - timedelta(days=SCAN_FIRST_DAYS)).date()
     if box is not None:
         raws = box.reports_since(since)
     else:
@@ -512,8 +556,20 @@ def scan_bounces(store: Store, settings: send.SendSettings, state: send.SendStat
             done = apply_bounce(store, bounce, now)
             if done:
                 lines.append(done)
-    state.mark_scan(now)
+    if settings.mailbox != mailboxes.DEFAULT_ID:
+        mailscan.mark_bounce_scan(store.root, settings, now)
+    else:
+        state.mark_scan(now)
     return lines + bounce_check(store, state, now)
+
+
+def _bounce_stamp(root: Path | str, settings: send.SendSettings, state: send.SendState) -> str:
+    """When this mailbox's delivery reports were last read: the state file's time for
+    the one mailbox without a list, the box's own (in its reply cursor) with one."""
+    if settings.mailbox != mailboxes.DEFAULT_ID:
+        from . import mailscan
+        return mailscan.bounce_stamp(root, settings)
+    return state.bounce_scan
 
 
 def bounce_check(store: Store, state: send.SendState, now: datetime) -> list[str]:
@@ -572,28 +628,40 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
         smtp_factory=None, imap_factory=None, password: str | None = None,
         store: Store | None = None) -> list[str]:
     """One tick of `hermitcrm send due`: returns the report lines. At most one
-    mail per tick. `dry_run` writes and sends nothing and says what it would do.
-    The mailbox is read for replies (`mailscan`) whatever sending's state, so a
-    sequence stops on a reply with sending off or paused; only a refused login,
-    or a damaged send state, stops that too."""
+    mail per tick (per mailbox, with a mailboxes list). `dry_run` writes and sends
+    nothing and says what it would do. The mailbox is read for replies (`mailscan`)
+    whatever sending's state, so a sequence stops on a reply with sending off or
+    paused; only a refused login, or a damaged send state, stops that too (with a
+    list: a mailbox whose own login was refused is not read; the others are)."""
     from . import mailscan                  # it uses this module's apply_bounce
     root = Path(root)
     now = now or datetime.now().replace(second=0, microsecond=0)
     config = load_config(root)
     settings = send.settings_from_config(config)
+    roster = mailboxes.load(config, settings)
+    try:
+        send.refuse_password_override(config, password)
+    except send.SendError as err:
+        return [f"error: {err.text}"]
     state = send.SendState.load(root)
     blocked = state.is_paused(now) and state.kind in (send.AUTH, send.REFUSED, "state")
-    reply = not blocked and mailscan.due(root, settings, config, now)
-    stop = _stopped(settings, state, now)
+    readers = [] if blocked else _readers(roster, settings, state, now)
+    reply = {b.id for b, bs in readers if mailscan.due(root, bs, config, now)}
+    stop = _stopped(settings, state, now, roster)
     queue = [] if stop else queued_items(root)
-    soon = [i for i in queue if i.send_at is None or i.send_at <= now]
-    scan = not stop and _scan_due(root, settings, state, queue, now)
+    waiting = _waiting(root, roster, state, now, queue)
+    soon = [i for i in queue if i.id not in waiting and (i.send_at is None or i.send_at <= now)]
+    scan = set() if stop else {b.id for b, bs in readers
+                               if _scan_due(root, bs, state, queue, now)}
     if not reply and not scan and not soon:
         if stop:
             return [stop]
         if not queue:
             return ["nothing queued"]
-        return [f"nothing due; next at {queue[0].send_at:%a %d %b %H:%M} ({len(queue)} queued)"]
+        ready = [i for i in queue if i.id not in waiting]
+        if not ready:
+            return [f"nothing due; {len(queue)} queued, all for a paused mailbox"]
+        return [f"nothing due; next at {ready[0].send_at:%a %d %b %H:%M} ({len(queue)} queued)"]
     try:
         with send.SendLock(root):
             owned = store is None
@@ -602,21 +670,27 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
                 store, pusher = open_store(root, config)
             try:
                 lines = []
-                if dry_run:
-                    if scan:
-                        lines.append("would read the sending mailbox for delivery reports")
-                    elif reply:
-                        lines.append("would read the sending mailbox for replies")
-                elif reply or scan:
-                    lines += _read_mailbox(store, settings, state, config, now, imap_factory,
-                                           password, replies=reply, bounces=scan)
-                    if not stop and state.is_paused(now):
-                        return lines + [f"paused ({state.kind}): {state.message}"]
+                for box, bs in readers:
+                    r, s = box.id in reply, box.id in scan
+                    if not (r or s):
+                        continue
+                    tag = "" if roster.implicit else f"mailbox {box.id}: "
+                    if dry_run:
+                        lines.append(tag + ("would read the sending mailbox for delivery "
+                                            "reports" if s else
+                                            "would read the sending mailbox for replies"))
+                        continue
+                    lines += [tag + line for line in
+                              _read_mailbox(store, bs, state, config, now, imap_factory,
+                                            password, replies=r, bounces=s,
+                                            box="" if roster.implicit else box.id)]
+                if (reply or scan) and not dry_run and not stop and state.is_paused(now):
+                    return lines + [f"paused ({state.kind}): {state.message}"]
                 if stop:
                     return lines + [stop]
                 if soon:
                     lines += _tick(store, settings, config, state, now, dry_run, smtp_factory,
-                                   imap_factory, password)
+                                   imap_factory, password, roster)
                 elif not queue:
                     lines.append("nothing queued")
             finally:
@@ -627,23 +701,63 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
         return ["another send is running; this tick does nothing"]
 
 
-def _stopped(settings: send.SendSettings, state: send.SendState, now: datetime) -> str:
-    """Why nothing is sent this tick, or '' when sending may go ahead."""
+def _readers(roster: mailboxes.Roster, settings: send.SendSettings, state: send.SendState,
+             now: datetime) -> list:
+    """[(box, its settings)] of the mailboxes read this tick: every box that loaded
+    cleanly, also one paused in config.toml or for its quota, but not one whose own
+    login was refused (a passing Send a test, or Resume, reads it again)."""
+    return [(b, mailboxes.settings_for(settings, b)) for b in roster.boxes
+            if roster.implicit or not mailboxes.login_paused(state, b.id, now)]
+
+
+def _waiting(root: Path, roster: mailboxes.Roster, state: send.SendState, now: datetime,
+             queue: list) -> set[str]:
+    """The ids of queued items whose mailbox may not send now (paused in config.toml
+    or by itself): they wait without a tick of their own and are never "overdue".
+    Told without the store: a reply that names no mailbox counts as not waiting (the
+    tick looks again with the store open). Empty without a mailboxes list."""
+    if roster.implicit or not queue:
+        return set()
+    smap = mailboxes.sent_map(None, outreach.items(root))
+    out = set()
+    for item in queue:
+        if not item.mailbox and not item.follows and item.reply_to:
+            continue
+        box = mailboxes.item_box(roster, item, smap)
+        if box is not None and mailboxes.usable(box, state, now):
+            out.add(item.id)
+    return out
+
+
+def _stopped(settings: send.SendSettings, state: send.SendState, now: datetime,
+             roster: mailboxes.Roster | None = None) -> str:
+    """Why nothing is sent this tick, or '' when sending may go ahead. A problem in
+    the mailboxes list stops sending (not reading)."""
     if not settings.enabled:
         return "sending is off (Settings > Sending)"
     if settings.paused:
         return "paused: the Pause button is on"
     if state.is_paused(now):
         return f"paused ({state.kind}): {state.message}"
+    if roster is not None and roster.problems:
+        return mailboxes.problem_line(roster)
     return settings.missing
 
 
 def _read_mailbox(store: Store, settings: send.SendSettings, state: send.SendState,
                   config: dict, now: datetime, imap_factory, password, *, replies: bool,
-                  bounces: bool) -> list[str]:
+                  bounces: bool, box: str = "") -> list[str]:
     """The reply scan and the bounce scan on one login. A refused login pauses
-    sending; anything else is one line and the next try waits its interval."""
+    sending (`box`, a mailbox of a list: that mailbox only); anything else is one
+    line and the next try waits its interval."""
     from . import mailscan
+
+    def pause(kind: str, text: str) -> None:
+        if box:
+            state.pause_box(box, kind, text, now)
+        else:
+            state.pause(kind, text, now)
+
     if replies:
         mailscan.mark_tried(store.root, settings, now)
     try:
@@ -651,18 +765,18 @@ def _read_mailbox(store: Store, settings: send.SendSettings, state: send.SendSta
     except send.SendError as err:
         if not bounces:                     # sending may be off: no pause for this alone
             return [f"replies are not read: {err.text}"]
-        state.pause(err.kind, err.text, now)
+        pause(err.kind, err.text)
         return [f"paused: {err.text}"]
     lines: list[str] = []
     try:
-        with send.Mailbox(settings, pw, imap_factory) as box:
+        with send.Mailbox(settings, pw, imap_factory) as opened:
             if replies:
-                lines += mailscan.scan(store, settings, state, now, box=box, config=config)
+                lines += mailscan.scan(store, settings, state, now, box=opened, config=config)
             if bounces:
-                lines += scan_bounces(store, settings, state, now, box=box)
+                lines += scan_bounces(store, settings, state, now, box=opened)
     except send.SendError as err:
         if err.kind in (send.AUTH, send.REFUSED):
-            state.pause(err.kind, err.text, now)
+            pause(err.kind, err.text)
             return lines + [f"paused: {err.text}"]
         what = "the sending mailbox" if replies else "delivery reports"
         return lines + [f"could not read {what} ({err.text}); trying again next time"]
@@ -676,12 +790,14 @@ def _read_mailbox(store: Store, settings: send.SendSettings, state: send.SendSta
 def _scan_due(root: Path, settings: send.SendSettings, state: send.SendState, queue: list,
               now: datetime) -> bool:
     """Is it time to read the delivery reports? Not more often than every half hour, and
-    only while something is queued or went out in the last few days."""
+    only while something is queued or went out in the last few days. Per mailbox of a
+    list (`settings` of that box), each with its own last scan."""
     if not settings.imap_host:
         return False
-    if state.bounce_scan:
+    stamp = _bounce_stamp(root, settings, state)
+    if stamp:
         try:
-            last = datetime.strptime(state.bounce_scan, "%Y-%m-%dT%H:%M")
+            last = datetime.strptime(stamp, "%Y-%m-%dT%H:%M")
         except ValueError:
             last = datetime.min
         if now - last < timedelta(minutes=SCAN_EVERY_MINUTES):
@@ -705,16 +821,17 @@ def _scan(store: Store, settings: send.SendSettings, state: send.SendState, now:
 
 
 def _tick(store: Store, settings: send.SendSettings, config: dict, state: send.SendState,
-          now: datetime, dry_run: bool, smtp_factory, imap_factory, password) -> list[str]:
+          now: datetime, dry_run: bool, smtp_factory, imap_factory, password,
+          roster: mailboxes.Roster | None = None) -> list[str]:
+    roster = roster if roster is not None else mailboxes.load(config, settings)
+    if not roster.implicit:
+        return _tick_boxes(store, settings, config, state, now, dry_run, smtp_factory,
+                           imap_factory, roster)
     lines: list[str] = []
     late = [i for i in queued_items(store.root)
             if i.send_at is None or i.send_at <= now - timedelta(minutes=settings.overdue)]
     if late:
-        times = replan(store, settings, now, write=not dry_run)
-        moved = ", ".join(f"{k}: {times[k]:%a %H:%M}" for k in sorted(times)
-                          if k in {i.id for i in late} and k in times)
-        lines.append(f"{len(late)} overdue; {'would plan' if dry_run else 'planned'} again"
-                     + (f" ({moved})" if moved else ""))
+        lines.append(_replan_late(store, settings, now, dry_run, late))
     queue = queued_items(store.root)
     due_now = [i for i in queue if i.send_at is not None and i.send_at <= now]
     if not due_now:
@@ -728,33 +845,116 @@ def _tick(store: Store, settings: send.SendSettings, config: dict, state: send.S
     if history and now - history[-1].when < timedelta(minutes=settings.min_gap):
         return lines + [f"the last send was less than {settings.min_gap} minutes ago; waiting"]
     for item in due_now[:MAX_PER_TICK]:
+        lines += _send_one(store, item, settings, settings, config, state, now, dry_run,
+                           smtp_factory, imap_factory, password, roster=roster)
+    return lines
+
+
+def _replan_late(store: Store, settings: send.SendSettings, now: datetime, dry_run: bool,
+                 late: list) -> str:
+    times = replan(store, settings, now, write=not dry_run)
+    moved = ", ".join(f"{k}: {times[k]:%a %H:%M}" for k in sorted(times)
+                      if k in {i.id for i in late} and k in times)
+    return (f"{len(late)} overdue; {'would plan' if dry_run else 'planned'} again"
+            + (f" ({moved})" if moved else ""))
+
+
+def _tick_boxes(store: Store, settings: send.SendSettings, config: dict,
+                state: send.SendState, now: datetime, dry_run: bool, smtp_factory,
+                imap_factory, roster: mailboxes.Roster) -> list[str]:
+    """The tick with a mailboxes list: the due mail grouped by its mailbox, in queue
+    order, and the first of each box that may send now (not paused, under its cap,
+    past its own minimum gap) goes out. Mail whose mailbox is gone is held here, once;
+    mail of a paused box waits, neither planned again nor counted overdue."""
+    lines: list[str] = []
+    root = store.root
+    smap = mailboxes.sent_map(store)
+    box_of: dict = {}
+
+    def box(item):
+        if item.id not in box_of:
+            box_of[item.id] = mailboxes.item_box(roster, item, smap, store)
+        return box_of[item.id]
+
+    queue = queued_items(root)
+    for item in [i for i in queue if box(i) is None]:
+        reason = mailboxes.gone(item, smap, store)
         if dry_run:
-            try:
-                why = send.local_hold(store, item, settings, scheduled=True, config=config,
-                                        now=now)
-            except send.SendError as err:
-                why = err.text
-            lines.append(f"would send {item.id}" if not why else
-                         f"would hold {item.id}: {why}")
+            lines.append(f"would hold {item.id}: {reason}")
             continue
         try:
-            out = send.deliver(store, item.id, settings=settings, now=now, scheduled=True,
-                               smtp_factory=smtp_factory, imap_factory=imap_factory,
-                               password=password, config=config, state=state)
-        except outreach.OutreachError as exc:        # it changed under us: nothing to send
-            lines.append(f"skipped: {item.id} ({exc})")
-            continue
-        except Exception as exc:                     # a damaged file, a bug: never block the queue
-            logger.exception("sending %s failed", item.id)
-            error = f"{type(exc).__name__}: {exc}"
-            try:  # a Message-ID on disk: a try started, so the mail may be out
-                started = bool(outreach.get_item(store.root, item.id).message_id)
-            except Exception:
-                started = bool(item.message_id)
-            reason = (send.MAY_HAVE_GONE_OUT.format(error=error) if started
-                      else f"Hermit could not send it ({error})")
             send.hold(store, item, reason, now)
-            lines.append(f"error: {item.id}: {reason}")
+            lines.append(f"held: {item.id} ({reason})")
+        except Exception as exc:                     # never block the rest of the queue
+            logger.exception("holding %s failed", item.id)
+            lines.append(f"error: {item.id}: {type(exc).__name__}: {exc}")
+    paused = {b.id: mailboxes.usable(b, state, now) for b in roster.boxes}
+
+    def may(item) -> bool:
+        found = box(item)
+        return found is not None and not paused.get(found.id)
+
+    late = [i for i in queue if may(i) and
+            (i.send_at is None or i.send_at <= now - timedelta(minutes=settings.overdue))]
+    if late:
+        lines.append(_replan_late(store, settings, now, dry_run, late))
+    queue = queued_items(root)
+    due_now = [i for i in queue if i.send_at is not None and i.send_at <= now and may(i)]
+    if not due_now:
+        return lines + ["nothing due after planning"]
+    if not sendplan.in_window(now, settings.plan):
+        return lines + ["outside the sending window; waiting"]
+    history = mailboxes.history_for(roster, send.sent_history(store, smap))
+    first: dict = {}
+    for item in due_now:
+        first.setdefault(box(item).id, item)
+    gap = timedelta(minutes=settings.min_gap)
+    for box_id, item in first.items():
+        mine = roster.get(box_id)
+        own = mailboxes.settings_for(settings, mine)
+        tag = f"mailbox {box_id}: "
+        count, cap = send.cap_status(store, own, now, history, roster=roster)
+        if count >= cap:
+            lines.append(tag + f"today's cap of {cap} is reached ({count} sent); waiting")
             continue
-        lines.append(f"{out.kind}: {item.id}" + (f" ({out.detail})" if out.detail else ""))
+        sent = [s for s in history if s.mailbox == box_id]
+        if sent and now - sent[-1].when < gap:
+            lines.append(tag + f"the last send was less than {settings.min_gap} minutes ago; "
+                         "waiting")
+            continue
+        lines += [tag + line for line in
+                  _send_one(store, item, settings, own, config, state, now, dry_run,
+                            smtp_factory, imap_factory, None, roster=roster, sent_map=smap,
+                            history=history)]
     return lines
+
+
+def _send_one(store: Store, item, settings: send.SendSettings, own: send.SendSettings,
+              config: dict, state: send.SendState, now: datetime, dry_run: bool,
+              smtp_factory, imap_factory, password, **known) -> list[str]:
+    """One due item through `send.deliver` (`settings`: the base settings; `own`: the
+    settings of its mailbox, for the dry run's guards); the report line."""
+    if dry_run:
+        try:
+            why = send.local_hold(store, item, own, scheduled=True, config=config, now=now)
+        except send.SendError as err:
+            why = err.text
+        return [f"would send {item.id}" if not why else f"would hold {item.id}: {why}"]
+    try:
+        out = send.deliver(store, item.id, settings=settings, now=now, scheduled=True,
+                           smtp_factory=smtp_factory, imap_factory=imap_factory,
+                           password=password, config=config, state=state, **known)
+    except outreach.OutreachError as exc:        # it changed under us: nothing to send
+        return [f"skipped: {item.id} ({exc})"]
+    except Exception as exc:                     # a damaged file, a bug: never block the queue
+        logger.exception("sending %s failed", item.id)
+        error = f"{type(exc).__name__}: {exc}"
+        try:  # a Message-ID on disk: a try started, so the mail may be out
+            started = bool(outreach.get_item(store.root, item.id).message_id)
+        except Exception:
+            started = bool(item.message_id)
+        reason = (send.MAY_HAVE_GONE_OUT.format(error=error) if started
+                  else f"Hermit could not send it ({error})")
+        send.hold(store, item, reason, now)
+        return [f"error: {item.id}: {reason}"]
+    return [f"{out.kind}: {item.id}" + (f" ({out.detail})" if out.detail else "")]
