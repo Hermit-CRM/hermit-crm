@@ -560,20 +560,26 @@ def open_work(store, roster: Roster, box_id: str, sent_map: dict) -> list[str]:
     return out
 
 
-def _pinned_enrolments(store, roster: Roster, box_id: str) -> list[str]:
+def _pinned(store, roster: Roster, box_id: str) -> list:
     """Every open enrolment pinned to this box (or, active or paused with no
-    mailbox, going from it as the heir), one line each."""
+    mailbox, going from it as the heir), by id."""
     from . import enrolments
     box = roster.get(box_id)
-    out: list[str] = []
+    out = []
     for e in sorted(enrolments.every(store.root), key=lambda e: e.id):
         if not e.is_open:
             continue
         mine = str(e.mailbox or "").strip()
         if mine == box_id or (e.state in ("active", "paused") and box is not None
                               and roster.resolve(mine) is box):
-            out.append(f"enrolment {e.id} ({e.record}) is pinned to it")
+            out.append(e)
     return out
+
+
+def _pinned_enrolments(store, roster: Roster, box_id: str) -> list[str]:
+    """`_pinned`, one line each."""
+    return [f"enrolment {e.id} ({e.record}) is pinned to it"
+            for e in _pinned(store, roster, box_id)]
 
 
 def unsent_mail(store, roster: Roster, box_id: str, sent_map: dict) -> list:
@@ -638,6 +644,27 @@ def health_line(row: dict) -> str:
 _ASK = object()     # removal_problem: work the last send out
 
 
+def _removal_advice(roster: Roster, box: Box, pinned: list, mail: list) -> str:
+    """What to do about the work that keeps a box in the list. Move takes an
+    enrolment, its unsent mail with it, to another mailbox of its pool; mail of no
+    such enrolment (a single email, a follow-up) cannot be moved: it is sent or
+    skipped. With no other mailbox in the pool there is nowhere to move to yet."""
+    ids = {e.id for e in pinned}
+    loose = [i for i in mail if not i.enrolment or i.enrolment not in ids]
+    advice = []
+    if pinned:
+        if any(b.id != box.id for b in roster.pool(box.pool)):
+            advice.append("Move the enrolments to another mailbox")
+        else:
+            where = "" if len(roster.boxes) == 1 else f" to pool '{box.pool}'"
+            advice.append(f"Add the mailbox that takes over{where} first and Move the "
+                          "enrolments to it, or stop them")
+    if loose:
+        advice.append(("wait until the mail is sent, or skip it" if advice else
+                       "Wait until the mail is sent, or skip it"))
+    return "; ".join(advice)
+
+
 def removal_problem(store, roster: Roster, box_id: str, smap: dict, now: datetime,
                     last_sent=_ASK, base: send.SendSettings | None = None) -> str:
     """'' when this box may be removed from the list, else why not: the heir while
@@ -654,7 +681,8 @@ def removal_problem(store, roster: Roster, box_id: str, smap: dict, now: datetim
     if box.heir and len(roster.boxes) > 1:
         return ("it is the heir: mail that names no mailbox goes from it. To remove it, "
                 "make another mailbox the heir first")
-    work = _pinned_enrolments(store, roster, box_id)
+    pinned = _pinned(store, roster, box_id)
+    work = [f"enrolment {e.id} ({e.record}) is pinned to it" for e in pinned]
     mail = unsent_mail(store, roster, box_id, smap)
     if work or mail:
         parts = []
@@ -667,8 +695,8 @@ def removal_problem(store, roster: Roster, box_id: str, smap: dict, now: datetim
             parts.append(f"{len(mail)} email{'s' if len(mail) != 1 else ''} not sent yet "
                          f"go{'es' if len(mail) == 1 else ''} from it ({', '.join(ids)}{more})"
                          ", and without it would be held")
-        return ("it still has work: " + "; ".join(parts) + ". Move the enrolments to "
-                "another mailbox, or wait until the mail is sent (or skip it)")
+        return "it still has work: " + "; ".join(parts) + ". " + _removal_advice(
+            roster, box, pinned, mail)
     if len(roster.boxes) == 1 and box.heir:
         base = base if base is not None else send.settings_from_config(load_config(store.root))
         if same_account(box, base):

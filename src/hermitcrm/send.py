@@ -144,6 +144,9 @@ class SendSettings:
     mailbox: str = "default"
     secret: str = "send_password"
     fallback_secret: str = ""
+    # A `mailboxes` list is in config.toml: each mailbox has its own from address, so
+    # these settings need no send_from of their own (the list's problems stop sending).
+    listed: bool = False
 
     @property
     def domain(self) -> str:
@@ -158,7 +161,11 @@ class SendSettings:
 
     @property
     def missing(self) -> str:
-        """'' when it can send, else what is missing (for Settings and doctor)."""
+        """'' when it can send, else what is missing (for Settings and doctor). With a
+        mailboxes list the Sending settings themselves send nothing: each mailbox's
+        from address is checked by mailboxes.load (and in my_addresses) instead."""
+        if self.listed and self.mailbox == "default":
+            return ""
         if not self.from_addr or not valid_email(self.from_addr):
             return "no sending address: set send_from (or owner_email) in Settings > Sending"
         if self.from_addr not in self.my_addresses:
@@ -229,7 +236,7 @@ def settings_from_config(config: dict) -> SendSettings:
         my_addresses=tuple(sorted({normalise_email(a) for a in c.get("my_addresses") or []}
                                   | ({normalise_email(c.get("owner_email"))}
                                      if c.get("owner_email") else set()))),
-        problems=tuple(problems))
+        problems=tuple(problems), listed="mailboxes" in c)
 
 
 PLAN_CAP = 50   # the daily cap the plan starts from; Settings warns above it

@@ -162,16 +162,24 @@ def test_a_problem_in_the_list_fails(tmp_path):
     assert found["mailboxes"].status == "fail" and "smtp_user" in found["mailboxes"].detail
 
 
-def test_with_a_list_a_missing_send_from_points_at_the_mailboxes(tmp_path):
+def test_with_a_list_send_from_is_not_needed(tmp_path):
     root, store = folder(tmp_path)
     from hermitcrm.setup import set_config_values
     set_config_values(root / "config.toml", {"send_from": "", "owner_email": ""})
     seed_password(root, "a")
     found = rows(root, Runner())
-    assert found["sending"].status == "fail"
-    assert "Settings > Sending > Mailboxes" in found["sending"].detail
-    assert "in Settings > Sending;" not in found["sending"].detail
+    assert "sending" not in found               # each mailbox has its own from address
     assert found["mailbox a"].status == "ok" and found["send password a"].status == "ok"
+    # without the list the same folder fails as before, and checks nothing further
+    config = (root / "config.toml").read_text(encoding="utf-8")
+    (root / "config.toml").write_text("\n".join(
+        line for line in config.splitlines() if not line.startswith("mailboxes =")) + "\n",
+        encoding="utf-8")
+    found = rows(root, Runner())
+    assert found["sending"].status == "fail"
+    assert found["sending"].detail == ("no sending address: set send_from (or owner_email) "
+                                       "in Settings > Sending")
+    assert "mailbox a" not in found and "send password" not in found
 
 
 def test_the_reply_scan_is_checked_per_box(tmp_path):

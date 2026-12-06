@@ -8,6 +8,23 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Send from several mailboxes.** *Settings > Sending > Mailboxes* adds
+  mailboxes to send from, each with its own address, app password, daily cap,
+  ramp and pause; the window, the days and the gaps stay shared. The first one
+  starts from your Sending settings and is the heir: mail that names no
+  mailbox goes from it, and it keeps the count and the ramp of what was sent
+  before. An approved enrolment is pinned to one mailbox, the company's own
+  when it has one, else the least busy of its pool, so all its emails, and
+  the company's later ones, come from one address; a follow-up goes from the
+  mailbox that sent the first mail. Mail approved before the list is pinned
+  on the send job's first run. A refused login or a full quota pauses that
+  mailbox only: the others go on sending, and its enrolments wait under
+  *Needs you* with **Move** (to another mailbox, as a new thread you approve
+  again; `hermitcrm sequence move` on the command line). Every mailbox is read
+  for replies. `hermitcrm doctor` has a line per mailbox, and with `--online`
+  checks each login and the SPF, DKIM and DMARC of each sending domain. With a
+  list, `send_from` is no longer needed. Without one nothing changes. No file
+  changes.
 - **The Sequences page, and AI-written steps.** *Sequences* in the menu: enrol
   people from a contact or company page or from the filtered Contacts table
   (a preview first, nothing written until you press Enrol, with *Enrol

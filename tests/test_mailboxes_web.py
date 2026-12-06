@@ -328,7 +328,9 @@ def test_remove_refuses_while_unsent_mail_goes_from_it(folder, state, tried):
     result = st.remove_mailbox(root, "b", store=store, now=NOW)
     text = result.text()
     assert not result.ok and "1 email not sent yet" in text and "u-1" in text
-    assert "Move" in text and "b" in mailboxes.load(load_config(root)).ids
+    # mail of no enrolment cannot be moved: it is sent or skipped
+    assert text.endswith("Wait until the mail is sent, or skip it.") and "Move" not in text
+    assert "b" in mailboxes.load(load_config(root)).ids
     item.state = "skipped"
     outreach.write_item(root, item)
     assert st.remove_mailbox(root, "b", store=store, now=NOW).ok
@@ -341,6 +343,47 @@ def test_the_last_box_is_not_removed_while_mail_would_be_held(folder):
     ready_item(root, None, item_id="p-2")                  # names none: the heir's
     result = st.remove_mailbox(root, "a", store=store, now=NOW)
     assert not result.ok and "2 emails not sent yet" in result.text()
+    assert "mailboxes" in load_config(root)
+
+
+def test_the_remove_advice_fits_the_case(folder):
+    root, store = folder
+    two_boxes(root)
+    e = Enrolment(id=enrolments.new_id(root, NOW, "trial", "lindenhof-data", "mara-keller"),
+                  state="active", sequence="trial", company="lindenhof-data",
+                  contact="mara-keller", mailbox="b", created=NOW, approved=NOW)
+    enrolments.write(root, e)
+    ready_item(root, None, item_id="e-1", state="planned", mailbox="b", enrolment=e.id, step=1)
+    # an enrolment and its own mail: Move takes both
+    text = st.remove_mailbox(root, "b", store=store, now=NOW).text()
+    assert "enrolment " + e.id in text and "1 email not sent yet" in text
+    assert text.endswith("Move the enrolments to another mailbox."), text
+    # and a mail of no enrolment besides: that one waits or is skipped
+    ready_item(root, None, item_id="u-1", mailbox="b")
+    text = st.remove_mailbox(root, "b", store=store, now=NOW).text()
+    assert text.endswith("Move the enrolments to another mailbox; wait until the mail is "
+                         "sent, or skip it."), text
+    # no other mailbox in its pool: nowhere to move to yet
+    assert st.save_mailbox(root, {**box_form("b", "lee@example.com"), "pool": "solo"}, "",
+                           editing="b", store=store, **seams()).ok
+    loose = outreach.get_item(root, "u-1")
+    loose.state = "skipped"
+    outreach.write_item(root, loose)
+    text = st.remove_mailbox(root, "b", store=store, now=NOW).text()
+    assert text.endswith("Add the mailbox that takes over to pool 'solo' first and Move the "
+                         "enrolments to it, or stop them."), text
+
+
+def test_the_last_box_with_an_enrolment_has_nowhere_to_move_it(folder):
+    root, store = folder
+    assert save(root, box_form("a", "kim@example.com")).ok
+    e = Enrolment(id=enrolments.new_id(root, NOW, "trial", "lindenhof-data", "mara-keller"),
+                  state="active", sequence="trial", company="lindenhof-data",
+                  contact="mara-keller", mailbox="a", created=NOW, approved=NOW)
+    enrolments.write(root, e)
+    text = st.remove_mailbox(root, "a", store=store, now=NOW).text()
+    assert text.endswith("Add the mailbox that takes over first and Move the enrolments to "
+                         "it, or stop them."), text
     assert "mailboxes" in load_config(root)
 
 
