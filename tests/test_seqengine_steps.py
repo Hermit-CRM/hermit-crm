@@ -224,6 +224,14 @@ def test_a_message_step_after_a_skipped_connect_is_skipped():
     assert advance(e, facts(now=MON, items=items))[0].steps[1].state == "skipped"
 
 
+def test_a_message_step_after_a_connect_skipped_as_already_connected_shows():
+    e, items = _connect_done(False)
+    e.steps[0].state = "skipped"
+    items["l1"] = ItemFact("skipped", accepted=True)
+    new, effects, _ = advance(e, facts(now=MON, items=items))
+    assert new.steps[1].state == "due" and effects == [Effect("ready", "l2")]
+
+
 def test_a_message_step_without_a_connect_step_shows():
     e = social(StepRun(1, "linkedin", action="message", item="l1"))
     assert advance(e, facts(items={"l1": ItemFact("planned")}))[1] == [Effect("ready", "l1")]

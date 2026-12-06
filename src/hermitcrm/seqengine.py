@@ -169,7 +169,8 @@ def _pause(e: Enrolment, note: str, lines: list[str]) -> None:
 
 def _not_accepted(e: Enrolment, step: StepRun, facts: Facts) -> bool:
     """A LinkedIn `message` step after a `connect` step: True when the latest
-    earlier connect was not done or its invite not accepted (spec 6.2)."""
+    earlier connect's invite was not accepted (spec 6.2). A connect skipped
+    because they were already connected counts as accepted."""
     if step.type != "linkedin" or step.action != "message":
         return False
     connects = [s for s in e.steps if s.n < step.n and s.type == "linkedin"
@@ -178,7 +179,7 @@ def _not_accepted(e: Enrolment, step: StepRun, facts: Facts) -> bool:
         return False
     last = max(connects, key=lambda s: s.n)
     fact = facts.items.get(last.item) if last.item else None
-    return last.state != "done" or fact is None or not fact.accepted
+    return fact is None or not fact.accepted
 
 
 def _due_item(e: Enrolment, step: StepRun, facts: Facts, effects: list[Effect],

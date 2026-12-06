@@ -40,7 +40,8 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from contextlib import nullcontext
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 from . import frameworks, outreach
@@ -260,13 +261,22 @@ def card_for(item, rules: dict) -> Card | None:
 def queue(store: Store, now: datetime, session: Session | None = None) -> list[Card]:
     """Everything that could be shown, in order: answers to people you already talk
     to, then connection notes, then pitches to people who accepted; oldest first."""
+    from . import seqrun
     session = session or Session.load(store.root)
     rules = _rules(store.root)
     cards = [c for c in (card_for(i, rules) for i in linkedin_items(store.root)) if c]
-    cards = [c for c in cards if f"{c.item.id}:{c.kind}" not in session.handled]
+    cards = [c for c in cards if f"{c.item.id}:{c.kind}" not in session.handled
+             and seqrun.sequence_card_ok(store, c.item, c.kind)]
     order = {MESSAGE_KIND: 0, NOTE_KIND: 1, PITCH_KIND: 2}
-    key = lambda c: (order[c.kind], c.item.accepted or c.item.ready or datetime.min, c.item.id)  # noqa: E731
-    return sorted(cards, key=key)
+
+    def when(c: Card) -> datetime:
+        # A sequence's note or message waits from the day its step fell due.
+        due = (seqrun.step_due(store.root, c.item)
+               if c.item.enrolment and c.kind != PITCH_KIND else None)
+        if due is not None:
+            return datetime.combine(due, time.min)
+        return c.item.accepted or c.item.ready or datetime.min
+    return sorted(cards, key=lambda c: (order[c.kind], when(c), c.item.id))
 
 
 @dataclass
@@ -322,6 +332,33 @@ def can_start(session: Session, now: datetime, cfg: LinkedInSettings) -> tuple[b
 
 
 # ------------------------------------------------------------------ actions
+#
+# A sequence's item is acted on under the send lock (as a send and a run take
+# it), and only while the session may show its card; skipping one skips its
+# step (seqrun.skip_step), never the item alone.
+
+SKIPPED_MEANWHILE = ("this step was skipped (not done in time); if you sent it, log it on "
+                     "their page")
+
+
+def _guard(store: Store, item):
+    from . import seqrun
+    return seqrun.held(store) if item.enrolment else nullcontext()
+
+
+def _sequence_card(store: Store, item, kind: str) -> None:
+    from . import seqrun
+    if item.enrolment and not seqrun.sequence_card_ok(store, item, kind):
+        if item.state == "skipped":
+            raise outreach.OutreachError(SKIPPED_MEANWHILE)
+        raise outreach.OutreachError(f"{item.id} is not this sequence's step now (it is "
+                                     "paused, stopped or at another step); nothing was logged")
+
+
+def _skip_step(store: Store, item, note: str) -> None:
+    from . import seqrun
+    seqrun.skip_step(store, item.enrolment, item.step, note)
+
 
 
 def start(store: Store, now: datetime, cfg: LinkedInSettings) -> Session:
@@ -357,46 +394,74 @@ def sent(store: Store, item_id: str, now: datetime, cfg: LinkedInSettings) -> ou
     """You sent the card's text on LinkedIn: one outbound interaction with the exact
     text, `invite_sent` or `pitch_sent` set, and the item `sent`: one commit."""
     item = outreach._refresh(store, item_id)
-    card = card_for(item, _rules(store.root))
-    if card is None:
-        raise outreach.OutreachError(f"{item.id} has nothing left to send on LinkedIn")
-    message = f"outreach: sent {card.label} to {item.record} (linkedin)"
-    # A framework written by hand in the file (not shaped like an id) must not stop the log.
-    framework = item.framework if frameworks.ID.fullmatch(item.framework or "") else ""
-    with store.batch(message):
-        store.create_interaction(item.company, "linkedin", "out", contact=item.contact,
-                                 date=now, body=card.text, source="outreach",
-                                 framework=framework,
-                                 approach=item.approach)
-        item = outreach._refresh(store, item_id)       # create_interaction may have flipped it
-        if card.kind == NOTE_KIND:
-            item.invite_sent = now
-        elif card.kind == PITCH_KIND:
-            item.pitch_sent = now
-        if item.state != "sent":
-            item.state, item.sent = "sent", now
-        outreach.write_item(store.root, item)
-        store.notify(message, [item.path])
+    with _guard(store, item):
+        item = outreach._refresh(store, item_id)
+        card = card_for(item, _rules(store.root))
+        if card is None:
+            if item.enrolment and item.state == "skipped":
+                raise outreach.OutreachError(SKIPPED_MEANWHILE)
+            raise outreach.OutreachError(f"{item.id} has nothing left to send on LinkedIn")
+        _sequence_card(store, item, card.kind)
+        message = f"outreach: sent {card.label} to {item.record} (linkedin)"
+        # A framework written by hand in the file (not shaped like an id) must not stop the log.
+        framework = item.framework if frameworks.ID.fullmatch(item.framework or "") else ""
+        with store.batch(message):
+            it = store.create_interaction(item.company, "linkedin", "out", contact=item.contact,
+                                          date=now, body=card.text, source="outreach",
+                                          framework=framework,
+                                          approach=item.approach)
+            item = outreach._refresh(store, item_id)   # create_interaction may have flipped it
+            if card.kind == NOTE_KIND:
+                item.invite_sent = now
+            elif card.kind == PITCH_KIND:
+                item.pitch_sent = now
+            if item.state != "sent":
+                item.state, item.sent, item.sent_with = "sent", now, it.id
+            outreach.write_item(store.root, item)
+            store.notify(message, [item.path])
     session = Session.load(store.root)
     _done(session, item_id, card.kind, now, cfg, sent=True)
     return outreach._refresh(store, item_id)
 
 
-def already_connected(store: Store, item_id: str, now: datetime) -> outreach.Item:
+def already_connected(store: Store, item_id: str, now: datetime,
+                      cfg: LinkedInSettings | None = None) -> outreach.Item:
     """The note is not needed: they are a connection already, so the card becomes the
-    message that would have followed it."""
+    message that would have followed it. A sequence's connect step without such a
+    message is skipped (they count as accepted, so a later message step goes)."""
     item = outreach._refresh(store, item_id)
-    if item.state != "ready" or item.accepted is not None or item.invite_sent is not None:
-        raise outreach.OutreachError(f"{item.id} is not waiting for a connection note")
-    if not item.pitch.strip():
-        raise outreach.OutreachError(f"{item.id} has no message to send to a connection: "
-                                     "skip it, or write one and mark it ready again")
-    item.accepted = now
-    message = f"outreach: {item.record} is already connected on LinkedIn"
-    with store.lock:
-        outreach.write_item(store.root, item)
-        store.notify(message, [item.path])
-    return item
+    with _guard(store, item):
+        item = outreach._refresh(store, item_id)
+        if item.state != "ready" or item.accepted is not None or item.invite_sent is not None:
+            raise outreach.OutreachError(f"{item.id} is not waiting for a connection note")
+        _sequence_card(store, item, NOTE_KIND)
+        if not item.pitch.strip() and not item.enrolment:
+            raise outreach.OutreachError(f"{item.id} has no message to send to a connection: "
+                                         "skip it, or write one and mark it ready again")
+        item.accepted = now
+        message = f"outreach: {item.record} is already connected on LinkedIn"
+        with store.batch(message):
+            outreach.write_item(store.root, item)
+            store.notify(message, [item.path])
+            if item.enrolment and not item.pitch.strip():
+                _skip_step(store, item, "already connected")
+                if cfg is not None:
+                    _done(Session.load(store.root), item_id, NOTE_KIND, now, cfg, sent=False)
+    return outreach._refresh(store, item_id)
+
+
+def not_connected(store: Store, item_id: str, now: datetime, cfg: LinkedInSettings) -> str:
+    """A sequence's message step to someone who is not (or no longer) a
+    connection: the step is skipped. Returns what to tell the person."""
+    item = outreach._refresh(store, item_id)
+    card = card_for(item, _rules(store.root))
+    if not item.enrolment or card is None or card.kind != MESSAGE_KIND:
+        raise outreach.OutreachError(f"{item.id} is not a sequence's LinkedIn message")
+    with _guard(store, item):
+        _sequence_card(store, outreach._refresh(store, item_id), MESSAGE_KIND)
+        _skip_step(store, item, "not connected on LinkedIn")
+    _done(Session.load(store.root), item_id, MESSAGE_KIND, now, cfg, sent=False)
+    return "Skipped: not connected, so this step of the sequence is skipped."
 
 
 def couldnt_send(store: Store, item_id: str, reason: str, note: str, now: datetime,
@@ -413,7 +478,11 @@ def couldnt_send(store: Store, item_id: str, reason: str, note: str, now: dateti
     text = " ".join((note or "").split())[:200]
     if reason == "profile-gone":
         gone = "LinkedIn profile gone" + (f": {text}" if text else "")
-        if item.is_open:
+        if item.is_open and item.enrolment:
+            with _guard(store, item):
+                _sequence_card(store, outreach._refresh(store, item_id), kind)
+                _skip_step(store, item, gone)
+        elif item.is_open:
             outreach.skip(store, item_id, "other", gone)
         else:                                  # a pitch to someone who accepted: nothing to skip
             item.send_note = gone

@@ -24,6 +24,7 @@ outreach item per email step, in one commit per contact.
 from __future__ import annotations
 
 import copy
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -891,20 +892,32 @@ _YOURS = {"call": "", "task": "",
           "whatsapp": "is a whatsapp step: open WhatsApp, send it and press Sent, or skip the step"}
 
 
+_HELD = threading.local()
+
+
 @contextmanager
-def _held(store: Store):
+def held(store: Store):
     """The send lock, then the store lock: the order every send and run takes
-    them, so an action never lands between a send's checks and its write."""
+    them, so an action never lands between a send's checks and its write.
+    Re-entrant in one thread (a LinkedIn action that skips its step)."""
     from .send import SendBusy, SendLock
+    roots = _HELD.__dict__.setdefault("roots", set())
+    key = str(Path(store.root).resolve())
+    if key in roots:
+        with store.lock:
+            yield
+        return
     lock = SendLock(store.root, wait=STEP_LOCK_WAIT)
     try:
         lock.__enter__()
     except SendBusy:
         raise sequences.SequenceError("a send is running; try again in a moment") from None
+    roots.add(key)
     try:
         with store.lock:
             yield
     finally:
+        roots.discard(key)
         lock.__exit__(None, None, None)
 
 
@@ -931,7 +944,7 @@ def step_done(store: Store, enrolment_id: str, *, step: int | None = None,
     yours to send (pause or stop the enrolment instead). `step`: the step number
     the page showed; a stale one changes nothing."""
     now = store.now()
-    with _held(store):
+    with held(store):
         e = _get(store, enrolment_id)
         _need(e, "active", doing="skipped" if skipped else "ticked off")
         current = _due_step(e, step)
@@ -968,7 +981,7 @@ def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,
     ones you approved."""
     from .send import CHANGED_AFTER_APPROVAL, approval_hash
     now = now or store.now()
-    with _held(store):
+    with held(store):
         e = _get(store, enrolment_id)
         _need(e, "active", doing="marked sent")
         current = _due_step(e, step)
@@ -1011,6 +1024,44 @@ def may_send_now(store: Store, item: outreach.Item) -> bool:
     """Send now on a sequence's mail: only an email that is yours to send (the
     send path checks it again)."""
     return item.channel == "email" and yours_to_send(store.root, item)
+
+
+def sequence_card_ok(store: Store, item: outreach.Item, kind: str) -> bool:
+    """May the LinkedIn session show this card of a sequence's item now? Never
+    for a contact who is do-not-contact or on the suppression list, nor for a
+    text or profile changed after approval. A connection note or a message: only
+    the item of the current, due step of an active enrolment. The message after
+    they accepted (`pitch`): while the enrolment is active or finished, never
+    when it stopped or is paused. True for an item outside a sequence."""
+    if not item.enrolment:
+        return True
+    from . import suppress
+    from .models import do_not_contact
+    from .send import approval_hash
+    e = enrolments.get(store.root, item.enrolment)
+    company = store.get(item.company)
+    contact = company.contacts.get(item.contact) if company is not None else None
+    if e is None or contact is None or do_not_contact(company, contact):
+        return False
+    try:
+        if contact.email and suppress.lookup(store.root, contact.email) is not None:
+            return False
+    except suppress.SuppressError:
+        return False
+    if not item.send_hash or item.send_hash != approval_hash(store, item):
+        return False
+    if kind == "pitch":
+        return e.state in ("active", "finished")
+    step = e.current
+    return (e.state == "active" and step is not None and step.item == item.id
+            and step.state == "due")
+
+
+def step_due(root: Path | str, item: outreach.Item) -> date | None:
+    """The day the step of a sequence's item fell due (None outside a sequence)."""
+    e = enrolments.get(root, item.enrolment) if item.enrolment else None
+    step = e.step_at(item.step) if e is not None and item.step else None
+    return step.due if step is not None else None
 
 
 # ------------------------------------------------------------------ the runner

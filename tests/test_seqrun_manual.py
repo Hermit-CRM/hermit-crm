@@ -21,6 +21,7 @@ import pytest
 
 from hermitcrm import calling, enrolments, outreach, send, sequences, seqrun
 from send_fakes import MARA, NOW, make_folder
+import sequence_fakes
 from sequence_fakes import prepare_social
 
 WHO = "/".join(MARA)
@@ -38,20 +39,7 @@ def social(tmp_path, monkeypatch):
 
 def at_step(root, e, n):
     """Steps before `n` done, step `n` due today with its item ready."""
-    e = enrolments.get(root, e.id)
-    for s in e.steps[:n - 1]:
-        s.state, s.done = "done", NOW
-        item = outreach.get_item(root, s.item)
-        item.state, item.sent = "sent", NOW
-        outreach.write_item(root, item)
-    cur = e.steps[n - 1]
-    cur.state, cur.due = "due", LATER.date()
-    e.step = n
-    enrolments.write(root, e)
-    item = outreach.get_item(root, cur.item)
-    item.state, item.ready = "ready", NOW
-    outreach.write_item(root, item)
-    return e
+    return sequence_fakes.at_step(root, e, n, due=LATER.date(), ready=NOW)
 
 
 def files(root):

@@ -114,3 +114,24 @@ def prepare_social(root, store) -> None:
     prepare(root, store)
     store.update_contact(*MARA, linkedin=LINKEDIN_URL)
     write_trial(root, SOCIAL)
+
+
+def at_step(root, e, n, *, due, ready):
+    """Steps before `n` done (their items sent at `ready`), step `n` due on
+    `due` with its item ready since `ready`. Returns the enrolment."""
+    from hermitcrm import enrolments, outreach
+
+    e = enrolments.get(root, e.id)
+    for s in e.steps[:n - 1]:
+        s.state, s.done = "done", ready
+        item = outreach.get_item(root, s.item)
+        item.state, item.sent = "sent", ready
+        outreach.write_item(root, item)
+    cur = e.steps[n - 1]
+    cur.state, cur.due = "due", due
+    e.step = n
+    enrolments.write(root, e)
+    item = outreach.get_item(root, cur.item)
+    item.state, item.ready = "ready", ready
+    outreach.write_item(root, item)
+    return e

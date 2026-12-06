@@ -39,6 +39,16 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="secondary" title="We are connected already: the card becomes the message after the note">Already connected</button>
       </form>
+      {% elif card.kind == 'note' and i.enrolment %}
+      <form method="post" action="/outreach/linkedin/{{ i.id }}/already" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="secondary" title="We are connected already: no invite is needed, and the sequence moves on">Already connected (skips this step)</button>
+      </form>
+      {% elif card.kind == 'message' and i.enrolment %}
+      <form method="post" action="/outreach/linkedin/{{ i.id }}/not-connected" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="secondary" title="We are not connected, so LinkedIn will not let me message them: skip this step">Not connected</button>
+      </form>
       {% endif %}
       <button type="button" class="secondary" data-skip-toggle="{{ i.id }}" aria-controls="failed-{{ i.id }}" aria-expanded="false">Couldn't send</button>
     </div>
@@ -84,7 +94,7 @@
       <div class="draft-actions">
         <form method="post" action="/outreach/linkedin/{{ i.id }}/accepted" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit"{% if not i.pitch %} disabled title="This item has no message to send after they accept"{% endif %}>Accepted</button>
+          <button type="submit"{% if not i.pitch and not i.enrolment %} disabled title="This item has no message to send after they accept"{% endif %}>Accepted</button>
         </form>
         <form method="post" action="/outreach/linkedin/{{ i.id }}/withdrawn" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

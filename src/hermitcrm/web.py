@@ -68,7 +68,7 @@ from . import dateformat, schedule, scrape, secrets, task_types, usertheme, vcar
 from . import stage_ops
 from . import stages as stages_mod
 from . import (exemplars, learning, linkedin, notes, outreach, routines, send,
-               sendplan, sendqueue, suppress)
+               sendplan, sendqueue, sequences, suppress)
 from . import help as helpdocs
 from . import setup as setup_steps
 from .filters import Column
@@ -5847,7 +5847,7 @@ def create_app(root: Path, config: dict | None = None,
     async def linkedin_action(item_id: str, what: str, csrf_token: str = Form(""),
                               reason: str = Form("other"), note: str = Form("")):
         check_csrf(csrf_token)
-        if what not in ("sent", "already", "failed", "accepted", "withdrawn"):
+        if what not in ("sent", "already", "not-connected", "failed", "accepted", "withdrawn"):
             raise HTTPException(status_code=404, detail=f"unknown action {what!r}")
         if outreach.get_item(root, item_id) is None:
             raise HTTPException(status_code=404, detail=f"unknown outreach item {item_id!r}")
@@ -5859,18 +5859,23 @@ def create_app(root: Path, config: dict | None = None,
                         + ("" if linkedin.Session.load(root).active else " That was the last "
                            "card of this session."))
             elif what == "already":
-                await run_in_threadpool(linkedin.already_connected, store, item_id, now)
-                text = "Already connected: the card is now the message to send."
+                item = await run_in_threadpool(linkedin.already_connected, store, item_id, now,
+                                               cfg)
+                text = ("Already connected: the card is now the message to send." if item.pitch
+                        else "Already connected: this step of the sequence is skipped.")
+            elif what == "not-connected":
+                text = await run_in_threadpool(linkedin.not_connected, store, item_id, now, cfg)
             elif what == "failed":
                 text = await run_in_threadpool(linkedin.couldnt_send, store, item_id, reason,
                                                note, now, cfg)
             elif what == "accepted":
                 await run_in_threadpool(linkedin.accepted, store, item_id, now)
-                text = "Accepted: their message is in the queue."
+                text = ("Accepted: their message is in the queue."
+                        if outreach.get_item(root, item_id).pitch else "Accepted: noted.")
             else:
                 await run_in_threadpool(linkedin.withdrawn, store, item_id, now)
                 text = "Withdrawn: it leaves the waiting list."
-        except outreach.OutreachError as exc:
+        except (outreach.OutreachError, sequences.SequenceError) as exc:
             text = str(exc)
         return flashed("/outreach/linkedin", text)
 
