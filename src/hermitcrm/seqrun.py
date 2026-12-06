@@ -433,6 +433,220 @@ def _with_opt_out(store: Store, item: outreach.Item) -> str:
     return body + "\n"
 
 
+
+# ---------------------------------------------------------------- prepare
+#
+# An enrolment with AI steps is written `preparing` (its template items only);
+# prepare researches the contact once and drafts each AI step, giving every
+# later draft the texts before it, then moves it to `review` in one commit. It
+# runs as a background job (`prepare_all`); a failure leaves the enrolment
+# `preparing` with the reason in `stop_note`, and nothing of its AI steps.
+
+PREPARE_KIND = "sequence-prepare"
+
+
+class PrepareError(sequences.SequenceError):
+    """A preparation that could not finish: plain words."""
+
+
+def _run_kind(e: Enrolment, run: StepRun) -> str:
+    """`_kind`'s rules on the enrolment's own snapshot of the steps."""
+    if run.type == "email":
+        first = next((s for s in e.steps if s.type == "email"), None)
+        return outreach.FIRST_TOUCH if first is not None and first.n == run.n \
+            else outreach.FOLLOW_UP
+    if run.type == "linkedin":
+        return outreach.FIRST_TOUCH if run.action == "connect" else outreach.FOLLOW_UP
+    earlier = any(s.type in sequences.TEXT_TYPES for s in e.steps if s.n < run.n)
+    return outreach.FOLLOW_UP if earlier else outreach.FIRST_TOUCH
+
+
+def _first_email_run(e: Enrolment) -> StepRun | None:
+    return next((s for s in e.steps if s.type == "email"), None)
+
+
+def earlier_texts(e: Enrolment, texts: dict[int, outreach.Item], before: int) -> str:
+    """The texts of the steps before `before`, in order, each headed with its
+    step: what a later draft must not repeat."""
+    parts = []
+    for s in e.steps:
+        if s.n >= before:
+            break
+        item = texts.get(s.n)
+        if item is None:
+            continue
+        head = f"Step {s.n} ({s.type})" + (f", subject: {item.subject}" if item.subject else "")
+        text = item.body.strip()
+        if item.pitch.strip():
+            text += f"\n(after they accept: {item.pitch.strip()})"
+        parts.append(f"{head}\n{text}")
+    return "\n\n".join(parts)[:outreach.REPLY_LIMIT]
+
+
+def _draft_step(store: Store, e: Enrolment, run: StepRun, company, contact, approach,
+                research, texts: dict[int, outreach.Item], library, step_framework: str,
+                drafter, now: datetime) -> outreach.Item:
+    """One AI draft for `run`, as an item (not written). Raises PrepareError."""
+    from . import frameworks
+    kind = _run_kind(e, run)
+    flags: list[str] = []
+    framework = None
+    if kind == outreach.FIRST_TOUCH:
+        try:
+            framework, note = frameworks.resolve(
+                library, approach.default_framework if approach else "", step_framework)
+        except ValueError as exc:
+            raise PrepareError(f"step {run.n}: {exc}") from None
+        if note:
+            flags.append(note)
+        framework, why = outreach.meet_needs(library, approach, framework, research.findings)
+        if why:
+            flags.append(why)
+    brief = outreach.make_brief(store, company, contact, approach, research,
+                                language=e.language)
+    brief.step = run.brief
+    draft = drafter.draft(kind, company, contact, research, run.type, approach=approach,
+                          brief=brief, language=e.language, framework=framework,
+                          sequence_texts=earlier_texts(e, texts, run.n))
+    if draft.failed:
+        raise PrepareError(f"step {run.n}: no usable draft from the AI: {draft.failed}")
+    if run.type != "email":
+        draft.subject = ""
+    else:
+        first = _first_email_run(e)
+        first_item = texts.get(first.n) if first is not None else None
+        if first is not None and first.n != run.n and run.thread != "new":
+            draft.subject = f"Re: {first_item.subject}" if first_item is not None else ""
+    item = outreach.Item(
+        id="", kind=kind, channel=run.type, company=e.company, contact=e.contact,
+        approach=approach.name if approach is not None else e.approach,
+        framework=framework.id if framework is not None else "",
+        research_level=research.level, findings=list(research.findings),
+        proposals=research.proposals, notes_linked=True,
+        flags=flags + [n for n in research.notes if n not in flags],
+        batch=e.batch, created=now, enrolment=e.id, step=run.n)
+    fallback = not any(f.usable for f in research.findings)
+    outreach._apply_draft(item, draft, fallback, now)
+    if run.type == "email":
+        item.body = _with_opt_out(store, item)
+    return item
+
+
+def prepare(store: Store, enrolment_id: str, researcher, drafter, *,
+            config: dict | None = None, now: datetime | None = None) -> Enrolment:
+    """Research the contact and draft every AI step of a `preparing` enrolment;
+    it goes to `review`. A failure keeps it `preparing` with the reason in
+    `stop_note` and raises; an enrolment declined meanwhile gets nothing."""
+    root = Path(store.root)
+    config = config if config is not None else load_config(root)
+    now = now or store.now()
+    e = _get(store, enrolment_id)
+    _need(e, "preparing", doing="prepared")
+    try:
+        return _prepare(store, e, researcher, drafter, config, now)
+    except Exception as exc:
+        why = str(exc) or type(exc).__name__
+        with store.lock:
+            fresh = enrolments.get(root, e.id)
+            if fresh is not None and fresh.state == "preparing":
+                fresh.stop_note = " ".join(f"preparation failed: {why}".split())[:300]
+                _commit(store, f"sequence: {e.id} preparation failed", fresh)
+        if isinstance(exc, sequences.SequenceError):
+            raise
+        raise PrepareError(why) from exc
+
+
+def _prepare(store: Store, e: Enrolment, researcher, drafter, config: dict,
+             now: datetime) -> Enrolment:
+    from . import frameworks, notes, playbook
+    from .enrich import EnrichError
+    root = Path(store.root)
+    company = store.get(e.company)
+    contact = company.contacts.get(e.contact) if company is not None else None
+    if contact is None:
+        raise PrepareError(f"{e.record} is not in the CRM any more")
+    approach = playbook.load(root).approach(e.approach) if e.approach else None
+    library = frameworks.load(root)
+    seq = sequences.load(root, config).get(e.sequence)
+    todo = [s for s in e.steps
+            if s.type in sequences.TEXT_TYPES and s.state != "skipped" and not s.item]
+    texts = {s.n: i for s in e.steps if s.item
+             for i in [outreach.get_item(root, s.item)] if i is not None}
+    drafted: list[outreach.Item] = []
+    if todo:
+        try:
+            research = researcher.research(company, contact)
+        except (EnrichError, outreach.OutreachError) as exc:
+            research = outreach.Research(level=getattr(researcher, "level", ""),
+                                         notes=[f"research failed: {exc}"])
+        with store.batch(f"sequence: {e.id} research"):
+            notes.save_findings(store, company.slug, contact.slug, research.findings)
+        research.findings = notes.snapshot(store.get(company.slug), contact.slug,
+                                           store.today())
+        for run in todo:
+            step_def = (seq.steps[run.n - 1]
+                        if seq is not None and len(seq.steps) >= run.n
+                        and seq.steps[run.n - 1].type == run.type else None)
+            item = _draft_step(store, e, run, company, contact, approach, research, texts,
+                               library, step_def.framework if step_def else "", drafter, now)
+            texts[run.n] = item
+            drafted.append(item)
+    with store.lock:
+        fresh = enrolments.get(root, e.id)
+        if fresh is None or fresh.state != "preparing":
+            return fresh if fresh is not None else e
+        taken = ({f.stem for f in outreach.outreach_dir(root).glob("*.md")}
+                 if outreach.outreach_dir(root).is_dir() else set())
+        for item in drafted:
+            item.id = unique_slug(f"{now:%Y-%m-%dT%H%M}-{item.channel}-{e.company}-"
+                                  f"{e.contact}", taken)
+            taken.add(item.id)
+            fresh.step_at(item.step).item = item.id
+            item.checks = check(store, item)
+        changed = list(drafted)
+        first = _first_email_run(fresh)
+        first_item = texts.get(first.n) if first is not None else None
+        for run in fresh.steps:     # a template reply to an AI first email: Re: its subject
+            if (run.type != "email" or first is None or run.n == first.n
+                    or run.thread == "new" or not run.item or first_item is None):
+                continue
+            item = outreach.get_item(root, run.item)
+            if item is None or item.ai_body or item.state != "drafted":
+                continue
+            if item.subject in ("", f"Re: {first_item.subject}"):
+                item.subject = f"Re: {first_item.subject}"
+                item.checks = check(store, item)
+                changed.append(item)
+        fresh.state, fresh.stop_note = "review", ""
+        _commit(store, f"sequence: {e.id} prepared", fresh, changed)
+    return fresh
+
+
+def prepare_all(store: Store, ids: list[str], researcher, drafter, report=None) -> dict:
+    """The job: prepare each enrolment; one that fails is a line, the rest go on."""
+    import logging
+    lines: list[str] = []
+    prepared = 0
+    for n, eid in enumerate(ids):
+        if report is not None:
+            report(f"Preparing {eid}", done=n, total=len(ids))
+        try:
+            e = prepare(store, eid, researcher, drafter)
+        except sequences.SequenceError as exc:
+            lines.append(f"{eid}: not prepared ({exc})")
+            continue
+        except Exception as exc:                    # one never stops the others
+            logging.getLogger(__name__).exception("preparing %s", eid)
+            lines.append(f"{eid}: not prepared ({exc})")
+            continue
+        if e.state == "review":
+            prepared += 1
+            lines.append(f"{eid}: prepared")
+        else:
+            lines.append(f"{eid}: not prepared (it is {e.state} now)")
+    return {"lines": lines, "prepared": prepared, "link": "/sequences?tab=review",
+            "link_text": "Review them"}
+
 # ------------------------------------------------------------------ facts
 
 
