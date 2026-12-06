@@ -31,13 +31,14 @@ overdue: a Mac that slept for two hours re-plans, it does not catch up in a burs
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import outreach, send, sendplan, setup, suppress
+from . import mailboxes, outreach, send, sendplan, setup, suppress
 from .store import Store, load_config
 
 logger = logging.getLogger("hermitcrm.sendqueue")
@@ -110,16 +111,59 @@ def queued_items(root: Path | str) -> list:
                                        i.queued or datetime.min, i.id))
 
 
-def _slot(store: Store, item, send_at) -> sendplan.Slot:
+def _slot(store: Store, item, send_at, mailbox: str = "") -> sendplan.Slot:
     return sendplan.Slot(id=item.id, company=item.company, domain=send._domain(
         _contact_email(store, item)), follow_up=outreach.in_thread(item.kind),
-        queued=item.queued or datetime.min, send_at=send_at)
+        queued=item.queued or datetime.min, send_at=send_at, mailbox=mailbox)
 
 
 def _contact_email(store: Store, item) -> str:
     company = store.get(item.company)
     contact = company.contacts.get(item.contact) if company is not None else None
     return contact.email if contact is not None else ""
+
+
+@dataclass
+class PlanResult:
+    times: dict                    # item id -> send_at, for every item it could place
+    queue: list                    # the queued items as they were read
+    roster: mailboxes.Roster
+    sent_map: dict                 # interaction id -> mailbox ({} without a list)
+    boxes: dict | None             # box id -> PlanConfig of the usable boxes; None: one
+
+
+def plan_now(store: Store, settings: send.SendSettings, now: datetime, *, front: str = "",
+             everything: bool = False, new=()) -> PlanResult:
+    """The plan for the queue as it is on disk: what `replan` writes and the dry run of
+    `schedule` shows, so the two never differ. An item keeps its time unless it is
+    overdue or outside the window; `everything` re-plans all of them, `front` puts one
+    first, `new` are ready items planned as if they were queued now (the dry run).
+    With a mailboxes list each item is planned in its box (`mailboxes.item_box`), and
+    only boxes that may send now get times."""
+    roster = mailboxes.load(load_config(store.root))
+    every = outreach.items(store.root)
+    queue = [i for i in every if i.state == "queued"]
+    smap: dict = {}
+    boxes = None
+    if not roster.implicit:
+        smap = mailboxes.sent_map(store, every)
+        boxes = mailboxes.plan_configs(roster, settings, send.SendState.load(store.root), now)
+    history = send.sent_history(store, smap)
+    if boxes is not None:
+        history = mailboxes.history_for(roster, history)
+    fresh = {i.id for i in new}
+    slots = []
+    for item in [*(i for i in queue if i.id not in fresh), *new]:
+        keep = None if everything or item.id == front or item.id in fresh else item.send_at
+        box = mailboxes.item_box(roster, item, smap, store) if boxes is not None else None
+        slot = _slot(store, item, keep, box.id if box is not None else "")
+        if item.id in fresh:           # what schedule stamps before it plans for real
+            slot = dataclasses.replace(slot, queued=now)
+        if item.id == front:
+            slot = dataclasses.replace(slot, follow_up=True, queued=datetime.min, send_at=None)
+        slots.append(slot)
+    times = sendplan.plan(slots, history, now, settings.plan, boxes)
+    return PlanResult(times, queue, roster, smap, boxes)
 
 
 def replan(store: Store, settings: send.SendSettings, now: datetime, *, front: str = "",
@@ -129,15 +173,8 @@ def replan(store: Store, settings: send.SendSettings, now: datetime, *, front: s
     unless it is overdue or outside the window; `everything` re-plans all of them,
     `front` puts one item first. Returns {id: send_at} for the whole queue and,
     with `write`, saves the ones that changed in one commit."""
-    queue = [i for i in outreach.items(store.root) if i.state == "queued"]
-    slots = []
-    for item in queue:
-        keep = None if everything or item.id == front else item.send_at
-        slot = _slot(store, item, keep)
-        if item.id == front:
-            slot = sendplan.Slot(slot.id, slot.company, slot.domain, True, datetime.min, None)
-        slots.append(slot)
-    times = sendplan.plan(slots, send.sent_history(store), now, settings.plan)
+    planned = plan_now(store, settings, now, front=front, everything=everything)
+    times, queue = planned.times, planned.queue
     if not write:
         return times
     changed = [i for i in queue if times.get(i.id) != i.send_at]
@@ -226,12 +263,9 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
     if not taken:
         return result
     if dry_run:
-        slots = [_slot(store, i, None) for i in taken]
         mine = {i.id for i in taken}
-        slots += [_slot(store, i, i.send_at) for i in outreach.items(store.root)
-                  if i.state == "queued" and i.id not in mine]
-        result.times = {k: v for k, v in sendplan.plan(slots, send.sent_history(store), now,
-                                                       settings.plan).items() if k in mine}
+        planned = plan_now(store, settings, now, new=taken)
+        result.times = {k: v for k, v in planned.times.items() if k in mine}
         for item in taken:
             item.send_at = result.times.get(item.id)
         result.scheduled = taken
@@ -368,7 +402,23 @@ def status(store: Store, settings: send.SendSettings, now: datetime | None = Non
             "window": f"{settings.window[0] // 60:02d}:{settings.window[0] % 60:02d}-"
                       f"{settings.window[1] // 60:02d}:{settings.window[1] % 60:02d}",
             "days": ", ".join(sendplan.WEEKDAYS[d].capitalize() for d in settings.days),
-            "problems": list(settings.problems)}
+            "problems": list(settings.problems), **_box_status(store, settings, state, now)}
+
+
+def _box_status(store: Store, settings: send.SendSettings, state: send.SendState,
+                now: datetime) -> dict:
+    """{"boxes": [{id, count, cap, paused}]} with a mailboxes list (`paused` is why the
+    box may not send, "" when it may); {} without one."""
+    roster = mailboxes.load(load_config(store.root))
+    if roster.implicit:
+        return {}
+    history = mailboxes.history_for(roster, send.sent_history(store, mailboxes.sent_map(store)))
+    rows = []
+    for box in roster.boxes:
+        count, cap = send.cap_status(store, mailboxes.settings_for(settings, box), now, history)
+        rows.append({"id": box.id, "count": count, "cap": cap,
+                     "paused": mailboxes.usable(box, state, now)})
+    return {"boxes": rows}
 
 
 def strip_line(info: dict) -> str:

@@ -79,6 +79,7 @@ NEVER_APPROVED = "it was never approved in the app"
 CHANGED_AFTER_APPROVAL = "the text or the address changed after it was approved"
 SEND_NOW_WAIT = 10.0     # seconds Send now waits for a tick that holds the lock
 STATE_FILE = "hermitcrm-send.json"
+BOX_PAUSE_FIELDS = ("kind", "message", "since", "until")     # SendState.boxes[id]
 LOCK_FILE = "hermitcrm-send.lock"
 
 # What each common provider needs. Only Gmail and Google Workspace are tested;
@@ -920,6 +921,9 @@ class SendState:
     until: str = ""          # a quota pause ends by itself at the next window
     bounce_scan: str = ""    # when delivery reports were last read
     damaged: bool = False
+    # A pause per mailbox (several mailboxes, spec 6.8): {id: {"kind", "message", "since",
+    # "until"}}. Saved only when there is one, so a folder without a list keeps its file.
+    boxes: dict = field(default_factory=dict)
 
     @property
     def path(self) -> Path:
@@ -942,11 +946,17 @@ class SendState:
         state.paused = bool(data.get("paused"))
         for key in ("kind", "message", "since", "until", "bounce_scan"):
             setattr(state, key, str(data.get(key) or ""))
+        boxes = data.get("boxes")
+        if isinstance(boxes, dict):
+            state.boxes = {str(k): {f: str(v.get(f) or "") for f in BOX_PAUSE_FIELDS}
+                           for k, v in boxes.items() if isinstance(v, dict)}
         return state
 
     def save(self) -> None:
         data = {"paused": self.paused, "kind": self.kind, "message": self.message,
                 "since": self.since, "until": self.until, "bounce_scan": self.bounce_scan}
+        if self.boxes:
+            data["boxes"] = self.boxes
         self.path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n",
                              encoding="utf-8")
         self.damaged = False
@@ -969,6 +979,15 @@ class SendState:
             if now.strftime("%Y-%m-%dT%H:%M") >= self.until:
                 self.resume()
         return self.paused
+
+    def box_paused(self, box_id: str, now: datetime) -> str:
+        """Why this mailbox is paused ('' when it is not, or its `until` has passed)."""
+        entry = self.boxes.get(box_id)
+        if not entry:
+            return ""
+        if entry.get("until") and now.strftime("%Y-%m-%dT%H:%M") >= entry["until"]:
+            return ""
+        return entry.get("message") or f"paused ({entry.get('kind') or 'unknown'})"
 
     def mark_scan(self, now: datetime) -> None:
         self.bounce_scan = now.strftime("%Y-%m-%dT%H:%M")
@@ -1032,9 +1051,11 @@ class SendBusy(Exception):
 # ------------------------------------------------------------- caps, history
 
 
-def sent_history(store: Store) -> list[sendplan.Sent]:
+def sent_history(store: Store, sent_map: dict | None = None) -> list[sendplan.Sent]:
     """Every email the app has sent (interactions with source outreach), for the
-    caps and the company spread. Mail you send from Gmail yourself is not here."""
+    caps and the company spread. Mail you send from Gmail yourself is not here.
+    `sent_map` (mailboxes.sent_map) gives each its mailbox; "" when not in it."""
+    sent_map = sent_map or {}
     out = []
     for company in store.companies.values():
         for it in company.interactions:
@@ -1042,7 +1063,8 @@ def sent_history(store: Store) -> list[sendplan.Sent]:
                     and it.date is not None:
                 contact = company.contacts.get(it.contact)
                 out.append(sendplan.Sent(when=it.date, company=company.slug,
-                                         domain=_domain(contact.email if contact else "")))
+                                         domain=_domain(contact.email if contact else ""),
+                                         mailbox=sent_map.get(it.id, "")))
     return sorted(out, key=lambda s: s.when)
 
 
@@ -1052,7 +1074,16 @@ def _domain(address: str) -> str:
 
 def cap_status(store: Store, settings: SendSettings, now: datetime,
                history: list | None = None) -> tuple[int, int]:
-    """(sent today, today's cap)."""
+    """(sent today, today's cap). Settings of one box of a mailboxes list
+    (`mailboxes.settings_for`): only that box's mail counts, the heir's including what
+    was sent before the list; `history` then needs its mailboxes (a sent_map)."""
+    if settings.mailbox != "default":
+        from . import mailboxes
+        roster = mailboxes.load(load_config(store.root))
+        if history is None:
+            history = sent_history(store, mailboxes.sent_map(store))
+        history = [s for s in mailboxes.history_for(roster, history)
+                   if s.mailbox == settings.mailbox]
     history = history if history is not None else sent_history(store)
     counts = sendplan.count_by_day(history)
     cap = sendplan.day_cap(now.date(), sendplan.first_send_day(history), counts, settings.plan)

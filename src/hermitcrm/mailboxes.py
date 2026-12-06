@@ -30,6 +30,11 @@ while there are problems. Reading mail is not stopped by them.
 
 The heir is the box marked ``heir = true``: mail, enrolments and history with an empty
 mailbox or ``default`` belong to it, and it does not move when ``send_from`` changes.
+
+For the planner: ``sent_map(store)`` says which box sent each logged email,
+``item_box`` which box a queued item goes from, ``usable`` whether a box may send now,
+and ``plan_configs`` gives the planner one PlanConfig per usable box (None without a
+list: the planner then works as it always did).
 """
 
 from __future__ import annotations
@@ -38,7 +43,9 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
-from . import send
+from datetime import datetime
+
+from . import outreach, send, sendplan
 from .models import normalise_email, valid_email
 
 DEFAULT_ID = "default"
@@ -221,3 +228,75 @@ def settings_for(base: send.SendSettings, box: Box) -> send.SendSettings:
         smtp_port=box.smtp_port, smtp_user=box.smtp_user, imap_host=box.imap_host,
         daily_cap=box.daily_cap, ramp=box.ramp, mailbox=box.id, secret=secret_name(box.id),
         fallback_secret="send_password" if same_account else "")
+
+
+# ------------------------------------------------------------------ planning
+
+
+def sent_map(store, items=None) -> dict[str, str]:
+    """{interaction id: mailbox} for every email the app sent: the `mailbox` of the
+    outreach item whose `sent_with` is that interaction ("" = the heir's). Built once
+    per tick or replan and passed down. `items`: outreach.items already read."""
+    rows = items if items is not None else outreach.items(store.root)
+    return {i.sent_with: i.mailbox for i in rows if i.sent_with and i.channel == "email"}
+
+
+def history_for(roster: Roster, sent) -> list[sendplan.Sent]:
+    """The sent history with "" and "default" as the heir, so the heir keeps the
+    count and the ramp of what was sent before the list."""
+    heir = roster.heir
+    return [dataclasses.replace(s, mailbox=heir) if s.mailbox in ("", DEFAULT_ID) else s
+            for s in sent]
+
+
+def _last_sender(company, sent_map: dict, contact: str = "") -> str | None:
+    """The mailbox of the last email the app sent to this company (to `contact` when
+    given); None when it sent none."""
+    mine = [it for it in company.interactions
+            if it.source == "outreach" and it.channel == "email" and it.direction == "out"
+            and it.date is not None and (not contact or it.contact == contact)]
+    if not mine:
+        return None
+    last = max(mine, key=lambda it: (it.date, it.id))
+    return sent_map.get(last.id, "")
+
+
+def item_box(roster: Roster, item, sent_map: dict, store=None) -> Box | None:
+    """The box an email item goes from. Its own `mailbox` when set; a follow-up from
+    the box that sent the message it follows; a reply to their reply from the box that
+    last wrote to that contact (else to the company); anything else from the heir.
+    None when that names a box that is not in the list (the item is held, never sent
+    from another address)."""
+    if str(item.mailbox or "").strip():
+        return roster.resolve(item.mailbox)
+    if item.follows:
+        return roster.resolve(sent_map.get(item.follows, ""))
+    if item.reply_to and store is not None:
+        company = store.get(item.company)
+        if company is not None:
+            last = _last_sender(company, sent_map, item.contact)
+            if last is None:
+                last = _last_sender(company, sent_map)
+            return roster.resolve(last or "")
+    return roster.resolve("")
+
+
+def usable(box: Box, state: send.SendState, now: datetime) -> str:
+    """'' when this box may send now, else why not. The implicit box's `paused` is the
+    global Pause button, which is checked where it always was, not here."""
+    if box.paused and box.id != DEFAULT_ID:
+        return "paused in config.toml"
+    return state.box_paused(box.id, now)
+
+
+def plan_configs(roster: Roster, settings: send.SendSettings, state: send.SendState,
+                 now: datetime) -> dict[str, sendplan.PlanConfig] | None:
+    """{box id: PlanConfig} for the planner: the global window, days, gaps and grace
+    with each box's cap and ramp. Only usable boxes are in it, so a paused box's items
+    lose their time once and keep none (no new commit every tick). None without a
+    list: one mailbox, as before."""
+    if roster.implicit:
+        return None
+    base = settings.plan
+    return {b.id: dataclasses.replace(base, daily_cap=b.daily_cap, ramp=b.ramp)
+            for b in roster.boxes if not usable(b, state, now)}

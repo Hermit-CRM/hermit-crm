@@ -18,6 +18,10 @@ no randomness that is not seeded by the item id, so the page, the worker and
 the tests agree on every time.
 
     plan(queue, sent, now, config) -> {item_id: send_at}
+    plan(queue, sent, now, config, boxes) -> the same with several mailboxes
+
+With several mailboxes (spec 6.8) the cap, the ramp and the gap count per mailbox,
+and the company spread across all of them.
 
 Rules, in the order they bite:
 
@@ -120,6 +124,7 @@ class Slot:
     follow_up: bool = False
     queued: datetime = datetime.min
     send_at: datetime | None = None      # where it is now, if it has a time
+    mailbox: str = ""                    # the box it goes from (a key of plan's `boxes`)
 
 
 @dataclass(frozen=True)
@@ -128,6 +133,7 @@ class Sent:
     when: datetime
     company: str = ""
     domain: str = ""
+    mailbox: str = ""                    # the box that sent it ("" = the heir's)
 
 
 def _position(slot: Slot) -> tuple:
@@ -222,9 +228,17 @@ def _same(a_company: str, a_domain: str, b_company: str, b_domain: str) -> bool:
     return bool(a_company and a_company == b_company) or bool(a_domain and a_domain == b_domain)
 
 
-def plan(queue, sent, now: datetime, cfg: PlanConfig) -> dict[str, datetime]:
+def plan(queue, sent, now: datetime, cfg: PlanConfig,
+         boxes: dict[str, PlanConfig] | None = None) -> dict[str, datetime]:
     """When each queued item goes out. Items it cannot place within HORIZON_DAYS
-    are left out. The same arguments always give the same answer."""
+    are left out. The same arguments always give the same answer.
+
+    `boxes` (several mailboxes, spec 6.8): the PlanConfig of each mailbox that may
+    send, by id. Then cap, ramp and minimum gap count per mailbox (`Slot.mailbox`,
+    `Sent.mailbox`) and the company spread across all of them; a slot whose mailbox
+    is not a key is not planned. None: one mailbox, as before."""
+    if boxes is not None:
+        return _plan_boxes(queue, sent, now, cfg, boxes)
     first = first_send_day(sent)
     counts = count_by_day(sent)
     window_start, window_end = cfg.window
@@ -272,6 +286,74 @@ def plan(queue, sent, now: datetime, cfg: PlanConfig) -> dict[str, datetime]:
         put(when, slot.company, slot.domain)
         if not pushed:           # one held back by company spacing does not hold up the rest
             cursor = when
+    return result
+
+
+@dataclass
+class _Box:
+    """One mailbox's side of the calendar while `_plan_boxes` fills it."""
+    cfg: PlanConfig
+    first: date | None
+    counts: dict
+    by_day: dict
+    cursor: datetime
+    kept: list
+
+
+def _plan_boxes(queue, sent, now: datetime, cfg: PlanConfig,
+                boxes: dict[str, PlanConfig]) -> dict[str, datetime]:
+    """`plan` with several mailboxes. Each has its own first send day, counts per
+    day, cursor and kept times; `taken` (the company and domain spread) is shared.
+    Items are placed in queue order across all boxes, so the spread sees them in
+    the order they will go out."""
+    horizon = now + timedelta(days=HORIZON_DAYS)
+    gap_company = timedelta(hours=cfg.company_gap_hours)
+    taken: list[tuple[datetime, str, str]] = [(s.when, s.company, s.domain) for s in sent]
+    state: dict[str, _Box] = {}
+    for key, bcfg in boxes.items():
+        mine = [s for s in sent if s.mailbox == key]
+        by_day: dict[date, list[datetime]] = {}
+        for s in mine:
+            by_day.setdefault(s.when.date(), []).append(s.when)
+        state[key] = _Box(bcfg, first_send_day(mine), count_by_day(mine), by_day,
+                          now + timedelta(minutes=bcfg.grace), [])
+
+    def put(box: _Box, when: datetime, company: str, domain: str) -> None:
+        taken.append((when, company, domain))
+        box.by_day.setdefault(when.date(), []).append(when)
+        box.counts[when.date()] = box.counts.get(when.date(), 0) + 1
+
+    result: dict[str, datetime] = {}
+    todo = []
+    for slot in queue:
+        box = state.get(slot.mailbox)
+        if box is None:
+            continue
+        keeps = (slot.send_at is not None and in_window(slot.send_at, box.cfg)
+                 and slot.send_at > now - timedelta(minutes=box.cfg.overdue))
+        if keeps:
+            result[slot.id] = slot.send_at
+            put(box, slot.send_at, slot.company, slot.domain)
+            box.kept.append((_position(slot), slot.send_at))
+        else:
+            todo.append(slot)
+    todo.sort(key=_position)
+
+    for slot in todo:
+        box = state[slot.mailbox]
+        bcfg = box.cfg
+        ahead = max((t for pos, t in box.kept if pos < _position(slot)), default=box.cursor)
+        window_start, window_end = bcfg.window
+        found = _first_fit(slot, max(box.cursor, ahead), horizon, bcfg, box.first, box.counts,
+                           box.by_day, taken, window_start, window_end - window_start,
+                           gap_company, timedelta(minutes=bcfg.min_gap))
+        if found is None:
+            continue
+        when, pushed = found
+        result[slot.id] = when
+        put(box, when, slot.company, slot.domain)
+        if not pushed:
+            box.cursor = when
     return result
 
 
