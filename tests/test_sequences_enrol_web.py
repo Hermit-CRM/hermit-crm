@@ -27,7 +27,7 @@ from hermitcrm.store import load_config
 from hermitcrm.web import create_app
 from outreach_fakes import FakeAI, ai, default_draft, fake_page
 from send_fakes import MARA, NOW, make_folder
-from sequence_fakes import AIMIX, prepare, prepare_social, write_trial
+from sequence_fakes import AIMIX, TRIAL, prepare, prepare_social, write_trial
 
 WHO = "/".join(MARA)
 JORIS = "bluefin-analytics/joris-veldkamp"      # messaged 20 days ago: cooldown
@@ -187,3 +187,11 @@ def test_the_record_pages_link_to_the_preview(trial):
         "/companies/lindenhof-data").text
     assert "/sequences/enrol?from=contacts&amp;q=linden" in client.get(
         "/contacts?q=linden").text
+
+
+def test_before_a_sequence_is_picked_the_page_names_who_is_picked(trial):
+    root, client = trial
+    write_trial(root, TRIAL + AIMIX)
+    page = client.get(f"/sequences/enrol?contact={WHO}&contact={JORIS}")
+    assert "Pick a sequence" in page.text and "Enrol 2" not in page.text
+    assert "2 contacts picked: Mara Keller, Joris Veldkamp" in page.text

@@ -27,6 +27,7 @@
   </p>
   {% if not choices %}<p class="empty">No sequence yet. Write one in <code>sequences.toml</code> in your data folder (<a href="/help/sending#sequences">how</a>).{% for p in library_problems %}<br>{{ p }}{% endfor %}</p>{% endif %}
   {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if refs and not plan %}<p>{{ refs | length }} contact{{ 's' if refs | length != 1 }} picked: {% for ref in refs[:10] %}{{ names[ref][0] }}{% if not loop.last %}, {% endif %}{% endfor %}{% if refs | length > 10 %} and {{ refs | length - 10 }} more{% endif %}. Pick a sequence to see who would be enrolled.</p>{% endif %}
 
   {% if plan %}{% set seq = plan.sequence %}
   <section aria-labelledby="enrol-in">

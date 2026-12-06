@@ -73,6 +73,10 @@
 
 @media (max-width: 600px) {
   .sequence-card { padding: 10px; }
+  .sequence-enrol-pick label { flex: 1 1 100%; min-width: 0; }
+  .sequence-enrol-pick select { width: 100%; min-width: 0; }
+  .sequences-row-actions { white-space: normal; }
+  .sequences-row-actions form.inline { display: block; margin: 0 0 4px; }
   .sequence-actions form.inline, .sequence-regenerate { width: 100%; }
   .sequence-actions select, .sequence-actions input, .sequence-regenerate input { flex: 1 1 10ch; min-width: 0; }
 }
@@ -81,4 +85,7 @@
 .sequence-lines { margin: 0 0 10px; }
 .sequence-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 4px; }
 .sequence-line .icon { color: var(--accent); }
+.sequence-line-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .sequence-line form.inline { display: inline; margin: 0; }
+.sequence-line .icon { flex: 0 0 auto; }
+.sequence-line > a { flex: 1 1 24ch; min-width: 0; }
