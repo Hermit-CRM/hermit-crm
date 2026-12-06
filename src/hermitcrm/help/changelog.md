@@ -12,8 +12,8 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   mailboxes to send from, each with its own address, app password, daily cap,
   ramp and pause; the window, the days and the gaps stay shared. The first one
   starts from your Sending settings and is the heir: mail that names no
-  mailbox goes from it, and it keeps the count and the ramp of what was sent
-  before. An approved enrolment is pinned to one mailbox, the company's own
+  mailbox goes from it. The mailbox on the Sending settings' account keeps the
+  count and the ramp of what was sent before. An approved enrolment is pinned to one mailbox, the company's own
   when it has one, else the least busy of its pool, so all its emails, and
   the company's later ones, come from one address; a follow-up goes from the
   mailbox that sent the first mail. Mail approved before the list is pinned

@@ -135,7 +135,7 @@
       <label>Move to mailbox <select name="mailbox" required>
         {% for b in c.move.boxes %}<option value="{{ b.id }}">{{ b.id }} ({{ b.from_addr }})</option>{% endfor %}
       </select></label>
-      {% if c.move.checked %}<label><input type="checkbox" name="checked" value="1"> I checked: a try to send one of its mails may have gone out, and it is not in Sent in the old mailbox</label>{% endif %}
+      {% if c.move.checked %}<input type="hidden" name="shown" value="{{ c.move.code }}"><label><input type="checkbox" name="checked" value="1"> I checked: a try to send one of its mails may have gone out, and it is not in Sent in the old mailbox</label>{% endif %}
       <button type="submit" class="secondary" onclick="return confirm('Move it to this mailbox? Its next email starts a new thread, and you read and approve its texts again before anything is sent.')">Move</button>
     </form>
   {% endif %}

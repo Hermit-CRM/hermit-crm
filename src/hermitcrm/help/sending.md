@@ -285,7 +285,8 @@ offers *Skip* alone; a changed text is approved again on its sequence's page
 One mailbox sends about 50 a day before it starts to look like a bulk sender.
 To send more, send from several: **Settings > Sending > Mailboxes**
 ([/settings/mailboxes](/settings/mailboxes)). Without a list nothing changes:
-mail goes from the Sending settings, as before.
+mail goes from the Sending settings, as before. With a list each mailbox has its
+own address, so `send_from` is not needed.
 
 **A mailbox** is one address mail can go out from, with its own app password
 (a Gmail or Google Workspace mailbox, best on a domain of its own), its own
@@ -303,11 +304,17 @@ one per mailbox, never in `config.toml`.
 
 **The heir.** The first mailbox is marked *heir*. Mail that names no mailbox
 goes from it: a single email from the Outreach page, mail you approved before
-the list existed. It also keeps the count and the ramp of everything sent
-before, so adding a list to a folder that already sends does not start the
-ramp again. A new mailbox starts its own ramp at week 1. To make another one
-the heir, tick *Make this the heir* on it; that is refused while mail that
-names no mailbox is waiting, because it would then go from the new heir.
+the list existed. To make another one the heir, tick *Make this the heir* on
+it; that is refused while mail that names no mailbox is waiting, because it
+would then go from the new heir.
+
+**Mail sent before the list** went from the Sending settings' account. The
+mailbox on that account (the same login and SMTP server) keeps its count and
+its ramp, so adding a list to a folder that already sends does not start the
+ramp again, and it is asked for replies to it. A new mailbox starts its own
+ramp at week 1. When no mailbox is that account, the old mail counts for no
+mailbox's cap or ramp, but it still spaces mail to the same company, and a
+follow-up to it goes from the heir as a new thread.
 
 **The pool.** Mailboxes belong to a pool, `main` unless you name another. A
 sequence sends from the mailboxes of its pool (`pool = "..."` in
@@ -317,8 +324,8 @@ own mailboxes.
 **One company, one mailbox.** When you approve an enrolment it is pinned to
 one mailbox, and all its emails go from that address:
 
-- the mailbox of the company's other open enrolment, else the mailbox that last
-  wrote to the company, when it may send;
+- the mailbox of the company's other running (active or paused) enrolment,
+  else the mailbox that last wrote to the company, when it may send;
 - else the mailbox of the pool with the least mail planned for the next seven
   days, for its cap.
 
@@ -373,7 +380,10 @@ each sending domain (it needs `dig`; DKIM only for Google's selector, and
 - A mailbox you take out of `config.toml` by hand is no longer read for
   replies. Remove it on the page, which waits until its replies are in.
 - An empty SMTP or IMAP server on the page means the Sending one. To stop a
-  mailbox from being read, edit `config.toml`.
+  mailbox from being read, edit `config.toml` (`imap_host = ""`). A mailbox
+  that is not read is not asked for replies before another mailbox writes to
+  the same person; one whose login is paused is, so that mail waits until it
+  can be read.
 - A daily cap or a ramp equal to the Sending value is not written for the
   mailbox, so it follows the Sending value when that changes. Write another
   number to fix it.

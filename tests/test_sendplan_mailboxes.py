@@ -281,6 +281,68 @@ def test_the_heir_keeps_the_old_history(tmp_path):
         [("a", 11, 30, ""), ("b", 1, 10, "")]
 
 
+def _old_sends(root, store, n, start):
+    """`n` mails the app sent before the list (no mailbox on them), to one company."""
+    co = store.create_company("Old Co", country="NL")
+    pat = store.create_contact(co.slug, "Pat", "Old", email="pat@oldco.example.org")
+    sent_mail(root, store, co.slug, pat.slug, start - timedelta(days=14))
+    for k in range(n):
+        sent_mail(root, store, co.slug, pat.slug, start + timedelta(minutes=k),
+                  mailbox="" if k % 2 else None)
+    commit(root, "old sends")
+    return co, pat
+
+
+def test_the_old_history_stays_with_the_box_on_its_account_not_a_new_heir(tmp_path):
+    # a is the send_* account (sam@mail.example.com) but no longer the heir; b is a
+    # brand-new box made the heir: a keeps the old count and ramp, b starts at week 1
+    root, store, settings = folder(tmp_path)
+    _old_sends(root, store, 11, MON)
+    setup.set_config_values(root / "config.toml", {"mailboxes": [
+        {"id": "a", "from": "sam@mail.example.com"},
+        {"id": "b", "from": "kim@example.com", "heir": True}]})
+    commit(root, "mailboxes")
+    store.load()
+    later = MON + timedelta(hours=2)
+    roster = mailboxes.load(load_config(root))
+    assert (roster.heir, roster.pre_list) == ("b", "a")
+    assert send.cap_status(store, settings_of(root, "a"), later) == (11, 30)    # week 3
+    assert send.cap_status(store, settings_of(root, "b"), later) == (0, 10)     # week 1
+    info = sendqueue.status(store, settings, later)
+    assert [(b["id"], b["count"], b["cap"]) for b in info["boxes"]] == \
+        [("a", 11, 30), ("b", 0, 10)]
+    rows = mailboxes.health(store, roster, settings, send.SendState.load(root), later)
+    assert [(r["id"], r["count"], r["week"]) for r in rows] == [("a", 11, 3), ("b", 0, 1)]
+
+
+def test_old_history_of_an_account_no_box_has_counts_for_no_box_but_spreads(tmp_path):
+    root, store, settings = folder(tmp_path)
+    co, _ = _old_sends(root, store, 11, MON)
+    setup.set_config_values(root / "config.toml", {"mailboxes": [
+        {"id": "a", "from": "kim@example.com", "heir": True},
+        {"id": "b", "from": "lee@example.com"}]})
+    commit(root, "mailboxes")
+    store.load()
+    later = MON + timedelta(hours=2)
+    roster = mailboxes.load(load_config(root))
+    assert roster.pre_list == ""
+    hist = mailboxes.history_for(roster, send.sent_history(store, mailboxes.sent_map(store)))
+    assert {s.mailbox for s in hist} == {mailboxes.NO_BOX}
+    # no box's cap or ramp: both at week 1 with nothing sent
+    assert send.cap_status(store, settings_of(root, "a"), later) == (0, 10)
+    assert send.cap_status(store, settings_of(root, "b"), later) == (0, 10)
+    # the company the old account wrote to an hour ago is still spread (24 hours)
+    kim = store.create_contact(co.slug, "Kim", "Old", email="kim@oldco.example.org")
+    ready_item(root, store, item_id="again", company=co.slug, contact=kim.slug, body=BODY,
+               mailbox="a")
+    other = many(root, store, ["a"], start=50)
+    sendqueue.schedule(store, ["again", *other], settings, later)
+    last_old = MON + timedelta(minutes=10)
+    again = outreach.get_item(root, "again").send_at
+    assert again is not None and again >= last_old + timedelta(hours=24)
+    assert outreach.get_item(root, other[0]).send_at.date() == MON.date()
+
+
 def test_a_paused_box_is_planned_once_not_every_tick(tmp_path):
     root, store, settings = folder(tmp_path, two())
     ids = many(root, store, ["a", "b", "a", "b"])

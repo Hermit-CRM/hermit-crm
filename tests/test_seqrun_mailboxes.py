@@ -674,10 +674,120 @@ def test_i_checked_needs_the_code_on_the_command_line_and_a_tick_on_the_page(tmp
     client = client_for(root)
     page = client.get(f"/sequences/{e.id}").text
     assert 'name="checked"' in page
+    shown = seqrun.tries_code([item(root, e, 1)])
+    assert f'name="shown" value="{shown}"' in page        # the code of the tries shown
     token = client.app.state.csrf_token
     refused = client.post(f"/sequences/{e.id}/move", data={"csrf_token": token, "mailbox": "b"})
     assert "Move with I checked" in flash(refused) and item(root, e, 1).message_id
     done = client.post(f"/sequences/{e.id}/move",
-                       data={"csrf_token": token, "mailbox": "b", "checked": "1"})
+                       data={"csrf_token": token, "mailbox": "b", "checked": "1",
+                             "shown": shown})
     assert flash(done).startswith("Moved to mailbox b"), flash(done)
     assert (item(root, e, 1).message_id, item(root, e, 1).mailbox) == ("", "b")
+
+
+def test_i_checked_on_the_page_covers_only_the_tries_it_showed(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    e = approved(store)
+    _attempt(root, e, 1, "<shown@mail.example.com>")
+    send.SendState.load(root).pause_box("a", send.AUTH, "535 a refused", NOW)
+    client = client_for(root)
+    page = client.get(f"/sequences/{e.id}").text
+    shown = seqrun.tries_code([item(root, e, 1)])
+    assert f'name="shown" value="{shown}"' in page
+    token = client.app.state.csrf_token
+    _attempt(root, e, 1, "<later@mail.example.com>")      # a new try after the page was shown
+    head = git(root, "rev-parse", "HEAD")
+    refused = client.post(f"/sequences/{e.id}/move",
+                          data={"csrf_token": token, "mailbox": "b", "checked": "1",
+                                "shown": shown})
+    assert "changed since you read them" in flash(refused), flash(refused)
+    assert item(root, e, 1).message_id == "<later@mail.example.com>"
+    assert item(root, e, 1).mailbox != "b" and git(root, "rev-parse", "HEAD") == head
+    # no code at all (a form from before this field, or made up): refused too
+    bare = client.post(f"/sequences/{e.id}/move",
+                       data={"csrf_token": token, "mailbox": "b", "checked": "1"})
+    assert "changed since you read them" in flash(bare), flash(bare)
+
+
+# ------------------------------------------------------------------ the final review
+
+
+def test_an_enrolment_in_review_has_no_mailbox_for_its_company_yet(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    sent_before(root, store, MARA[0], "jonas-weber", NOW - timedelta(days=31), "b", "old-b",
+                email="jonas@lindenhof-data.example.com")
+    roster = mailboxes.load(load_config(root))
+
+    def pick():
+        return mailboxes.pick(store, roster, send.SendState.load(root), "main", MARA[0], NOW,
+                              mailboxes.sent_map(store)).id
+
+    # in review or preparing (mailbox still empty): not "the heir's"; b, the last sender
+    for state in ("review", "preparing"):
+        e = hand_enrolment(root, MARA[0], MARA[1], state=state, mailbox="")
+        assert pick() == "b", state
+        (root / "sequences" / f"{e.id}.md").unlink()
+    hand_enrolment(root, MARA[0], MARA[1], state="paused", mailbox="")
+    assert pick() == "a"                                 # a running one still counts
+
+
+def _reply_guard(tmp_path, name, boxes, reply_in):
+    """Mara was written to before the list (no mailbox on that mail); now a mail to
+    her goes from b. `reply_in`: which IMAP server ("gmail", "example") holds her
+    reply. Returns (outcome, the IMAP logins per host)."""
+    from send_fakes import ready_item
+    root, store, settings = folder(tmp_path, boxes, name=name)
+    sent_before(root, store, *MARA, NOW - timedelta(days=31), "", "old")
+    ready_item(root, store, item_id="fresh", mailbox="b", ready=NOW)
+    sendqueue.schedule(store, ["fresh"], None, NOW)
+    when = outreach.get_item(root, "fresh").send_at or NOW
+    gmail, other = FakeImap(), FakeImap()
+    held = gmail if reply_in == "gmail" else other
+    held.deliver("[Gmail]/All Mail", raw_mail("mara@lindenhof-data.example.com",
+                                              "sam@mail.example.com", "Re: Hello"), NOW)
+    out = send.deliver(store, "fresh", settings=settings, now=when, smtp_factory=FakeSmtp().factory,
+                       imap_factory=ByHost("imap.example.org", other, gmail).factory)
+    return out, [u for u, _ in gmail.logins], [u for u, _ in other.logins]
+
+
+def test_the_reply_guard_for_mail_from_before_the_list_asks_the_box_on_its_account(tmp_path):
+    # a is the send_* account, not the heir; b (the heir) sends now: a is asked too
+    out, gmail, other = _reply_guard(
+        tmp_path, "same", [{"id": "a", "from": "sam@mail.example.com"},
+                           {"id": "b", "from": "kim@example.com", "heir": True,
+                            "imap_host": "imap.example.org"}], "gmail")
+    assert out.kind == "held" and "they wrote to you" in out.detail, out
+    assert "sam@mail.example.com" in gmail
+    # no box is the send_* account: the old mail is no box's, and nobody else is asked
+    out, gmail, other = _reply_guard(
+        tmp_path, "none", [{"id": "a", "from": "lee@example.com", "heir": True,
+                            "imap_host": "imap.example.org"},
+                           {"id": "b", "from": "kim@example.com"}], "example")
+    assert out.kind == "sent", out
+    assert other == [] and gmail == ["kim@example.com"]
+
+
+def test_a_box_that_wrote_to_them_but_is_not_read_is_skipped(tmp_path):
+    from send_fakes import ready_item
+    # b has no incoming server: not read, so it does not hold a's mail
+    root, store, settings = folder(tmp_path, two(imap_host=""))
+    sent_before(root, store, *MARA, NOW - timedelta(days=31), "b", "old-b")
+    ready_item(root, store, item_id="fresh", mailbox="a", ready=NOW)
+    sendqueue.schedule(store, ["fresh"], None, NOW)
+    when = outreach.get_item(root, "fresh").send_at or NOW
+    imap = FakeImap()
+    out = send.deliver(store, "fresh", settings=settings, now=when,
+                       smtp_factory=FakeSmtp().factory, imap_factory=imap.factory)
+    assert out.kind == "sent", out
+    assert [u for u, _ in imap.logins] == ["sam@mail.example.com"]
+    # a box whose login is paused is read again later: it holds the mail meanwhile
+    root, store, settings = folder(tmp_path, two(imap_host="imap.example.org"), name="paused")
+    sent_before(root, store, *MARA, NOW - timedelta(days=31), "b", "old-b")
+    ready_item(root, store, item_id="fresh", mailbox="a", ready=NOW)
+    sendqueue.schedule(store, ["fresh"], None, NOW)
+    when = outreach.get_item(root, "fresh").send_at or NOW
+    send.SendState.load(root).pause_box("b", send.AUTH, "535 b refused", NOW)
+    out = send.deliver(store, "fresh", settings=settings, now=when,
+                       smtp_factory=FakeSmtp().factory, imap_factory=FakeImap().factory)
+    assert out.kind == "held" and out.detail.startswith("could not read mailbox b"), out

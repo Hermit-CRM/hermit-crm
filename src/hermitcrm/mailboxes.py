@@ -28,8 +28,11 @@ A mistake in the list (a repeated id, no heir, a ``from`` that is not in my_addr
 goes in ``Roster.problems``; the box concerned is left out, and whoever sends refuses to
 while there are problems. Reading mail is not stopped by them.
 
-The heir is the box marked ``heir = true``: mail, enrolments and history with an empty
-mailbox or ``default`` belong to it, and it does not move when ``send_from`` changes.
+The heir is the box marked ``heir = true``: mail and enrolments with an empty mailbox
+or ``default`` that are not sent yet go from it, and it does not move when ``send_from``
+changes. Mail already sent with an empty mailbox went out before the list, from the
+``send_*`` account: it belongs to the box on that account (``Roster.pre_list``), or to
+no box when there is none (``sent_by``).
 
 For the planner: ``sent_map(store)`` says which box sent each logged email,
 ``item_box`` which box a queued item goes from, ``usable`` whether a box may send now,
@@ -79,6 +82,9 @@ class Roster:
     implicit: bool = False
     heir: str = ""
     problems: tuple[str, ...] = ()
+    # The box on the send_* account (same_account), which sent what went out before the
+    # list; "" when no box of the list is that account. The implicit box: itself.
+    pre_list: str = ""
 
     @property
     def ids(self) -> tuple[str, ...]:
@@ -156,7 +162,8 @@ def load(config: dict, base: send.SendSettings | None = None) -> Roster:
     config = config or {}
     base = base if base is not None else send.settings_from_config(config)
     if "mailboxes" not in config:
-        return Roster((implicit_box(base),), implicit=True, heir=DEFAULT_ID)
+        return Roster((implicit_box(base),), implicit=True, heir=DEFAULT_ID,
+                      pre_list=DEFAULT_ID)
     raw = config["mailboxes"]
     if not isinstance(raw, list):
         return Roster((), problems=("mailboxes must be a list of tables, one per mailbox",))
@@ -215,7 +222,9 @@ def load(config: dict, base: send.SendSettings | None = None) -> Roster:
         problems.append(f"more than one mailbox is marked heir = true ({', '.join(heirs)}); "
                         "exactly one is")
     heir = heirs[0] if len(heirs) == 1 and any(b.id == heirs[0] for b in boxes) else ""
-    return Roster(tuple(boxes), implicit=False, heir=heir, problems=tuple(problems))
+    pre_list = next((b.id for b in boxes if same_account(b, base)), "")
+    return Roster(tuple(boxes), implicit=False, heir=heir, problems=tuple(problems),
+                  pre_list=pre_list)
 
 
 def settings_for(base: send.SendSettings, box: Box) -> send.SendSettings:
@@ -240,41 +249,63 @@ def sent_map(store, items=None) -> dict[str, str]:
     return {i.sent_with: i.mailbox for i in rows if i.sent_with and i.channel == "email"}
 
 
+# The mailbox of sent history from before the list when no box is on the send_* account:
+# not an id (ids start with a letter), so it counts for no box's cap, ramp or gap, while
+# the company spread, which looks at all the history, still sees it.
+NO_BOX = "-"
+
+
+def sent_by(roster: Roster, mailbox) -> str:
+    """The box id a SENT email's `mailbox` stands for. "" and "default" went out before
+    the list, from the send_* account: the box on that account (`Roster.pre_list`), else
+    "" (no box of the list). Not for mail not sent yet: that goes from the heir."""
+    mailbox = str(mailbox or "").strip()
+    if mailbox in ("", DEFAULT_ID):
+        return roster.pre_list
+    return mailbox
+
+
 def history_for(roster: Roster, sent) -> list[sendplan.Sent]:
-    """The sent history with "" and "default" as the heir, so the heir keeps the
-    count and the ramp of what was sent before the list."""
-    heir = roster.heir
-    return [dataclasses.replace(s, mailbox=heir) if s.mailbox in ("", DEFAULT_ID) else s
-            for s in sent]
+    """The sent history with "" and "default" as the box on the send_* account, which
+    so keeps the count and the ramp of what it sent before the list; with no box on that
+    account as NO_BOX (no box's count, the company spread still). A new box starts at
+    week 1 of its ramp."""
+    return [dataclasses.replace(s, mailbox=sent_by(roster, s.mailbox) or NO_BOX)
+            if s.mailbox in ("", DEFAULT_ID) else s for s in sent]
 
 
-def _last_sender(company, sent_map: dict, contact: str = "") -> str | None:
+def _last_sender(company, sent_map: dict, contact: str = "",
+                 roster: Roster | None = None) -> str | None:
     """The mailbox of the last email the app sent to this company (to `contact` when
-    given); None when it sent none."""
+    given); None when it sent none. With `roster`, mail from before the list is the box
+    on the send_* account ("" when none is: `sent_by`)."""
     mine = [it for it in company.interactions
             if it.source == "outreach" and it.channel == "email" and it.direction == "out"
             and it.date is not None and (not contact or it.contact == contact)]
     if not mine:
         return None
     last = max(mine, key=lambda it: (it.date, it.id))
-    return sent_map.get(last.id, "")
+    box = sent_map.get(last.id, "")
+    return sent_by(roster, box) if roster is not None else box
 
 
-def wanted(item, sent_map: dict, store=None) -> str:
+def wanted(item, sent_map: dict, store=None, roster: Roster | None = None) -> str:
     """The mailbox id an email item asks for, before it is looked up: its own
     `mailbox` when set; for a follow-up the box that sent the message it follows; for
     a reply to their reply the box that last wrote to that contact (else to the
-    company); "" (the heir) for anything else."""
+    company); "" (the heir) for anything else. With `roster`, mail sent before the
+    list is the box on the send_* account (`sent_by`), and with none on it the heir."""
     if str(item.mailbox or "").strip():
         return str(item.mailbox).strip()
     if item.follows:
-        return sent_map.get(item.follows, "")
+        box = sent_map.get(item.follows, "")
+        return sent_by(roster, box) if roster is not None else box
     if item.reply_to and store is not None:
         company = store.get(item.company)
         if company is not None:
-            last = _last_sender(company, sent_map, item.contact)
+            last = _last_sender(company, sent_map, item.contact, roster)
             if last is None:
-                last = _last_sender(company, sent_map)
+                last = _last_sender(company, sent_map, roster=roster)
             return last or ""
     return ""
 
@@ -282,7 +313,7 @@ def wanted(item, sent_map: dict, store=None) -> str:
 def item_box(roster: Roster, item, sent_map: dict, store=None) -> Box | None:
     """The box an email item goes from (see `wanted`). None when that names a box
     that is not in the list: the item is held, never sent from another address."""
-    return roster.resolve(wanted(item, sent_map, store))
+    return roster.resolve(wanted(item, sent_map, store, roster))
 
 
 GONE = ("its mailbox {} is not in config.toml any more; move it to another mailbox or add "
@@ -299,9 +330,22 @@ SENT_ELSEWHERE = ("an earlier try to send it may already have gone out from {}; 
                   "mailbox's Sent folder before you send it again")
 
 
-def gone(item, sent_map: dict, store=None) -> str:
-    """Why an item whose mailbox resolves to nothing is held."""
+# The same without a mailboxes list: there is no other mailbox to move it to.
+GONE_NO_LIST = ("its mailbox {} is not in config.toml any more, and without a mailboxes "
+                "list there is no other mailbox to send it from; add that mailbox back "
+                "(Settings > Sending > Mailboxes) or skip it")
+GONE_TRIED_NO_LIST = ("its mailbox {} is not in config.toml any more, and an earlier try to "
+                      "send it may already have gone out from that mailbox; look in its Sent "
+                      "folder before you add that mailbox back (Settings > Sending > "
+                      "Mailboxes) or skip it")
+
+
+def gone(item, sent_map: dict, store=None, *, listed: bool = True) -> str:
+    """Why an item whose mailbox resolves to nothing is held. `listed`: there is a
+    mailboxes list (without one the item cannot be moved to another mailbox)."""
     name = wanted(item, sent_map, store) or DEFAULT_ID
+    if not listed:
+        return (GONE_TRIED_NO_LIST if item.message_id else GONE_NO_LIST).format(name)
     return (GONE_TRIED if item.message_id else GONE).format(name)
 
 
@@ -355,18 +399,20 @@ PIN_STATES = ("planned", "ready", "queued", "failed")    # approved, not sent
 
 def _company_box(store, roster: Roster, company: str, sent_map: dict,
                  exclude: str = "") -> str | None:
-    """The mailbox a company already has: another open enrolment's (an empty one is the
-    heir's), else the one that last sent to it. None when it has neither."""
+    """The mailbox a company already has: another running enrolment's, active or
+    paused (an empty one is the heir's; one in review or preparing has no mailbox yet),
+    else the one that last sent to it. None when it has neither."""
     from . import enrolments
-    others = [e for e in enrolments.open_for(store.root, company) if e.id != exclude]
-    if others:      # the newest: approved last (one in review: enrolled last), then by id
+    others = [e for e in enrolments.open_for(store.root, company)
+              if e.id != exclude and e.state in ("active", "paused")]
+    if others:      # the newest: approved last, then by id
         newest = max(others, key=lambda e: (e.approved or e.created or datetime.min, e.id))
         return newest.mailbox or DEFAULT_ID
     found = store.get(company)
     if found is None:
         return None
-    last = _last_sender(found, sent_map)
-    return None if last is None else (last or DEFAULT_ID)
+    last = _last_sender(found, sent_map, roster=roster)
+    return last or None        # mail from before the list, with no box on its account: none
 
 
 def _loads(store, roster: Roster, boxes: list[Box], now: datetime, sent_map: dict,
@@ -405,7 +451,7 @@ def pick(store, roster: Roster, state: send.SendState, pool: str, company: str,
          now: datetime, sent_map: dict, *, exclude: str = "",
          days: tuple[int, ...] | None = None) -> Box | None:
     """The mailbox an enrolment of `company` in `pool` goes from (spec 6.8), decided
-    when it is approved: (1) the company's box (another open enrolment's, else the one
+    when it is approved: (1) the company's box (another running enrolment's, else the one
     that last sent to it) when it is in the pool and may send; (2) else the pool's
     box with the lowest load that may send (ties by id); (3) else the same over every
     box of the pool. None only for a pool with no box. `exclude`: the enrolment being
@@ -531,7 +577,7 @@ def heir_bound(store, roster: Roster, sent_map: dict) -> list[str]:
     for item in sorted(outreach.items(store.root), key=lambda i: i.id):
         if (item.channel == "email" and item.state in PIN_STATES
                 and str(item.mailbox or "").strip() in ("", DEFAULT_ID)
-                and wanted(item, sent_map, store) in ("", DEFAULT_ID)):
+                and wanted(item, sent_map, store, roster) in ("", DEFAULT_ID)):
             out.append(f"{item.id} ({item.record}) names no mailbox"
                        + (" and has a try to send it open" if item.message_id else ""))
     for e in sorted(enrolments.every(store.root), key=lambda e: e.id):
@@ -595,8 +641,9 @@ def unsent_mail(store, roster: Roster, box_id: str, sent_map: dict) -> list:
 
 
 def senders(store, roster: Roster, item, sent_map: dict) -> list[str]:
-    """The ids of the boxes of the list that sent mail to this item's contact (mail
-    from before the list counts as the heir's), sorted."""
+    """The ids of the boxes of the list that sent mail to this item's contact, sorted.
+    Mail from before the list counts as the box's on the send_* account; with none on
+    it, as no box's (like mail from a box taken out of the list)."""
     company = store.get(item.company)
     if company is None:
         return []
@@ -604,7 +651,7 @@ def senders(store, roster: Roster, item, sent_map: dict) -> list[str]:
     for it in company.interactions:
         if (it.source == "outreach" and it.channel == "email" and it.direction == "out"
                 and it.contact == item.contact):
-            box = roster.resolve(sent_map.get(it.id, ""))
+            box = roster.get(sent_by(roster, sent_map.get(it.id, "")))
             if box is not None:
                 out.add(box.id)
     return sorted(out)
@@ -619,7 +666,7 @@ def health(store, roster: Roster, base: send.SendSettings, state: send.SendState
            now: datetime, smap: dict | None = None) -> list[dict]:
     """One row per box for doctor and Settings: id, from, today's count and cap, the
     ramp week (1 before its first send), why it may not send ('' when it may), and
-    its last send. The heir counts what was sent before the list."""
+    its last send. The box on the send_* account counts what was sent before the list."""
     smap = smap if smap is not None else sent_map(store)
     history = history_for(roster, send.sent_history(store, smap))
     rows = []

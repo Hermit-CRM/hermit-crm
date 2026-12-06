@@ -1481,13 +1481,15 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
     base, settings = settings, mailboxes.settings_for(settings, box)
     others, new_thread = [], False
     if not roster.implicit:
-        # Every other box that wrote to them may hold their reply (spec 6.8).
+        # Every other box that wrote to them may hold their reply (spec 6.8). One with
+        # no incoming server is not read, as this box is not without one.
         for other_id in mailboxes.senders(store, roster, item, sent_map):
-            if other_id != box.id:
-                others.append((other_id, _opener(roster.get(other_id), base, state, now,
+            other = roster.get(other_id)
+            if other_id != box.id and mailboxes.settings_for(base, other).imap_host:
+                others.append((other_id, _opener(other, base, state, now,
                                                  imap_factory, root)))
         if item.follows:            # what it follows went from another box: a new thread
-            followed = roster.resolve(sent_map.get(item.follows, ""))
+            followed = roster.get(mailboxes.sent_by(roster, sent_map.get(item.follows, "")))
             new_thread = followed is None or followed.id != box.id
     warnings: list[str] = []
     attempted = bool(item.message_id)       # written before SMTP: it may have gone out
@@ -1583,7 +1585,7 @@ def box_check(store: Store, item, roster, settings: SendSettings, state: SendSta
         return None, "", mailboxes.problem_line(roster)
     if roster.implicit:
         box = roster.resolve(item.mailbox)
-        return box, "" if box is not None else mailboxes.gone(item, {}), ""
+        return box, "" if box is not None else mailboxes.gone(item, {}, listed=False), ""
     if state.is_paused(now):        # a pause made while this tick ran (another box's send)
         return None, "", f"paused ({state.kind}): {state.message}"
     if sent_map is None:

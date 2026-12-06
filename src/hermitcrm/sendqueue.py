@@ -106,9 +106,11 @@ class Pusher:
 # ------------------------------------------------------------------- queue
 
 
-def queued_items(root: Path | str) -> list:
-    """Queued items by when they go out (those without a time last)."""
-    rows = [i for i in outreach.items(root) if i.state == "queued"]
+def queued_items(root: Path | str, items: list | None = None) -> list:
+    """Queued items by when they go out (those without a time last). `items`:
+    outreach.items already read."""
+    rows = [i for i in (items if items is not None else outreach.items(root))
+            if i.state == "queued"]
     return sorted(rows, key=lambda i: (i.send_at is None, i.send_at or datetime.max,
                                        i.queued or datetime.min, i.id))
 
@@ -169,14 +171,15 @@ def plan_now(store: Store, settings: send.SendSettings, now: datetime, *, front:
 
 
 def replan(store: Store, settings: send.SendSettings, now: datetime, *, front: str = "",
-           everything: bool = False, write: bool = True,
-           message: str = "") -> dict[str, datetime]:
+           everything: bool = False, write: bool = True, message: str = "",
+           pin: bool = True) -> dict[str, datetime]:
     """Give every queued item a time. By default an item keeps the time it was shown
     unless it is overdue or outside the window; `everything` re-plans all of them,
     `front` puts one item first. Returns {id: send_at} for the whole queue and,
     with `write`, saves the ones that changed in one commit. With a mailboxes list,
-    approved mail that names no mailbox is pinned first (`mailboxes.pin_unpinned`)."""
-    if write:
+    approved mail that names no mailbox is pinned first (`mailboxes.pin_unpinned`);
+    `pin` False: the caller just did that."""
+    if write and pin:
         _pin(store, settings, now)
     planned = plan_now(store, settings, now, front=front, everything=everything)
     times, queue = planned.times, planned.queue
@@ -419,12 +422,19 @@ def _set_paused(store: Store, value: bool) -> None:
 
 
 def status(store: Store, settings: send.SendSettings, now: datetime | None = None) -> dict:
-    """What the strip on the Outreach page and `send status` show."""
+    """What the strip on the Outreach page and `send status` show. With a mailboxes
+    list, today's count and cap are the sums over its mailboxes (each cap after its
+    ramp), paused ones included: a paused mailbox has its own line too."""
     now = now or store.now()
     state = send.SendState.load(store.root)
     roster = mailboxes.load(load_config(store.root), settings)
     history = send.sent_history(store, {} if roster.implicit else mailboxes.sent_map(store))
-    count, cap = send.cap_status(store, settings, now, history)
+    boxes = _box_status(store, settings, state, now, roster, history)
+    if boxes.get("boxes"):
+        count = sum(b["count"] for b in boxes["boxes"])
+        cap = sum(b["cap"] for b in boxes["boxes"])
+    else:
+        count, cap = send.cap_status(store, settings, now, history)
     queue = queued_items(store.root)
     timed = [i.send_at for i in queue if i.send_at is not None]
     paused_by = ("the Pause button" if settings.paused else
@@ -441,7 +451,7 @@ def status(store: Store, settings: send.SendSettings, now: datetime | None = Non
                       f"{settings.window[1] // 60:02d}:{settings.window[1] % 60:02d}",
             "days": ", ".join(sendplan.WEEKDAYS[d].capitalize() for d in settings.days),
             "problems": [*settings.problems, *(f"mailboxes: {p}" for p in roster.problems)],
-            **_box_status(store, settings, state, now, roster, history)}
+            **boxes}
 
 
 def _box_status(store: Store, settings: send.SendSettings, state: send.SendState,
@@ -874,7 +884,7 @@ def _pin_first(root: Path, config: dict, settings: send.SendSettings,
             if store is None:
                 store, pusher = open_store(root, config)
             try:
-                _pin(store, settings, now, roster)
+                _pin(store, settings, now, roster, check=False)
             finally:
                 if pusher is not None:
                     pusher.push()
@@ -883,18 +893,19 @@ def _pin_first(root: Path, config: dict, settings: send.SendSettings,
 
 
 def _pin(store: Store, settings: send.SendSettings, now: datetime,
-         roster: mailboxes.Roster | None = None) -> list[str]:
-    """`mailboxes.pin_unpinned` with a mailboxes list; nothing without one."""
+         roster: mailboxes.Roster | None = None, *, check: bool = True) -> list[str]:
+    """`mailboxes.pin_unpinned` with a mailboxes list; nothing without one. `check`:
+    ask the cheap `mailboxes.needs_pin` first (False: the caller just did)."""
     roster = roster if roster is not None else mailboxes.load(load_config(store.root),
                                                               settings)
-    if roster.implicit:
+    if roster.implicit or (check and not mailboxes.needs_pin(store.root, roster)):
         return []
     return mailboxes.pin_unpinned(store, roster, mailboxes.sent_map(store), now)
 
 
 def _replan_late(store: Store, settings: send.SendSettings, now: datetime, dry_run: bool,
-                 late: list) -> str:
-    times = replan(store, settings, now, write=not dry_run)
+                 late: list, pin: bool = True) -> str:
+    times = replan(store, settings, now, write=not dry_run, pin=pin)
     moved = ", ".join(f"{k}: {times[k]:%a %H:%M}" for k in sorted(times)
                       if k in {i.id for i in late} and k in times)
     return (f"{len(late)} overdue; {'would plan' if dry_run else 'planned'} again"
@@ -907,14 +918,17 @@ def _tick_boxes(store: Store, settings: send.SendSettings, config: dict,
     """The tick with a mailboxes list: the due mail grouped by its mailbox, in queue
     order, and the first of each box that may send now (not paused, under its cap,
     past its own minimum gap) goes out. Mail whose mailbox is gone is held here, once;
-    mail of a paused box waits, neither planned again nor counted overdue."""
+    mail of a paused box waits, neither planned again nor counted overdue. Within one
+    tick, after a mail to a company (or its email domain) went out, a due mail to the
+    same company or domain from another box waits (the next tick, or its time)."""
     lines: list[str] = []
     root = store.root
     if not dry_run:
         # Mail approved before the list: pinned to the box it goes from now, so a later
-        # change of the heir never moves it.
+        # change of the heir never moves it. Only when there is any (`needs_pin`).
         _pin(store, settings, now, roster)
-    smap = mailboxes.sent_map(store)
+    every = outreach.items(root)
+    smap = mailboxes.sent_map(store, every)
     box_of: dict = {}
 
     def box(item):
@@ -922,8 +936,9 @@ def _tick_boxes(store: Store, settings: send.SendSettings, config: dict,
             box_of[item.id] = mailboxes.item_box(roster, item, smap, store)
         return box_of[item.id]
 
-    queue = queued_items(root)
-    for item in [i for i in queue if box(i) is None]:
+    queue = queued_items(root, every)
+    gone = [i for i in queue if box(i) is None]
+    for item in gone:
         reason = mailboxes.gone(item, smap, store)
         if dry_run:
             lines.append(f"would hold {item.id}: {reason}")
@@ -943,8 +958,9 @@ def _tick_boxes(store: Store, settings: send.SendSettings, config: dict,
     late = [i for i in queue if may(i) and
             (i.send_at is None or i.send_at <= now - timedelta(minutes=settings.overdue))]
     if late:
-        lines.append(_replan_late(store, settings, now, dry_run, late))
-    queue = queued_items(root)
+        lines.append(_replan_late(store, settings, now, dry_run, late, pin=False))
+    if late or (gone and not dry_run):
+        queue = queued_items(root)          # the new times; a hold may change others
     due_now = [i for i in queue if i.send_at is not None and i.send_at <= now and may(i)]
     if not due_now:
         return lines + ["nothing due after planning"]
@@ -955,6 +971,7 @@ def _tick_boxes(store: Store, settings: send.SendSettings, config: dict,
     for item in due_now:
         first.setdefault(box(item).id, item)
     gap = timedelta(minutes=settings.min_gap)
+    went: list[tuple[str, str]] = []        # (company, domain) of what went out this tick
     for box_id, item in first.items():
         mine = roster.get(box_id)
         own = mailboxes.settings_for(settings, mine)
@@ -968,10 +985,17 @@ def _tick_boxes(store: Store, settings: send.SendSettings, config: dict,
             lines.append(tag + f"the last send was less than {settings.min_gap} minutes ago; "
                          "waiting")
             continue
-        lines += [tag + line for line in
-                  _send_one(store, item, settings, own, config, state, now, dry_run,
-                            smtp_factory, imap_factory, None, roster=roster, sent_map=smap,
-                            history=history)]
+        domain = send._domain(_contact_email(store, item))
+        if any(sendplan._same(item.company, domain, c, d) for c, d in went):
+            lines.append(tag + f"{item.id} waits: mail to the same company went out from "
+                         "another mailbox this tick")
+            continue
+        out = _send_one(store, item, settings, own, config, state, now, dry_run,
+                        smtp_factory, imap_factory, None, roster=roster, sent_map=smap,
+                        history=history)
+        if out and out[0].startswith(("sent: ", "recovered: ", "would send ")):
+            went.append((item.company, domain))
+        lines += [tag + line for line in out]
     return lines
 
 

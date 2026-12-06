@@ -2140,7 +2140,7 @@ def mailbox_wait(store: Store, e: Enrolment, roster, state, now: datetime, *,
         sent_map = mailboxes.sent_map(store) if not str(item.mailbox or "").strip() else {}
     box = mailboxes.item_box(roster, item, sent_map, store)
     if box is None:
-        name = mailboxes.wanted(item, sent_map, store) or mailboxes.DEFAULT_ID
+        name = mailboxes.wanted(item, sent_map, store, roster) or mailboxes.DEFAULT_ID
         return f"waiting on mailbox {name}: it is not in config.toml any more"
     why = mailboxes.usable(box, state, now)
     return f"waiting on mailbox {box.id}: {why}" if why else ""
@@ -2293,7 +2293,8 @@ def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool 
             smap = mailboxes.sent_map(store)
             sent = [i for i in fresh if i.channel == "email" and i.state == "sent" and i.sent_with]
             last = max(sent, key=lambda i: (i.sent or datetime.min, i.id)) if sent else None
-            last_box = roster.resolve(smap.get(last.sent_with, "")) if last is not None else None
+            last_box = (roster.get(mailboxes.sent_by(roster, smap.get(last.sent_with, "")))
+                        if last is not None else None)
             new_thread = last is not None and (last_box is None or last_box.id != box.id)
             first_run = _first_email_run(e)
             first_item = next((i for i in fresh if first_run is not None

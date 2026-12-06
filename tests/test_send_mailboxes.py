@@ -285,8 +285,11 @@ def test_without_a_list_an_item_naming_a_mailbox_is_held(tmp_path):
     smtp, imap = FakeSmtp(), FakeImap()
     send.SendState.load(root).mark_scan(AT)
     lines = tick(root, store, AT, smtp, imap)
-    assert outreach.get_item(root, ids[0]).send_note == GONE.format("b")
-    assert smtp.connections == 0 and lines == [f"held: {ids[0]} ({GONE.format('b')})"]
+    # Without a list there is no other mailbox to move it to: the no-list wording.
+    why = mailboxes.GONE_NO_LIST.format("b")
+    assert "move it to another mailbox" not in why
+    assert outreach.get_item(root, ids[0]).send_note == why
+    assert smtp.connections == 0 and lines == [f"held: {ids[0]} ({why})"]
 
 
 def test_send_now_respects_a_box_pause_and_cap(tmp_path):
@@ -719,3 +722,138 @@ def test_resuming_a_box_also_paused_in_config_says_so(tmp_path):
     assert len(lifted) == 1 and "stays paused in config.toml" in lifted[0]
     with pytest.raises(outreach.OutreachError, match="paused in config.toml"):
         sendqueue.resume(store, "b")
+
+
+# ------------------------------------------------------------------ the final review
+
+
+def _pre_list_follow_up(tmp_path, name, boxes):
+    """A mail the app sent five days ago before the list existed (no mailbox on it),
+    the list in `boxes` added since, and a scheduled follow-up of it."""
+    root, store, settings = folder(tmp_path, name=name)
+    saved, store.on_write = store.on_write, None
+    co = store.create_company("Thread Co", country="NL")
+    pat = store.create_contact(co.slug, "Pat", "Thread", email="pat@thread.example.org")
+    store.on_write = saved
+    commit(root, "thread co")
+    first = sent_mail(root, store, co.slug, pat.slug, MON - timedelta(days=5), "", "first",
+                      message_id="<first@example.com>")
+    configure(root, store, mailboxes=boxes)
+    ready_item(root, store, item_id="fu", kind="follow-up", follows=first.id, company=co.slug,
+               contact=pat.slug, subject="Re: Hello",
+               body="Hi Pat,\n\nDid my note reach you?\n\nSam\n")
+    commit(root, "follow-up")
+    result = sendqueue.schedule(store, ["fu"], settings, MON)
+    assert result.scheduled, result.refused
+    due_at(root, ["fu"], AT - timedelta(minutes=1))
+    return root, store, settings
+
+
+def test_a_follow_up_to_mail_from_before_the_list(tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMITCRM_SEND_PASSWORD_A", A_PASSWORD)
+    # no box is the send_* account: it goes from the heir, as a new thread
+    root, store, settings = _pre_list_follow_up(
+        tmp_path, "elsewhere", [{"id": "a", "from": "kim@example.com", "heir": True},
+                                {"id": "b", "from": "lee@example.com"}])
+    smtp, imap = FakeSmtp(), FakeImap()
+    tick(root, store, AT, smtp, imap)
+    assert froms(smtp) == ["Sam Example <kim@example.com>"]
+    assert smtp.sent[0]["In-Reply-To"] is None and smtp.sent[0]["References"] is None
+    assert outreach.get_item(root, "fu").mailbox == "a"
+    # the box on the send_* account (not the heir) sent it: the follow-up goes from it,
+    # in the thread
+    root, store, settings = _pre_list_follow_up(
+        tmp_path, "same", [{"id": "a", "from": "sam@mail.example.com"},
+                           {"id": "b", "from": "kim@example.com", "heir": True}])
+    smtp, imap = FakeSmtp(), FakeImap()
+    tick(root, store, AT, smtp, imap)
+    assert froms(smtp) == ["Sam Example <sam@mail.example.com>"]
+    assert smtp.sent[0]["In-Reply-To"] == "<first@example.com>"
+    assert outreach.get_item(root, "fu").mailbox == "a"
+
+
+def test_the_strip_sums_the_boxes(tmp_path):
+    root, store, settings = folder(tmp_path, [
+        {"id": "a", "from": "sam@mail.example.com", "heir": True, "daily_cap": 5, "ramp": []},
+        {"id": "b", "from": "kim@example.com", "daily_cap": 7, "ramp": [3]},
+        {"id": "c", "from": "lee@example.com", "daily_cap": 9, "ramp": [], "paused": True}])
+    saved, store.on_write = store.on_write, None
+    co = store.create_company("Sum Co", country="NL")
+    pat = store.create_contact(co.slug, "Pat", "Sum", email="pat@sum.example.org")
+    store.on_write = saved
+    commit(root, "sum co")
+    for n, box in enumerate(["a", "a", "b", "c"]):
+        sent_mail(root, store, co.slug, pat.slug, AT - timedelta(minutes=30 - n), box, f"s{n}")
+    info = sendqueue.status(store, settings, AT)
+    assert [(b["id"], b["count"], b["cap"]) for b in info["boxes"]] == \
+        [("a", 2, 5), ("b", 1, 3), ("c", 1, 9)]
+    # the strip: the boxes' counts over their caps after the ramp, the paused one too
+    assert (info["sent_today"], info["cap"]) == (4, 17)
+    assert "4/17 today" in sendqueue.strip_line(info)
+    assert "mailbox c paused: paused in config.toml" in sendqueue.strip_line(info)
+    page = TestClient(_app(root, AT)).get("/outreach").text
+    assert "4/17 today" in page
+
+
+def _app(root, now):
+    from hermitcrm.web import create_app
+    app = create_app(root, {**load_config(root), "push_enabled": False})
+    app.state.setup_redirected = True
+    app.state.store.clock = lambda: now
+    return app
+
+
+def test_one_company_gets_one_mail_a_tick_across_boxes(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    saved, store.on_write = store.on_write, None
+    co = store.create_company("Twice Co", country="NL")
+    pat = store.create_contact(co.slug, "Pat", "Twice", email="pat@twice.example.org")
+    kim = store.create_contact(co.slug, "Kim", "Twice", email="kim@twice.example.org")
+    other = store.create_company("Same Domain", country="NL")
+    lee = store.create_contact(other.slug, "Lee", "Domain", email="lee@twice.example.org")
+    store.on_write = saved
+    for item_id, contact, box, company in (("x1", pat, "a", co), ("x2", kim, "b", co)):
+        ready_item(root, store, item_id=item_id, company=company.slug, contact=contact.slug,
+                   body=BODY, mailbox=box)
+    commit(root, "two for one company")
+    sendqueue.schedule(store, ["x1", "x2"], None, MON)
+    due_at(root, ["x1", "x2"], AT - timedelta(minutes=1))
+    smtp, imap = FakeSmtp(), FakeImap()
+    lines = tick(root, store, AT, smtp, imap)
+    assert froms(smtp) == ["Sam Example <sam@mail.example.com>"]
+    assert ("mailbox b: x2 waits: mail to the same company went out from another mailbox "
+            "this tick") in lines, lines
+    assert outreach.get_item(root, "x2").state == "queued"
+    tick(root, store, AT + timedelta(minutes=1), smtp, imap)       # the next tick: it goes
+    assert outreach.get_item(root, "x2").state == "sent"
+    # another company on the same email domain waits the same way
+    ready_item(root, store, item_id="y1", company=co.slug, contact=pat.slug, body=BODY,
+               mailbox="a")
+    ready_item(root, store, item_id="y2", company=other.slug, contact=lee.slug, body=BODY,
+               mailbox="b")
+    commit(root, "two for one domain")
+    sendqueue.schedule(store, ["y1", "y2"], None, MON)
+    due_at(root, ["y1", "y2"], AT + timedelta(minutes=9))
+    lines = tick(root, store, AT + timedelta(minutes=10), smtp, imap)
+    assert sum(1 for line in lines if "sent: y" in line) == 1, lines
+    assert any("waits: mail to the same company" in line for line in lines), lines
+
+
+def test_a_list_problem_stops_sending_with_its_own_words_without_send_from(tmp_path):
+    root, store, settings = folder(tmp_path, [{"id": "a", "from": "kim@example.com"}],
+                                   send_from="", owner_email="")
+    ids = many(root, store, ["a"])
+    item = outreach.get_item(root, ids[0])
+    item.state, item.queued, item.send_at = "queued", MON, AT - timedelta(minutes=1)
+    item.send_hash = send.text_hash(item.subject, item.body, item.attachments)
+    outreach.write_item(root, item)
+    commit(root, "queued by hand")
+    config = load_config(root)
+    assert send.settings_from_config(config).missing == ""      # a list needs no send_from
+    smtp, imap = FakeSmtp(), FakeImap()
+    lines = tick(root, store, AT, smtp, imap)
+    problem = mailboxes.problem_line(mailboxes.load(config))
+    assert problem.startswith("the mailboxes in config.toml have a problem: no mailbox is "
+                              "marked heir"), problem
+    assert lines[-1] == problem, lines
+    assert not any("send_from" in line for line in lines) and smtp.connections == 0

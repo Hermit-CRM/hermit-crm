@@ -393,11 +393,14 @@ def _move(c, e: enrolments.Enrolment, items: dict) -> dict | None:
     if roster.implicit:
         return None
     current = roster.resolve(e.mailbox)
+    tries = [i for i in items.values()
+             if i.channel == "email" and i.message_id and i.state in seqrun.UNSENT]
     return {
         "boxes": [b for b in sorted(roster.pool(e.pool), key=lambda b: b.id)
                   if current is None or b.id != current.id],
-        "checked": any(i.channel == "email" and i.message_id and i.state in seqrun.UNSENT
-                       for i in items.values()),
+        "checked": bool(tries),
+        # the code of the open tries this card shows: "I checked" covers only those
+        "code": seqrun.tries_code(tries) if tries else "",
         "wait": seqrun.mailbox_wait(c.store, e, roster, send.SendState.load(c.root),
                                     c.store.now()),
     }
@@ -662,16 +665,20 @@ async def stop(request: Request, eid: str, csrf_token: str = Form(""),
 
 @router.post("/sequences/{eid}/move")
 async def move(request: Request, eid: str, csrf_token: str = Form(""),
-               mailbox: str = Form(""), checked: str = Form(""), back: str = Form("")):
+               mailbox: str = Form(""), checked: str = Form(""), shown: str = Form(""),
+               back: str = Form("")):
     ctx(request).check_csrf(csrf_token)
     lines: list[str] = []
 
     def done(_) -> str:
         return " ".join(line[:1].upper() + line[1:] + "." for line in lines)
 
+    # `shown`: the tries_code of the open tries the card showed; a try that appeared
+    # after it was shown is not covered by "I checked".
     return await _act(request, eid, back,
                       lambda store: seqrun.move_mailbox(store, eid, mailbox,
-                                                        checked=bool(checked), report=lines),
+                                                        checked=bool(checked), shown=shown,
+                                                        report=lines),
                       done, default="/sequences?tab=needs", hold=False)
 
 
