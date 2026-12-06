@@ -55,7 +55,11 @@ The groups, in this order:
 2. **Overdue tasks**: open tasks whose date has passed.
 3. **Today**: today's meetings from the calendar import, and today's brief
    from a [brief routine](/help/adjust-routines).
-4. **Prepared for you**: drafts your routines and
+4. **Sequence steps due**: the steps of a [sequence](/help/sending#sequence-steps-that-are-yours)
+   that are yours to do today (a call, a task, a WhatsApp message, a LinkedIn
+   step, a manual email), the people waiting for your review and the sequences
+   that are paused and need you.
+5. **Prepared for you**: drafts your routines and
    [Autopilot](/help/settings#autopilot) wrote (nothing is sent: *Review the
    draft*, send it yourself, then click *I sent it*), and Autopilot's next-step
    proposals (*Approve* adds the task, *Edit* lets you change it first,
@@ -64,9 +68,9 @@ The groups, in this order:
    from what you just logged (a next step, a stage move, a fact or a note;
    the company page shows the same ones). When Autopilot could not run, a row
    here says why.
-5. **Due today**: open tasks due today.
-6. **Waiting on them**: messages of yours nobody answered (the radar's nudges).
-7. **Keep in touch**: people outside an open deal you have not spoken to in
+6. **Due today**: open tasks due today.
+7. **Waiting on them**: messages of yours nobody answered (the radar's nudges).
+8. **Keep in touch**: people outside an open deal you have not spoken to in
    `keep_in_touch_days` days (default 180).
 
 Inside a group the oldest comes first. A company shows once per group: three

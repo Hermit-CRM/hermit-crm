@@ -104,7 +104,7 @@ hermitcrm sequence reapprove ID [--yes]    texts changed outside the app: read, 
 hermitcrm sequence decline ID --reason R   not this contact after all
 hermitcrm sequence pause|resume ID|--all   hold or carry on (--all: every enrolment)
 hermitcrm sequence stop ID                 end it; its open items are skipped
-hermitcrm sequence done|skip ID            tick off or skip the current call, task or manual email
+hermitcrm sequence done|skip ID            done: the current call or task; skip: any current step
 hermitcrm sequence status | show ID        the open enrolments; one in full
 hermitcrm sequence run [--dry-run]         advance the sequences now (the send job does it too)
 ```
