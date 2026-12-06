@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{# /sequences (pages/sequences.py): the open enrolments, read-only. Phase 4 brings
+   the full Sequences page; until then the command line enrols, approves and
+   resumes. #}
+{% block title %}Sequences{% endblock %}
+{% block content %}
+<h1>Sequences</h1>
+<p class="small">The people in a sequence now, and what each is waiting for. The full Sequences page comes in a later version; until then <code>hermitcrm sequence</code> enrols, approves and resumes. Steps that are yours to do are on <a href="/today">Today</a>.</p>
+{% if not total %}
+<p class="empty">Nobody is in a sequence. <code>hermitcrm sequence enrol</code> starts one.</p>
+{% endif %}
+{% for key, title, rows in groups %}{% if rows %}
+<section class="sequences-group" id="{{ key }}" aria-labelledby="sequences-{{ key }}">
+<h2 id="sequences-{{ key }}">{{ title }} <span class="today-count">{{ rows | length }}</span></h2>
+<table class="sequences-table">
+  <thead><tr><th scope="col">Who</th><th scope="col">Sequence</th><th scope="col">Step</th><th scope="col">Note</th><th scope="col">To do</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="Who">{% if r.contact %}<a href="/companies/{{ r.e.company }}/contacts/{{ r.e.contact }}">{{ r.contact.name }}</a> <span class="small">{{ r.company.name }}</span>{% else %}{{ r.e.company }}/{{ r.e.contact }}{% endif %}</td>
+    <td data-label="Sequence">{{ r.e.name or r.e.sequence }}</td>
+    <td data-label="Step">{% if r.step %}{{ r.step.n }} of {{ r.of }}: {{ r.step.type }}{% if r.step.title %} ({{ r.step.title }}){% endif %}{% if r.step.due %}, {{ 'due' if r.step.state == 'due' else r.step.state }} {{ fmt_date(r.step.due) }}{% else %}, {{ r.step.state }}{% endif %}{% else %}all {{ r.of }} behind{% endif %}</td>
+    <td data-label="Note">{{ r.e.stop_note or '' }}</td>
+    <td data-label="To do">{% if key == 'due' %}<a href="/today">on Today</a>{% else %}<code>{{ r.todo }}</code>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+{% endif %}{% endfor %}
+{% endblock %}

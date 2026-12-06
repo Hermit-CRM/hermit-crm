@@ -5962,7 +5962,7 @@ def create_app(root: Path, config: dict | None = None,
                               reason: str = Form(""), note: str = Form(""),
                               strong: str = Form(""), add: str = Form(""),
                               key: str = Form(""), tags: list[str] = Form([]),
-                              disqualify: str = Form("")):
+                              disqualify: str = Form(""), back: str = Form("")):
         check_csrf(csrf_token)
         if what not in OUTREACH_ACTIONS:
             raise HTTPException(status_code=404, detail=f"unknown action {what!r}")
@@ -6066,7 +6066,11 @@ def create_app(root: Path, config: dict | None = None,
                 await run_in_threadpool(notes.add_note, store, item.company, item.contact, add)
                 text = "Note saved. Regenerate to use it."
         except (outreach.OutreachError, send.SendError) as exc:
+            if back and what == "send-now":        # Send now on Today comes back there
+                return flashed(safe_back(back, "/today"), f"Not sent: {exc}")
             return flashed(f"/outreach?tab={outreach_tab(item)}", str(exc), anchor=anchor)
+        if back and what == "send-now":
+            return flashed(safe_back(back, "/today"), text)
         return flashed(f"/outreach?tab={outreach_tab(item)}", text, anchor=anchor)
 
     # ---------------------------------------------------------------- learning

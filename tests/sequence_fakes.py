@@ -124,14 +124,16 @@ def at_step(root, e, n, *, due, ready):
     e = enrolments.get(root, e.id)
     for s in e.steps[:n - 1]:
         s.state, s.done = "done", ready
-        item = outreach.get_item(root, s.item)
-        item.state, item.sent = "sent", ready
-        outreach.write_item(root, item)
+        if s.item:
+            item = outreach.get_item(root, s.item)
+            item.state, item.sent = "sent", ready
+            outreach.write_item(root, item)
     cur = e.steps[n - 1]
     cur.state, cur.due = "due", due
     e.step = n
     enrolments.write(root, e)
-    item = outreach.get_item(root, cur.item)
-    item.state, item.ready = "ready", ready
-    outreach.write_item(root, item)
+    if cur.item:
+        item = outreach.get_item(root, cur.item)
+        item.state, item.ready = "ready", ready
+        outreach.write_item(root, item)
     return e

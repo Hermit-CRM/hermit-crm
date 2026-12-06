@@ -86,6 +86,7 @@ class Action:
     method: str = "get"                     # "get" | "post"
     fields: tuple[tuple[str, str], ...] = ()
     secondary: bool = False
+    new_tab: bool = False                   # a link that opens in a new tab (WhatsApp, mail)
 
 
 @dataclass

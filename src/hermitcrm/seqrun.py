@@ -921,14 +921,19 @@ def held(store: Store):
         lock.__exit__(None, None, None)
 
 
+def _not_stale(e: Enrolment, n: int | None) -> None:
+    """A page left open (or a second click) names a step that is behind."""
+    asked = e.step_at(n) if n is not None else None
+    if asked is not None and asked.state in ("done", "skipped"):
+        raise sequences.SequenceError(f"step {n} is already done or skipped")
+
+
 def _due_step(e: Enrolment, n: int | None) -> StepRun:
     """The current step, which must be due; `n` (from a page that may be old)
     must name it."""
     step = e.current
     if n is not None and (step is None or step.n != n):
-        asked = e.step_at(n)
-        if asked is not None and asked.state in ("done", "skipped"):
-            raise sequences.SequenceError(f"step {n} is already done or skipped")
+        _not_stale(e, n)
         raise sequences.SequenceError(f"step {n} is not the step that is due")
     if step is None or step.state != "due":
         raise sequences.SequenceError(f"step {e.step} is not a step you can tick off")
@@ -946,6 +951,7 @@ def step_done(store: Store, enrolment_id: str, *, step: int | None = None,
     now = store.now()
     with held(store):
         e = _get(store, enrolment_id)
+        _not_stale(e, step)
         _need(e, "active", doing="skipped" if skipped else "ticked off")
         current = _due_step(e, step)
         item = outreach.get_item(store.root, current.item) if current.item else None
@@ -983,6 +989,7 @@ def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,
     now = now or store.now()
     with held(store):
         e = _get(store, enrolment_id)
+        _not_stale(e, step)
         _need(e, "active", doing="marked sent")
         current = _due_step(e, step)
         if current.type != "whatsapp":
