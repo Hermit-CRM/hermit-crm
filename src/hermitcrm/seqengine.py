@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from .enrolments import Enrolment, StepRun
+from .sequences import TEXT_TYPES
 
 WEEKDAYS = (0, 1, 2, 3, 4)
 
@@ -57,6 +58,7 @@ class ItemFact:
     sent: datetime | None = None
     sent_with: str = ""
     note: str = ""              # the item's send_error, else its send_note
+    accepted: bool = False      # a LinkedIn invite they accepted
 
 
 @dataclass(frozen=True)
@@ -76,8 +78,9 @@ class Facts:
 
 @dataclass(frozen=True)
 class Effect:
-    kind: str                   # "queue" | "ready" | "skip-items"
+    kind: str                   # "queue" | "ready" | "skip-items" | "skip-step-item"
     item: str = ""
+    note: str = ""              # skip-step-item: why the step was skipped
 
 
 def add_working_days(day: date, n: int, days: tuple[int, ...]) -> date:
@@ -126,6 +129,9 @@ def exit_event(e: Enrolment, facts: Facts) -> tuple[str, str] | None:
     return None
 
 
+OPEN_ITEM_STATES = ("drafted", "planned", "ready", "queued", "failed")
+
+
 def _is_auto_email(step: StepRun) -> bool:
     return step.type == "email" and step.mode != "manual"
 
@@ -161,9 +167,24 @@ def _pause(e: Enrolment, note: str, lines: list[str]) -> None:
     lines.append(f"paused: {note}")
 
 
-def _due_email(e: Enrolment, step: StepRun, facts: Facts, effects: list[Effect],
-               lines: list[str]) -> bool:
-    """A due email step: True when it moved on (done or skipped)."""
+def _not_accepted(e: Enrolment, step: StepRun, facts: Facts) -> bool:
+    """A LinkedIn `message` step after a `connect` step: True when the latest
+    earlier connect was not done or its invite not accepted (spec 6.2)."""
+    if step.type != "linkedin" or step.action != "message":
+        return False
+    connects = [s for s in e.steps if s.n < step.n and s.type == "linkedin"
+                and s.action == "connect"]
+    if not connects:
+        return False
+    last = max(connects, key=lambda s: s.n)
+    fact = facts.items.get(last.item) if last.item else None
+    return last.state != "done" or fact is None or not fact.accepted
+
+
+def _due_item(e: Enrolment, step: StepRun, facts: Facts, effects: list[Effect],
+              lines: list[str]) -> bool:
+    """A due step with an item (email, LinkedIn, WhatsApp): True when it moved
+    on (done or skipped)."""
     fact = facts.items.get(step.item) if step.item else None
     if fact is None:
         _pause(e, f"item {step.item or '(none)'} is missing", lines)
@@ -220,17 +241,20 @@ def _steps(e: Enrolment, facts: Facts, effects: list[Effect], lines: list[str]) 
                 _close(e, step, "skipped", facts.now, lines,
                        note="no earlier email to reply to")
                 continue
+            if _not_accepted(e, step, facts):
+                _close(e, step, "skipped", facts.now, lines, note="invite not accepted yet")
+                continue
             # A step that comes due on a day off is due from the next working
             # day: its skip deadline counts working days from there.
             step.state, step.due = "due", add_working_days(max(earliest, today), 0, facts.days)
             lines.append(f"step {step.n} due")
-            if step.type == "email":
+            if step.type in TEXT_TYPES:
                 effects.append(_release(step, facts))
                 return                  # released: the next run sees where it went
             continue
         # due
-        if step.type == "email":
-            if _due_email(e, step, facts, effects, lines):
+        if step.type in TEXT_TYPES:
+            if _due_item(e, step, facts, effects, lines):
                 continue
         elif step.type == "call":
             calls = sorted((t for t in facts.touches
@@ -277,6 +301,13 @@ def advance(e: Enrolment, facts: Facts) -> tuple[Enrolment, list[Effect], list[s
         if current is not None and current.state == "due":
             current.due = add_working_days(facts.now.date(), 0, facts.days)   # from the resume
     _steps(new, facts, effects, lines)
+    # A step skipped in this run (by its days, a missing earlier email, an invite
+    # not accepted) takes its item with it, so nothing stays ready to send.
+    for old, step in zip(e.steps, new.steps):
+        fact = facts.items.get(step.item) if step.item else None
+        if (step.state == "skipped" and old.state != "skipped" and fact is not None
+                and fact.state in OPEN_ITEM_STATES):
+            effects.append(Effect("skip-step-item", step.item, note=step.note))
     if new == e and not effects:
         return e, [], []
     return new, effects, lines

@@ -359,7 +359,8 @@ def facts(store: Store, e: Enrolment, now: datetime, config: dict) -> seqengine.
             item = outreach.get_item(root, s.item)
             if item is not None:
                 items[s.item] = seqengine.ItemFact(item.state, item.sent, item.sent_with,
-                                                   item.send_error or item.send_note)
+                                                   item.send_error or item.send_note,
+                                                   accepted=item.accepted is not None)
     if company is None or contact is None:
         return seqengine.Facts(now=now, days=settings.days, items=items, in_crm=False,
                                send_on=settings.enabled and not settings.missing)
@@ -1038,6 +1039,16 @@ def _apply(store: Store, e: Enrolment, effects, now: datetime, lines: list[str])
         if effect.kind == "skip-items":
             skip_items(store, e, now=now)
             continue
+        if effect.kind == "skip-step-item":
+            # Read again: a logged message may have marked it sent since the facts.
+            item = outreach.get_item(root, effect.item)
+            if item is not None and item.is_open:
+                _skip(item, outreach.SEQUENCE_STOPPED, effect.note, now)
+                outreach.write_item(root, item)
+                store.notify(f"sequence: {e.id} step {item.step} item skipped", [item.path])
+            continue
+        if effect.kind not in ("queue", "ready"):
+            raise ValueError(f"unknown effect {effect.kind!r}")
         why = _release(store, e, effect.item, effect.kind == "queue", now, lines)
         if why:
             e.state, e.stop_note, e.paused_until = "paused", why, None
@@ -1132,6 +1143,11 @@ def send_check(store: Store, item: outreach.Item, now: datetime) -> str:
         return f"its sequence stopped ({new.stop_reason})"
     if new.state == "paused":
         return new.stop_note or "its sequence is paused"
+    after = new.step_at(step.n)
+    if after is None or after.state != "due":
+        # The run that would have closed it has not come yet: a manual step past
+        # its skip_after_days, sent from a page left open.
+        return f"step {step.n} of its sequence is {after.state if after else 'gone'} now"
     return ""
 
 
