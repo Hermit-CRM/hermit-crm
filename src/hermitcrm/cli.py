@@ -2448,9 +2448,12 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
             return ("\n".join(lines), 0 if plan.rows or args.dry_run else 1)
         made = seqrun.enrol(store, plan)
         lines += [f"enrolled: {e.id}" for e in made]
-        if made:
+        if any(e.state == "review" for e in made):
             lines.append("They wait in review: read the texts (hermitcrm sequence review "
                          "<id>), then hermitcrm sequence approve <id>.")
+        if any(e.state == "preparing" for e in made):
+            lines.append("Their AI steps are drafted in the app: Sequences > Review > "
+                         "Prepare again.")
         return ("\n".join(lines), 0)
     if action == "review":
         if not args.enrolment:

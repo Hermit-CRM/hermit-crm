@@ -54,6 +54,8 @@ class Row:
     texts: dict[int, tuple[str, str]] = field(default_factory=dict)
     # The message after they accept, of a LinkedIn connect step: step n -> text.
     pitches: dict[int, str] = field(default_factory=dict)
+    approach: str = ""                  # the approach's name `select` checked them against
+    ai_steps: list[int] = field(default_factory=list)   # AI steps that run: drafted by prepare
 
     @property
     def record(self) -> str:
@@ -65,6 +67,11 @@ class Preview:
     sequence: sequences.Sequence
     rows: list[Row]                     # in
     left_out: list[Row]
+
+    @property
+    def ai_drafts(self) -> int:
+        """The AI drafts preparing this batch costs."""
+        return sum(len(r.ai_steps) for r in self.rows)
 
 
 def _send_settings(config: dict):
@@ -112,9 +119,23 @@ def _usable(library: sequences.Library, sequence_id: str) -> sequences.Sequence:
     for step in seq.steps:
         if step.type not in SUPPORTED_TYPES:
             raise sequences.SequenceError(f"{step.type} steps are not available yet")
-        if step.text == "ai":
-            raise sequences.SequenceError("AI steps are not available yet")
+        if step.text == "ai" and step.type not in outreach.CHANNELS:
+            raise sequences.SequenceError(f"step {step.n}: a {step.type} text is a template")
     return seq
+
+
+def _check_frameworks(root: Path, seq: sequences.Sequence) -> None:
+    """An AI step's `framework` must be one the folder has."""
+    named = [s for s in seq.steps if s.text == "ai" and s.framework]
+    if not named:
+        return
+    from . import frameworks
+    library = frameworks.load(root)
+    for step in named:
+        try:
+            frameworks.resolve(library, override=step.framework)
+        except ValueError as exc:
+            raise sequences.SequenceError(f"step {step.n}: {exc}") from None
 
 
 def _first_email(seq: sequences.Sequence) -> sequences.Step | None:
@@ -127,8 +148,12 @@ def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
     left out, or ""."""
     first = _first_email(seq)
     first_subject = ""
+    first_ai = first is not None and first.text == "ai"
     for step in seq.steps:
         if step.type not in sequences.TEXT_TYPES or step.n in row.skipped:
+            continue
+        if step.text == "ai":           # drafted when the enrolment is prepared
+            row.ai_steps.append(step.n)
             continue
         if step.type != "email":
             body = seq.text(step, "body", row.language)
@@ -156,7 +181,8 @@ def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
         if step.n == (first.n if first else 0):
             first_subject = subject
         if not own_subject:
-            subject = f"Re: {first_subject}" if first_subject else ""
+            # Re: an AI subject is written when the enrolment is prepared.
+            subject = f"Re: {first_subject}" if first_subject and not first_ai else ""
         row.texts[step.n] = (subject, body)
     return ""
 
@@ -203,6 +229,7 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
     config = config if config is not None else load_config(root)
     now = now or store.now()
     seq = _usable(sequences.load(root, config), sequence_id)
+    _check_frameworks(root, seq)
     settings = _send_settings(config)
     messages = messaging.load_messages(root)
     anyway = {str(r) for r in anyway}
@@ -241,7 +268,7 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
         sel = outreach.select(store, contacts=refs, channel="email", kind="first-touch",
                               limit=len(refs), config=config, today=now.date(),
                               override=override, need_approach=seq.has_ai,
-                              need_address=not need_address)
+                              need_address=not need_address, approach=seq.approach)
         if sel.gate:
             raise sequences.SequenceError(sel.gate)
         for cand in sel.excluded + sel.stage_left_out:
@@ -261,7 +288,8 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
     taken: set[str] = set()
     for cand in picked:
         company, contact = cand.company, cand.contact
-        row = Row(company.slug, contact.slug, warnings=list(cand.warnings))
+        row = Row(company.slug, contact.slug, warnings=list(cand.warnings),
+                  approach=cand.approach or "")
         if company.slug in taken:
             row.reason = "its company already has a contact in this batch"
             left_out.append(row)
@@ -334,16 +362,18 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
             if row.reason or enrolments.open_for(root, row.company):
                 continue
             e = Enrolment(id=enrolments.new_id(root, now, seq.id, row.company, row.contact),
-                          state="review", sequence=seq.id, name=seq.name,
+                          state="preparing" if row.ai_steps else "review",
+                          sequence=seq.id, name=seq.name,
                           company=row.company, contact=row.contact, language=row.language,
-                          approach=seq.approach, pool=seq.pool,
+                          approach=seq.approach or row.approach, pool=seq.pool,
                           call_stops=list(seq.call_stops), step=1,
                           steps=_step_runs(seq, row), batch=batch, created=now)
             items: list[outreach.Item] = []
             taken = ({f.stem for f in outreach.outreach_dir(root).glob("*.md")}
                      if outreach.outreach_dir(root).is_dir() else set())
             for run in e.steps:
-                if run.type not in sequences.TEXT_TYPES or run.state == "skipped":
+                if (run.type not in sequences.TEXT_TYPES or run.state == "skipped"
+                        or run.n in row.ai_steps):
                     continue
                 subject, body = row.texts[run.n]
                 kind = _kind(seq, seq.steps[run.n - 1])

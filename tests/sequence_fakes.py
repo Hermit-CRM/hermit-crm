@@ -137,3 +137,42 @@ def at_step(root, e, n, *, due, ready):
         item.state, item.ready = "ready", ready
         outreach.write_item(root, item)
     return e
+
+
+# Phase 4: AI steps. Step 1 and steps 4-5 are drafted by the AI when the
+# enrolment is prepared; step 3 is a template reply to step 1.
+AIMIX = '''
+[[sequence]]
+id = "aimix"
+name = "AI mix: email, call, email, LinkedIn, LinkedIn"
+
+  [[sequence.step]]
+  type = "email"
+  text = "ai"
+  brief = "Ask how they onboard new sales hires."
+
+  [[sequence.step]]
+  type = "call"
+  wait_days = 2
+  brief = "Ask who owns onboarding."
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 3
+  text = "template"
+  body = "Hi {first},\\n\\nDid my note about {company} reach you?\\n\\n{owner_first_name}\\n"
+
+  [[sequence.step]]
+  type = "linkedin"
+  action = "connect"
+  wait_days = 1
+  text = "ai"
+  brief = "A short connection note that names their team."
+
+  [[sequence.step]]
+  type = "linkedin"
+  action = "message"
+  wait_days = 1
+  text = "ai"
+  brief = "Ask whether onboarding is on their list this quarter."
+'''

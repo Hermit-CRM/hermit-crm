@@ -50,8 +50,7 @@ def test_preview_refuses_what_phase_one_cannot_do(folder):
     seqrun.preview(store, "trial", [WHO], now=NOW)                  # phase 3: it is
     write_trial(root, TRIAL.replace('text = "template"\n  subject',
                                     'text = "ai"\n  brief = "x"\n  subject'))
-    with pytest.raises(sequences.SequenceError, match="AI steps are not available yet"):
-        seqrun.preview(store, "trial", [WHO], now=NOW)
+    assert seqrun.preview(store, "trial", [WHO], now=NOW).rows[0].ai_steps == [1]   # phase 4
     with pytest.raises(sequences.SequenceError, match="no sequence 'nope'"):
         seqrun.preview(store, "nope", [WHO], now=NOW)
 
