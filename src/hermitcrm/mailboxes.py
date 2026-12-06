@@ -1,0 +1,215 @@
+# Copyright 2026 Gijs Bos
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""The sending mailboxes (sequences design 6.8): the ``mailboxes`` list in config.toml.
+
+Each entry is one Gmail mailbox mail can go out from::
+
+    mailboxes = [{id = "a", from = "kim@example.com", smtp_user = "kim@example.com",
+                  smtp_host = "smtp.gmail.com", imap_host = "imap.gmail.com", heir = true}]
+
+``load(config)`` reads the list into a ``Roster``. Without the key the roster is one
+implicit box, ``default``, built from the ``send_*`` settings, and everything works as
+before. ``settings_for(base, box)`` turns a box into the ``SendSettings`` the send path
+already uses, and ``secret_name(id)`` names its app password (``send_password_<id>``).
+
+A mistake in the list (a repeated id, no heir, a ``from`` that is not in my_addresses)
+goes in ``Roster.problems``; the box concerned is left out, and whoever sends refuses to
+while there are problems. Reading mail is not stopped by them.
+
+The heir is the box marked ``heir = true``: mail, enrolments and history with an empty
+mailbox or ``default`` belong to it, and it does not move when ``send_from`` changes.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+from dataclasses import dataclass
+
+from . import send
+from .models import normalise_email, valid_email
+
+DEFAULT_ID = "default"
+DEFAULT_POOL = "main"
+ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
+
+
+@dataclass(frozen=True)
+class Box:
+    id: str
+    from_addr: str
+    name: str
+    smtp_host: str
+    smtp_port: int
+    smtp_user: str
+    imap_host: str
+    pool: str
+    daily_cap: int
+    ramp: tuple[int, ...]
+    paused: bool
+    heir: bool
+
+
+@dataclass(frozen=True)
+class Roster:
+    boxes: tuple[Box, ...]
+    implicit: bool = False
+    heir: str = ""
+    problems: tuple[str, ...] = ()
+
+    @property
+    def ids(self) -> tuple[str, ...]:
+        return tuple(b.id for b in self.boxes)
+
+    def get(self, id: str) -> Box | None:
+        return next((b for b in self.boxes if b.id == id), None)
+
+    def resolve(self, mailbox: str) -> Box | None:
+        """The box an item's `mailbox` names; '' and 'default' are the heir. None when
+        it names nothing (the item is held, never sent from another address)."""
+        mailbox = str(mailbox or "").strip()
+        if mailbox in ("", DEFAULT_ID):
+            return self.get(self.heir) if self.heir else None
+        return self.get(mailbox)
+
+    def pool(self, name: str) -> list[Box]:
+        return [b for b in self.boxes if b.pool == name]
+
+
+def secret_name(box_id: str) -> str:
+    return f"send_password_{box_id}"
+
+
+def implicit_box(base: send.SendSettings) -> Box:
+    return Box(DEFAULT_ID, base.from_addr, base.owner_name, base.smtp_host, base.smtp_port,
+               base.smtp_user, base.imap_host, DEFAULT_POOL, base.daily_cap, base.ramp,
+               base.paused, True)
+
+
+def _int(entry: dict, key: str, default: int, low: int = 0) -> int:
+    raw = entry.get(key)
+    if raw is None or raw == "":
+        return default
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < low:
+        raise ValueError(f"{key} must be a whole number of {low} or more")
+    return raw
+
+
+def _text(entry: dict, key: str, default: str) -> str:
+    raw = entry.get(key)
+    return default if raw is None else str(raw).strip()
+
+
+def _parse(entry: dict, base: send.SendSettings) -> Box:
+    """One entry as a Box; ValueError says what is wrong with it."""
+    from_addr = normalise_email(str(entry.get("from") or ""))
+    if not valid_email(from_addr):
+        raise ValueError(f"from {entry.get('from')!r} is not an email address")
+    ramp = entry.get("ramp")
+    if ramp is None:
+        ramp_t = base.ramp
+    elif (isinstance(ramp, list)
+          and all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in ramp)):
+        ramp_t = tuple(ramp)
+    else:
+        raise ValueError("ramp must be a list of whole numbers")
+    paused, heir = entry.get("paused", False), entry.get("heir", False)
+    if not isinstance(paused, bool) or not isinstance(heir, bool):
+        raise ValueError("paused and heir must be true or false")
+    pool = _text(entry, "pool", DEFAULT_POOL) or DEFAULT_POOL
+    return Box(
+        id=str(entry.get("id") or ""), from_addr=from_addr,
+        name=" ".join(_text(entry, "name", base.owner_name).split()),
+        smtp_host=_text(entry, "smtp_host", base.smtp_host) or base.smtp_host,
+        smtp_port=_int(entry, "smtp_port", base.smtp_port, 1),
+        smtp_user=normalise_email(_text(entry, "smtp_user", from_addr)) or from_addr,
+        imap_host=_text(entry, "imap_host", base.imap_host),
+        pool=pool, daily_cap=_int(entry, "daily_cap", base.daily_cap), ramp=ramp_t,
+        paused=paused, heir=heir)
+
+
+def load(config: dict, base: send.SendSettings | None = None) -> Roster:
+    """The roster in config. No `mailboxes` key: one implicit box, no problems."""
+    config = config or {}
+    base = base if base is not None else send.settings_from_config(config)
+    if "mailboxes" not in config:
+        return Roster((implicit_box(base),), implicit=True, heir=DEFAULT_ID)
+    raw = config["mailboxes"]
+    if not isinstance(raw, list):
+        return Roster((), problems=("mailboxes must be a list of tables, one per mailbox",))
+    problems: list[str] = []
+    boxes: list[Box] = []
+    mine = set(base.my_addresses)
+    heirs: list[str] = []
+    for n, entry in enumerate(raw, 1):
+        if not isinstance(entry, dict):
+            problems.append(f"entry {n} is not a table with an id and a from address")
+            continue
+        label = f"entry {n} ({entry.get('id')!r})" if entry.get("id") else f"entry {n}"
+        if entry.get("heir") is True:
+            heirs.append(str(entry.get("id") or n))
+        bid = entry.get("id")
+        if not isinstance(bid, str) or not ID_PATTERN.match(bid):
+            problems.append(f"{label}: the id must be lowercase letters, digits or _, "
+                            "starting with a letter, at most 24 long")
+            continue
+        if bid == DEFAULT_ID:
+            problems.append(f"{label}: 'default' is the name of the heir, not an id")
+            continue
+        try:
+            parsed = _parse(entry, base)
+        except ValueError as exc:
+            problems.append(f"{label}: {exc}")
+            continue
+        if parsed.from_addr not in mine:
+            problems.append(f"{label}: {parsed.from_addr} is not one of my_addresses; add it")
+            continue
+        for other in boxes:
+            if other.id == bid:
+                problems.append(f"{label}: the id {bid!r} is used twice")
+            elif other.from_addr == parsed.from_addr:
+                problems.append(f"{label}: {parsed.from_addr} is the from address of "
+                                f"{other.id!r} too")
+            elif other.smtp_user == parsed.smtp_user:
+                problems.append(f"{label}: the smtp_user {parsed.smtp_user} is used by "
+                                f"{other.id!r} too")
+            else:
+                continue
+            break
+        else:
+            boxes.append(parsed)
+    if not raw:
+        problems.append("the list is empty; remove the key, or add a mailbox marked heir = true")
+    elif not heirs:
+        problems.append("no mailbox is marked heir = true; the heir takes mail that names "
+                        "no mailbox")
+    elif len(heirs) > 1:
+        problems.append(f"more than one mailbox is marked heir = true ({', '.join(heirs)}); "
+                        "exactly one is")
+    heir = heirs[0] if len(heirs) == 1 and any(b.id == heirs[0] for b in boxes) else ""
+    return Roster(tuple(boxes), implicit=False, heir=heir, problems=tuple(problems))
+
+
+def settings_for(base: send.SendSettings, box: Box) -> send.SendSettings:
+    """The SendSettings that send as this box. The implicit box is `base` itself."""
+    if box.id == DEFAULT_ID:
+        return base
+    same_account = (box.heir and box.smtp_user == base.smtp_user.lower()
+                    and box.smtp_host.lower() == base.smtp_host.lower())
+    return dataclasses.replace(
+        base, from_addr=box.from_addr, owner_name=box.name, smtp_host=box.smtp_host,
+        smtp_port=box.smtp_port, smtp_user=box.smtp_user, imap_host=box.imap_host,
+        daily_cap=box.daily_cap, ramp=box.ramp, mailbox=box.id, secret=secret_name(box.id),
+        fallback_secret="send_password" if same_account else "")

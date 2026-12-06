@@ -1185,7 +1185,7 @@ def create_app(root: Path, config: dict | None = None,
         problems = adjust.validate_config(root)
         # A near-miss key name (`silent_dayz`) is shown, but the rest still loads.
         derived = None
-        if not [p for p in problems if adjust.UNKNOWN_KEY not in p]:
+        if not adjust.blocking(problems):
             try:
                 fresh = load_config(root)
                 keep = {k: config[k] for k in ("start_update_check",) if k in config}

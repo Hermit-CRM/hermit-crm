@@ -42,6 +42,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -57,6 +58,9 @@ LEGACY_ENV = {"bcc_password": "CRM_BCC_PASSWORD", "calendar_ics_url": "CRM_CALEN
 # The config prefix older data folders use for the Keychain service/account.
 CONFIG_PREFIX = {"bcc_password": "bcc", "calendar_ics_url": "calendar", "send_password": "send"}
 
+# One app password per sending mailbox (spec 6.8): send_password_<id>.
+BOX_NAME = re.compile(r"^send_password_[a-z][a-z0-9_]{0,23}$")
+
 KEYCHAIN = "keychain"
 SECRET_SERVICE = "secret-service"
 STORE_LABELS = {KEYCHAIN: "the macOS Keychain",
@@ -70,9 +74,22 @@ def env_name(name: str) -> str:
     return f"HERMITCRM_{name.upper()}"
 
 
+def is_name(name: str) -> bool:
+    """A secret Hermit knows: the fixed names and one send_password_<id> per mailbox."""
+    return name in NAMES or bool(BOX_NAME.match(str(name)))
+
+
+def prefix(name: str) -> str:
+    """The config prefix of a secret's Keychain keys ('send' for a mailbox's)."""
+    if BOX_NAME.match(str(name)):
+        return "send"
+    return CONFIG_PREFIX.get(name, name)
+
+
 def _check_name(name: str) -> None:
-    if name not in NAMES:
-        raise ValueError(f"unknown secret {name!r} (known: {', '.join(NAMES)})")
+    if not is_name(name):
+        raise ValueError(f"unknown secret {name!r} (known: {', '.join(NAMES)}, "
+                         "send_password_<mailbox id>)")
 
 
 def _read_file(path: Path) -> dict:
@@ -90,7 +107,7 @@ def _read_file(path: Path) -> dict:
 
 
 def _config_value(config: dict, name: str, suffix: str) -> str:
-    for key in (f"{name}_{suffix}", f"{CONFIG_PREFIX.get(name, name)}_{suffix}"):
+    for key in (f"{name}_{suffix}", f"{prefix(name)}_{suffix}"):
         value = str(config.get(key) or "").strip()
         if value:
             return value

@@ -42,10 +42,13 @@ SEND_CONFIG = {
 class FakeSmtp:
     """One in-memory SMTP server. `factory` is what send.py is handed in place
     of smtplib.SMTP. Script failures with `login_error`, `send_errors` (a list
-    consumed one per send; None = accept) and `connect_error`."""
+    consumed one per send; None = accept) and `connect_error`. `login_errors`
+    maps a user name to the error only that user's login raises."""
 
-    def __init__(self, login_error=None, send_errors=None, connect_error=None):
+    def __init__(self, login_error=None, send_errors=None, connect_error=None,
+                 login_errors=None):
         self.login_error = login_error
+        self.login_errors = dict(login_errors or {})
         self.send_errors = list(send_errors or [])
         self.connect_error = connect_error
         self.sent = []            # EmailMessage objects accepted
@@ -79,6 +82,8 @@ class _SmtpConn:
 
     def login(self, user, password):
         self.server.logins.append((self.host, self.port, user, password))
+        if user in self.server.login_errors:
+            raise self.server.login_errors[user]
         if self.server.login_error is not None:
             raise self.server.login_error
         self.user = user
@@ -117,8 +122,10 @@ class FakeImap:
     (raw bytes, internal date) messages; `flags` maps a name to its special-use
     flags. The default is a Gmail-shaped account."""
 
-    def __init__(self, login_error=None, connect_error=None, search_error=None):
+    def __init__(self, login_error=None, connect_error=None, search_error=None,
+                 login_errors=None):
         self.login_error = login_error
+        self.login_errors = dict(login_errors or {})   # user name -> error for that user only
         self.connect_error = connect_error
         self.search_error = search_error
         self.folders = {"INBOX": [], "[Gmail]/Sent Mail": [], "[Gmail]/All Mail": []}
@@ -147,6 +154,8 @@ class _ImapConn:
 
     def login(self, user, password):
         self.server.logins.append((user, password))
+        if user in self.server.login_errors:
+            raise self.server.login_errors[user]
         if self.server.login_error is not None:
             raise self.server.login_error
         return ("OK", [b"logged in"])
@@ -276,3 +285,9 @@ def ready_item(root, store, *, item_id="2026-10-19T0800-email-lindenhof-data-mar
                          approach=extra.pop("approach", ""), **extra)
     outreach.write_item(root, item)
     return item
+
+
+def seed_password(root, box_id, password=GOOD_PASSWORD):
+    """Save the app password of one mailbox in the folder's .secrets.toml."""
+    from hermitcrm import secrets
+    return secrets.set(f"send_password_{box_id}", password, root)

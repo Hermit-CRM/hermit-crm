@@ -132,6 +132,11 @@ class SendSettings:
     my_addresses: tuple = ()
     attachment_max_mb: int = 10  # all the files of one mail together (1 to 25)
     problems: tuple = ()         # config values that could not be read (defaults were used)
+    # Which mailbox these settings send as (see mailboxes.py) and where its app password
+    # is kept; `fallback_secret` is the older shared one, for the heir on the same account.
+    mailbox: str = "default"
+    secret: str = "send_password"
+    fallback_secret: str = ""
 
     @property
     def domain(self) -> str:
@@ -249,16 +254,33 @@ def password_stored(settings: SendSettings, root, *, env=None, runner=subprocess
 def get_password(settings: SendSettings, root, *, env=None, runner=subprocess.run,
                  platform=None) -> str:
     """The sending mailbox's app password (environment, .secrets.toml, then the OS
-    store; account = the SMTP user), without the spaces Google shows in it."""
-    password = secrets.get("send_password", root,
-                           {"send_keychain_service": settings.keychain_service},
-                           account=settings.smtp_user, env=env, runner=runner,
-                           platform=platform)
+    store; account = the SMTP user), without the spaces Google shows in it. A
+    mailbox reads its own secret (`settings.secret`); the heir also falls back to
+    the older shared one when it is the same account (`fallback_secret`)."""
+    password = ""
+    for name in (settings.secret, settings.fallback_secret):
+        if name and not password:
+            password = secrets.get(name, root,
+                                   {"send_keychain_service": settings.keychain_service},
+                                   account=settings.smtp_user, env=env, runner=runner,
+                                   platform=platform)
     if not password:
         who = settings.smtp_user or "the sending mailbox"
+        if settings.secret != "send_password":
+            raise SendError(AUTH, f"no app password found for {who} (mailbox "
+                            f"{settings.mailbox}): save it in Settings > Sending (or set "
+                            f"{secrets.env_name(settings.secret)})")
         raise SendError(AUTH, f"no app password found for {who}: save it in Settings > "
                         "Sending (or set HERMITCRM_SEND_PASSWORD)")
     return password.replace(" ", "")
+
+
+def refuse_password_override(config: dict | None, password: str | None) -> None:
+    """With a mailboxes list every mailbox has its own password, so a one-off
+    password for "the" mailbox would be sent to the wrong one."""
+    if password and config is not None and "mailboxes" in config:
+        raise SendError(REFUSED, "a one-off password cannot be used when config.toml has a "
+                        "mailboxes list: each mailbox reads its own app password")
 
 
 # ------------------------------------------------------------------- errors
@@ -1269,6 +1291,7 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                                      f"{' or '.join(allowed)} item can be sent")
     state = state or SendState.load(root)
     config = config if config is not None else load_config(root)
+    refuse_password_override(config, password)
     warnings: list[str] = []
     attempted = bool(item.message_id)       # written before SMTP: it may have gone out
     wrote = False                           # this run counted its try (see _write_attempt)
@@ -1448,6 +1471,7 @@ def send_now(store: Store, item_id: str, *, settings: SendSettings | None = None
     is off or paused. It runs the same guards and the same send-and-log steps as
     the worker."""
     config = load_config(store.root)
+    refuse_password_override(config, password)
     settings = settings or settings_from_config(config)
     now = now or store.now()
     item = outreach._refresh(store, item_id)
@@ -1494,6 +1518,7 @@ def send_test(root: Path | str, config: dict | None = None, *, smtp_factory=None
     one line to the owner. A failure shows the server's exact reply. A passing
     test is what ends an auth pause."""
     config = config if config is not None else load_config(root)
+    refuse_password_override(config, password)
     settings = settings_from_config(config)
     now = now or datetime.now()
     lines: list[str] = []
@@ -1543,6 +1568,7 @@ def login_check(root: Path | str, config: dict | None = None, *, smtp_factory=No
     """For doctor: log in to SMTP and IMAP without sending anything. Rows of
     (name, status, detail) with status ok/warn/fail."""
     config = config if config is not None else load_config(root)
+    refuse_password_override(config, password)
     settings = settings_from_config(config)
     if settings.missing:
         return [("smtp login", "fail", settings.missing)]

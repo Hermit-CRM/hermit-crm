@@ -208,13 +208,13 @@ def describe_config_change(old: dict, new: dict, limit: int = 100) -> str:
 
 
 def config_holds_secret(data_dir: Path | str) -> bool:
-    """Whether config.toml names a secret (see secrets.NAMES), so it must not
+    """Whether config.toml names a secret (see secrets.is_name), so it must not
     ride along in a commit; commit_config leaves such a file uncommitted."""
     try:
         new = tomllib.loads((Path(data_dir) / CONFIG_FILE).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):
         return True
-    return any(name in new for name in secrets.NAMES)
+    return any(secrets.is_name(key) for key in new)
 
 
 def commit_config(data_dir: Path | str,
@@ -234,7 +234,7 @@ def commit_config(data_dir: Path | str,
     except (OSError, tomllib.TOMLDecodeError) as exc:
         logger.warning("config.toml not committed: %s", exc)
         return ""
-    leaked = [name for name in secrets.NAMES if name in new]
+    leaked = [key for key in new if secrets.is_name(key)]
     if leaked:
         logger.warning("config.toml not committed: it holds %s, which belongs in "
                        ".secrets.toml or the OS secret store", ", ".join(leaked))

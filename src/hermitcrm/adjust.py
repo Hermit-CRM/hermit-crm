@@ -722,12 +722,23 @@ AGENT_CONFIG_KEYS = ("task_types", "outcomes", "silent_days")
 # new data folder's config.toml stays byte for byte what it was; it is named here so
 # a near miss is hinted, and it is not an agent key either: a rule an agent can
 # switch off is a convention, not a rule.
-HINT_KEYS = (*AGENT_CONFIG_KEYS, "message_window_days", "stages", "stage_rules", AGENT_KEY)
+# `mailboxes` (the sending mailboxes, spec 6.8) is the user's too, never an agent's, and
+# has no DEFAULT_CONFIG entry: the key is absent until the first mailbox is added.
+HINT_KEYS = (*AGENT_CONFIG_KEYS, "message_window_days", "stages", "stage_rules", "mailboxes",
+             AGENT_KEY)
 
 
 # The one config.toml problem that is only a warning: the app still reads the
 # rest of the file (web.py shows it in the banner and loads on).
 UNKNOWN_KEY = "not a setting Hermit reads"
+# A problem in the mailboxes list is a warning in the same way: the app loads the rest of
+# the file, and sending (not reading) stops until it is fixed.
+MAILBOX_PROBLEM = "config.toml: mailboxes: "
+
+
+def blocking(problems: list[str]) -> list[str]:
+    """The problems that keep a config.toml from being used at all."""
+    return [p for p in problems if UNKNOWN_KEY not in p and not p.startswith(MAILBOX_PROBLEM)]
 
 
 def validate_config(root: Path) -> list[str]:
@@ -746,6 +757,10 @@ def validate_config(root: Path) -> list[str]:
             hint = near(key, HINT_KEYS)
             if hint:
                 problems.append(f"config.toml: {key}: {UNKNOWN_KEY}{hint}")
+    if "mailboxes" in data:
+        from . import mailboxes, send
+        problems += [f"{MAILBOX_PROBLEM}{p}" for p in
+                     mailboxes.load(data, send.settings_from_config(data)).problems]
     if AGENT_KEY in data:
         value = str(data[AGENT_KEY]).strip().lower()
         if value and value not in AGENTS:
