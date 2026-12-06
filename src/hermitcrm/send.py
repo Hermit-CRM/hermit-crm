@@ -362,16 +362,34 @@ def item_hash(item, address: str = "") -> str:
     base = text_hash(item.subject, item.body, item.attachments)
     if not item.enrolment:
         return base
-    text = "\n".join((base, item.company, item.contact, address, item.mailbox, item.enrolment,
-                      str(item.step)))
+    parts = [base, item.company, item.contact, address, item.mailbox, item.enrolment,
+             str(item.step)]
+    if item.pitch:      # a LinkedIn connect's message after they accept (phase 3)
+        parts.append(item.pitch)
+    text = "\n".join(parts)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
 
 
 def approval_hash(store: Store, item) -> str:
-    """`item_hash` with the address the mail would go to now: what approval
+    """`item_hash` with the address the message would go to now: what approval
     stamps and what sending compares, so a contact whose email changed after
-    approval is held."""
-    return item_hash(item, _address(store, item) if item.enrolment else "")
+    approval is held. A LinkedIn or WhatsApp item counts its own channel's
+    address (the profile, the number), not the email (phase 3)."""
+    return item_hash(item, _channel_address(store, item) if item.enrolment else "")
+
+
+def _channel_address(store: Store, item) -> str:
+    if item.channel == "email":
+        return _address(store, item)
+    from .calling import whatsapp_number
+    company = store.get(item.company)
+    contact = company.contacts.get(item.contact) if company is not None else None
+    if contact is None:
+        return ""
+    if item.channel == "whatsapp":
+        number = whatsapp_number(contact.phone or "")
+        return number.dial if number is not None else ""
+    return (contact.linkedin or "").strip()
 
 
 def new_message_id(domain: str) -> str:

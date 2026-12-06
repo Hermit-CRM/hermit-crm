@@ -432,7 +432,7 @@
   {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
   <p class="send-when"><strong>Sequence step {{ i.step }}: {% if i.state == 'planned' %}waiting for its day{% elif i.state == 'queued' %}{% if i.send_at %}goes out {{ i.send_at.strftime('%a') }} {{ fmt_date(i.send_at) }}, {{ i.send_at.strftime('%H:%M') }}{% else %}no free slot in the next 60 days{% endif %}{% elif i.state == 'ready' %}yours to send{% else %}not sent{% endif %}</strong>{% if i.send_error %} <span class="small warning">held: {{ i.send_error }}</span>{% endif %}</p>
   <pre class="outreach-text" id="body-{{ i.id }}">{{ i.body }}</pre>
-  {% if i.state == 'ready' and send_on %}
+  {% if i.state == 'ready' and send_on and i.channel == 'email' %}
   <div class="draft-actions">
     <form method="post" action="/outreach/{{ i.id }}/send-now" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -446,7 +446,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if i.channel == 'email' %}<label>subject <input name="subject" value="{{ i.subject }}"></label>{% endif %}
     <textarea name="body" rows="9" spellcheck="true" aria-label="Draft for {{ ct.name if ct else i.contact }}" id="body-{{ i.id }}">{{ i.body }}</textarea>
-    {% if i.channel != 'email' %}<label class="small">after they accept</label>
+    {% if i.channel == 'linkedin' %}<label class="small">after they accept</label>
     <textarea name="pitch" rows="5" spellcheck="true" aria-label="Message after they accept">{{ i.pitch }}</textarea>{% endif %}
     <label class="small outreach-note">What was wrong with this draft? (optional)
       {%- call hint('why-help-' ~ i.id, 'What this note is for') %} Kept with your edit, or with the old draft if you regenerate. It helps improve the AI's next drafts.{% endcall %}

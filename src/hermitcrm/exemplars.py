@@ -241,7 +241,7 @@ def _sent_text(store: Store, item) -> tuple[str, str]:
         if sent is not None and (sent.body or "").strip():
             return (sent.subject or item.subject or "").strip(), sent.body.strip()
     text = item.body.strip()
-    if item.channel != "email" and item.pitch.strip():
+    if item.channel == "linkedin" and item.pitch.strip():
         text += "\n\nAfter they accept:\n" + item.pitch.strip()
     return item.subject.strip(), text
 

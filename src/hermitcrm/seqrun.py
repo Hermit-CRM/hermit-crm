@@ -34,7 +34,7 @@ from .seqengine import add_working_days
 from .models import unique_slug
 from .store import Store, load_config
 
-SUPPORTED_TYPES = ("email", "call", "task")     # phase 3 widens this
+SUPPORTED_TYPES = sequences.STEP_TYPES
 
 
 @dataclass
@@ -50,6 +50,8 @@ class Row:
     # The rendered texts of the email steps, step n -> (subject, body): what
     # `enrol` writes, so the preview and the items say the same.
     texts: dict[int, tuple[str, str]] = field(default_factory=dict)
+    # The message after they accept, of a LinkedIn connect step: step n -> text.
+    pitches: dict[int, str] = field(default_factory=dict)
 
     @property
     def record(self) -> str:
@@ -118,12 +120,26 @@ def _first_email(seq: sequences.Sequence) -> sequences.Step | None:
 
 
 def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
-    """Render every email step that is not skipped into `row.texts`; the reason
-    the contact is left out, or ""."""
+    """Render every text step that is not skipped into `row.texts` (and a
+    LinkedIn connect step's pitch into `row.pitches`); the reason the contact is
+    left out, or ""."""
     first = _first_email(seq)
     first_subject = ""
     for step in seq.steps:
-        if step.type != "email" or step.n in row.skipped:
+        if step.type not in sequences.TEXT_TYPES or step.n in row.skipped:
+            continue
+        if step.type != "email":
+            body = seq.text(step, "body", row.language)
+            if body is None:
+                return f"no text in {row.language} for step {step.n}"
+            pitch = (seq.text(step, "pitch", row.language) or ""
+                     if step.type == "linkedin" and step.action == "connect" else "")
+            try:
+                row.texts[step.n] = ("", sequences.render(body, values))
+                if pitch:
+                    row.pitches[step.n] = sequences.render(pitch, values)
+            except sequences.SequenceError as exc:
+                return str(exc)
             continue
         body = seq.text(step, "body", row.language)
         own_subject = step.n == (first.n if first else 0) or step.thread == "new"
@@ -168,6 +184,10 @@ def _skips(seq: sequences.Sequence, company, contact, settings) -> dict[int, str
                 out[step.n] = f"email to {blocked} is blocked"
         elif step.type == "call" and not calling.parse_numbers(contact.phone or ""):
             out[step.n] = "no phone number"
+        elif step.type == "linkedin" and not (contact.linkedin or "").strip():
+            out[step.n] = "no LinkedIn profile"
+        elif step.type == "whatsapp" and calling.whatsapp_number(contact.phone or "") is None:
+            out[step.n] = "no phone number with a country code"
     return out
 
 
@@ -259,11 +279,33 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
     return Preview(sequence=seq, rows=rows, left_out=left_out)
 
 
+LINKEDIN_SKIP_AFTER_DAYS = 3
+
+
+def _kind(seq: sequences.Sequence, step: sequences.Step) -> str:
+    """The first email and every LinkedIn connect are first touches (a connect
+    counts against the invite caps and offers Accepted whatever its place); a
+    WhatsApp message is one when no text step comes before it."""
+    if step.type == "email":
+        first = _first_email(seq)
+        return outreach.FIRST_TOUCH if first is not None and step.n == first.n \
+            else outreach.FOLLOW_UP
+    if step.type == "linkedin":
+        return outreach.FIRST_TOUCH if step.action == "connect" else outreach.FOLLOW_UP
+    earlier = any(s.type in sequences.TEXT_TYPES for s in seq.steps if s.n < step.n)
+    return outreach.FOLLOW_UP if earlier else outreach.FIRST_TOUCH
+
+
 def _step_runs(seq: sequences.Sequence, row: Row) -> list[StepRun]:
     runs = []
     for s in seq.steps:
+        # A LinkedIn step not done in 3 working days is skipped (spec 6.2): a
+        # full invite cap never stalls the steps behind it.
+        skip = s.skip_after_days
+        if skip is None and s.type == "linkedin":
+            skip = LINKEDIN_SKIP_AFTER_DAYS
         run = StepRun(n=s.n, type=s.type, wait_days=s.wait_days,
-                      skip_after_days=s.skip_after_days,
+                      skip_after_days=skip,
                       mode=s.mode if s.type == "email" else "",
                       thread=s.thread if s.type == "email" else "",
                       action=s.action if s.type == "linkedin" else "",
@@ -299,17 +341,17 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
             taken = ({f.stem for f in outreach.outreach_dir(root).glob("*.md")}
                      if outreach.outreach_dir(root).is_dir() else set())
             for run in e.steps:
-                if run.type != "email" or run.state == "skipped":
+                if run.type not in sequences.TEXT_TYPES or run.state == "skipped":
                     continue
                 subject, body = row.texts[run.n]
-                kind = (outreach.FIRST_TOUCH if first is not None and run.n == first.n
-                        else outreach.FOLLOW_UP)
-                item_id = unique_slug(f"{now:%Y-%m-%dT%H%M}-email-{row.company}-{row.contact}",
-                                      taken)
+                kind = _kind(seq, seq.steps[run.n - 1])
+                item_id = unique_slug(f"{now:%Y-%m-%dT%H%M}-{run.type}-{row.company}-"
+                                      f"{row.contact}", taken)
                 taken.add(item_id)
                 item = outreach.Item(
-                    id=item_id, state="drafted", kind=kind, channel="email",
+                    id=item_id, state="drafted", kind=kind, channel=run.type,
                     company=row.company, contact=row.contact, subject=subject, body=body,
+                    pitch=row.pitches.get(run.n, ""),
                     language=row.language, batch=batch, created=now, drafted=now,
                     flags=list(row.warnings), enrolment=e.id, step=run.n)
                 item.body = _with_opt_out(store, item)
@@ -326,6 +368,25 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
                 store.notify(message, paths)
             made.append(e)
     return made
+
+
+def connect_outlook(store: Store, plan: Preview, config: dict, now: datetime) -> str:
+    """How many of the batch's LinkedIn connect steps the invite caps will likely
+    skip (spec 6.2), or "" when it has none. Invites left: the lower of today's
+    and this week's; a step waits its skip_after_days, so this is a guess."""
+    from . import linkedin
+    connects = sum(1 for row in plan.rows for s in plan.sequence.steps
+                   if s.type == "linkedin" and s.action == "connect" and s.n not in row.skipped)
+    if not connects:
+        return ""
+    cfg = linkedin.settings_from_config(config)
+    have = linkedin.counters(store, now, cfg)
+    today = max(0, cfg.invites_per_day - have.invites_today)
+    week = max(0, cfg.invites_per_week - have.invites_week)
+    left = 0 if have.blocked else min(today, week)
+    return (f"{connects} connect step{'s' if connects != 1 else ''}; about "
+            f"{max(0, connects - left)} will be skipped at the current invite cap "
+            f"({left} invite{'s' if left != 1 else ''} left: {today} today, {week} this week)")
 
 
 def _with_opt_out(store: Store, item: outreach.Item) -> str:

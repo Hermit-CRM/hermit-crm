@@ -155,6 +155,20 @@ def tel_href(number: Number) -> str:
     return "tel:" + number.dial
 
 
+def whatsapp_number(phone) -> Number | None:
+    """The first number of a phone field written with its country code: WhatsApp
+    needs one, and Hermit never guesses it."""
+    return next((n for n in parse_numbers(phone) if n.international), None)
+
+
+def whatsapp_link(number: Number, text: str) -> str:
+    """`https://wa.me/<digits>?text=<text>`: digits only, the text URL-encoded
+    (every character but letters, digits and -._~), its trailing line breaks
+    left out. Hermit opens the chat; the person presses send."""
+    from urllib.parse import quote
+    return f"https://wa.me/{number.digits}?text={quote(text.rstrip(chr(10) + chr(13)), safe='')}"
+
+
 def link_problem(template) -> str:
     """"" when `template` is a usable link for another calling app, else why not."""
     template = template if isinstance(template, str) else ""

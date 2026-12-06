@@ -2391,8 +2391,13 @@ def _enrolment_texts(root: Path, e) -> list[str]:
         item = outreach.get_item(root, s.item) if s.item else None
         if item is not None:
             lines.append(f"  {item.id} ({item.state})")
-            lines.append(f"  Subject: {item.subject}")
+            if item.channel == "email":
+                lines.append(f"  Subject: {item.subject}")
             lines += ["  " + line if line else "" for line in item.body.rstrip("\n").split("\n")]
+            if item.pitch:
+                lines.append("  After they accept:")
+                lines += ["  " + line if line else ""
+                          for line in item.pitch.rstrip("\n").split("\n")]
     return lines
 
 
@@ -2434,6 +2439,9 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
         for row in plan.left_out:
             lines.append(f"out: {row.record}: {row.reason}"
                          + (" (--anyway lifts this)" if row.overridable else ""))
+        outlook = seqrun.connect_outlook(store, plan, config, store.now())
+        if outlook:
+            lines.append(f"note: {outlook}")
         if args.dry_run or not plan.rows:
             if not plan.rows:
                 lines.append("nobody to enrol")
