@@ -12,6 +12,7 @@
 {% for key, title, rows in groups %}{% if rows %}
 <section class="sequences-group" id="{{ key }}" aria-labelledby="sequences-{{ key }}">
 <h2 id="sequences-{{ key }}">{{ title }} <span class="today-count">{{ rows | length }}</span></h2>
+<div class="table-scroll">
 <table class="sequences-table">
   <thead><tr><th scope="col">Who</th><th scope="col">Sequence</th><th scope="col">Step</th><th scope="col">Note</th><th scope="col">To do</th></tr></thead>
   <tbody>
@@ -26,6 +27,7 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 </section>
 {% endif %}{% endfor %}
 {% endblock %}
