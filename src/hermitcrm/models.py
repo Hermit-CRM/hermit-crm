@@ -825,6 +825,16 @@ def _scalar(value: str) -> str:
     return dumped.rstrip("\n")
 
 
+def _flow_item(value: str) -> str:
+    """A string inside `[a, b]`: `_scalar`, quoted also when a plain scalar
+    would break the flow list (a comma, a bracket or a brace in it)."""
+    out = _scalar(value)
+    if not out.startswith(("'", '"')) and any(c in value for c in ",[]{}"):
+        out = yaml.safe_dump(value, allow_unicode=True, default_style='"',
+                             width=10**9).rstrip("\n")
+    return out
+
+
 _PLAIN_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
 # Words YAML 1.1 reads as a boolean or null, not as the key they spell.
 _YAML_WORDS = {"y", "n", "yes", "no", "on", "off", "true", "false", "null"}
@@ -871,7 +881,7 @@ def dump_frontmatter(meta: dict) -> str:
             if not value:
                 lines.append(f"{key}: []")
             elif all(isinstance(v, str) for v in value):
-                lines.append(f"{key}: [{', '.join(_scalar(v) for v in value)}]")
+                lines.append(f"{key}: [{', '.join(_flow_item(v) for v in value)}]")
             else:  # numbers, booleans, nested lists: str() would lose them
                 lines.append(f"{key}: {_flow(value)}")
             continue
