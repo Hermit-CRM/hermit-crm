@@ -243,7 +243,8 @@ def settings_for(base: send.SendSettings, box: Box) -> send.SendSettings:
 
 def sent_map(store, items=None) -> dict[str, str]:
     """{interaction id: mailbox} for every email the app sent: the `mailbox` of the
-    outreach item whose `sent_with` is that interaction ("" = the heir's). Built once
+    outreach item whose `sent_with` is that interaction ("" = sent before the list:
+    see `sent_by`). Built once
     per tick or replan and passed down. `items`: outreach.items already read."""
     rows = items if items is not None else outreach.items(store.root)
     return {i.sent_with: i.mailbox for i in rows if i.sent_with and i.channel == "email"}

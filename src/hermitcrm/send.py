@@ -1183,8 +1183,8 @@ def _domain(address: str) -> str:
 def cap_status(store: Store, settings: SendSettings, now: datetime,
                history: list | None = None, roster=None) -> tuple[int, int]:
     """(sent today, today's cap). Settings of one box of a mailboxes list
-    (`mailboxes.settings_for`): only that box's mail counts, the heir's including what
-    was sent before the list; `history` then needs its mailboxes (a sent_map), and
+    (`mailboxes.settings_for`): only that box's mail counts, and what was sent before
+    the list counts for the box on the `send_*` account (`mailboxes.sent_by`); `history` then needs its mailboxes (a sent_map), and
     `roster` saves reading config.toml again."""
     if settings.mailbox != "default":
         from . import mailboxes
