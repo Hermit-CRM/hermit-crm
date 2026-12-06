@@ -414,7 +414,8 @@ def test_an_interrupted_attempt_is_checked_in_its_own_box(tmp_path, monkeypatch)
     smtp, imap = FakeSmtp(), WhoAsks()
     lines = tick(root, store, AT + timedelta(minutes=3), smtp, imap)
     item = outreach.get_item(root, "fu")
-    assert (item.state, item.send_note) == ("ready", GONE.format("b")), lines
+    assert (item.state, item.send_note) == ("ready", mailboxes.GONE_TRIED.format("b")), lines
+    assert "may already have gone out" in item.send_note and "Sent" in item.send_note
     assert smtp.connections == 0
     assert not any("Message-ID" in criteria for _, criteria in imap.asked)
     # b still there: its own Sent folder is asked, as b's user
@@ -578,3 +579,118 @@ def test_no_mailboxes_sends_as_before(tmp_path):
     for i in ids:
         assert "mailbox" not in (root / "outreach" / f"{i}.md").read_text(encoding="utf-8")
     assert "boxes" not in json.loads(send.SendState.load(root).path.read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ review fixes
+
+
+def _crash_plain(root, store, monkeypatch, item_id):
+    def crash(self, item):
+        raise KeyboardInterrupt("the Mac went to sleep")
+    with monkeypatch.context() as m:
+        m.setattr(send.SmtpSender, "send", crash)
+        with pytest.raises(KeyboardInterrupt):
+            tick(root, store, AT, FakeSmtp(), FakeImap())
+    item = outreach.get_item(root, item_id)
+    assert item.state == "queued" and item.message_id and item.mailbox == ""
+    return item
+
+
+def test_a_try_from_before_the_list_is_not_sent_again_from_another_account(tmp_path,
+                                                                            monkeypatch):
+    monkeypatch.setenv("HERMITCRM_SEND_PASSWORD_A", A_PASSWORD)
+    root, store, settings = folder(tmp_path, name="other")
+    ids = queued(root, store, [""])
+    _crash_plain(root, store, monkeypatch, ids[0])
+    configure(root, store, mailboxes=[{"id": "a", "from": "kim@example.com", "heir": True}])
+    smtp, imap = FakeSmtp(), WhoAsks()
+    lines = tick(root, store, AT + timedelta(minutes=3), smtp, imap)
+    item = outreach.get_item(root, ids[0])
+    assert item.state == "ready", lines
+    assert item.send_note == mailboxes.SENT_ELSEWHERE.format("sam@mail.example.com")
+    assert smtp.connections == 0
+    assert not any("Message-ID" in criteria for _, criteria in imap.asked)
+    # the heir is the same account as send_from: its Sent folder is the right one to ask
+    root, store, settings = folder(tmp_path, name="same")
+    ids = queued(root, store, [""])
+    item = _crash_plain(root, store, monkeypatch, ids[0])
+    configure(root, store, mailboxes=two())
+    smtp, imap = FakeSmtp(), WhoAsks()
+    imap.deliver("[Gmail]/Sent Mail", raw_mail("sam@mail.example.com", "pat00@co00.example.org",
+                                               "Your second office",
+                                               message_id=item.message_id), AT)
+    lines = tick(root, store, AT + timedelta(minutes=3), smtp, imap)
+    assert outreach.get_item(root, ids[0]).state == "sent", lines
+    assert [u for u, c in imap.asked if "Message-ID" in c] == ["sam@mail.example.com"]
+    assert smtp.connections == 0
+
+
+def test_send_now_reads_the_box_pause_inside_the_lock(tmp_path, monkeypatch):
+    root, store, settings = folder(tmp_path, two())
+    ids = many(root, store, ["b"])
+    enter = send.SendLock.__enter__
+
+    def paused_meanwhile(self):
+        got = enter(self)
+        send.SendState.load(root).pause_box("b", send.AUTH, "535 b refused meanwhile", AT)
+        return got
+
+    monkeypatch.setattr(send.SendLock, "__enter__", paused_meanwhile)
+    smtp, imap = FakeSmtp(), FakeImap()
+    out = send.send_now(store, ids[0], now=AT, smtp_factory=smtp.factory,
+                        imap_factory=imap.factory)
+    assert out.kind == "paused" and "535 b refused meanwhile" in out.detail
+    assert smtp.connections == 0 and outreach.get_item(root, ids[0]).state == "ready"
+
+
+def test_a_resume_decides_on_the_file_as_it_is_now(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    stale = send.SendState.load(root)
+    stale.pause(send.QUOTA, "quota", MON, until=MON + timedelta(hours=1))
+    send.SendState.load(root).pause(send.AUTH, "535 refused since", MON)   # another writer
+    assert stale.is_paused(MON + timedelta(hours=2)) is True           # not the quota now
+    assert send.SendState.load(root).kind == send.AUTH
+    state = send.SendState.load(root)
+    state.pause_box("b", send.QUOTA, "b quota", MON, until=TUE)
+    assert state.resume_box("b", kinds=(send.AUTH, send.REFUSED)) is False
+    assert send.SendState.load(root).boxes["b"]["kind"] == send.QUOTA
+    assert state.resume(kinds=(send.QUOTA,)) is False and send.SendState.load(root).paused
+
+
+def test_a_move_while_the_mailbox_is_checked_sends_nothing(tmp_path, monkeypatch):
+    root, store, settings = folder(tmp_path, two())
+    ids = queued(root, store, ["b"])
+    real = send.mailbox_hold
+
+    def moved(item, address, box, root_=None):
+        found = outreach.get_item(root, item.id)
+        found.mailbox = "a"
+        outreach.write_item(root, found)
+        return real(item, address, box, root_)
+
+    monkeypatch.setattr(send, "mailbox_hold", moved)
+    smtp, imap = FakeSmtp(), FakeImap()
+    send.SendState.load(root).mark_scan(AT)
+    tick(root, store, AT, smtp, imap)
+    item = outreach.get_item(root, ids[0])
+    assert smtp.sent == [] and item.mailbox == "a" and not item.message_id
+
+
+def test_a_global_pause_stops_the_other_boxes_in_the_same_tick(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    ids = queued(root, store, ["b"])
+    send.SendState.load(root).pause(send.REFUSED, "the suppression list cannot be read", AT)
+    smtp, imap = FakeSmtp(), FakeImap()
+    out = send.deliver(store, ids[0], settings=settings, now=AT, smtp_factory=smtp.factory,
+                       imap_factory=imap.factory)
+    assert out.kind == "paused" and "suppression list" in out.detail
+    assert smtp.connections == 0 and outreach.get_item(root, ids[0]).state == "queued"
+
+
+def test_resuming_a_box_also_paused_in_config_says_so(tmp_path):
+    root, store, settings = folder(tmp_path, two(paused=True))
+    send.SendState.load(root).pause_box("b", send.AUTH, "535 b refused", MON)
+    lifted = sendqueue.resume(store, "b")
+    assert len(lifted) == 1 and "stays paused in config.toml" in lifted[0]
+    with pytest.raises(outreach.OutreachError, match="paused in config.toml"):
+        sendqueue.resume(store, "b")

@@ -398,7 +398,9 @@ def resume_box(store: Store, mailbox: str) -> list[str]:
     entry = state.boxes.get(mailbox) or {}
     lifted = []
     if state.resume_box(mailbox):
-        lifted.append(f"mailbox {mailbox} ({entry.get('message') or entry.get('kind')})")
+        lifted.append(f"mailbox {mailbox} ({entry.get('message') or entry.get('kind')})"
+                      + ("; it stays paused in config.toml (paused = true), change that in "
+                         "Settings > Sending" if box is not None and box.paused else ""))
     if box is not None and box.paused and not lifted:
         raise outreach.OutreachError(f"mailbox {mailbox} is paused in config.toml "
                                      "(paused = true); change that in Settings > Sending")
@@ -815,7 +817,10 @@ def _scan(store: Store, settings: send.SendSettings, state: send.SendState, now:
         return scan_bounces(store, settings, state, now, imap_factory, password)
     except send.SendError as err:
         if err.kind in (send.AUTH, send.REFUSED):
-            state.pause(err.kind, err.text, now)
+            if settings.mailbox != mailboxes.DEFAULT_ID:      # a box of a list: that box
+                state.pause_box(settings.mailbox, err.kind, err.text, now)
+            else:
+                state.pause(err.kind, err.text, now)
             return [f"paused: {err.text}"]
         return [f"could not read delivery reports ({err.text}); trying again next time"]
 

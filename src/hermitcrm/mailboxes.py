@@ -290,9 +290,27 @@ GONE = ("its mailbox {} is not in config.toml any more; move it to another mailb
         "that one back")
 
 
+# A try was written (a Message-ID) in a box that is gone: it may be out already.
+GONE_TRIED = ("its mailbox {} is not in config.toml any more, and an earlier try to send it "
+              "may already have gone out from that mailbox; look in its Sent folder before "
+              "you move it to another mailbox or add that one back")
+# A try written before the list, from send_from, and the box it resolves to now is another
+# account, whose Sent folder cannot tell.
+SENT_ELSEWHERE = ("an earlier try to send it may already have gone out from {}; look in that "
+                  "mailbox's Sent folder before you send it again")
+
+
 def gone(item, sent_map: dict, store=None) -> str:
     """Why an item whose mailbox resolves to nothing is held."""
-    return GONE.format(wanted(item, sent_map, store) or DEFAULT_ID)
+    name = wanted(item, sent_map, store) or DEFAULT_ID
+    return (GONE_TRIED if item.message_id else GONE).format(name)
+
+
+def same_account(box: Box, base: send.SendSettings) -> bool:
+    """Is this box the account send_* names (the one mail went from before the list)?"""
+    return (box.id == DEFAULT_ID
+            or (box.smtp_user == base.smtp_user.lower()
+                and box.smtp_host.lower() == base.smtp_host.lower()))
 
 
 def problem_line(roster: Roster) -> str:

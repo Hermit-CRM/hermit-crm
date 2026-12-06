@@ -1011,11 +1011,16 @@ class SendState:
 
         self._change(change)
 
-    def resume(self) -> bool:
-        """Clear the pause; True when there was one. A mailbox's own pause stays."""
+    def resume(self, kinds: tuple = ()) -> bool:
+        """Clear the pause; True when there was one. A mailbox's own pause stays.
+        `kinds`: only a pause of one of these kinds, decided on the file as it is now
+        (a newer pause of another kind written meanwhile stays)."""
         was: list[bool] = []
 
         def change(s: "SendState") -> None:
+            if kinds and s.kind not in kinds:
+                was.append(False)
+                return
             was.append(s.paused)
             s.paused, s.kind, s.message, s.since, s.until = False, "", "", "", ""
 
@@ -1036,20 +1041,32 @@ class SendState:
 
         self._change(change)
 
-    def resume_box(self, box_id: str) -> bool:
-        """Clear one mailbox's pause; True when it had one."""
+    def resume_box(self, box_id: str, kinds: tuple = ()) -> bool:
+        """Clear one mailbox's pause; True when it had one. `kinds`: only a pause of
+        one of these kinds, decided on the file as it is now."""
         was: list[bool] = []
 
         def change(s: "SendState") -> None:
+            entry = s.boxes.get(box_id)
+            if entry is None or (kinds and entry.get("kind") not in kinds):
+                was.append(False)
+                return
             was.append(s.boxes.pop(box_id, None) is not None)
 
         self._change(change)
         return was[0]
 
     def is_paused(self, now: datetime) -> bool:
+        stamp = now.strftime("%Y-%m-%dT%H:%M")
         if self.paused and self.kind == QUOTA and self.until and not self.damaged:
-            if now.strftime("%Y-%m-%dT%H:%M") >= self.until:
-                self.resume()
+            if stamp >= self.until:
+                def change(s: "SendState") -> None:
+                    # Decided again on the file: a pause written since (a login that
+                    # failed) is not a quota that ran out.
+                    if s.paused and s.kind == QUOTA and s.until and stamp >= s.until:
+                        s.paused, s.kind, s.message, s.since, s.until = False, "", "", "", ""
+
+                self._change(change)
         return self.paused
 
     def box_paused(self, box_id: str, now: datetime) -> str:
@@ -1494,12 +1511,19 @@ def box_check(store: Store, item, roster, settings: SendSettings, state: SendSta
     if roster.implicit:
         box = roster.resolve(item.mailbox)
         return box, "" if box is not None else mailboxes.gone(item, {}), ""
+    if state.is_paused(now):        # a pause made while this tick ran (another box's send)
+        return None, "", f"paused ({state.kind}): {state.message}"
     if sent_map is None:
         sent_map = mailboxes.sent_map(store)
     box = mailboxes.item_box(roster, item, sent_map, store)
     if box is None:
         return None, mailboxes.gone(item, sent_map, store), ""
-    why = state.message if state.damaged else mailboxes.usable(box, state, now)
+    if (item.message_id and str(item.mailbox or "").strip() in ("", mailboxes.DEFAULT_ID)
+            and not mailboxes.same_account(box, settings)):
+        # Tried before the list existed (a try with a list always writes its box), so
+        # from send_from's account: this box's Sent folder cannot say whether it went out.
+        return box, mailboxes.SENT_ELSEWHERE.format(settings.from_addr or "send_from"), ""
+    why = mailboxes.usable(box, state, now)
     if why:
         return box, "", f"mailbox {box.id} is paused: {why}"
     if history is None:
@@ -1549,7 +1573,7 @@ def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
     with store.lock:
         fresh = outreach.get_item(store.root, item.id)
         if (fresh is None or fresh.state != item.state or fresh.send_hash != item.send_hash
-                or fresh.message_id != item.message_id
+                or fresh.message_id != item.message_id or fresh.mailbox != item.mailbox
                 or item_hash(fresh) != item_hash(item)):
             return _CHANGED_MEANWHILE
         if item.enrolment:
@@ -1697,8 +1721,8 @@ def send_now(store: Store, item_id: str, *, settings: SendSettings | None = None
         with SendLock(store.root, wait=SEND_NOW_WAIT):
             return deliver(store, item_id, settings=settings, now=now, scheduled=False,
                            smtp_factory=smtp_factory, imap_factory=imap_factory,
-                           password=password, config=config, state=state, new_id=new_id,
-                           roster=roster)
+                           password=password, config=config, state=None, new_id=new_id,
+                           roster=roster)       # the state read again inside the lock
     except SendBusy as exc:
         raise outreach.OutreachError(str(exc)) from exc
 
@@ -1783,11 +1807,9 @@ def send_test(root: Path | str, config: dict | None = None, *, smtp_factory=None
             return ProbeResult(False, [*lines, f"IMAP failed, so the reply guard cannot "
                                       f"run: {err.text}"])
     state = SendState.load(root)
-    if state.paused and state.kind in (AUTH, REFUSED, "state"):
-        state.resume()
+    if state.resume(kinds=(AUTH, REFUSED, "state")):
         lines.append("Sending was paused by a login problem; it can run again.")
-    if box_id and (state.boxes.get(box_id) or {}).get("kind") in (AUTH, REFUSED):
-        state.resume_box(box_id)
+    if box_id and state.resume_box(box_id, kinds=(AUTH, REFUSED)):
         lines.append(f"Mailbox {box_id} was paused by a login problem; it can run again.")
     return ProbeResult(True, lines)
 
