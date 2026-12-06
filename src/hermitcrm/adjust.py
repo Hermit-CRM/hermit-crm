@@ -759,8 +759,11 @@ def validate_config(root: Path) -> list[str]:
                 problems.append(f"config.toml: {key}: {UNKNOWN_KEY}{hint}")
     if "mailboxes" in data:
         from . import mailboxes, send
-        problems += [f"{MAILBOX_PROBLEM}{p}" for p in
-                     mailboxes.load(data, send.settings_from_config(data)).problems]
+        try:
+            found = list(mailboxes.load(data, send.settings_from_config(data)).problems)
+        except Exception as exc:   # a malformed send_* or my_addresses value
+            found = [f"cannot be checked ({type(exc).__name__}: {exc})"]
+        problems += [f"{MAILBOX_PROBLEM}{p}" for p in found]
     if AGENT_KEY in data:
         value = str(data[AGENT_KEY]).strip().lower()
         if value and value not in AGENTS:

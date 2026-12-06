@@ -43,7 +43,10 @@ from .models import normalise_email, valid_email
 
 DEFAULT_ID = "default"
 DEFAULT_POOL = "main"
+# Keep equal to the id part of secrets.BOX_NAME (send_password_<id>).
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
+ENTRY_KEYS = frozenset({"id", "from", "name", "smtp_host", "smtp_port", "smtp_user",
+                        "imap_host", "pool", "daily_cap", "ramp", "paused", "heir"})
 
 
 @dataclass(frozen=True)
@@ -167,6 +170,11 @@ def load(config: dict, base: send.SendSettings | None = None) -> Roster:
             continue
         if bid == DEFAULT_ID:
             problems.append(f"{label}: 'default' is the name of the heir, not an id")
+            continue
+        unknown = sorted(str(k) for k in entry if k not in ENTRY_KEYS)
+        if unknown:
+            problems.append(f"{label}: {', '.join(unknown)} is not a mailbox setting "
+                            f"(known: {', '.join(sorted(ENTRY_KEYS))})")
             continue
         try:
             parsed = _parse(entry, base)

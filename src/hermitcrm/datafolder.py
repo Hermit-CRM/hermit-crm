@@ -286,7 +286,8 @@ AGENT_SEND_RULES = """Sending mail (`hermitcrm help sending`):
   `outreach send-now`, `send due`) unless the person asks for it in this conversation.
   Drafting and `outreach ready` are not sending.
 - Never change the `send_*` and `linkedin_*` settings or the `mailboxes` list in
-  config.toml, the sending passwords, `outreach/suppressed.toml` or `.git/hermitcrm-send.json` without being asked.
+  config.toml, the sending passwords, `outreach/suppressed.toml` or
+  `.git/hermitcrm-send.json` without being asked.
 - Pause is the kill switch: `hermitcrm send pause`. Only the person lifts it
   (`hermitcrm send resume`).
 - LinkedIn is never automated: the person sends every message and invite themselves.

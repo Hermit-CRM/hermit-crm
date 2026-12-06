@@ -18,7 +18,7 @@ SendSettings and one app password per mailbox. Nothing here sends mail."""
 from __future__ import annotations
 
 import pytest
-from send_fakes import FakeImap, FakeSmtp, auth_error, imap_error, make_folder
+from send_fakes import FakeImap, FakeSmtp, auth_error, imap_error, make_folder, seed_password
 
 from hermitcrm import adjust, mailboxes, secrets, send, setup
 from hermitcrm.send import SendError, settings_from_config
@@ -101,6 +101,17 @@ def test_the_heir_is_the_marked_box():
     assert r.resolve("a").id == "a" and r.resolve("zz") is None
 
 
+class _NoStore:
+    """A subprocess.run stand-in: the OS store holds nothing."""
+    returncode, stdout, stderr = 1, "", ""
+
+    def __call__(self, *args, **kwargs):
+        return self
+
+
+NOSTORE = {"runner": _NoStore(), "platform": "darwin"}
+
+
 def settings_of(root, id):
     config = load_config(root)
     return mailboxes.settings_for(settings_from_config(config), mailboxes.load(config).get(id))
@@ -137,19 +148,19 @@ def test_the_heir_reads_send_password_only_on_the_same_account(tmp_path):
     r = mailboxes.load(same, base)
     a = mailboxes.settings_for(base, r.get("a"))
     assert a.fallback_secret == "send_password"
-    assert send.get_password(a, None, env=env) == "oldpw"
+    assert send.get_password(a, None, env=env, **NOSTORE) == "oldpw"
     b = mailboxes.settings_for(base, r.get("b"))
     assert b.fallback_secret == ""
     with pytest.raises(SendError):
-        send.get_password(b, None, env=env, platform="linux")
+        send.get_password(b, None, env=env, **NOSTORE)
     other = {**same, "mailboxes": [box("a", "kim@example.com", heir=True,
                                        smtp_user="shared@example.com"),
                                    box("b", "lee@example.com")]}
     base2 = settings_from_config(other)
     heir = mailboxes.settings_for(base2, mailboxes.load(other, base2).get("a"))
     assert heir.fallback_secret == ""
-    with pytest.raises(SendError, match="a"):
-        send.get_password(heir, None, env=env, platform="linux")
+    with pytest.raises(SendError, match="HERMITCRM_SEND_PASSWORD_A"):
+        send.get_password(heir, None, env=env, **NOSTORE)
 
 
 def test_secret_names_per_box(tmp_path):
@@ -204,3 +215,31 @@ def test_fakes_fail_one_user_only():
     imap.factory("h").login("kim@example.com", "pw")
     with pytest.raises(Exception):
         imap.factory("h").login("lee@example.com", "pw")
+
+
+def test_a_malformed_list_is_a_problem_not_a_crash(tmp_path):
+    root, _, _ = make_folder(tmp_path)
+    for bad in ('my_addresses = 5\n', 'my_addresses = [5]\n'):
+        (root / "config.toml").write_text(bad + 'mailboxes = [{id = "a", from = "kim@example.com", heir = true}]\n',
+                                          encoding="utf-8")
+        problems = adjust.validate_config(root)
+        assert any(p.startswith(adjust.MAILBOX_PROBLEM) for p in problems), problems
+        assert not adjust.blocking(problems)
+
+
+def test_an_unknown_key_in_an_entry_is_a_problem():
+    r = roster(box("a", "kim@example.com", heir=True, smtp_usr="x@example.com"))
+    assert len(r.problems) == 1 and "smtp_usr" in r.problems[0] and "'a'" in r.problems[0]
+
+
+def test_doctor_online_with_a_list_does_not_pass_a_password(tmp_path):
+    from hermitcrm import doctor
+    root, _, _ = make_folder(tmp_path, {"mailboxes": [box("a", "sam@mail.example.com",
+                                                          heir=True)]})
+    seed_password(root, "a")
+    secrets.set("send_password", "pw", root)
+    rows = []
+    doctor.sending_checks(lambda *a: rows.append(a), root, load_config(root), {}, online=True,
+                          env={}, runner=_NoStore(), platform="darwin",
+                          send_smtp=FakeSmtp().factory, send_imap=FakeImap().factory)
+    assert any(r[0] == "smtp login" and "ok" in str(r[1]).lower() for r in rows), rows

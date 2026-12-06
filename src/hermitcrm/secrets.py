@@ -58,7 +58,8 @@ LEGACY_ENV = {"bcc_password": "CRM_BCC_PASSWORD", "calendar_ics_url": "CRM_CALEN
 # The config prefix older data folders use for the Keychain service/account.
 CONFIG_PREFIX = {"bcc_password": "bcc", "calendar_ics_url": "calendar", "send_password": "send"}
 
-# One app password per sending mailbox (spec 6.8): send_password_<id>.
+# One app password per sending mailbox (spec 6.8): send_password_<id>. The id part
+# must stay equal to mailboxes.ID_PATTERN.
 BOX_NAME = re.compile(r"^send_password_[a-z][a-z0-9_]{0,23}$")
 
 KEYCHAIN = "keychain"

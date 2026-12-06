@@ -422,7 +422,8 @@ def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, 
         f"no app password for {settings.smtp_user}; save it in Settings > Sending")
     if found and online:
         rows = send.login_check(root, config, smtp_factory=send_smtp, imap_factory=send_imap,
-                                password=found.replace(" ", ""))
+                                password=None if "mailboxes" in config
+                                else found.replace(" ", ""))   # TODO(task 5): one row per box
         for name, status, detail in rows:
             add(name, {"ok": OK, "warn": WARN}.get(status, FAIL), detail)
     elif found:
