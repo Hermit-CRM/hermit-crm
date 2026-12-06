@@ -226,9 +226,14 @@ and shows on Today under **Sequence steps due** on the day it is due:
 
 Every row also has *Skip*, which skips that step and moves the sequence on. A
 step with `skip_after_days` in its sequence is skipped by itself when it is
-still undone that many working days later (a LinkedIn step after three). Nothing is logged while the sequence is
-paused or stopped, or when the text or the number changed after you approved
-it. `/sequences` lists who is in a sequence and what each is waiting for; the
+still undone that many working days later (a LinkedIn step after three).
+
+A row offers its WhatsApp, mail or LinkedIn link only when the message may go
+out now: the sequence is still running and at that step, the person has not
+replied or booked a meeting (logged a minute ago counts), and the text and the
+number or address are the ones you approved. Otherwise the row says why and
+offers *Skip* alone; for a changed text, `hermitcrm sequence reapprove ID`
+approves it again. If you sent a message anyway, log it on their page. `/sequences` lists who is in a sequence and what each is waiting for; the
 command line (`hermitcrm sequence`) enrols, approves and resumes until the
 full Sequences page comes.
 

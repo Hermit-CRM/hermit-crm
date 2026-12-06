@@ -266,7 +266,7 @@ def queue(store: Store, now: datetime, session: Session | None = None) -> list[C
     rules = _rules(store.root)
     cards = [c for c in (card_for(i, rules) for i in linkedin_items(store.root)) if c]
     cards = [c for c in cards if f"{c.item.id}:{c.kind}" not in session.handled
-             and seqrun.sequence_card_ok(store, c.item, c.kind)]
+             and seqrun.sequence_card_ok(store, c.item, c.kind, now)]
     order = {MESSAGE_KIND: 0, NOTE_KIND: 1, PITCH_KIND: 2}
 
     def when(c: Card) -> datetime:
@@ -346,13 +346,20 @@ def _guard(store: Store, item):
     return seqrun.held(store) if item.enrolment else nullcontext()
 
 
-def _sequence_card(store: Store, item, kind: str) -> None:
+def _linkedin(item) -> None:
+    if item.channel != "linkedin":
+        raise outreach.OutreachError(f"{item.id} is not a LinkedIn item")
+
+
+def _sequence_card(store: Store, item, kind: str, now: datetime | None = None) -> None:
     from . import seqrun
-    if item.enrolment and not seqrun.sequence_card_ok(store, item, kind):
+    if item.enrolment and not seqrun.sequence_card_ok(store, item, kind, now):
         if item.state == "skipped":
             raise outreach.OutreachError(SKIPPED_MEANWHILE)
-        raise outreach.OutreachError(f"{item.id} is not this sequence's step now (it is "
-                                     "paused, stopped or at another step); nothing was logged")
+        raise outreach.OutreachError(f"{item.id} may not go out now: its sequence is paused, "
+                                     "stopped or at another step, they replied or have a "
+                                     "meeting, or the text changed after approval; nothing "
+                                     "was logged")
 
 
 def _skip_step(store: Store, item, note: str) -> None:
@@ -396,12 +403,13 @@ def sent(store: Store, item_id: str, now: datetime, cfg: LinkedInSettings) -> ou
     item = outreach._refresh(store, item_id)
     with _guard(store, item):
         item = outreach._refresh(store, item_id)
+        _linkedin(item)
         card = card_for(item, _rules(store.root))
         if card is None:
             if item.enrolment and item.state == "skipped":
                 raise outreach.OutreachError(SKIPPED_MEANWHILE)
             raise outreach.OutreachError(f"{item.id} has nothing left to send on LinkedIn")
-        _sequence_card(store, item, card.kind)
+        _sequence_card(store, item, card.kind, now)
         message = f"outreach: sent {card.label} to {item.record} (linkedin)"
         # A framework written by hand in the file (not shaped like an id) must not stop the log.
         framework = item.framework if frameworks.ID.fullmatch(item.framework or "") else ""
@@ -432,9 +440,10 @@ def already_connected(store: Store, item_id: str, now: datetime,
     item = outreach._refresh(store, item_id)
     with _guard(store, item):
         item = outreach._refresh(store, item_id)
+        _linkedin(item)
         if item.state != "ready" or item.accepted is not None or item.invite_sent is not None:
             raise outreach.OutreachError(f"{item.id} is not waiting for a connection note")
-        _sequence_card(store, item, NOTE_KIND)
+        _sequence_card(store, item, NOTE_KIND, now)
         if not item.pitch.strip() and not item.enrolment:
             raise outreach.OutreachError(f"{item.id} has no message to send to a connection: "
                                          "skip it, or write one and mark it ready again")
@@ -454,11 +463,11 @@ def not_connected(store: Store, item_id: str, now: datetime, cfg: LinkedInSettin
     """A sequence's message step to someone who is not (or no longer) a
     connection: the step is skipped. Returns what to tell the person."""
     item = outreach._refresh(store, item_id)
-    card = card_for(item, _rules(store.root))
+    card = card_for(item, _rules(store.root)) if item.channel == "linkedin" else None
     if not item.enrolment or card is None or card.kind != MESSAGE_KIND:
         raise outreach.OutreachError(f"{item.id} is not a sequence's LinkedIn message")
     with _guard(store, item):
-        _sequence_card(store, outreach._refresh(store, item_id), MESSAGE_KIND)
+        _sequence_card(store, outreach._refresh(store, item_id), MESSAGE_KIND, now)
         _skip_step(store, item, "not connected on LinkedIn")
     _done(Session.load(store.root), item_id, MESSAGE_KIND, now, cfg, sent=False)
     return "Skipped: not connected, so this step of the sequence is skipped."
@@ -472,6 +481,7 @@ def couldnt_send(store: Store, item_id: str, reason: str, note: str, now: dateti
     if reason not in REASONS:
         raise outreach.OutreachError(f"say why: {', '.join(REASONS)}")
     item = outreach._refresh(store, item_id)
+    _linkedin(item)
     session = Session.load(store.root)
     card = card_for(item, _rules(store.root))
     kind = card.kind if card is not None else "other"
@@ -480,7 +490,7 @@ def couldnt_send(store: Store, item_id: str, reason: str, note: str, now: dateti
         gone = "LinkedIn profile gone" + (f": {text}" if text else "")
         if item.is_open and item.enrolment:
             with _guard(store, item):
-                _sequence_card(store, outreach._refresh(store, item_id), kind)
+                _sequence_card(store, outreach._refresh(store, item_id), kind, now)
                 _skip_step(store, item, gone)
         elif item.is_open:
             outreach.skip(store, item_id, "other", gone)
@@ -491,13 +501,17 @@ def couldnt_send(store: Store, item_id: str, reason: str, note: str, now: dateti
                 store.notify(f"outreach: {item.record} LinkedIn profile gone", [item.path])
         _done(session, item_id, kind, now, cfg, sent=False)
         return "Skipped: the profile is gone."
-    item.send_note = (f"could not send on LinkedIn: {text}" if text else
-                      "could not send on LinkedIn")
     if reason == "weekly-limit":
         have = counters(store, now, cfg, session)
         session.block_count, session.block_at = have.invites_week, now
-        item.send_note = "LinkedIn said the weekly invite limit is reached"
-    with store.lock:
+    with _guard(store, item), store.lock:
+        # Read again under the lock: a skip (the runner, Skip on Today) may have
+        # closed it since, and a stale copy must not bring it back.
+        item = outreach._refresh(store, item_id)
+        item.send_note = ("LinkedIn said the weekly invite limit is reached"
+                          if reason == "weekly-limit" else
+                          f"could not send on LinkedIn: {text}" if text else
+                          "could not send on LinkedIn")
         outreach.write_item(store.root, item)
         store.notify(f"outreach: could not send {item.record} on LinkedIn ({reason})", [item.path])
     _done(session, item_id, kind, now, cfg, sent=False)
@@ -516,15 +530,21 @@ def waiting(store: Store, now: datetime) -> list[dict]:
     return sorted(out, key=lambda r: r["item"].invite_sent)
 
 
-def accepted(store: Store, item_id: str, now: datetime) -> outreach.Item:
-    """They accepted the invite: the item's pitch joins the session queue."""
-    item = outreach._refresh(store, item_id)
+def _pending_invite(item) -> None:
+    _linkedin(item)
     if (item.state != "sent" or item.invite_sent is None or item.accepted is not None
             or item.send_note == "withdrawn"):
         raise outreach.OutreachError(f"{item.id} is not a pending invite")
-    item.accepted = now
-    message = f"outreach: {item.record} accepted on LinkedIn"
-    with store.lock:
+
+
+def accepted(store: Store, item_id: str, now: datetime) -> outreach.Item:
+    """They accepted the invite: the item's pitch joins the session queue."""
+    item = outreach._refresh(store, item_id)
+    with _guard(store, item), store.lock:
+        item = outreach._refresh(store, item_id)
+        _pending_invite(item)
+        item.accepted = now
+        message = f"outreach: {item.record} accepted on LinkedIn"
         outreach.write_item(store.root, item)
         store.notify(message, [item.path])
     return item
@@ -534,12 +554,11 @@ def withdrawn(store: Store, item_id: str, now: datetime) -> outreach.Item:
     """You withdrew the pending invite on LinkedIn (many pending invites count against
     the account): it leaves the waiting list."""
     item = outreach._refresh(store, item_id)
-    if (item.state != "sent" or item.invite_sent is None or item.accepted is not None
-            or item.send_note == "withdrawn"):
-        raise outreach.OutreachError(f"{item.id} is not a pending invite")
-    item.send_note = "withdrawn"
-    message = f"outreach: {item.record} invite withdrawn on LinkedIn"
-    with store.lock:
+    with _guard(store, item), store.lock:
+        item = outreach._refresh(store, item_id)
+        _pending_invite(item)
+        item.send_note = "withdrawn"
+        message = f"outreach: {item.record} invite withdrawn on LinkedIn"
         outreach.write_item(store.root, item)
         store.notify(message, [item.path])
     return item

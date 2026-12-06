@@ -153,3 +153,30 @@ def test_send_now_refuses_a_whatsapp_item_and_changes_nothing(social):
     with pytest.raises(outreach.OutreachError):
         send.send_now(store, e.steps[2].item, now=LATER)
     assert files(root) == before
+
+
+def test_a_held_release_never_leaves_a_skipped_steps_item_open(social):
+    # Step 2 (connect) passes its skip deadline in the same run that brings
+    # step 3 due, and step 3's release is held: the skip still takes item 2.
+    root, store, e = social
+    e = sequence_fakes.at_step(root, e, 2, due=(LATER - timedelta(days=7)).date(), ready=NOW)
+    e.steps[2].wait_days = 0
+    enrolments.write(root, e)
+    wa = outreach.get_item(root, e.steps[2].item)
+    wa.send_hash = ""                                   # step 3 never approved: held
+    outreach.write_item(root, wa)
+    seqrun.run(root, now=LATER, store=store)
+    e = enrolments.get(root, e.id)
+    assert (e.state, e.steps[1].state) == ("paused", "skipped")
+    assert outreach.get_item(root, e.steps[1].item).state == "skipped"
+
+
+def test_a_refused_whatsapp_sent_says_to_log_it_if_it_went_anyway(social):
+    root, store, e = social
+    at_step(root, e, 3)
+    store.create_interaction(MARA[0], "email", "in", contact=MARA[1],
+                             date=LATER - timedelta(minutes=5), body="No thanks")
+    with pytest.raises(sequences.SequenceError,
+                       match=r"not logged: its sequence stopped \(replied\); if you sent it "
+                             r"anyway, log it on their page"):
+        seqrun.whatsapp_sent(store, e.id, 3, now=LATER)

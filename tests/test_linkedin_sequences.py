@@ -184,3 +184,81 @@ def test_due_sequence_cards_come_by_the_day_their_step_fell_due(social):
     outreach.write_item(root, plain)
     order = [c.item.id for c in linkedin.queue(store, LATER)]
     assert order == [e.steps[1].item, plain.id]
+
+
+# ------------------------------------------- fresh facts, not the stored state
+
+
+def reply(store, when=LATER - timedelta(minutes=30)):
+    store.create_interaction(MARA[0], "email", "in", contact=MARA[1], date=when,
+                             body="No thanks", subject="Re: a question")
+
+
+def test_a_reply_logged_a_minute_ago_hides_the_note_and_refuses_sent(social):
+    root, store, e = social
+    item = connect_due(root, store, e)
+    reply(store)                                   # no run since: the enrolment is still active
+    assert enrolments.get(root, e.id).state == "active"
+    assert linkedin.queue(store, LATER) == []
+    with pytest.raises(outreach.OutreachError, match="may not go out now"):
+        linkedin.sent(store, item.id, LATER, CFG)
+    assert outreach.get_item(root, item.id).state == "ready"
+    assert not [i for i in store.get(MARA[0], refresh=True).interactions
+                if i.channel == "linkedin"]
+
+
+def test_a_logged_meeting_hides_the_note(social):
+    root, store, e = social
+    connect_due(root, store, e)
+    store.create_interaction(MARA[0], "meeting", "out", contact=MARA[1],
+                             date=LATER - timedelta(hours=2), body="Intro call")
+    assert linkedin.queue(store, LATER) == []
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_no_pitch_after_a_reply_while_active_or_finished(social, finished):
+    root, store, e = social
+    item = connect_due(root, store, e)
+    linkedin.sent(store, item.id, LATER, CFG)
+    if finished:                       # a finished enrolment is never run again
+        done = enrolments.get(root, e.id)
+        done.state, done.finished = "finished", LATER
+        enrolments.write(root, done)
+    reply(store, LATER + timedelta(minutes=30))
+    linkedin.accepted(store, item.id, LATER + timedelta(hours=1))
+    assert linkedin.queue(store, LATER + timedelta(hours=1)) == []
+    with pytest.raises(outreach.OutreachError, match="may not go out now"):
+        linkedin.sent(store, item.id, LATER + timedelta(hours=1), CFG)
+
+
+def test_couldnt_send_never_brings_back_a_step_skipped_meanwhile(social, monkeypatch):
+    root, store, e = social
+    item = connect_due(root, store, e)
+    real = linkedin.Session.load
+
+    def load(where):          # Skip on Today lands between the read and the write
+        monkeypatch.setattr(linkedin.Session, "load", real)
+        seqrun.skip_step(store, e.id, 2, "meanwhile")
+        return real(where)
+
+    monkeypatch.setattr(linkedin.Session, "load", staticmethod(load))
+    linkedin.couldnt_send(store, item.id, "other", "page did not load", LATER, CFG)
+    after = outreach.get_item(root, item.id)
+    assert after.state == "skipped"
+    assert after.send_note == "could not send on LinkedIn: page did not load"
+    assert enrolments.get(root, e.id).steps[1].state == "skipped"
+
+
+@pytest.mark.parametrize("action", ["sent", "already", "failed", "accepted", "withdrawn"])
+def test_the_session_refuses_an_item_that_is_not_a_linkedin_one(social, action):
+    root, store, e = social
+    at_step(root, e, 3, due=LATER.date(), ready=LATER - timedelta(hours=1))
+    wa = e.steps[2].item
+    call = {"sent": lambda: linkedin.sent(store, wa, LATER, CFG),
+            "already": lambda: linkedin.already_connected(store, wa, LATER, CFG),
+            "failed": lambda: linkedin.couldnt_send(store, wa, "other", "", LATER, CFG),
+            "accepted": lambda: linkedin.accepted(store, wa, LATER),
+            "withdrawn": lambda: linkedin.withdrawn(store, wa, LATER)}[action]
+    with pytest.raises(outreach.OutreachError, match="is not a LinkedIn item"):
+        call()
+    assert outreach.get_item(root, wa).state == "ready"

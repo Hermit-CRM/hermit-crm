@@ -98,7 +98,7 @@ def test_skip_on_a_call_step(trial):
     assert enrolments.get(root, e.id).steps[1].note == "no time"
 
 
-def test_done_on_a_call_step_is_refused_with_why(social):
+def test_done_on_a_whatsapp_step_is_refused_with_why(social):
     root, store, e = social
     at_step(root, e, 3, due=LATER.date(), ready=NOW)
     resp = post(client_for(root), f"/sequences/{e.id}/done", step="3")
@@ -254,3 +254,79 @@ def test_a_manual_email_row_with_sending_on_is_send_now(trial):
     assert [a.label for a in row.actions] == ["Open in mail", "Log it", "Skip"]
     assert row.actions[0].href.startswith("mailto:mara@lindenhof-data.example.com?subject=")
     assert row.actions[0].new_tab
+
+
+# ------------------------------------- a link carries only what was approved
+
+
+def change_body(root, item_id):
+    item = outreach.get_item(root, item_id)
+    item.body = "Something you never approved\n"
+    outreach.write_item(root, item)
+
+
+def test_a_whatsapp_text_changed_after_approval_has_no_link(social):
+    root, store, e = social
+    at_step(root, e, 3, due=LATER.date(), ready=NOW)
+    change_body(root, e.steps[2].item)
+    [row] = rows(root)
+    assert [a.label for a in row.actions] == ["Skip"]
+    assert f"changed after it was approved: hermitcrm sequence reapprove {e.id}" in row.reason
+
+
+def test_a_reply_logged_a_minute_ago_takes_the_links_away(social):
+    root, store, e = social
+    at_step(root, e, 3, due=LATER.date(), ready=NOW)
+    store.create_interaction(MARA[0], "email", "in", contact=MARA[1],
+                             date=LATER - timedelta(minutes=1), body="No thanks")
+    [row] = rows(root)
+    assert [a.label for a in row.actions] == ["Skip"]
+    assert "held: its sequence stopped (replied)" in row.reason
+
+
+def test_a_linkedin_row_whose_text_changed_has_no_session_link(social):
+    root, store, e = social
+    at_step(root, e, 2, due=LATER.date(), ready=NOW)
+    change_body(root, e.steps[1].item)
+    [row] = rows(root)
+    assert [a.label for a in row.actions] == ["Skip"]
+
+
+def manual_trial(root, store, e):
+    path = root / "sequences.toml"
+    path.write_text(path.read_text().replace('type = "email"\n  wait_days = 3',
+                                              'type = "email"\n  mode = "manual"\n  wait_days = 3'))
+    seqrun.stop(store, e.id, "manual")
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    e = seqrun.approve(store, e.id, now=NOW)
+    return at_step(root, e, 3, due=LATER.date(), ready=NOW)
+
+
+def test_a_manual_email_changed_after_approval_has_no_mail_link(trial):
+    root, store, e = trial
+    e = manual_trial(root, store, e)
+    change_body(root, e.steps[2].item)
+    off = {**load_config(root), "send_enabled": False}
+    [row] = rows(root, off)
+    assert [a.label for a in row.actions] == ["Skip"]
+    assert "changed after it was approved" in row.reason
+
+
+def test_the_mail_link_goes_to_the_approved_address(trial):
+    root, store, e = trial
+    e = manual_trial(root, store, e)
+    store.update_contact(*MARA, email="Mara@Lindenhof-Data.example.com")   # same address
+    off = {**load_config(root), "send_enabled": False}
+    [row] = rows(root, off)
+    assert row.actions[0].href.startswith("mailto:mara@lindenhof-data.example.com?subject=")
+
+
+def test_not_connected_in_the_session_moves_the_sequence_on_at_once(social):
+    root, store, e = social
+    at_step(root, e, 4, due=LATER.date(), ready=NOW)
+    client = client_for(root)
+    post(client, "/outreach/linkedin/start")
+    item = enrolments.get(root, e.id).steps[3].item
+    resp = post(client, f"/outreach/linkedin/{item}/not-connected")
+    assert "Skipped" in flash(resp)
+    assert enrolments.get(root, e.id).state == "finished"      # the run went right away

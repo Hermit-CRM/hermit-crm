@@ -27,7 +27,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 
-from .. import enrolments, outreach, seqrun, seqtoday, sequences  # noqa: F401  (seqtoday registers)
+from .. import enrolments, outreach, seqrun, seqtoday, sequences, suppress  # noqa: F401  (seqtoday registers)
 from ._ctx import ctx
 
 router = APIRouter()
@@ -63,7 +63,7 @@ async def _act(request: Request, eid: str, back: str, work, done: str):
     back = _back(back)
     try:
         await run_in_threadpool(work, c.store)
-    except (sequences.SequenceError, outreach.OutreachError) as exc:
+    except (sequences.SequenceError, outreach.OutreachError, suppress.SuppressError) as exc:
         return _flashed(back, f"Not done: {exc}")
     await run_in_threadpool(lambda: seqrun.run(c.root, store=c.store, only=eid))
     return _flashed(back, done)

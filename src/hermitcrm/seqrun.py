@@ -978,6 +978,20 @@ def skip_step(store: Store, enrolment_id: str, step: int, note: str = "") -> Enr
     return step_done(store, enrolment_id, step=step, skipped=True, note=note)
 
 
+SENT_ANYWAY = "; if you sent it anyway, log it on their page"
+
+
+def hand_over_check(store: Store, item: outreach.Item, now: datetime) -> str:
+    """Read-only: "" when a sequence's text may be handed to you now (to WhatsApp,
+    the LinkedIn session or your mail program), else why not. The checks a send
+    makes: the fingerprint (text and address as approved) and `send_check` on
+    fresh facts. Never raises: a check that cannot be done is a reason."""
+    from .send import CHANGED_AFTER_APPROVAL, _sequence_check, approval_hash
+    if not item.send_hash or item.send_hash != approval_hash(store, item):
+        return CHANGED_AFTER_APPROVAL
+    return _sequence_check(store, item, now)
+
+
 def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,
                   now: datetime | None = None) -> outreach.Item:
     """You sent the step's WhatsApp message from the link: one outbound WhatsApp
@@ -985,7 +999,6 @@ def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,
     The next run closes the step. Held like a mail: the enrolment must be active
     and at this step, nothing may stop it now, and the text and number must be the
     ones you approved."""
-    from .send import CHANGED_AFTER_APPROVAL, approval_hash
     now = now or store.now()
     with held(store):
         e = _get(store, enrolment_id)
@@ -997,11 +1010,9 @@ def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,
         item = outreach.get_item(store.root, current.item) if current.item else None
         if item is None or item.state != "ready":
             raise sequences.SequenceError(f"step {current.n} has no WhatsApp message ready")
-        why = send_check(store, item, now)
+        why = hand_over_check(store, item, now)
         if why:
-            raise sequences.SequenceError(f"not logged: {why}")
-        if not item.send_hash or item.send_hash != approval_hash(store, item):
-            raise sequences.SequenceError(f"not logged: {CHANGED_AFTER_APPROVAL}")
+            raise sequences.SequenceError(f"not logged: {why}{SENT_ANYWAY}")
         message = f"outreach: sent WhatsApp to {item.record} (sequence {e.id} step {current.n})"
         with store.batch(message):
             it = store.create_interaction(item.company, "whatsapp", "out", contact=item.contact,
@@ -1033,18 +1044,22 @@ def may_send_now(store: Store, item: outreach.Item) -> bool:
     return item.channel == "email" and yours_to_send(store.root, item)
 
 
-def sequence_card_ok(store: Store, item: outreach.Item, kind: str) -> bool:
+def sequence_card_ok(store: Store, item: outreach.Item, kind: str,
+                     now: datetime | None = None) -> bool:
     """May the LinkedIn session show this card of a sequence's item now? Never
     for a contact who is do-not-contact or on the suppression list, nor for a
     text or profile changed after approval. A connection note or a message: only
-    the item of the current, due step of an active enrolment. The message after
-    they accepted (`pitch`): while the enrolment is active or finished, never
-    when it stopped or is paused. True for an item outside a sequence."""
+    the item of the current, due step of an active enrolment, and only while the
+    exit rules on fresh facts let it go (`hand_over_check`: a reply logged a
+    minute ago counts). The message after they accepted (`pitch`): while the
+    enrolment is active or finished and no exit rule applies on fresh facts,
+    never when it stopped or is paused. True for an item outside a sequence."""
     if not item.enrolment:
         return True
     from . import suppress
     from .models import do_not_contact
     from .send import approval_hash
+    now = now or store.now()
     e = enrolments.get(store.root, item.enrolment)
     company = store.get(item.company)
     contact = company.contacts.get(item.contact) if company is not None else None
@@ -1055,13 +1070,17 @@ def sequence_card_ok(store: Store, item: outreach.Item, kind: str) -> bool:
             return False
     except suppress.SuppressError:
         return False
+    if kind != "pitch":
+        return hand_over_check(store, item, now) == ""
     if not item.send_hash or item.send_hash != approval_hash(store, item):
         return False
-    if kind == "pitch":
-        return e.state in ("active", "finished")
-    step = e.current
-    return (e.state == "active" and step is not None and step.item == item.id
-            and step.state == "due")
+    if e.state not in ("active", "finished"):
+        return False
+    try:
+        # A finished enrolment is never run again: ask the exit rules here.
+        return seqengine.exit_event(e, facts(store, e, now, load_config(store.root))) is None
+    except Exception:
+        return False
 
 
 def step_due(root: Path | str, item: outreach.Item) -> date | None:
@@ -1234,6 +1253,9 @@ def _apply(store: Store, e: Enrolment, effects, now: datetime, lines: list[str])
     """Write the enrolment and carry out the effects; part of the caller's batch."""
     root = Path(store.root)
     store.notify("", [enrolments.write(root, e)])
+    # Skips first: a release that is held returns early, and a skipped step's
+    # item must never stay open behind it (the next run would not see it again).
+    effects = sorted(effects, key=lambda effect: effect.kind in ("queue", "ready"))
     for effect in effects:
         if effect.kind == "skip-items":
             skip_items(store, e, now=now)

@@ -25,7 +25,7 @@ from __future__ import annotations
 import urllib.parse
 from datetime import date
 
-from . import calling, enrolments, outreach, today
+from . import calling, enrolments, outreach, send, today
 from .models import fmt_date
 
 SEQ_STEP = "sequence-step"
@@ -46,6 +46,19 @@ def _mailto(address: str, item: outreach.Item) -> str:
     return f"mailto:{urllib.parse.quote(address, safe='@')}?{query}"
 
 
+def _held(store, e: enrolments.Enrolment, item: outreach.Item | None) -> str:
+    """Why this step's text may not be handed over now ("" when it may): the
+    checks of a send, so a link never carries a text, number or address you did
+    not approve, nor goes to someone who replied a minute ago."""
+    from . import seqrun
+    if item is None or item.state != "ready":
+        return ""                    # no row for it anyway
+    why = seqrun.hand_over_check(store, item, store.now())
+    if why == send.CHANGED_AFTER_APPROVAL:
+        why += f": hermitcrm sequence reapprove {e.id}"
+    return f"; held: {why}" if why else ""
+
+
 def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
               sending: bool) -> today.Item | None:
     step = e.current
@@ -57,6 +70,7 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
         return None
     item = outreach.get_item(store.root, step.item) if step.item else None
     base = f"/sequences/{e.id}"
+    held = _held(store, e, item) if step.type in ("whatsapp", "linkedin", "email") else ""
     skip = today.Action("Skip", f"{base}/skip", "post", (("step", str(step.n)),),
                         secondary=True)
     record = f"/companies/{company.slug}/contacts/{contact.slug}"
@@ -75,6 +89,8 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
         if number is None:
             extra = "; no phone number with a country code"
             actions = [skip]
+        elif held:
+            extra, actions = held, [skip]
         else:
             actions = [today.Action("Open WhatsApp", calling.whatsapp_link(number, item.body),
                                     new_tab=True),
@@ -85,16 +101,21 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
         if item is None or item.state != "ready":
             return None
         title = "LinkedIn " + ("connection request" if step.action == "connect" else "message")
-        actions = [today.Action("LinkedIn session", "/outreach/linkedin"), skip]
+        actions = [skip] if held else [today.Action("LinkedIn session", "/outreach/linkedin"),
+                                       skip]
+        extra = held
     elif step.type == "email":
         from . import seqrun
         if item is None or not seqrun.yours_to_send(store.root, item):
             return None            # an automatic email: the send worker sends it
         title = f"Email: {item.subject}" if item.subject else "Email"
-        if sending:
+        if held:
+            extra, actions = held, [skip]
+        elif sending:
             actions = [today.Action("Send now", f"/outreach/{item.id}/send-now", "post"), skip]
         else:
-            mail = _mailto(contact.email, item) if contact.email else ""
+            address = send._address(store, item)      # the one the approval covers
+            mail = _mailto(address, item) if address else ""
             actions = ([today.Action("Open in mail", mail, new_tab=True)] if mail else []) + [
                 today.Action("Log it", f"/companies/{company.slug}/interactions/new"
                                        f"?contact={contact.slug}"),

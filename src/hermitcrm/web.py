@@ -68,7 +68,7 @@ from . import dateformat, schedule, scrape, secrets, task_types, usertheme, vcar
 from . import stage_ops
 from . import stages as stages_mod
 from . import (exemplars, learning, linkedin, notes, outreach, routines, send,
-               sendplan, sendqueue, sequences, suppress)
+               sendplan, sendqueue, seqrun, sequences, suppress)
 from . import help as helpdocs
 from . import setup as setup_steps
 from .filters import Column
@@ -5876,7 +5876,10 @@ def create_app(root: Path, config: dict | None = None,
                 await run_in_threadpool(linkedin.withdrawn, store, item_id, now)
                 text = "Withdrawn: it leaves the waiting list."
         except (outreach.OutreachError, sequences.SequenceError) as exc:
-            text = str(exc)
+            return flashed("/outreach/linkedin", str(exc))
+        enrolment = outreach.get_item(root, item_id).enrolment
+        if enrolment:          # a step done or skipped: the sequence moves on now
+            await run_in_threadpool(lambda: seqrun.run(root, store=store, only=enrolment))
         return flashed("/outreach/linkedin", text)
 
     @app.post("/outreach/{item_id}/page")
