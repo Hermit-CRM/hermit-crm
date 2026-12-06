@@ -171,6 +171,10 @@ body_max_words = 120   # greeting and sign-off included, the opt-out line not; o
 links = false          # no links in a first touch
 opt_out = true         # add the playbook's opt_out line (if it has one) to a cold first email
 
+[outreach.whatsapp]
+message_max_chars = 1000   # a sequence's WhatsApp message (Hermit opens the chat, you send); one question
+links = false
+
 [outreach.linkedin]
 note_max_chars = 300   # LinkedIn's limit for a connection note; no pitch, at most one question
 pitch_max_chars = 600  # the message after they accept, or to an existing connection; one question

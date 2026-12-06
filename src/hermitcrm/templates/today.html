@@ -32,7 +32,7 @@
         <button type="submit"{% if a.secondary %} class="secondary"{% endif %}>{{ a.label }}</button>
       </form>
       {% else %}
-      <a class="today-act{% if a.secondary %} secondary{% endif %}" href="{{ a.href }}">{{ a.label }}</a>
+      <a class="today-act{% if a.secondary %} secondary{% endif %}" href="{{ a.href }}"{% if a.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ a.label }}</a>
       {% endif %}{% endfor %}
     </span>
   </li>

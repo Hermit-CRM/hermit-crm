@@ -42,8 +42,9 @@
                border-radius: 3px; font-size: 12px; font-weight: normal; color: var(--muted); }
 
 /* The urgent groups carry a mark on the left, as the radar's rows do. */
-.today-reply, .today-overdue { border-left-color: var(--danger); }
-.today-meeting, .today-brief, .today-draft, .today-due { border-left-color: var(--accent); }
+.today-reply, .today-overdue, .today-sequence-needs { border-left-color: var(--danger); }
+.today-meeting, .today-brief, .today-draft, .today-due,
+.today-sequence-step, .today-sequence-review { border-left-color: var(--accent); }
 .today-nudge, .today-keep-in-touch { border-left-color: var(--line-strong); }
 
 .today-empty { border: 1px dashed var(--line-strong); border-radius: 3px; padding: 14px 16px; background: var(--surface); }

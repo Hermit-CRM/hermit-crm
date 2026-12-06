@@ -68,3 +68,72 @@ def prepare(root, store) -> None:
     if "opt_out:" not in text:
         path.write_text(text.replace("approaches:", f'opt_out: "{OPT_OUT}"\napproaches:', 1),
                         encoding="utf-8")
+
+
+# Phase 3: an email, a LinkedIn connect with a pitch, a WhatsApp message and a
+# LinkedIn message; each text asks what the channel rules want.
+SOCIAL = '''
+[[sequence]]
+id = "social"
+name = "Social: email, LinkedIn, WhatsApp, LinkedIn"
+
+  [[sequence.step]]
+  type = "email"
+  text = "template"
+  subject = "A question about {company}"
+  body = "Hi {first},\\n\\nHow does {company} handle onboarding today?\\n\\n{owner_first_name}\\n"
+
+  [[sequence.step]]
+  type = "linkedin"
+  action = "connect"
+  wait_days = 1
+  text = "template"
+  body = "Hi {first}, glad to connect."
+  pitch = "Thanks for connecting, {first}. How does {company} onboard new people today?"
+
+  [[sequence.step]]
+  type = "whatsapp"
+  wait_days = 1
+  text = "template"
+  body = "Hi {first}, a quick one: is onboarding on your list this quarter?\\n"
+
+  [[sequence.step]]
+  type = "linkedin"
+  action = "message"
+  wait_days = 1
+  text = "template"
+  body = "Hi {first}, did my note about {company} reach you?"
+'''
+LINKEDIN_URL = "https://www.linkedin.com/in/mara-keller-example"
+
+
+def prepare_social(root, store) -> None:
+    """`prepare`, plus a LinkedIn profile for the demo contact and the SOCIAL sequence."""
+    from send_fakes import MARA
+
+    prepare(root, store)
+    store.update_contact(*MARA, linkedin=LINKEDIN_URL)
+    write_trial(root, SOCIAL)
+
+
+def at_step(root, e, n, *, due, ready):
+    """Steps before `n` done (their items sent at `ready`), step `n` due on
+    `due` with its item ready since `ready`. Returns the enrolment."""
+    from hermitcrm import enrolments, outreach
+
+    e = enrolments.get(root, e.id)
+    for s in e.steps[:n - 1]:
+        s.state, s.done = "done", ready
+        if s.item:
+            item = outreach.get_item(root, s.item)
+            item.state, item.sent = "sent", ready
+            outreach.write_item(root, item)
+    cur = e.steps[n - 1]
+    cur.state, cur.due = "due", due
+    e.step = n
+    enrolments.write(root, e)
+    if cur.item:
+        item = outreach.get_item(root, cur.item)
+        item.state, item.ready = "ready", ready
+        outreach.write_item(root, item)
+    return e

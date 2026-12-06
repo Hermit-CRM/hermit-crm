@@ -104,7 +104,9 @@ def test_a_reply_thread_email_is_skipped_when_no_email_went_before():
     e.steps[1].state, e.steps[1].done = "skipped", datetime(2026, 10, 16, 9, 0)
     e.steps[2].thread = "reply"
     new, effects, _ = advance(e, facts(now=datetime(2026, 10, 28, 9, 0)))
-    assert (new.steps[2].state, new.steps[2].note, effects) == ("skipped", "no earlier email to reply to", [])
+    assert (new.steps[2].state, new.steps[2].note) == ("skipped", "no earlier email to reply to")
+    # its planned item is skipped with it (it stayed planned for ever before phase 3)
+    assert effects == [Effect("skip-step-item", "i3", note="no earlier email to reply to")]
 
 
 def test_failed_missing_and_skipped_items():
@@ -148,3 +150,104 @@ def test_a_step_that_comes_due_on_a_weekend_counts_its_days_from_monday():
     weekend = datetime(2026, 10, 24, 10, 0)              # nothing ran until Saturday 24
     new, _, _ = advance(e, facts(now=weekend, items=items))
     assert (new.steps[1].state, new.steps[1].due) == ("due", date(2026, 10, 26))
+
+
+# ------------------------------------------------- LinkedIn and WhatsApp (phase 3)
+
+from hermitcrm.enrolments import StepRun  # noqa: E402
+
+DONE = datetime(2026, 10, 16, 9, 30)
+
+
+def social(*steps, step=1):
+    return enrolment(step=step, steps=list(steps))
+
+
+def test_a_linkedin_step_is_released_ready_on_its_day():
+    e = social(StepRun(1, "linkedin", action="connect", item="l1", skip_after_days=3))
+    new, effects, lines = advance(e, facts(items={"l1": ItemFact("planned")}))
+    assert (new.steps[0].state, effects, lines) == ("due", [Effect("ready", "l1")], ["step 1 due"])
+
+
+def test_a_whatsapp_step_is_released_ready_even_with_sending_on():
+    e = social(StepRun(1, "whatsapp", item="w1"))
+    assert advance(e, facts(items={"w1": ItemFact("planned")}))[1] == [Effect("ready", "w1")]
+
+
+def test_a_whatsapp_step_is_done_when_its_item_is_sent():
+    e = advance(social(StepRun(1, "whatsapp", item="w1"), StepRun(2, "task", title="Decide")),
+                facts(items={"w1": ItemFact("planned")}))[0]
+    sent = {"w1": ItemFact("sent", sent=DONE, sent_with="int-9")}
+    new, effects, _ = advance(e, facts(now=MON, items=sent))
+    assert (new.steps[0].state, new.steps[0].done, new.steps[0].by, new.step) == \
+        ("done", DONE, "int-9", 2)
+
+
+def _connect_done(accepted):
+    e = social(StepRun(1, "linkedin", action="connect", item="l1"),
+               StepRun(2, "linkedin", action="message", wait_days=1, item="l2"))
+    e.steps[0].state, e.steps[0].done = "done", DONE
+    e.step = 2
+    return e, {"l1": ItemFact("sent", sent=DONE, accepted=accepted), "l2": ItemFact("planned")}
+
+
+def test_a_message_step_is_skipped_when_the_connect_was_not_accepted():
+    e, items = _connect_done(False)
+    assert advance(e, facts(now=FRI, items=items))[1] == []        # the wait first
+    new, effects, _ = advance(e, facts(now=MON, items=items))
+    assert (new.steps[1].state, new.steps[1].note) == ("skipped", "invite not accepted yet")
+    assert effects == [Effect("skip-step-item", "l2", note="invite not accepted yet")]
+    assert new.state == "finished"
+
+
+def test_a_message_step_shows_when_the_connect_was_accepted():
+    e, items = _connect_done(True)
+    new, effects, _ = advance(e, facts(now=MON, items=items))
+    assert (new.steps[1].state, effects) == ("due", [Effect("ready", "l2")])
+
+
+def test_the_latest_earlier_connect_decides():
+    e = social(StepRun(1, "linkedin", action="connect", item="l1"),
+               StepRun(2, "linkedin", action="connect", item="l2"),
+               StepRun(3, "linkedin", action="message", item="l3"), step=3)
+    for s in e.steps[:2]:
+        s.state, s.done = "done", DONE
+    items = {"l1": ItemFact("sent", accepted=False), "l2": ItemFact("sent", accepted=True),
+             "l3": ItemFact("planned")}
+    assert advance(e, facts(items=items))[1] == [Effect("ready", "l3")]
+
+
+def test_a_message_step_after_a_skipped_connect_is_skipped():
+    e, items = _connect_done(False)
+    e.steps[0].state = "skipped"
+    items["l1"] = ItemFact("skipped")
+    assert advance(e, facts(now=MON, items=items))[0].steps[1].state == "skipped"
+
+
+def test_a_message_step_after_a_connect_skipped_as_already_connected_shows():
+    e, items = _connect_done(False)
+    e.steps[0].state = "skipped"
+    items["l1"] = ItemFact("skipped", accepted=True)
+    new, effects, _ = advance(e, facts(now=MON, items=items))
+    assert new.steps[1].state == "due" and effects == [Effect("ready", "l2")]
+
+
+def test_a_message_step_without_a_connect_step_shows():
+    e = social(StepRun(1, "linkedin", action="message", item="l1"))
+    assert advance(e, facts(items={"l1": ItemFact("planned")}))[1] == [Effect("ready", "l1")]
+
+
+def test_a_step_skipped_after_days_skips_its_open_item():
+    e = advance(social(StepRun(1, "linkedin", action="connect", item="l1", skip_after_days=3)),
+                facts(items={"l1": ItemFact("planned")}))[0]        # due Fri 16
+    ready = {"l1": ItemFact("ready")}
+    assert advance(e, facts(now=WED, items=ready))[0].steps[0].state == "due"   # Wed 21 is the last day
+    new, effects, _ = advance(e, facts(now=datetime(2026, 10, 22, 9, 0), items=ready))
+    assert (new.steps[0].state, new.steps[0].note) == ("skipped", "not done in 3 working days")
+    assert effects == [Effect("skip-step-item", "l1", note="not done in 3 working days")]
+
+
+def test_a_skipped_call_step_has_no_skip_item_effect():
+    e, items = at_call()
+    new, effects, _ = advance(e, facts(now=datetime(2026, 10, 23, 9, 0), items=items))
+    assert new.steps[1].state == "skipped" and effects == []

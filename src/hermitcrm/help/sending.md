@@ -207,6 +207,36 @@ while, and warns when the mailbox has no All Mail folder: a reply you move out o
 send still looks for mail from that contact, and a reply then stops a sequence
 once it is logged (by hand or by the BCC import).
 
+## Sequence steps that are yours
+
+A sequence sends its automatic emails by itself. Every other step is yours,
+and shows on Today under **Sequence steps due** on the day it is due:
+
+- **A call**: *Call* opens the contact's call menu. Log the call as usual: that
+  completes the step. A call logged as a conversation (the sequence's
+  `call_stops`) ends the sequence; no answer or voicemail does not.
+- **A task**: *Done* when you did it.
+- **WhatsApp**: *Open WhatsApp* opens the message, written and approved, in
+  WhatsApp (a new tab). Send it there, then click *Sent*: the exact text is
+  logged on their page. It needs a phone number with a country code (+44 ...).
+- **LinkedIn**: *LinkedIn session* takes you to the session, where the step is
+  a card like any other (see below).
+- **A manual email**: *Send now* while sending is on; with sending off,
+  *Open in mail* and *Log it* once you sent it from your own mail program.
+
+Every row also has *Skip*, which skips that step and moves the sequence on. A
+step with `skip_after_days` in its sequence is skipped by itself when it is
+still undone that many working days later (a LinkedIn step after three).
+
+A row offers its WhatsApp, mail or LinkedIn link only when the message may go
+out now: the sequence is still running and at that step, the person has not
+replied or booked a meeting (logged a minute ago counts), and the text and the
+number or address are the ones you approved. Otherwise the row says why and
+offers *Skip* alone; for a changed text, `hermitcrm sequence reapprove ID`
+approves it again. If you sent a message anyway, log it on their page. `/sequences` lists who is in a sequence and what each is waiting for; the
+command line (`hermitcrm sequence`) enrols, approves and resumes until the
+full Sequences page comes.
+
 ## LinkedIn
 
 LinkedIn's User Agreement (8.2) forbids automated sending, and a restricted account
@@ -230,7 +260,16 @@ The queue is answers and follow-ups to people you already talk to, then
 connection notes, then messages to people who accepted. Sent invites wait under
 **Waiting to accept**; **Accepted** brings the person's message into the queue.
 An invite pending for 21 days gets a reminder to withdraw it: many pending
-invites count against the account. Realistic volume is about 20 invites and
+invites count against the account.
+
+A sequence's LinkedIn step is a card here on the day it is due, oldest first,
+counted against the same caps. With the cap reached it waits; after three
+working days the sequence skips it and moves on. On a sequence's connection
+note, **Already connected (skips this step)** skips it when there is no message
+to send after it; a later LinkedIn message step still goes. A sequence's
+message card has **Not connected**, which skips that step. Mark **Accepted**
+when they accept: a later message step needs it. A card never shows for a
+sequence that is paused or stopped. Realistic volume is about 20 invites and
 30-40 messages to connections a day. 50-100 invites a day is not available by
 any method.
 

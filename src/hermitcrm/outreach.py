@@ -135,7 +135,9 @@ COMPANY_CLOSED = "company-closed"
 SEQUENCE_STOPPED = "sequence-stopped"
 SYSTEM_SKIP_REASONS = (COMPANY_CLOSED, SEQUENCE_STOPPED)
 SKIP_REASONS = (*MANUAL_SKIP_REASONS, *SYSTEM_SKIP_REASONS)
-CHANNELS = ("email", "linkedin")
+CHANNELS = ("email", "linkedin")       # what the bot drafts
+# What an outreach item may be on: a sequence also has WhatsApp steps (format 27).
+ITEM_CHANNELS = ("email", "linkedin", "whatsapp")
 NO_RESEARCH = "none"   # read nothing: the draft uses the notes that already exist
 LEVELS = ("scrape", "ai-web", NO_RESEARCH)
 BUILT_LEVELS = LEVELS
@@ -1105,6 +1107,11 @@ def check_text(subject: str, body: str, pitch: str, ctx: CheckContext) -> list[s
         words = int(rules.get("body_max_words", 120))
         if len(main.split()) > words:
             problems.append(f"the email is {len(main.split())} words; at most {words}")
+    elif ctx.channel == "whatsapp":
+        most = int(rules.get("message_max_chars", 1000))
+        if len(body.strip()) > most:
+            problems.append(f"the WhatsApp message is {len(body.strip())} characters; "
+                            f"at most {most}")
     elif thread:   # a LinkedIn message in a conversation, not a connection note
         most = int(rules.get("pitch_max_chars", 600))
         if len(body.strip()) > most:
@@ -2199,11 +2206,15 @@ def problems(root: Path | str) -> list[str]:
     out = []
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
         try:
-            item_from_text(path.stem, path.read_text(encoding="utf-8"))
+            item = item_from_text(path.stem, path.read_text(encoding="utf-8"))
         except (ValidationError, ValueError, OSError) as exc:
             detail = "; ".join(exc.errors.values()) if isinstance(exc, ValidationError) \
                 else str(exc)
             out.append(f"{DIR}/{path.name}: {detail}")
+            continue
+        if item.channel not in ITEM_CHANNELS:
+            out.append(f"{DIR}/{path.name}: unknown channel {item.channel!r} "
+                       f"(known: {', '.join(ITEM_CHANNELS)})")
     return out
 
 
@@ -3794,7 +3805,7 @@ def _edit(item: Item, subject: str | None, body: str | None, pitch: str | None) 
         item.body = body.replace("\r\n", "\n").replace("\r", "\n")
     if pitch is not None:
         item.pitch = pitch.replace("\r\n", "\n").replace("\r", "\n") \
-            if item.channel != "email" else ""
+            if item.channel == "linkedin" else ""
 
 
 def _clean_note(note: str | None) -> str:
@@ -4150,12 +4161,16 @@ def _sent_in_its_sequence(root, item: Item, it) -> bool:
     """A sequence's item counts as sent by an interaction only when it is that
     mail (the send path logs it with the item's Message-ID), or when the step
     was handed to you (`seqrun.yours_to_send`: a manual step, or an automatic one
-    while sending was off) and you sent it from your own mail program and logged
-    it."""
+    while sending was off, a WhatsApp step) and you sent it yourself and logged
+    it on or after the day the step was due."""
     if it.message_id and item.message_id and it.message_id == item.message_id:
         return True
-    from . import seqrun
-    return seqrun.yours_to_send(root, item)
+    from . import enrolments, seqrun
+    if not seqrun.yours_to_send(root, item):
+        return False
+    # One logged before the step was due is an earlier message, not this step's.
+    step = enrolments.get(root, item.enrolment).current
+    return step.due is None or it.date.date() >= step.due
 
 
 # ------------------------------------------------------------------- showing

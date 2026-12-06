@@ -47,8 +47,7 @@ def test_preview_refuses_what_phase_one_cannot_do(folder):
     root, store = folder
     write_trial(root, TRIAL.replace(TASK_STEP, LINKEDIN_STEP))        # a valid linkedin step
     assert sequences.validate(root) == []
-    with pytest.raises(sequences.SequenceError, match="linkedin steps are not available yet"):
-        seqrun.preview(store, "trial", [WHO], now=NOW)
+    seqrun.preview(store, "trial", [WHO], now=NOW)                  # phase 3: it is
     write_trial(root, TRIAL.replace('text = "template"\n  subject',
                                     'text = "ai"\n  brief = "x"\n  subject'))
     with pytest.raises(sequences.SequenceError, match="AI steps are not available yet"):

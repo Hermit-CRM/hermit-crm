@@ -8,6 +8,16 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Sequences with LinkedIn, WhatsApp, calls and tasks.** A sequence can now
+  mix channels. The steps you do yourself show on Today under **Sequence
+  steps due**: *Call*, *Done* for a task, *Open WhatsApp* and *Sent* for a
+  WhatsApp message (the exact text is logged), the LinkedIn session for a
+  LinkedIn step, *Send now* for a manual email, and *Skip* on each. LinkedIn
+  steps are cards on the LinkedIn session and count against its caps; a step
+  that cannot go out (the cap, not connected, the profile gone) is skipped and
+  the sequence moves on. Today also counts the enrolments waiting for your
+  review and the sequences that are paused. `/sequences` lists who is in a
+  sequence and what each is waiting for. No file changes.
 - **Sequences read your mailbox for replies.** Every ten minutes while a
   sequence is open, or a mail went out in the last 30 days, the send job reads
   the new mail in the sending mailbox (All Mail at Gmail). A reply from the

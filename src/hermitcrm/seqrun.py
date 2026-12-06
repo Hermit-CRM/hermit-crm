@@ -24,6 +24,8 @@ outreach item per email step, in one commit per contact.
 from __future__ import annotations
 
 import copy
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -34,7 +36,7 @@ from .seqengine import add_working_days
 from .models import unique_slug
 from .store import Store, load_config
 
-SUPPORTED_TYPES = ("email", "call", "task")     # phase 3 widens this
+SUPPORTED_TYPES = sequences.STEP_TYPES
 
 
 @dataclass
@@ -50,6 +52,8 @@ class Row:
     # The rendered texts of the email steps, step n -> (subject, body): what
     # `enrol` writes, so the preview and the items say the same.
     texts: dict[int, tuple[str, str]] = field(default_factory=dict)
+    # The message after they accept, of a LinkedIn connect step: step n -> text.
+    pitches: dict[int, str] = field(default_factory=dict)
 
     @property
     def record(self) -> str:
@@ -118,12 +122,26 @@ def _first_email(seq: sequences.Sequence) -> sequences.Step | None:
 
 
 def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
-    """Render every email step that is not skipped into `row.texts`; the reason
-    the contact is left out, or ""."""
+    """Render every text step that is not skipped into `row.texts` (and a
+    LinkedIn connect step's pitch into `row.pitches`); the reason the contact is
+    left out, or ""."""
     first = _first_email(seq)
     first_subject = ""
     for step in seq.steps:
-        if step.type != "email" or step.n in row.skipped:
+        if step.type not in sequences.TEXT_TYPES or step.n in row.skipped:
+            continue
+        if step.type != "email":
+            body = seq.text(step, "body", row.language)
+            if body is None:
+                return f"no text in {row.language} for step {step.n}"
+            pitch = (seq.text(step, "pitch", row.language) or ""
+                     if step.type == "linkedin" and step.action == "connect" else "")
+            try:
+                row.texts[step.n] = ("", sequences.render(body, values))
+                if pitch:
+                    row.pitches[step.n] = sequences.render(pitch, values)
+            except sequences.SequenceError as exc:
+                return str(exc)
             continue
         body = seq.text(step, "body", row.language)
         own_subject = step.n == (first.n if first else 0) or step.thread == "new"
@@ -168,6 +186,10 @@ def _skips(seq: sequences.Sequence, company, contact, settings) -> dict[int, str
                 out[step.n] = f"email to {blocked} is blocked"
         elif step.type == "call" and not calling.parse_numbers(contact.phone or ""):
             out[step.n] = "no phone number"
+        elif step.type == "linkedin" and not (contact.linkedin or "").strip():
+            out[step.n] = "no LinkedIn profile"
+        elif step.type == "whatsapp" and calling.whatsapp_number(contact.phone or "") is None:
+            out[step.n] = "no phone number with a country code"
     return out
 
 
@@ -259,11 +281,33 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
     return Preview(sequence=seq, rows=rows, left_out=left_out)
 
 
+LINKEDIN_SKIP_AFTER_DAYS = 3
+
+
+def _kind(seq: sequences.Sequence, step: sequences.Step) -> str:
+    """The first email and every LinkedIn connect are first touches (a connect
+    counts against the invite caps and offers Accepted whatever its place); a
+    WhatsApp message is one when no text step comes before it."""
+    if step.type == "email":
+        first = _first_email(seq)
+        return outreach.FIRST_TOUCH if first is not None and step.n == first.n \
+            else outreach.FOLLOW_UP
+    if step.type == "linkedin":
+        return outreach.FIRST_TOUCH if step.action == "connect" else outreach.FOLLOW_UP
+    earlier = any(s.type in sequences.TEXT_TYPES for s in seq.steps if s.n < step.n)
+    return outreach.FOLLOW_UP if earlier else outreach.FIRST_TOUCH
+
+
 def _step_runs(seq: sequences.Sequence, row: Row) -> list[StepRun]:
     runs = []
     for s in seq.steps:
+        # A LinkedIn step not done in 3 working days is skipped (spec 6.2): a
+        # full invite cap never stalls the steps behind it.
+        skip = s.skip_after_days
+        if skip is None and s.type == "linkedin":
+            skip = LINKEDIN_SKIP_AFTER_DAYS
         run = StepRun(n=s.n, type=s.type, wait_days=s.wait_days,
-                      skip_after_days=s.skip_after_days,
+                      skip_after_days=skip,
                       mode=s.mode if s.type == "email" else "",
                       thread=s.thread if s.type == "email" else "",
                       action=s.action if s.type == "linkedin" else "",
@@ -299,17 +343,17 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
             taken = ({f.stem for f in outreach.outreach_dir(root).glob("*.md")}
                      if outreach.outreach_dir(root).is_dir() else set())
             for run in e.steps:
-                if run.type != "email" or run.state == "skipped":
+                if run.type not in sequences.TEXT_TYPES or run.state == "skipped":
                     continue
                 subject, body = row.texts[run.n]
-                kind = (outreach.FIRST_TOUCH if first is not None and run.n == first.n
-                        else outreach.FOLLOW_UP)
-                item_id = unique_slug(f"{now:%Y-%m-%dT%H%M}-email-{row.company}-{row.contact}",
-                                      taken)
+                kind = _kind(seq, seq.steps[run.n - 1])
+                item_id = unique_slug(f"{now:%Y-%m-%dT%H%M}-{run.type}-{row.company}-"
+                                      f"{row.contact}", taken)
                 taken.add(item_id)
                 item = outreach.Item(
-                    id=item_id, state="drafted", kind=kind, channel="email",
+                    id=item_id, state="drafted", kind=kind, channel=run.type,
                     company=row.company, contact=row.contact, subject=subject, body=body,
+                    pitch=row.pitches.get(run.n, ""),
                     language=row.language, batch=batch, created=now, drafted=now,
                     flags=list(row.warnings), enrolment=e.id, step=run.n)
                 item.body = _with_opt_out(store, item)
@@ -326,6 +370,25 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
                 store.notify(message, paths)
             made.append(e)
     return made
+
+
+def connect_outlook(store: Store, plan: Preview, config: dict, now: datetime) -> str:
+    """How many of the batch's LinkedIn connect steps the invite caps will likely
+    skip (spec 6.2), or "" when it has none. Invites left: the lower of today's
+    and this week's; a step waits its skip_after_days, so this is a guess."""
+    from . import linkedin
+    connects = sum(1 for row in plan.rows for s in plan.sequence.steps
+                   if s.type == "linkedin" and s.action == "connect" and s.n not in row.skipped)
+    if not connects:
+        return ""
+    cfg = linkedin.settings_from_config(config)
+    have = linkedin.counters(store, now, cfg)
+    today = max(0, cfg.invites_per_day - have.invites_today)
+    week = max(0, cfg.invites_per_week - have.invites_week)
+    left = 0 if have.blocked else min(today, week)
+    return (f"{connects} connect step{'s' if connects != 1 else ''}; about "
+            f"{max(0, connects - left)} will be skipped at the current invite cap "
+            f"({left} invite{'s' if left != 1 else ''} left: {today} today, {week} this week)")
 
 
 def _with_opt_out(store: Store, item: outreach.Item) -> str:
@@ -359,7 +422,8 @@ def facts(store: Store, e: Enrolment, now: datetime, config: dict) -> seqengine.
             item = outreach.get_item(root, s.item)
             if item is not None:
                 items[s.item] = seqengine.ItemFact(item.state, item.sent, item.sent_with,
-                                                   item.send_error or item.send_note)
+                                                   item.send_error or item.send_note,
+                                                   accepted=item.accepted is not None)
     if company is None or contact is None:
         return seqengine.Facts(now=now, days=settings.days, items=items, in_crm=False,
                                send_on=settings.enabled and not settings.missing)
@@ -821,54 +885,209 @@ def stop_for_stage(store: Store, slug: str, stage: str, keep_drafts: bool) -> li
     return done
 
 
-def step_done(store: Store, enrolment_id: str, *, skipped: bool = False,
-              note: str = "") -> Enrolment:
-    """Tick off (or skip) the current step: a call, a task, or a manual email.
-    An email step can only be skipped here: it is done when the mail is sent
-    (Send now) or the mail you sent is logged."""
+STEP_LOCK_WAIT = 10.0      # seconds an action waits for a send or run (send.SEND_NOW_WAIT)
+_YOURS = {"call": "", "task": "",
+          "email": "is an email: send it (Send now) or log the mail you sent, or skip the step",
+          "linkedin": "is a linkedin step: mark it on the LinkedIn session, or skip the step",
+          "whatsapp": "is a whatsapp step: open WhatsApp, send it and press Sent, or skip the step"}
+
+
+_HELD = threading.local()
+
+
+@contextmanager
+def held(store: Store):
+    """The send lock, then the store lock: the order every send and run takes
+    them, so an action never lands between a send's checks and its write.
+    Re-entrant in one thread (a LinkedIn action that skips its step)."""
+    from .send import SendBusy, SendLock
+    roots = _HELD.__dict__.setdefault("roots", set())
+    key = str(Path(store.root).resolve())
+    if key in roots:
+        with store.lock:
+            yield
+        return
+    lock = SendLock(store.root, wait=STEP_LOCK_WAIT)
+    try:
+        lock.__enter__()
+    except SendBusy:
+        raise sequences.SequenceError("a send is running; try again in a moment") from None
+    roots.add(key)
+    try:
+        with store.lock:
+            yield
+    finally:
+        roots.discard(key)
+        lock.__exit__(None, None, None)
+
+
+def _not_stale(e: Enrolment, n: int | None) -> None:
+    """A page left open (or a second click) names a step that is behind."""
+    asked = e.step_at(n) if n is not None else None
+    if asked is not None and asked.state in ("done", "skipped"):
+        raise sequences.SequenceError(f"step {n} is already done or skipped")
+
+
+def _due_step(e: Enrolment, n: int | None) -> StepRun:
+    """The current step, which must be due; `n` (from a page that may be old)
+    must name it."""
+    step = e.current
+    if n is not None and (step is None or step.n != n):
+        _not_stale(e, n)
+        raise sequences.SequenceError(f"step {n} is not the step that is due")
+    if step is None or step.state != "due":
+        raise sequences.SequenceError(f"step {e.step} is not a step you can tick off")
+    return step
+
+
+def step_done(store: Store, enrolment_id: str, *, step: int | None = None,
+              skipped: bool = False, note: str = "") -> Enrolment:
+    """Tick off (Done) or skip the current step. Done is for a call or a task;
+    the other steps are done when their message is sent (an email by Send now,
+    the send worker or a logged mail; WhatsApp by Sent; LinkedIn on the LinkedIn
+    session). Any due step can be skipped, except an automatic email that is not
+    yours to send (pause or stop the enrolment instead). `step`: the step number
+    the page showed; a stale one changes nothing."""
     now = store.now()
-    with store.lock:
+    with held(store):
         e = _get(store, enrolment_id)
-        _need(e, "active", doing="ticked off")
-        step = e.current
-        handed = (step is not None and step.type == "email" and bool(step.item)
-                  and outreach.get_item(store.root, step.item) is not None
-                  and yours_to_send(store.root, outreach.get_item(store.root, step.item)))
-        if (step is None or step.state != "due"
-                or (step.type == "email" and step.mode != "manual" and not handed)):
-            raise sequences.SequenceError(f"step {e.step} is not a step you can tick off")
-        if step.type == "email" and not skipped:
-            raise sequences.SequenceError(f"step {step.n} is an email: send it (Send now) or "
-                                          "log the mail you sent, or skip the step")
+        _not_stale(e, step)
+        _need(e, "active", doing="skipped" if skipped else "ticked off")
+        current = _due_step(e, step)
+        item = outreach.get_item(store.root, current.item) if current.item else None
+        if (current.type == "email" and current.mode != "manual"
+                and not (item is not None and yours_to_send(store.root, item))):
+            raise sequences.SequenceError(f"step {current.n} is not a step you can tick off")
+        if not skipped and _YOURS.get(current.type, "x"):
+            raise sequences.SequenceError(f"step {current.n} "
+                                          + (_YOURS.get(current.type) or "cannot be ticked off"))
         items = []
-        if step.item:
-            item = outreach.get_item(store.root, step.item)
-            if item is not None and item.is_open:
-                _skip(item, outreach.SEQUENCE_STOPPED, "", now)
-                items.append(item)
-        step.state, step.done = ("skipped" if skipped else "done"), now
-        step.note = " ".join((note or "").split()) or ("skipped by you" if skipped else "")
-        e.step = step.n + 1
-        _commit(store, f"sequence: {e.id} step {step.n} {'skipped' if skipped else 'done'}",
-                e, items)
+        if item is not None and item.is_open:
+            _skip(item, outreach.SEQUENCE_STOPPED, note if skipped else "", now)
+            items.append(item)
+        current.state, current.done = ("skipped" if skipped else "done"), now
+        current.note = " ".join((note or "").split()) or ("skipped by you" if skipped else "")
+        e.step = current.n + 1
+        _commit(store, f"sequence: {e.id} step {current.n} "
+                       f"{'skipped' if skipped else 'done'}", e, items)
     return e
 
 
+def skip_step(store: Store, enrolment_id: str, step: int, note: str = "") -> Enrolment:
+    """Skip step `step` (it must be the one that is due); its open item is skipped."""
+    return step_done(store, enrolment_id, step=step, skipped=True, note=note)
+
+
+SENT_ANYWAY = "; if you sent it anyway, log it on their page"
+
+
+def hand_over_check(store: Store, item: outreach.Item, now: datetime) -> str:
+    """Read-only: "" when a sequence's text may be handed to you now (to WhatsApp,
+    the LinkedIn session or your mail program), else why not. The checks a send
+    makes: the fingerprint (text and address as approved) and `send_check` on
+    fresh facts. Never raises: a check that cannot be done is a reason."""
+    from .send import CHANGED_AFTER_APPROVAL, _sequence_check, approval_hash
+    if not item.send_hash or item.send_hash != approval_hash(store, item):
+        return CHANGED_AFTER_APPROVAL
+    return _sequence_check(store, item, now)
+
+
+def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,
+                  now: datetime | None = None) -> outreach.Item:
+    """You sent the step's WhatsApp message from the link: one outbound WhatsApp
+    interaction with the exact approved text, and the item `sent`, in one commit.
+    The next run closes the step. Held like a mail: the enrolment must be active
+    and at this step, nothing may stop it now, and the text and number must be the
+    ones you approved."""
+    now = now or store.now()
+    with held(store):
+        e = _get(store, enrolment_id)
+        _not_stale(e, step)
+        _need(e, "active", doing="marked sent")
+        current = _due_step(e, step)
+        if current.type != "whatsapp":
+            raise sequences.SequenceError(f"step {current.n} is not a WhatsApp step")
+        item = outreach.get_item(store.root, current.item) if current.item else None
+        if item is None or item.state != "ready":
+            raise sequences.SequenceError(f"step {current.n} has no WhatsApp message ready")
+        why = hand_over_check(store, item, now)
+        if why:
+            raise sequences.SequenceError(f"not logged: {why}{SENT_ANYWAY}")
+        message = f"outreach: sent WhatsApp to {item.record} (sequence {e.id} step {current.n})"
+        with store.batch(message):
+            it = store.create_interaction(item.company, "whatsapp", "out", contact=item.contact,
+                                          date=now, body=item.body, source="outreach",
+                                          approach=item.approach)
+            item = outreach.get_item(store.root, item.id)   # the log may have marked it sent
+            if item.state != "sent":
+                item.state, item.sent, item.sent_with = "sent", now, it.id
+            outreach.write_item(store.root, item)
+            store.notify(message, [item.path])
+    return item
+
+
 def yours_to_send(root: Path | str, item: outreach.Item) -> bool:
-    """The `ready` item of the current, due email step of an active enrolment:
-    the step was handed to the person (a manual step, or an automatic one while
-    sending was off), so Send now may send it and a logged mail completes it."""
+    """The `ready` item of the current, due email or WhatsApp step of an active
+    enrolment: the step was handed to the person (a manual email, an automatic
+    one while sending was off, any WhatsApp step), so a message you send
+    yourself and log completes it, and Send now may send an email."""
     e = enrolments.get(root, item.enrolment)
     step = e.current if e is not None else None
     return (item.state == "ready" and e is not None and e.state == "active"
             and step is not None and step.item == item.id and step.state == "due"
-            and step.type == "email")
+            and step.type in ("email", "whatsapp"))
 
 
 def may_send_now(store: Store, item: outreach.Item) -> bool:
-    """Send now on a sequence's mail: only one that is yours to send (the send
-    path checks it again)."""
-    return yours_to_send(store.root, item)
+    """Send now on a sequence's mail: only an email that is yours to send (the
+    send path checks it again)."""
+    return item.channel == "email" and yours_to_send(store.root, item)
+
+
+def sequence_card_ok(store: Store, item: outreach.Item, kind: str,
+                     now: datetime | None = None) -> bool:
+    """May the LinkedIn session show this card of a sequence's item now? Never
+    for a contact who is do-not-contact or on the suppression list, nor for a
+    text or profile changed after approval. A connection note or a message: only
+    the item of the current, due step of an active enrolment, and only while the
+    exit rules on fresh facts let it go (`hand_over_check`: a reply logged a
+    minute ago counts). The message after they accepted (`pitch`): while the
+    enrolment is active or finished and no exit rule applies on fresh facts,
+    never when it stopped or is paused. True for an item outside a sequence."""
+    if not item.enrolment:
+        return True
+    from . import suppress
+    from .models import do_not_contact
+    from .send import approval_hash
+    now = now or store.now()
+    e = enrolments.get(store.root, item.enrolment)
+    company = store.get(item.company)
+    contact = company.contacts.get(item.contact) if company is not None else None
+    if e is None or contact is None or do_not_contact(company, contact):
+        return False
+    try:
+        if contact.email and suppress.lookup(store.root, contact.email) is not None:
+            return False
+    except suppress.SuppressError:
+        return False
+    if kind != "pitch":
+        return hand_over_check(store, item, now) == ""
+    if not item.send_hash or item.send_hash != approval_hash(store, item):
+        return False
+    if e.state not in ("active", "finished"):
+        return False
+    try:
+        # A finished enrolment is never run again: ask the exit rules here.
+        return seqengine.exit_event(e, facts(store, e, now, load_config(store.root))) is None
+    except Exception:
+        return False
+
+
+def step_due(root: Path | str, item: outreach.Item) -> date | None:
+    """The day the step of a sequence's item fell due (None outside a sequence)."""
+    e = enrolments.get(root, item.enrolment) if item.enrolment else None
+    step = e.step_at(item.step) if e is not None and item.step else None
+    return step.due if step is not None else None
 
 
 # ------------------------------------------------------------------ the runner
@@ -1034,10 +1253,23 @@ def _apply(store: Store, e: Enrolment, effects, now: datetime, lines: list[str])
     """Write the enrolment and carry out the effects; part of the caller's batch."""
     root = Path(store.root)
     store.notify("", [enrolments.write(root, e)])
+    # Skips first: a release that is held returns early, and a skipped step's
+    # item must never stay open behind it (the next run would not see it again).
+    effects = sorted(effects, key=lambda effect: effect.kind in ("queue", "ready"))
     for effect in effects:
         if effect.kind == "skip-items":
             skip_items(store, e, now=now)
             continue
+        if effect.kind == "skip-step-item":
+            # Read again: a logged message may have marked it sent since the facts.
+            item = outreach.get_item(root, effect.item)
+            if item is not None and item.is_open:
+                _skip(item, outreach.SEQUENCE_STOPPED, effect.note, now)
+                outreach.write_item(root, item)
+                store.notify(f"sequence: {e.id} step {item.step} item skipped", [item.path])
+            continue
+        if effect.kind not in ("queue", "ready"):
+            raise ValueError(f"unknown effect {effect.kind!r}")
         why = _release(store, e, effect.item, effect.kind == "queue", now, lines)
         if why:
             e.state, e.stop_note, e.paused_until = "paused", why, None
@@ -1132,6 +1364,11 @@ def send_check(store: Store, item: outreach.Item, now: datetime) -> str:
         return f"its sequence stopped ({new.stop_reason})"
     if new.state == "paused":
         return new.stop_note or "its sequence is paused"
+    after = new.step_at(step.n)
+    if after is None or after.state != "due":
+        # The run that would have closed it has not come yet: a manual step past
+        # its skip_after_days, sent from a page left open.
+        return f"step {step.n} of its sequence is {after.state if after else 'gone'} now"
     return ""
 
 

@@ -244,3 +244,43 @@ def test_facts_see_a_meeting_booked_ahead(active):
     seqrun.run(root, now=NOW, store=store)
     assert (enrolments.get(root, e.id).state, enrolments.get(root, e.id).stop_reason) == (
         "stopped", "meeting")
+
+
+def test_a_manual_email_skipped_after_days_skips_its_ready_item(tmp_path):
+    from datetime import timedelta
+    from sequence_fakes import TRIAL
+    root, store, _ = make_folder(tmp_path)
+    prepare(root, store)
+    write_trial(root, TRIAL.replace('  wait_days = 0\n  text = "template"',
+                                    '  wait_days = 0\n  mode = "manual"\n  skip_after_days = 2\n'
+                                    '  text = "template"', 1))
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.run(root, now=NOW, store=store)
+    item = e.steps[0].item
+    assert outreach.get_item(root, item).state == "ready"
+    seqrun.run(root, now=NOW + timedelta(days=7), store=store)
+    e = enrolments.get(root, e.id)
+    assert (e.steps[0].state, e.steps[0].note) == ("skipped", "not done in 2 working days")
+    found = outreach.get_item(root, item)
+    assert (found.state, found.skip_reason, found.skip_note) == \
+        ("skipped", "sequence-stopped", "not done in 2 working days")
+
+
+def test_send_now_after_the_skip_deadline_is_held_before_any_run(tmp_path):
+    """A Today page left open past skip_after_days: the run that would skip the
+    step has not come, and the send-time check holds the mail anyway."""
+    from datetime import timedelta
+    from sequence_fakes import TRIAL
+    root, store, _ = make_folder(tmp_path)
+    prepare(root, store)
+    write_trial(root, TRIAL.replace('  wait_days = 0\n  text = "template"',
+                                    '  wait_days = 0\n  mode = "manual"\n  skip_after_days = 2\n'
+                                    '  text = "template"', 1))
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    seqrun.approve(store, e.id, now=NOW)
+    seqrun.run(root, now=NOW, store=store)
+    item = outreach.get_item(root, e.steps[0].item)
+    assert seqrun.send_check(store, item, NOW) == ""
+    assert "step 1 of its sequence is skipped" in seqrun.send_check(store, item,
+                                                                    NOW + timedelta(days=7))

@@ -68,7 +68,7 @@ from . import dateformat, schedule, scrape, secrets, task_types, usertheme, vcar
 from . import stage_ops
 from . import stages as stages_mod
 from . import (exemplars, learning, linkedin, notes, outreach, routines, send,
-               sendplan, sendqueue, suppress)
+               sendplan, sendqueue, seqrun, sequences, suppress)
 from . import help as helpdocs
 from . import setup as setup_steps
 from .filters import Column
@@ -5847,7 +5847,7 @@ def create_app(root: Path, config: dict | None = None,
     async def linkedin_action(item_id: str, what: str, csrf_token: str = Form(""),
                               reason: str = Form("other"), note: str = Form("")):
         check_csrf(csrf_token)
-        if what not in ("sent", "already", "failed", "accepted", "withdrawn"):
+        if what not in ("sent", "already", "not-connected", "failed", "accepted", "withdrawn"):
             raise HTTPException(status_code=404, detail=f"unknown action {what!r}")
         if outreach.get_item(root, item_id) is None:
             raise HTTPException(status_code=404, detail=f"unknown outreach item {item_id!r}")
@@ -5859,19 +5859,27 @@ def create_app(root: Path, config: dict | None = None,
                         + ("" if linkedin.Session.load(root).active else " That was the last "
                            "card of this session."))
             elif what == "already":
-                await run_in_threadpool(linkedin.already_connected, store, item_id, now)
-                text = "Already connected: the card is now the message to send."
+                item = await run_in_threadpool(linkedin.already_connected, store, item_id, now,
+                                               cfg)
+                text = ("Already connected: the card is now the message to send." if item.pitch
+                        else "Already connected: this step of the sequence is skipped.")
+            elif what == "not-connected":
+                text = await run_in_threadpool(linkedin.not_connected, store, item_id, now, cfg)
             elif what == "failed":
                 text = await run_in_threadpool(linkedin.couldnt_send, store, item_id, reason,
                                                note, now, cfg)
             elif what == "accepted":
                 await run_in_threadpool(linkedin.accepted, store, item_id, now)
-                text = "Accepted: their message is in the queue."
+                text = ("Accepted: their message is in the queue."
+                        if outreach.get_item(root, item_id).pitch else "Accepted: noted.")
             else:
                 await run_in_threadpool(linkedin.withdrawn, store, item_id, now)
                 text = "Withdrawn: it leaves the waiting list."
-        except outreach.OutreachError as exc:
-            text = str(exc)
+        except (outreach.OutreachError, sequences.SequenceError) as exc:
+            return flashed("/outreach/linkedin", str(exc))
+        enrolment = outreach.get_item(root, item_id).enrolment
+        if enrolment:          # a step done or skipped: the sequence moves on now
+            await run_in_threadpool(lambda: seqrun.run(root, store=store, only=enrolment))
         return flashed("/outreach/linkedin", text)
 
     @app.post("/outreach/{item_id}/page")
@@ -5957,7 +5965,7 @@ def create_app(root: Path, config: dict | None = None,
                               reason: str = Form(""), note: str = Form(""),
                               strong: str = Form(""), add: str = Form(""),
                               key: str = Form(""), tags: list[str] = Form([]),
-                              disqualify: str = Form("")):
+                              disqualify: str = Form(""), back: str = Form("")):
         check_csrf(csrf_token)
         if what not in OUTREACH_ACTIONS:
             raise HTTPException(status_code=404, detail=f"unknown action {what!r}")
@@ -6061,7 +6069,11 @@ def create_app(root: Path, config: dict | None = None,
                 await run_in_threadpool(notes.add_note, store, item.company, item.contact, add)
                 text = "Note saved. Regenerate to use it."
         except (outreach.OutreachError, send.SendError) as exc:
+            if back and what == "send-now":        # Send now on Today comes back there
+                return flashed(safe_back(back, "/today"), f"Not sent: {exc}")
             return flashed(f"/outreach?tab={outreach_tab(item)}", str(exc), anchor=anchor)
+        if back and what == "send-now":
+            return flashed(safe_back(back, "/today"), text)
         return flashed(f"/outreach?tab={outreach_tab(item)}", text, anchor=anchor)
 
     # ---------------------------------------------------------------- learning
