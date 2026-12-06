@@ -866,7 +866,7 @@ def _pin_first(root: Path, config: dict, settings: send.SendSettings,
     list, whether or not anything is due and whether or not sending is on, so a later
     change of the heir never moves it. Under the send lock (a busy lock: the next tick);
     the store is opened only when something needs pinning."""
-    if roster.problems or not mailboxes.needs_pin(root):
+    if roster.problems or not mailboxes.needs_pin(root, roster):
         return
     try:
         with send.SendLock(root):

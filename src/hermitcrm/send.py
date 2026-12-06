@@ -1893,10 +1893,12 @@ def send_test(root: Path | str, config: dict | None = None, *, smtp_factory=None
 
 def login_check(root: Path | str, config: dict | None = None, *, smtp_factory=None,
                 imap_factory=None, password: str | None = None,
-                box_id: str = "") -> list[tuple[str, str, str]]:
+                box_id: str = "", env=None, runner=subprocess.run,
+                platform=None) -> list[tuple[str, str, str]]:
     """For doctor: log in to SMTP and IMAP without sending anything. Rows of
     (name, status, detail) with status ok/warn/fail. `box_id`: the mailbox of a list
-    (by default the heir)."""
+    (by default the heir). `env`, `runner`, `platform`: where its app password is
+    looked up (doctor's seams)."""
     config = config if config is not None else load_config(root)
     refuse_password_override(config, password)
     settings, box_id, problem = probe_settings(config, box_id)
@@ -1906,7 +1908,8 @@ def login_check(root: Path | str, config: dict | None = None, *, smtp_factory=No
         return [("smtp login", "fail", settings.missing)]
     rows = []
     try:
-        pw = password or get_password(settings, root)
+        pw = password or get_password(settings, root, env=env, runner=runner,
+                                      platform=platform)
         _quit(connect(settings, pw, smtp_factory))
         rows.append(("smtp login", "ok", f"{settings.smtp_user} on {settings.smtp_host}"))
     except SendError as err:

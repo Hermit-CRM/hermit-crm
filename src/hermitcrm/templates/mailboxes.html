@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Mailboxes{% endblock %}
+{% macro errors_of(errs) %}{% if errs %}<div class="errors"><ul>{% for msg in errs.values() %}<li>{{ msg }}</li>{% endfor %}</ul></div>{% endif %}{% endmacro %}
+{% block content %}
+<p class="small"><a href="/settings#send">Settings &rsaquo; Sending</a></p>
+<h1>Mailboxes</h1>
+<div class="settings-group mailboxes-page">
+<p>Send from more than one mailbox. Each has its own address, app password and daily cap; a company stays on one mailbox, so its threads hold. The window, the days and the gaps are the <a href="/settings#send">Sending settings</a> of them all.</p>
+{% for problem in problems %}<p class="warning-box">Config: {{ problem }}. Nothing is sent until this is fixed; replies are still read.</p>{% endfor %}
+{% if status_error %}<p class="error">Could not read how the mailboxes are doing: {{ status_error }}</p>{% endif %}
+
+{% if rows %}
+<section class="setup-step" id="mailbox-list">
+  <div class="setting-head"><h2>The mailboxes</h2><a class="how" href="/help/sending">How it works</a></div>
+  <div class="table-scroll"><table class="mailbox-table">
+    <thead><tr><th>Mailbox</th><th>From</th><th>Today</th><th>Ramp</th><th>Status</th><th>App password</th><th aria-label="Actions"></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><strong>{{ r.id }}</strong>{% if r.box.heir %} <span class="setup-status done" title="Mail that names no mailbox goes from the heir">heir</span>{% endif %}
+        {% if r.box.pool != 'main' %}<div class="meta">pool {{ r.box.pool }}</div>{% endif %}</td>
+      <td>{{ r.from }}{% if r.box.smtp_user != r.from %}<div class="meta">login {{ r.box.smtp_user }}</div>{% endif %}</td>
+      <td class="num">{{ r.count }} of {{ r.cap }}</td>
+      <td class="num">week {{ r.week }}</td>
+      <td>{% if r.paused %}<span class="warning">paused: {{ r.paused }}</span>{% else %}ok{% endif %}</td>
+      <td>{% if r.stored %}stored{% else %}<span class="error">none</span>{% endif %}</td>
+      <td class="actions">
+        <a href="/settings/mailboxes?edit={{ r.id }}#mailbox-form">Edit</a>
+        <form method="post" action="/settings/mailboxes/{{ r.id }}/{{ 'resume' if r.box.paused else 'pause' }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="secondary">{{ 'Resume' if r.box.paused else 'Pause' }}</button>
+        </form>
+        <form method="post" action="/settings/mailboxes/{{ r.id }}/test" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="secondary" data-busy="Sending&hellip;">Test</button>
+        </form>
+        {% if not r.remove %}
+        <form method="post" action="/settings/mailboxes/{{ r.id }}/remove" class="inline" onsubmit="return confirm({{ ('Remove mailbox ' ~ r.id ~ '? Its app password in .secrets.toml is deleted too.') | tojson | forceescape }})">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="secondary">Remove</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="meta">Test logs in and sends one line to you from that mailbox; a pass ends a pause caused by a refused login. Pause keeps its mail waiting; it is still read for replies.</p>
+  {% for r in rows if r.remove %}<p class="meta">Mailbox {{ r.id }} cannot be removed: {{ r.remove }}.</p>{% endfor %}
+</section>
+{% endif %}
+
+<section class="setup-step" id="mailbox-form">
+  <div class="setting-head"><h2>{% if editing %}Change mailbox {{ editing }}{% elif roster.implicit %}The first mailbox{% else %}Add a mailbox{% endif %}</h2></div>
+  {% if roster.implicit %}
+  <p class="summary">Today mail goes from the Sending settings{% if base.from_addr %} ({{ base.from_addr }}){% endif %}. The first mailbox starts from them and becomes the heir: mail and enrolments that name no mailbox go from it, and it keeps the count and the ramp of what was sent before.</p>
+  {% endif %}
+  {{ errors_of(form_errors) }}
+  <form method="post" action="/settings/mailboxes/save" class="record-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="editing" value="{{ editing }}">
+    <div class="row">
+      <label>Id <input name="id" value="{{ form.id }}" size="12" autocomplete="off"{% if editing %} readonly{% endif %} required></label>
+      <label class="grow">Send from <input name="from_addr" value="{{ form.from_addr }}" placeholder="kim@mail.example.com" autocomplete="off" required></label>
+      <label class="grow">Name on the mail <input name="name" value="{{ form.name }}" placeholder="{{ base.owner_name }}" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <label class="grow">Login (if not the same address) <input name="smtp_user" value="{{ form.smtp_user }}" autocomplete="off"></label>
+      <label class="grow">App password <input type="password" name="password" value="" autocomplete="new-password" placeholder="{{ 'stored; leave empty to keep it' if edit_stored else 'paste the 16-character app password' }}"></label>
+    </div>
+    {% if os_store %}<label class="check"><input type="checkbox" name="keychain" value="1" checked> Store the password in {{ os_store_label }}</label>{% endif %}
+    <p class="small">Stored in {% if os_store %}<code>.secrets.toml</code> (mode 600) or {{ os_store_label }}{% else %}<code>.secrets.toml</code> (mode 600){% endif %}, never in <code>config.toml</code>. One app password per mailbox covers sending and the reply check. Changing the address, the login or a server of a mailbox that still has mail on its way is refused: add a new mailbox and move the enrolments instead.</p>
+    <div class="row">
+      <label class="grow">SMTP server <input name="smtp_host" value="{{ form.smtp_host }}" placeholder="{{ base.smtp_host }}"></label>
+      <label>Port <input name="smtp_port" value="{{ form.smtp_port }}" size="5" inputmode="numeric" placeholder="{{ base.smtp_port }}"></label>
+      <label class="grow">IMAP server <input name="imap_host" value="{{ form.imap_host }}" placeholder="{{ base.imap_host }}"></label>
+    </div>
+    <div class="row">
+      <label>Pool <input name="pool" value="{{ form.pool }}" size="8" placeholder="main"></label>
+      <label>Most per day <input name="daily_cap" value="{{ form.daily_cap }}" size="5" inputmode="numeric" placeholder="{{ base.daily_cap }}"></label>
+      <label class="grow">Ramp, per week from its first send <input name="ramp" value="{{ form.ramp }}" placeholder="{{ base.ramp | join(', ') }}"></label>
+    </div>
+    {% if form.heir %}
+    <p class="small">{% if roster.implicit %}This mailbox becomes the heir.{% else %}This mailbox is the heir. To change that, tick the box on another mailbox.{% endif %}</p>
+    {% elif not roster.implicit %}
+    <label class="check"><input type="checkbox" name="heir" value="1"> Make this the heir (mail that names no mailbox goes from it)</label>
+    {% endif %}
+    <div class="actions">
+      <button type="submit">Save</button>
+      {% if editing %}<a href="/settings/mailboxes">Cancel</a>{% endif %}
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}

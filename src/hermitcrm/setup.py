@@ -561,31 +561,35 @@ def send_form_values(config: dict) -> dict:
             "ramp": ", ".join(str(n) for n in settings.ramp),
             "min_gap": str(settings.min_gap),
             "company_gap_hours": str(settings.company_gap_hours),
-            "countries": ", ".join(settings.block_countries)}
+            "countries": ", ".join(settings.block_countries),
+            "per_mailbox": "mailboxes" in (config or {})}
 
 
 def load_config_defaults(config: dict) -> dict:
     return {**DEFAULT_CONFIG, **(config or {})}
 
 
-def plan_send(form: dict) -> tuple[dict, dict, list]:
+def plan_send(form: dict, per_mailbox: bool = False) -> tuple[dict, dict, list]:
     """(config values, errors, warnings) for the Settings > Sending form. Nothing is
-    written. The values are in the shape config.toml holds them."""
+    written. The values are in the shape config.toml holds them. `per_mailbox` (a
+    mailboxes list): the address, login and servers are each mailbox's, so the form's
+    are neither read nor written."""
     from . import send, sendplan
 
     errors: dict[str, str] = {}
     warnings: list[str] = []
     enabled = bool(form.get("enabled"))
-    from_addr = (form.get("from_addr") or "").strip().lower()
+    from_addr = "" if per_mailbox else (form.get("from_addr") or "").strip().lower()
     if from_addr and not valid_email(from_addr):
         errors["from_addr"] = "Give the sending address, e.g. cold@mail.example.com."
-    elif enabled and not from_addr:
+    elif enabled and not from_addr and not per_mailbox:
         errors["from_addr"] = "Give the sending address before turning sending on."
     host = (form.get("smtp_host") or "").strip().lower()
-    if not host:
+    if not host and not per_mailbox:
         errors["smtp_host"] = "Give the SMTP server, e.g. smtp.gmail.com."
     imap_host = (form.get("imap_host") or "").strip().lower()
-    port = _positive_int(form.get("smtp_port") or "587", "smtp_port", "The SMTP port", errors)
+    port = (None if per_mailbox else
+            _positive_int(form.get("smtp_port") or "587", "smtp_port", "The SMTP port", errors))
     if port is not None and port > 65535:
         errors["smtp_port"] = "The SMTP port is 587 (STARTTLS) or 465 (SSL)."
     try:
@@ -631,7 +635,7 @@ def plan_send(form: dict) -> tuple[dict, dict, list]:
         warnings.append(send.cap_warning(cap))
     if ramp and cap and max(ramp) > cap:
         warnings.append(f"A ramp week above the daily cap of {cap} is held at {cap}.")
-    if host not in {p["smtp_host"] for p in send.PROVIDERS.values()}:
+    if not per_mailbox and host not in {p["smtp_host"] for p in send.PROVIDERS.values()}:
         warnings.append("Only Gmail and Google Workspace are tested; another server should "
                         "work but is not verified.")
     values = {
@@ -643,6 +647,10 @@ def plan_send(form: dict) -> tuple[dict, dict, list]:
         "send_days": [sendplan.WEEKDAYS[d] for d in days], "send_daily_cap": cap,
         "send_ramp": ramp, "send_min_gap_minutes": min_gap,
         "send_company_gap_hours": company_gap, "send_email_block_countries": countries}
+    if per_mailbox:
+        for key in ("send_from", "send_smtp_host", "send_smtp_port", "send_smtp_user",
+                    "send_imap_host"):
+            del values[key]
     return values, errors, warnings
 
 
@@ -652,13 +660,23 @@ def save_send(data_dir: Path, form: dict, password: str = "", use_keychain: bool
     """Save Settings > Sending: the config keys, the sending address among
     `my_addresses` (so mail you send from it counts as yours), and the app password
     through secrets.py (the Keychain or Secret Service when asked, else
-    .secrets.toml; never config.toml, never logged)."""
-    values, errors, warnings = plan_send(form)
+    .secrets.toml; never config.toml, never logged). With a mailboxes list the
+    address, login, servers and password are each mailbox's (Settings > Sending >
+    Mailboxes): only the global keys are saved here."""
+    data_dir = Path(data_dir)
+    config = load_config(data_dir)
+    per_mailbox = "mailboxes" in config
+    values, errors, warnings = plan_send(form, per_mailbox=per_mailbox)
     result = StepResult(ok=not errors, errors=errors, warnings=warnings)
     if errors:
         return result
-    data_dir = Path(data_dir)
-    config = load_config(data_dir)
+    if per_mailbox:
+        set_config_values(data_dir / "config.toml", values)
+        result.values = values
+        result.messages.insert(0, "Sending settings saved" + (
+            "; sending is on." if values["send_enabled"] else "; sending is off.")
+            + " The address, login and app password are each mailbox's (Mailboxes).")
+        return result
     user = values["send_smtp_user"] or values["send_from"]
     if password:
         store = (secrets.os_store(platform, runner=runner, env=env) if use_keychain else None)
@@ -689,6 +707,371 @@ def save_send(data_dir: Path, form: dict, password: str = "", use_keychain: bool
     result.values = values
     result.messages.insert(0, "Sending settings saved" + (
         "; sending is on." if values["send_enabled"] else "; sending is off."))
+    return result
+
+
+# ---------------------------------------------------------- Mailboxes
+#
+# Settings > Sending > Mailboxes writes the `mailboxes` list (mailboxes.py) on one line,
+# every entry with its identity fields (from, smtp_user, smtp_host, imap_host), so a
+# later change of send_* never changes which account a box is; the other keys only
+# when they are not the default. A box's app password goes to the OS store (account =
+# its smtp_user) or .secrets.toml as send_password_<id>, never to config.toml.
+
+MAILBOX_KEYS = ("id", "from", "name", "smtp_user", "smtp_host", "smtp_port", "imap_host",
+                "pool", "daily_cap", "ramp", "paused", "heir")
+MAILBOX_IDENTITY = ("from", "smtp_user", "smtp_host", "imap_host")
+
+
+def _ordered_entry(raw: dict, box=None) -> dict:
+    """An entry of the list as written: the fixed key order, the identity fields of the
+    loaded box filled in, `paused` and `heir` only when true. A key Hermit does not
+    know is kept at the end (the list then says what is wrong with it)."""
+    entry = dict(raw)
+    if box is not None:
+        entry.update({"from": box.from_addr, "smtp_user": box.smtp_user,
+                      "smtp_host": box.smtp_host, "imap_host": box.imap_host})
+    for flag in ("paused", "heir"):
+        if entry.get(flag) is False:
+            del entry[flag]
+    out = {k: entry[k] for k in MAILBOX_KEYS if k in entry}
+    out.update({k: v for k, v in entry.items() if k not in out})
+    return out
+
+
+def _raw_mailboxes(config: dict) -> list[dict] | None:
+    """The list as config.toml has it; [] without the key; None when it is not a list
+    of tables (Settings then leaves it to be fixed by hand)."""
+    raw = config.get("mailboxes", [])
+    if not isinstance(raw, list) or not all(isinstance(e, dict) for e in raw):
+        return None
+    return [dict(e) for e in raw]
+
+
+def _load_store(data_dir: Path, store):
+    if store is not None:
+        return store
+    found = Store(data_dir, stages=stages.load(data_dir))
+    found.load()
+    return found
+
+
+def mailbox_form_values(config: dict, box_id: str = "") -> dict:
+    """What the add or edit form on Settings > Sending > Mailboxes shows. A new box of
+    a folder without a list starts from the send_* settings (the first box becomes
+    the heir); an empty number means the default (shown as a placeholder)."""
+    from . import mailboxes, send
+    c = load_config_defaults(config)
+    base = send.settings_from_config(c)
+    raw = _raw_mailboxes(config) or []
+    entry = next((e for e in raw if str(e.get("id")) == box_id), None) if box_id else None
+    if entry is not None:
+        box = mailboxes.load(config, base).get(box_id)
+        frm = box.from_addr if box else str(entry.get("from") or "")
+        user = box.smtp_user if box else str(entry.get("smtp_user") or "")
+        ramp = entry.get("ramp")
+        return {"id": box_id, "from_addr": frm, "name": str(entry.get("name") or ""),
+                "smtp_user": "" if user == frm else user,
+                "smtp_host": box.smtp_host if box else str(entry.get("smtp_host") or ""),
+                "smtp_port": str(entry.get("smtp_port") or ""),
+                "imap_host": box.imap_host if box else str(entry.get("imap_host") or ""),
+                "pool": str(entry.get("pool") or ""),
+                "daily_cap": "" if entry.get("daily_cap") is None else str(entry["daily_cap"]),
+                "ramp": ", ".join(str(n) for n in ramp) if isinstance(ramp, list) else "",
+                "heir": entry.get("heir") is True, "paused": entry.get("paused") is True}
+    first = "mailboxes" not in config
+    frm = base.from_addr if first else ""
+    taken = {str(e.get("id")) for e in raw}
+    return {"id": suggest_mailbox_id(frm, taken), "from_addr": frm, "name": "",
+            "smtp_user": str(c.get("send_smtp_user") or "") if first else "",
+            "smtp_host": base.smtp_host, "smtp_port": "", "imap_host": base.imap_host,
+            "pool": "", "daily_cap": "", "ramp": "", "heir": first, "paused": False}
+
+
+def suggest_mailbox_id(address: str, taken=()) -> str:
+    """An id for a new box from its address (kim@example.com: "kim"), not one taken."""
+    from . import mailboxes
+    local = re.sub(r"[^a-z0-9_]", "", (address or "").partition("@")[0].lower())
+    stem = (local if local[:1].isalpha() else "box" + local)[:20] if local else ""
+    if not stem:
+        return ""
+    found, n = stem, 2
+    while found in taken or found == mailboxes.DEFAULT_ID:
+        found, n = f"{stem}{n}", n + 1
+    return found
+
+
+def _box_number(raw, key: str, label: str, errors: dict, low: int, high: int) -> int | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    if not text.isdigit() or not low <= int(text) <= high:
+        errors[key] = f"{label} is a whole number from {low} to {high} (empty: the default)."
+        return None
+    return int(text)
+
+
+def save_mailbox(data_dir: Path, form: dict, password: str = "", use_keychain: bool = False,
+                 *, editing: str = "", runner=subprocess.run, platform: str | None = None,
+                 env: dict | None = None, store=None) -> StepResult:
+    """Add a mailbox to the list, or change the one `editing` names (its id stays).
+
+    The first box of a folder is the heir. Refused: an id, from or smtp_user another
+    box has; an identity change (from, smtp_user, smtp_host, imap_host) while the box
+    has open work (`mailboxes.open_work`: add a new box and Move instead); moving the
+    heir while mail names no mailbox (`mailboxes.heir_bound`). The from address joins
+    my_addresses. The app password goes to the OS store or .secrets.toml, never to
+    config.toml; an identity change drops the old one from .secrets.toml (the
+    Keychain is keyed by account and left alone). `store`: for the open work."""
+    from . import enrolments, mailboxes, outreach, send
+    data_dir = Path(data_dir)
+    config = load_config(data_dir)
+    base = send.settings_from_config(config)
+    result = StepResult()
+    raw = _raw_mailboxes(config)
+    if raw is None:
+        result.ok = False
+        result.errors["mailboxes"] = ("The mailboxes list in config.toml is not a list of "
+                                      "tables; fix it there first.")
+        return result
+    roster = mailboxes.load(config, base)
+    errors = result.errors
+    box_id = (editing or str(form.get("id") or "")).strip()
+    current = next((e for e in raw if str(e.get("id")) == box_id), None) if editing else None
+    if editing and current is None:
+        errors["id"] = f"There is no mailbox {editing}."
+    elif not editing:
+        if not mailboxes.ID_PATTERN.match(box_id) or box_id == mailboxes.DEFAULT_ID:
+            errors["id"] = ("The id is lowercase letters, digits or _, starting with a "
+                            "letter, at most 24 long, and not 'default'.")
+        elif any(str(e.get("id")) == box_id for e in raw):
+            errors["id"] = f"There is a mailbox {box_id} already."
+    from_addr = (form.get("from_addr") or "").strip().lower()
+    if not valid_email(from_addr):
+        errors["from_addr"] = "Give the address this mailbox sends from."
+    user = (form.get("smtp_user") or "").strip().lower() or from_addr
+    if user != from_addr and not valid_email(user):
+        errors["smtp_user"] = "The login is an email address (empty: the same as From)."
+    host = (form.get("smtp_host") or "").strip().lower() or base.smtp_host
+    imap_host = (form.get("imap_host") or "").strip().lower() or base.imap_host
+    port = _box_number(form.get("smtp_port"), "smtp_port", "The SMTP port", errors, 1, 65535)
+    cap = _box_number(form.get("daily_cap"), "daily_cap", "The daily cap", errors, 1, 500)
+    ramp: list[int] = []
+    for part in re.split(r"[,\s]+", str(form.get("ramp") or "").strip()):
+        if not part:
+            continue
+        if not part.isdigit() or not 1 <= int(part) <= 500:
+            errors["ramp"] = ("The ramp is the cap for week 1, 2, 3...: numbers separated by "
+                              "commas (empty: the default).")
+            break
+        ramp.append(int(part))
+    name = " ".join(str(form.get("name") or "").split())
+    pool = str(form.get("pool") or "").strip()
+    if pool and not re.fullmatch(r"[A-Za-z0-9_-]{1,24}", pool):
+        errors["pool"] = "A pool is one word: letters, digits, _ or - (empty: main)."
+    others = [e for e in raw if str(e.get("id")) != box_id]
+    for e in others:
+        other = roster.get(str(e.get("id")))
+        o_from = other.from_addr if other else str(e.get("from") or "").strip().lower()
+        o_user = other.smtp_user if other else (
+            str(e.get("smtp_user") or "").strip().lower() or o_from)
+        if from_addr and from_addr == o_from and "from_addr" not in errors:
+            errors["from_addr"] = f"Mailbox {e.get('id')} sends from {from_addr} already."
+        if user and user == o_user and "smtp_user" not in errors:
+            errors["smtp_user"] = f"Mailbox {e.get('id')} logs in as {user} already."
+    if errors:
+        result.ok = False
+        return result
+
+    old = roster.get(box_id) if current is not None else None
+    old_identity = ((old.from_addr, old.smtp_user, old.smtp_host, old.imap_host) if old else
+                    tuple(str(current.get(k) or "").strip().lower() for k in MAILBOX_IDENTITY)
+                    if current is not None else None)
+    identity_changed = (current is not None
+                        and old_identity != (from_addr, user, host, imap_host))
+    smap = None
+    if identity_changed and old is not None:
+        store = _load_store(data_dir, store)
+        smap = mailboxes.sent_map(store)
+        work = mailboxes.open_work(store, roster, box_id, smap)
+        if work:
+            result.ok = False
+            more = f" and {len(work) - 3} more" if len(work) > 3 else ""
+            errors["from_addr"] = (
+                f"Mailbox {box_id} still has work, so its address, login and servers stay "
+                "as they are: " + "; ".join(work[:3]) + more + ". Add a new mailbox for the "
+                "other account and Move the enrolments to it instead.")
+            return result
+    first = "mailboxes" not in config or not raw
+    was_heir = current is not None and current.get("heir") is True
+    heir = first or was_heir or bool(form.get("heir"))
+    moving = heir and not first and not was_heir
+    if moving:
+        store = _load_store(data_dir, store)
+        smap = smap if smap is not None else mailboxes.sent_map(store)
+        bound = mailboxes.heir_bound(store, roster, smap)
+        if bound:
+            result.ok = False
+            more = f" and {len(bound) - 3} more" if len(bound) > 3 else ""
+            errors["heir"] = (
+                "The heir stays where it is while mail names no mailbox: it would go from "
+                "the new heir. " + "; ".join(bound[:3]) + more + ". The send job pins such "
+                "mail to its mailbox on its next run; try again after that.")
+            return result
+
+    entry: dict = {"id": box_id, "from": from_addr}
+    if name and name != base.owner_name:
+        entry["name"] = name
+    entry.update({"smtp_user": user, "smtp_host": host})
+    if port is not None and port != base.smtp_port:
+        entry["smtp_port"] = port
+    entry["imap_host"] = imap_host
+    if pool and pool != mailboxes.DEFAULT_POOL:
+        entry["pool"] = pool
+    if cap is not None and cap != base.daily_cap:
+        entry["daily_cap"] = cap
+    if ramp and tuple(ramp) != tuple(base.ramp):
+        entry["ramp"] = ramp
+    if current is not None and current.get("paused") is True:
+        entry["paused"] = True
+    if heir:
+        entry["heir"] = True
+    entries = []
+    for e in raw:
+        if str(e.get("id")) == box_id:
+            entries.append(_ordered_entry(entry))
+            continue
+        if moving:
+            e = {k: v for k, v in e.items() if k != "heir"}
+        entries.append(_ordered_entry(e, roster.get(str(e.get("id")))))
+    if current is None:
+        entries.append(_ordered_entry(entry))
+    mine = [str(a) for a in config.get("my_addresses") or []]
+    values: dict = {"mailboxes": entries}
+    if from_addr not in [m.lower() for m in mine]:
+        values["my_addresses"] = [*mine, from_addr]
+    after = mailboxes.load({**config, **values})
+    new_problems = [p for p in after.problems if p not in roster.problems]
+    if new_problems:
+        result.ok = False
+        errors["mailboxes"] = "; ".join(new_problems)
+        return result
+
+    secret = mailboxes.secret_name(box_id)
+    if identity_changed and secrets.unset(secret, data_dir) and not password:
+        result.warnings.append(f"The app password kept for the old account is removed from "
+                               f".secrets.toml: save the app password of {user}.")
+    if password:
+        found = secrets.os_store(platform, runner=runner, env=env) if use_keychain else None
+        if found:
+            label = secrets.STORE_LABELS[found]
+            if not secrets.os_store_save(found, base.keychain_service, user, password,
+                                         label=f"Hermit CRM sending app password ({box_id})",
+                                         runner=runner):
+                result.ok = False
+                errors["password"] = (f"Could not save the password in {label}; try again "
+                                      "without that option.")
+                return result
+            result.messages.append(f"App password saved in {label} (service "
+                                   f"{base.keychain_service}, account {user}).")
+            if secrets.unset(secret, data_dir):
+                result.messages.append("The old copy in .secrets.toml is removed.")
+        else:
+            secrets.set(secret, password, data_dir)
+            result.messages.append("No system keyring was found, so the app password is "
+                                   "saved in .secrets.toml (mode 600)." if use_keychain
+                                   else "App password saved in .secrets.toml.")
+    set_config_values(data_dir / CONFIG_FILE, values)
+    result.values = values
+    result.messages.insert(0, f"Mailbox {box_id} saved ({from_addr})"
+                           + ("; it is the heir." if heir and (first or moving) else "."))
+    if "my_addresses" in values:
+        result.messages.append(f"{from_addr} added to your addresses.")
+    if first and base.from_addr and base.from_addr != from_addr:
+        result.warnings.append(
+            f"Mail approved for {base.from_addr} that names no mailbox goes from "
+            f"{from_addr}, the heir, from now on.")
+    if current is None and not first:
+        named = (sum(1 for i in outreach.items(data_dir) if i.mailbox == box_id)
+                 + sum(1 for e in enrolments.every(data_dir) if e.mailbox == box_id))
+        if named:
+            result.warnings.append(
+                f"{named} earlier mail{'s' if named != 1 else ''} or enrolment"
+                f"{'s' if named != 1 else ''} name mailbox {box_id} already (from a mailbox "
+                "removed before): they go from this one now.")
+    return result
+
+
+def _write_mailboxes(data_dir: Path, entries: list[dict]) -> None:
+    path = Path(data_dir) / CONFIG_FILE
+    if entries:
+        set_config_values(path, {"mailboxes": entries})
+    else:
+        unset_config_value(path, "mailboxes")
+
+
+def unset_config_value(path: Path | str, key: str) -> bool:
+    """Remove `key = ...` (all its lines) from config.toml; True when it was there."""
+    path = Path(path)
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    live = re.compile(rf"^\s*{re.escape(key)}\s*=")
+    idx = next((i for i, l in enumerate(lines) if live.match(l)), None)
+    if idx is None:
+        return False
+    del lines[idx:_value_end(lines, idx) + 1]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return True
+
+
+def set_mailbox_paused(data_dir: Path, box_id: str, paused: bool) -> StepResult:
+    """Pause a mailbox of the list in config.toml (its mail waits; it is still read
+    for replies), or let it send again."""
+    from . import mailboxes
+    config = load_config(Path(data_dir))
+    raw = _raw_mailboxes(config) or []
+    if not any(str(e.get("id")) == box_id for e in raw):
+        return StepResult(ok=False, errors={"id": f"There is no mailbox {box_id}."})
+    roster = mailboxes.load(config)
+    entries = []
+    for e in raw:
+        if str(e.get("id")) == box_id:
+            e = {**e, "paused": bool(paused)}
+        entries.append(_ordered_entry(e, roster.get(str(e.get("id")))))
+    _write_mailboxes(data_dir, entries)
+    return StepResult(messages=[
+        f"Mailbox {box_id} is paused: its mail waits, and it is still read for replies."
+        if paused else f"Mailbox {box_id} can send again."])
+
+
+def remove_mailbox(data_dir: Path, box_id: str, *, store=None, now=None) -> StepResult:
+    """Take a mailbox off the list and drop its app password from .secrets.toml.
+    Refused for the heir while other boxes exist, a box with open work, and a box
+    that sent in the last 30 days (its replies are still read: pause it instead).
+    The last box takes the key with it: sending is on the Sending settings again."""
+    from datetime import datetime
+
+    from . import mailboxes
+    data_dir = Path(data_dir)
+    config = load_config(data_dir)
+    raw = _raw_mailboxes(config) or []
+    if not any(str(e.get("id")) == box_id for e in raw):
+        return StepResult(ok=False, errors={"id": f"There is no mailbox {box_id}."})
+    roster = mailboxes.load(config)
+    if roster.get(box_id) is not None:
+        store = _load_store(data_dir, store)
+        problem = mailboxes.removal_problem(store, roster, box_id, mailboxes.sent_map(store),
+                                            now or datetime.now())
+        if problem:
+            return StepResult(ok=False, errors={"remove": f"Mailbox {box_id} stays: {problem}."})
+    entries = [_ordered_entry(e, roster.get(str(e.get("id")))) for e in raw
+               if str(e.get("id")) != box_id]
+    _write_mailboxes(data_dir, entries)
+    result = StepResult(messages=[f"Mailbox {box_id} removed."])
+    if secrets.unset(mailboxes.secret_name(box_id), data_dir):
+        result.messages.append("Its app password is removed from .secrets.toml.")
+    if not entries:
+        result.messages.append("That was the last one: mail goes from the Sending settings "
+                               "again.")
     return result
 
 

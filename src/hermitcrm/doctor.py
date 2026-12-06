@@ -29,8 +29,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import (__version__, backup, bcc, clientfiles, guard, migrations, schedule, secrets, send, sendqueue,
-               updates, usertheme)
+from . import (__version__, backup, bcc, clientfiles, dnscheck, guard, mailboxes, migrations,
+               schedule, secrets, send, sendqueue, updates, usertheme)
 from . import setup as setup_steps
 from .attachments import human_size
 from .datafolder import SKILL, SKILL_NAMES, is_data_folder, skill_states
@@ -357,16 +357,30 @@ def sequence_checks(add, root: Path, config: dict, sched: dict) -> None:
         replies_check(add, root, config, sched)
 
 
-def replies_check(add, root: Path, config: dict, sched: dict) -> None:
+def replies_check(add, root: Path, config: dict, sched: dict, now=None) -> None:
     """Is the sending mailbox read for replies (`mailscan`)? While it is not, a
-    reply stops a sequence only once it is logged by hand or the BCC import."""
-    from . import mailscan
-
+    reply stops a sequence only once it is logged by hand or the BCC import. With a
+    mailboxes list: one line per mailbox (`sequence replies <id>`)."""
     settings = send.settings_from_config(config)
     state = send.SendState.load(root)
+    if "mailboxes" not in config:
+        _replies_row(add, "sequence replies", root, config, settings, state, sched)
+        return
+    when = now or datetime.now()
+    for box in mailboxes.load(config, settings).boxes:
+        _replies_row(add, f"sequence replies {box.id}", root, config,
+                     mailboxes.settings_for(settings, box), state, sched,
+                     login_paused=mailboxes.login_paused(state, box.id, when))
+
+
+def _replies_row(add, name: str, root: Path, config: dict, settings: send.SendSettings,
+                 state: send.SendState, sched: dict, login_paused: bool = False) -> None:
+    from . import mailscan
+
     known = mailscan.cursor(root, settings)
     if not settings.imap_host:
-        why = "send_imap_host is empty"
+        why = "send_imap_host is empty" if settings.mailbox == mailboxes.DEFAULT_ID else \
+            "it has no IMAP server"
     elif mailscan.interval(config) <= 0:
         why = "the scan is switched off (send_reply_scan_minutes = 0)"
     elif settings.missing:
@@ -377,29 +391,31 @@ def replies_check(add, root: Path, config: dict, sched: dict) -> None:
         why = "sending is paused because the login was refused"
     elif state.paused and state.kind == "state":
         why = f"the send state is damaged ({state.message})"
+    elif login_paused:
+        why = "this mailbox is paused because its login was refused"
     else:
         why = ""
     if why:
-        add("sequence replies", WARN, f"replies are not read from the sending mailbox: {why}; "
+        add(name, WARN, f"replies are not read from the sending mailbox: {why}; "
             "a reply stops a sequence only once it is logged")
         return
     folder = str(known.get("folder") or "")
     if folder.upper() == "INBOX":
-        add("sequence replies", WARN, "the mailbox has no All Mail folder, so only the inbox is "
+        add(name, WARN, "the mailbox has no All Mail folder, so only the inbox is "
             "read: replies moved out of the inbox before the scan are not seen")
         return
     scanned, tried = mailscan.last_scan(known), mailscan.last_try(known)
     minutes = mailscan.interval(config)
     if tried is not None and tried - (scanned or datetime.min) > timedelta(minutes=3 * minutes):
         last = f"{scanned:%Y-%m-%d %H:%M}" if scanned else "never"
-        add("sequence replies", WARN, f"the mailbox was last read {last}; the tries since "
+        add(name, WARN, f"the mailbox was last read {last}; the tries since "
             f"failed (the last at {tried:%Y-%m-%d %H:%M}): see the send job's log")
         return
     if scanned is None:
-        add("sequence replies", OK, "not read yet; the send job reads it every "
+        add(name, OK, "not read yet; the send job reads it every "
             f"{mailscan.interval(config)} minutes")
     else:
-        add("sequence replies", OK, f"read {scanned:%Y-%m-%d %H:%M}"
+        add(name, OK, f"read {scanned:%Y-%m-%d %H:%M}"
             + (f" ({folder})" if folder else ""))
 
 
@@ -415,19 +431,24 @@ def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, 
         return
     for problem in settings.problems:
         add("sending config", WARN, problem)
-    found = secrets.get("send_password", root, {"send_keychain_service": settings.keychain_service},
-                        account=settings.smtp_user, env=env, runner=runner, platform=platform)
-    add("send password", OK if found else FAIL,
-        "found (not shown)" if found else
-        f"no app password for {settings.smtp_user}; save it in Settings > Sending")
-    if found and online:
-        rows = send.login_check(root, config, smtp_factory=send_smtp, imap_factory=send_imap,
-                                password=None if "mailboxes" in config
-                                else found.replace(" ", ""))   # TODO(task 5): one row per box
-        for name, status, detail in rows:
-            add(name, {"ok": OK, "warn": WARN}.get(status, FAIL), detail)
-    elif found:
-        add("send login", OK, "not checked; add --online (no mail is sent)")
+    if "mailboxes" in config:
+        mailbox_checks(add, root, config, settings, online=online, env=env, runner=runner,
+                       platform=platform, send_smtp=send_smtp, send_imap=send_imap, now=now)
+    else:
+        found = secrets.get("send_password", root,
+                            {"send_keychain_service": settings.keychain_service},
+                            account=settings.smtp_user, env=env, runner=runner,
+                            platform=platform)
+        add("send password", OK if found else FAIL,
+            "found (not shown)" if found else
+            f"no app password for {settings.smtp_user}; save it in Settings > Sending")
+        if found and online:
+            rows = send.login_check(root, config, smtp_factory=send_smtp,
+                                    imap_factory=send_imap, password=found.replace(" ", ""))
+            for name, status, detail in rows:
+                add(name, {"ok": OK, "warn": WARN}.get(status, FAIL), detail)
+        elif found:
+            add("send login", OK, "not checked; add --online (no mail is sent)")
     add("send job", OK if sched.get("send_installed") else WARN,
         "the worker runs every few minutes" if sched.get("send_installed") else
         "nothing sends the queue; run hermitcrm schedule install --send "
@@ -455,6 +476,60 @@ def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, 
             "goes out while it is awake. Energy settings, not changed by Hermit CRM")
     elif minutes == 0:
         add("mac sleep", OK, "the Mac does not sleep on power")
+
+
+def mailbox_checks(add, root: Path, config: dict, settings: send.SendSettings, *,
+                   online: bool, env: dict, runner, platform: str, send_smtp=None,
+                   send_imap=None, now=None) -> None:
+    """With a mailboxes list (sequences design 6.8): a problem in the list, then per
+    mailbox its line (today's count and cap, the ramp week, paused or not), its app
+    password and, with --online, its logins; then, with --online only, SPF, DKIM and
+    DMARC of each sending domain (dig, through `runner`; Gmail's own is skipped)."""
+    from .store import Store
+
+    roster = mailboxes.load(config, settings)
+    if roster.problems:
+        add("mailboxes", FAIL, mailboxes.problem_line(roster)
+            + (f" (and {len(roster.problems) - 1} more)" if len(roster.problems) > 1 else ""))
+    when = now or datetime.now()
+    health: dict = {}
+    try:
+        store = Store(root)
+        store.load()
+        health = {r["id"]: r for r in mailboxes.health(store, roster, settings,
+                                                       send.SendState.load(root), when)}
+    except Exception as exc:
+        add("mailboxes", WARN, f"could not count what each mailbox sent: {exc}")
+    for box in roster.boxes:
+        row = health.get(box.id)
+        if row is not None:
+            add(f"mailbox {box.id}", WARN if row["paused"] else OK, mailboxes.health_line(row))
+        bs = mailboxes.settings_for(settings, box)
+        found = ""
+        for name in (bs.secret, bs.fallback_secret):
+            if name and not found:
+                found = secrets.get(name, root, {"send_keychain_service": bs.keychain_service},
+                                    account=bs.smtp_user, env=env, runner=runner,
+                                    platform=platform)
+        add(f"send password {box.id}", OK if found else FAIL,
+            "found (not shown)" if found else
+            f"no app password for {bs.smtp_user}; save it in Settings > Sending > Mailboxes")
+        if found and online:
+            rows = send.login_check(root, config, smtp_factory=send_smtp,
+                                    imap_factory=send_imap, box_id=box.id, env=env,
+                                    runner=runner, platform=platform)
+            for name, status, detail in rows:
+                add(f"{name} {box.id}", {"ok": OK, "warn": WARN}.get(status, FAIL), detail)
+        elif found:
+            add(f"send login {box.id}", OK, "not checked; add --online (no mail is sent)")
+    if not online:
+        return
+    for domain in sorted({b.domain for b in (mailboxes.settings_for(settings, x)
+                                             for x in roster.boxes)}):
+        if not domain or dnscheck.skipped(domain):
+            continue
+        status, detail = dnscheck.summary(dnscheck.records(domain, runner))
+        add(f"dns {domain}", OK if status == "ok" else WARN, detail)
 
 
 def report(checks: list[Check]) -> tuple[str, int]:

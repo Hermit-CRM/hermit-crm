@@ -242,4 +242,39 @@ def test_doctor_online_with_a_list_does_not_pass_a_password(tmp_path):
     doctor.sending_checks(lambda *a: rows.append(a), root, load_config(root), {}, online=True,
                           env={}, runner=_NoStore(), platform="darwin",
                           send_smtp=FakeSmtp().factory, send_imap=FakeImap().factory)
-    assert any(r[0] == "smtp login" and "ok" in str(r[1]).lower() for r in rows), rows
+    assert any(r[0] == "smtp login a" and "ok" in str(r[1]).lower() for r in rows), rows
+
+
+def test_needs_pin_is_false_for_mail_that_pinning_would_leave(tmp_path):
+    """An unpinned mail whose box is gone stays unpinned (it is held): needs_pin must
+    not say yes for it, or every tick takes the send lock and opens the store for
+    nothing. It mirrors pin_unpinned, the reply to their reply included."""
+    from datetime import datetime
+
+    from send_fakes import ready_item
+
+    from hermitcrm import outreach
+    when = datetime(2026, 10, 15, 9, 0)
+    root, store, _ = make_folder(tmp_path, {"my_addresses": BASE["my_addresses"],
+                                            "mailboxes": list(two())})
+    roster_ = mailboxes.load(load_config(root))
+    assert not mailboxes.needs_pin(root, roster_)
+    it = store.create_interaction("lindenhof-data", "email", "out", "Hello",
+                                  contact="mara-keller", date=when, source="outreach",
+                                  body="Hi\n")
+    outreach.write_item(root, outreach.Item(
+        id="s-1", state="sent", channel="email", company="lindenhof-data",
+        contact="mara-keller", subject="Hello", body="Hi\n", mailbox="gone", sent=when,
+        sent_with=it.id, created=when))
+    ready_item(root, store, item_id="f-1", follows=it.id)          # follows a gone box
+    ready_item(root, store, item_id="r-1", kind="reply-to-interest", reply_to="x-1")
+    store.load()
+    assert mailboxes.pin_unpinned(store, roster_, mailboxes.sent_map(store), when) == []
+    assert not mailboxes.needs_pin(root, roster_)
+    ready_item(root, store, item_id="n-1", company="bluefin-analytics",
+               contact="joris-veldkamp")                            # the heir's: pinned
+    assert mailboxes.needs_pin(root, roster_)
+    assert mailboxes.needs_pin(root)                                # the roster read here
+    store.load()
+    assert mailboxes.pin_unpinned(store, roster_, mailboxes.sent_map(store), when) == ["n-1"]
+    assert not mailboxes.needs_pin(root, roster_)

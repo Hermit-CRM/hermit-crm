@@ -67,7 +67,7 @@ from . import enrolments as seq_enrolments
 from . import dateformat, schedule, scrape, secrets, task_types, usertheme, vcard
 from . import stage_ops
 from . import stages as stages_mod
-from . import (exemplars, learning, linkedin, notes, outreach, routines, send,
+from . import (exemplars, learning, linkedin, mailboxes, notes, outreach, routines, send,
                sendplan, sendqueue, seqrun, sequences, suppress)
 from . import help as helpdocs
 from . import setup as setup_steps
@@ -1130,6 +1130,9 @@ def create_app(root: Path, config: dict | None = None,
         """
         config_reloaded()
         setup_steps.commit_config(root, store.notify)
+
+    app.state.config_saved = config_saved   # pages/mailboxes.py: a save there commits too
+    app.state.find_os_store = os_store      # the OS secret store, probed once per platform
 
     # What is wrong with a file the app re-reads while it runs, by file name:
     # the banner on every page, until the file is fixed.
@@ -4121,6 +4124,8 @@ def create_app(root: Path, config: dict | None = None,
             "send_cap_note": send.cap_warning(
                 send.settings_from_config(config).daily_cap),
             "send_problems": list(send.settings_from_config(config).problems),
+            "send_mailboxes": [b.id for b in mailboxes.load(config).boxes]
+            if "mailboxes" in config else [],
             "enrich_providers": setup_steps.ENRICH_PROVIDERS,
             "enrich_accounts": setup_steps.ENRICH_ACCOUNTS,
             "enrich_status": {"available": enricher.available,
@@ -4276,7 +4281,7 @@ def create_app(root: Path, config: dict | None = None,
                 "smtp_port": smtp_port, "smtp_user": smtp_user, "imap_host": imap_host,
                 "window": window, "days": days, "daily_cap": daily_cap, "ramp": ramp,
                 "min_gap": min_gap, "company_gap_hours": company_gap_hours,
-                "countries": countries}
+                "countries": countries, "per_mailbox": "mailboxes" in config}
         result = setup_steps.save_send(root, form, password, use_keychain=bool(keychain),
                                        runner=app.state.setup_runner,
                                        platform=app.state.setup_platform)

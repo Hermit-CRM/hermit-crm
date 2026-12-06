@@ -473,17 +473,69 @@ def pin_unpinned(store, roster: Roster, sent_map: dict, now: datetime) -> list[s
     return [i.id for i in pinned]
 
 
-def needs_pin(root) -> bool:
-    """Cheap, without a store: is there approved mail, or an approved enrolment, that
-    names no mailbox (what `pin_unpinned` would pin)?"""
+class _Companies:
+    """`store.get` for `wanted` without a loaded store: one company read from disk
+    when asked (a reply to their reply looks up who last wrote to them)."""
+
+    def __init__(self, root):
+        from .store import Store
+        self._store = Store(root)
+        self._seen: dict = {}
+
+    def get(self, slug: str):
+        slug = str(slug or "")
+        if slug not in self._seen:
+            folder = self._store.company_dir(slug)
+            ok = slug and not slug.startswith(".") and "/" not in slug and "\\" not in slug
+            self._seen[slug] = (self._store._parse_company_folder(folder)
+                                if ok and folder.is_dir() else None)
+        return self._seen[slug]
+
+
+def needs_pin(root, roster: Roster | None = None) -> bool:
+    """Cheap, without a store: would `pin_unpinned` pin anything? Approved mail that
+    names no mailbox and resolves to a box now (one whose box is gone stays as it is,
+    held), or an active or paused enrolment with no mailbox while there is an heir.
+    `roster`: the list (read from config.toml when not given)."""
     from . import enrolments
-    for item in outreach.items(root):
+    if roster is None:
+        roster = load(load_config(root))
+    if roster.implicit or roster.problems:
+        return False
+    rows = outreach.items(root)
+    smap = None
+    companies = None
+    for item in rows:
         if (item.channel == "email" and item.state in PIN_STATES and not item.message_id
                 and str(item.mailbox or "").strip() in ("", DEFAULT_ID)):
-            return True
+            if smap is None:
+                smap, companies = sent_map(None, rows), _Companies(root)
+            if item_box(roster, item, smap, companies) is not None:
+                return True
+    if not (roster.heir and roster.get(roster.heir)):
+        return False
     return any(e.state in ("active", "paused")
                and str(e.mailbox or "").strip() in ("", DEFAULT_ID)
                for e in enrolments.every(root))
+
+
+def heir_bound(store, roster: Roster, sent_map: dict) -> list[str]:
+    """What goes from whichever box is the heir, because it names no mailbox: approved
+    or queued email items that resolve through the heir, and active or paused
+    enrolments with no mailbox (one in review gets its box at approval). Moving
+    `heir = true` to another box would move them, so Settings refuses that while
+    there is any; the first tick with a list pins them (`pin_unpinned`)."""
+    from . import enrolments
+    out: list[str] = []
+    for item in sorted(outreach.items(store.root), key=lambda i: i.id):
+        if (item.channel == "email" and item.state in PIN_STATES
+                and str(item.mailbox or "").strip() in ("", DEFAULT_ID)
+                and wanted(item, sent_map, store) in ("", DEFAULT_ID)):
+            out.append(f"{item.id} ({item.record}) names no mailbox")
+    for e in sorted(enrolments.every(store.root), key=lambda e: e.id):
+        if e.state in ("active", "paused") and str(e.mailbox or "").strip() in ("", DEFAULT_ID):
+            out.append(f"enrolment {e.id} ({e.record}) names no mailbox")
+    return out
 
 
 def open_work(store, roster: Roster, box_id: str, sent_map: dict) -> list[str]:
@@ -529,3 +581,65 @@ def senders(store, roster: Roster, item, sent_map: dict) -> list[str]:
             if box is not None:
                 out.add(box.id)
     return sorted(out)
+
+
+# ------------------------------------------------------------------ health
+
+RECENT_DAYS = 30    # a box that sent within this many days is not removed: its replies
+
+
+def health(store, roster: Roster, base: send.SendSettings, state: send.SendState,
+           now: datetime, smap: dict | None = None) -> list[dict]:
+    """One row per box for doctor and Settings: id, from, today's count and cap, the
+    ramp week (1 before its first send), why it may not send ('' when it may), and
+    its last send. The heir counts what was sent before the list."""
+    smap = smap if smap is not None else sent_map(store)
+    history = history_for(roster, send.sent_history(store, smap))
+    rows = []
+    for box in roster.boxes:
+        mine = [s for s in history if s.mailbox == box.id]
+        count, cap = send.cap_status(store, settings_for(base, box), now, history,
+                                     roster=roster)
+        first = sendplan.first_send_day(mine)
+        rows.append({"id": box.id, "from": box.from_addr, "count": count, "cap": cap,
+                     "week": (now.date() - first).days // 7 + 1 if first else 1,
+                     "paused": usable(box, state, now),
+                     "last_sent": max((s.when for s in mine), default=None)})
+    return rows
+
+
+def health_line(row: dict) -> str:
+    """'kim@example.com, 3 of 35 today, ramp week 2, ok' (or 'paused: why')."""
+    return (f"{row['from']}, {row['count']} of {row['cap']} today, ramp week {row['week']}, "
+            + (f"paused: {row['paused']}" if row["paused"] else "ok"))
+
+
+_ASK = object()     # removal_problem: work the last send out
+
+
+def removal_problem(store, roster: Roster, box_id: str, smap: dict, now: datetime,
+                    last_sent=_ASK) -> str:
+    """'' when this box may be removed from the list, else why not: the heir while
+    other boxes exist, open work (`open_work`), or a send in the last RECENT_DAYS
+    (its replies are still read: pause it instead). `last_sent`: the box's last send
+    (None: never) from `health`, when the caller has it."""
+    box = roster.get(box_id)
+    if box is None:
+        return ""
+    if box.heir and len(roster.boxes) > 1:
+        return ("it is the heir: mail that names no mailbox goes from it. To remove it, "
+                "make another mailbox the heir first")
+    work = open_work(store, roster, box_id, smap)
+    if work:
+        more = f" and {len(work) - 2} more" if len(work) > 2 else ""
+        return ("it still has work: " + "; ".join(work[:2]) + more
+                + ". Move the enrolments to another mailbox first")
+    if last_sent is _ASK:
+        mine = [s for s in history_for(roster, send.sent_history(store, smap))
+                if s.mailbox == box_id]
+        last_sent = max((s.when for s in mine), default=None)
+    if last_sent is not None and last_sent >= now - timedelta(days=RECENT_DAYS):
+        until = (last_sent + timedelta(days=RECENT_DAYS)).date()
+        return (f"it sent mail on {last_sent:%Y-%m-%d}, and replies to it are read for "
+                f"{RECENT_DAYS} days after its last send (until {until}). Pause it instead")
+    return ""
