@@ -8,6 +8,19 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **The Sequences page, and AI-written steps.** *Sequences* in the menu: enrol
+  people from a contact or company page or from the filtered Contacts table
+  (a preview first, nothing written until you press Enrol, with *Enrol
+  anyway* where a rule can be lifted), then read every text under *Review*
+  and approve, edit, regenerate or decline it. *Approve the N without
+  problems* shows the list before it approves. A step can now be written by
+  your AI tool (`text = "ai"` on an email or LinkedIn step): it reads their
+  website once and drafts each step in order, each one shown the steps before
+  it; a later text that repeats an earlier one is flagged. Tabs for what is
+  due, active, needs you (paused, or a text that changed after approval: *Read
+  and approve again*), finished, and your sequences. A contact or company page
+  says which sequence they are in, with Pause and Stop. Nothing new runs by
+  itself: drafting starts only when you enrol. No file changes.
 - **Sequences with LinkedIn, WhatsApp, calls and tasks.** A sequence can now
   mix channels. The steps you do yourself show on Today under **Sequence
   steps due**: *Call*, *Done* for a task, *Open WhatsApp* and *Sent* for a

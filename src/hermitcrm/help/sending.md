@@ -207,6 +207,50 @@ while, and warns when the mailbox has no All Mail folder: a reply you move out o
 send still looks for mail from that contact, and a reply then stops a sequence
 once it is logged (by hand or by the BCC import).
 
+## Sequences
+
+A sequence is a series of emails, calls, LinkedIn and WhatsApp messages and
+tasks to one person, spaced out over working days. You write the sequences in
+`sequences.toml` in your data folder; **Sequences** in the menu runs them.
+
+**Enrol.** *Enrol in a sequence* on a contact or company page, or *Enrol these
+in a sequence* above the Contacts table (it takes the table's search and
+filters, up to 200 people), opens a preview. Nothing is written yet. It lists
+who would be enrolled, with the earliest day of each step and the steps that
+are skipped for them (no LinkedIn profile, no phone number with a country
+code), and who is left out and why. Where a rule is a judgement (someone you
+wrote to recently, a missing approach), *Enrol anyway* takes them in; a fact
+such as do-not-contact or a closed company never can be lifted. *Enrol N*
+enrols the people listed.
+
+**AI steps.** A step with `text = "ai"` (an email or a LinkedIn note or
+message) is written by your AI tool after you enrol: it reads their website
+once, then drafts each AI step in order, and each draft is shown the steps
+before it so it says something new. This runs in the background; the preview
+says how many drafts it costs. When the AI is not available they wait under
+Review as "not prepared": *Prepare again* there once it is. A WhatsApp text is
+always a template.
+
+**Review.** Everyone enrolled waits under *Review* until you approve them;
+nothing is sent before that. A card shows every step in order with its text and
+day. Edit a text and *Save* it; *Regenerate* writes an AI step again (the old
+text is kept under Earlier versions). A card lists its problems: a check that
+fails (a gap to fill, a subject too long) or a later text that repeats an
+earlier one. *Approve* is off until they are fixed. *Decline* takes them out
+with a reason. *Approve the N without problems* shows the list first, and an
+enrolment whose texts change before you confirm stays in Review.
+
+**After approval.** Each step runs on its day; a reply, a meeting, a bounce, an
+opt-out or a closed company stops the sequence by itself. *Active* lists what
+runs, with *Pause* and *Stop*; *Pause all* stops everything going out until you
+*Resume all*. You can still edit a text that is not sent: it must pass the
+checks, and it stays approved because you wrote it. A text that changed some
+other way (the file edited by hand, a new email address or phone number) is
+held and shows under *Needs you* as **Read and approve again**, with exactly
+what would go out and where; nothing of it is sent until you approve it again.
+A contact or company page shows the sequence they are in ("In sequence Trial:
+step 2 of 4, next: call on Tue 20 Oct") with Pause and Stop.
+
 ## Sequence steps that are yours
 
 A sequence sends its automatic emails by itself. Every other step is yours,
@@ -232,10 +276,8 @@ A row offers its WhatsApp, mail or LinkedIn link only when the message may go
 out now: the sequence is still running and at that step, the person has not
 replied or booked a meeting (logged a minute ago counts), and the text and the
 number or address are the ones you approved. Otherwise the row says why and
-offers *Skip* alone; for a changed text, `hermitcrm sequence reapprove ID`
-approves it again. If you sent a message anyway, log it on their page. `/sequences` lists who is in a sequence and what each is waiting for; the
-command line (`hermitcrm sequence`) enrols, approves and resumes until the
-full Sequences page comes.
+offers *Skip* alone; a changed text is approved again on its sequence's page
+(Read and approve again). If you sent a message anyway, log it on their page.
 
 ## LinkedIn
 
