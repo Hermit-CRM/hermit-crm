@@ -715,10 +715,17 @@ def review_code(store: Store, e: Enrolment) -> str:
     return shown_code(store, _items(store, e))
 
 
+def _problems_or_unreadable(store: Store, e: Enrolment) -> dict | str:
+    try:
+        return review_problems(store, e)
+    except Exception as exc:          # a file broken by hand: not ready, never a crash
+        return f"a file of it cannot be read: {exc}"
+
+
 def ready_to_approve(store: Store) -> list[Enrolment]:
     """Enrolments in review with every text written and no problem, oldest first."""
     out = [e for e in enrolments.every(store.root)
-           if e.state == "review" and not _no_text_yet(e) and not review_problems(store, e)]
+           if e.state == "review" and not _no_text_yet(e) and not _problems_or_unreadable(store, e)]
     return sorted(out, key=lambda e: (e.created or datetime.min, e.id))
 
 
@@ -731,21 +738,21 @@ def approve_ready(store: Store, wanted: dict[str, str], *,
     only when it is still ready and its texts are as shown. Returns (approved
     ids, "<id>: <why>" for the others). Approved ones are released by a run
     after the locks are let go."""
-    ready = {e.id: e for e in ready_to_approve(store)}
     done: list[str] = []
     not_done: list[str] = []
-    for eid, code in wanted.items():
-        e = ready.get(eid)
-        if e is None or review_code(store, e) != code:
-            not_done.append(f"{eid}: {CHANGED_SINCE}")
-            continue
-        try:
-            with held(store):
+    with held(store):            # once: a busy send refuses the batch, not each in turn
+        ready = {e.id: e for e in ready_to_approve(store)}
+        for eid, code in wanted.items():
+            e = ready.get(eid)
+            if e is None or review_code(store, e) != code:
+                not_done.append(f"{eid}: {CHANGED_SINCE}")
+                continue
+            try:
                 approve(store, eid, now=now, shown=code)
-        except sequences.SequenceError as exc:
-            not_done.append(f"{eid}: {exc}")
-            continue
-        done.append(eid)
+            except sequences.SequenceError as exc:
+                not_done.append(f"{eid}: {exc}")
+                continue
+            done.append(eid)
     for eid in done:
         run(store.root, store=store, only=eid, now=now)
     return done, not_done
@@ -850,6 +857,66 @@ def edit_text(store: Store, item_id: str, subject: str | None = None,
         _save_changed(store, e, changed, matched, f"sequence: {e.id} step {item.step} edited")
     return item, [i.step for i in changed[1:]]
 
+
+def _typed_differs(item: outreach.Item, typed: dict) -> bool:
+    """Whether the fields as a browser posted them differ from the item's text
+    (line endings and a subject's spacing do not count)."""
+    import copy
+    probe = copy.copy(item)
+    outreach._edit(probe, typed.get("subject"), typed.get("body"), typed.get("pitch"))
+    return (probe.subject, probe.body, probe.pitch) != (item.subject, item.body, item.pitch)
+
+
+def save_typed(store: Store, enrolment_id: str, typed: dict[int, dict], *,
+               now: datetime | None = None) -> tuple[list[int], list[int]]:
+    """Save every step whose text as posted from its card (step -> subject, body,
+    pitch, note) differs from the text the card was rendered from. A `Re:`
+    subject that followed an edit of the first email is kept when its own field
+    was left as shown. Returns (saved steps, steps whose subject followed)."""
+    saved: list[int] = []
+    followed: list[int] = []
+    with held(store):
+        e = _get(store, enrolment_id)
+        before = {i.step: i for i in _items(store, e)}
+        for n in sorted(typed):
+            item = before.get(n)
+            if item is None or not _typed_differs(item, typed[n]):
+                continue
+            fresh = outreach.get_item(store.root, item.id)
+            fields = {k: typed[n].get(k) for k in ("subject", "body", "pitch")}
+            if fresh is not None and fresh.subject != item.subject and \
+                    fields["subject"] is not None and \
+                    " ".join(fields["subject"].split()) == item.subject:
+                fields["subject"] = None          # it followed step 1: keep that
+            _, rewritten = edit_text(store, item.id, note=typed[n].get("note", ""),
+                                     now=now, **fields)
+            saved.append(n)
+            followed += [r for r in rewritten if r not in followed]
+    return saved, [n for n in followed if n not in saved]
+
+
+def approve_typed(store: Store, enrolment_id: str, typed: dict[int, dict], shown: str, *,
+                  now: datetime | None = None) -> tuple[Enrolment, list[int]]:
+    """Approve from a card: first save what was typed in its fields, then approve
+    those texts. `shown` is the code of the texts the card was rendered with, so
+    nothing else is approved. Returns the enrolment and the steps saved."""
+    with held(store):
+        e = _get(store, enrolment_id)
+        _need(e, "review", doing="approved")
+        if review_code(store, e) != shown:
+            raise sequences.SequenceError(
+                "not approved: the texts changed since you read them; look again")
+        saved, _ = save_typed(store, enrolment_id, typed, now=now)
+        try:
+            e = approve(store, enrolment_id, now=now,
+                        shown=review_code(store, _get(store, enrolment_id)))
+        except sequences.SequenceError as exc:
+            if not saved:
+                raise
+            steps = ", ".join(str(n) for n in saved)
+            raise sequences.SequenceError(
+                f"your change to step {steps} is saved, but {exc}") from None
+    return e, saved
 
 def regenerate(store: Store, enrolment_id: str, step: int, drafter, note: str = "", *,
                now: datetime | None = None) -> outreach.Item:
@@ -1328,7 +1395,8 @@ def _resume_refusal(store: Store, e: Enrolment) -> str:
     if changed:
         n = len(changed)
         return (f"{n} text{'s' if n != 1 else ''} changed outside the app: read and approve "
-                f"{'them' if n != 1 else 'it'} with hermitcrm sequence reapprove {e.id}")
+                f"{'them' if n != 1 else 'it'} again (Needs you on the Sequences page, or "
+                f"hermitcrm sequence reapprove {e.id})")
     return ""
 
 
@@ -1583,7 +1651,16 @@ def hand_over_check(store: Store, item: outreach.Item, now: datetime) -> str:
     from .send import CHANGED_AFTER_APPROVAL, _sequence_check, approval_hash
     if not item.send_hash or item.send_hash != approval_hash(store, item):
         return CHANGED_AFTER_APPROVAL
-    return _sequence_check(store, item, now)
+    why = _sequence_check(store, item, now)
+    if why:
+        return why
+    try:
+        now_problems = [p for p in check(store, item) if p not in item.checks]
+    except Exception as exc:
+        return f"the checks could not run: {exc}"
+    if now_problems:
+        return "a check fails now that did not when it was approved: " + now_problems[0]
+    return ""
 
 
 def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,

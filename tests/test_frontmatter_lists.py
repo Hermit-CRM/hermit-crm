@@ -24,6 +24,8 @@ from hermitcrm.store import build_file, split_file
     ["it still has gaps to fill by hand ([COMPANY NAME])"],
     ["gaps (a, b)", "plain"],
     ["{braces}", "a]b", "x,y", "yes", "#hash", "multi\nline"],
+    [":x", "z"],
+    ["a: b", "c #d", "? q", "-", "& anchor", "*star", "!tag", "%pct", "@at", "`tick"],
 ])
 def test_a_list_of_strings_round_trips(values):
     meta, _ = split_file(build_file({"checks": values}, "body\n"))

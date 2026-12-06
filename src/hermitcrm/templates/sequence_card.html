@@ -1,6 +1,9 @@
 {# One enrolment's card (pages/sequences.py `card`): who, every step with its
    text and day, problems, and what can be done now. Import with context:
-   {% from "sequence_card.html" import card, reapprove_card with context %} #}
+   {% from "sequence_card.html" import card, reapprove_card with context %}
+   Every text field belongs to the card's one form (`form="card-<id>"`): Save
+   posts them all to /edit, Approve to /approve, so a text typed but not saved
+   is saved before it is approved, never left behind. #}
 
 {% macro step_head(s, e) -%}
 <span class="sequence-step-n">Step {{ s.run.n }}</span> {{ s.run.type }}{% if s.run.action %} {{ s.run.action }}{% endif %}{% if s.run.mode %} ({{ s.run.mode }}){% endif %}{% if s.ai %} <span class="tag">AI</span>{% elif s.item %} <span class="tag">template</span>{% endif %}
@@ -33,7 +36,8 @@
     {% else %}{{ c.preparing.text }}{% endif %}</p>
   {% endif %}
 
-  {% if c.blocked and e.state == 'review' %}<p class="flash error" role="status">Not ready to approve: {{ c.blocked }}.</p>{% endif %}
+  {% if c.broken %}<p class="flash error" role="status">A file of this enrolment cannot be read ({{ c.broken }}). Fix the file; until then nothing of it can be approved.</p>{% endif %}
+  {% if c.blocked and e.state == 'review' and not c.broken %}<p class="flash error" role="status">Not ready to approve: {{ c.blocked }}.</p>{% endif %}
 
   <ol class="sequence-step-list">
   {% for s in c.steps %}
@@ -42,17 +46,18 @@
       {% if s.run.title %}<p>{{ s.run.title }}</p>{% endif %}
       {% if s.run.brief and not s.item %}<p class="small">{{ s.run.brief }}</p>{% endif %}
       {% for p in s.problems %}<p class="small error">{{ p }}</p>{% endfor %}
+      {% for f in s.flags %}<p class="small sequence-flag">{{ f }}</p>{% endfor %}
       {% if s.item %}{% set item = s.item %}
-        {% if s.editable %}
-        <form method="post" action="/sequences/{{ e.id }}/edit/{{ s.run.n }}" class="sequence-edit">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="back" value="{{ back }}">
-          {% if item.channel == 'email' %}<label>Subject <input name="subject" value="{{ item.subject }}"></label>{% endif %}
-          <label>Text <textarea name="body" rows="{{ [item.body.count('\n') + 2, 14] | min }}">{{ item.body }}</textarea></label>
-          {% if item.channel == 'linkedin' and s.run.action == 'connect' %}<label>After they accept <textarea name="pitch" rows="3">{{ item.pitch }}</textarea></label>{% endif %}
-          {% if s.ai %}<label>Why you changed it <input name="note" placeholder="optional: what the AI got wrong"></label>{% endif %}
-          <button type="submit" class="secondary">Save</button>
-        </form>
+        {% if s.editable %}{% set n = s.run.n %}{% set f = 'card-' ~ e.id %}
+        <div class="sequence-edit">
+          {% if item.channel == 'email' %}<label>Subject <input name="subject_{{ n }}" form="{{ f }}" value="{{ item.subject }}"></label>{% endif %}
+          <label>Text <textarea name="body_{{ n }}" form="{{ f }}" rows="{{ [item.body.count('\n') + 2, 14] | min }}">
+{{ item.body }}</textarea></label>
+          {% if item.channel == 'linkedin' and s.run.action == 'connect' %}<label>After they accept <textarea name="pitch_{{ n }}" form="{{ f }}" rows="3">
+{{ item.pitch }}</textarea></label>{% endif %}
+          {% if s.ai %}<label>Why you changed it <input name="note_{{ n }}" form="{{ f }}" placeholder="optional: what the AI got wrong"></label>{% endif %}
+          <button type="submit" form="{{ f }}" formaction="/sequences/{{ e.id }}/edit/{{ n }}" class="secondary">Save</button>
+        </div>
         {% else %}{{ text_view(item) }}{% endif %}
         {% if s.ai and e.state == 'review' and item.state == 'drafted' %}
         <form method="post" action="/sequences/{{ e.id }}/regenerate/{{ s.run.n }}" class="inline sequence-regenerate">
@@ -77,14 +82,12 @@
   {% endif %}
 
   <div class="sequence-actions">
-  {% if e.state == 'review' %}
-    <form method="post" action="/sequences/{{ e.id }}/approve" class="inline">
+    <form method="post" action="/sequences/{{ e.id }}/approve" class="inline" id="card-{{ e.id }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="back" value="{{ back }}">
       <input type="hidden" name="shown" value="{{ c.code }}">
-      <button type="submit"{% if c.blocked %} disabled title="{{ c.blocked }}"{% endif %}>Approve</button>
+      {% if e.state == 'review' %}<button type="submit"{% if c.blocked %} disabled title="{{ c.blocked }}"{% endif %}>Approve</button>{% endif %}
     </form>
-  {% endif %}
   {% if e.state == 'preparing' and c.preparing and c.preparing.state != 'running' %}
     <form method="post" action="/sequences/{{ e.id }}/prepare" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

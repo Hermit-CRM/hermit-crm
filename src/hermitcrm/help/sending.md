@@ -233,7 +233,8 @@ always a template.
 
 **Review.** Everyone enrolled waits under *Review* until you approve them;
 nothing is sent before that. A card shows every step in order with its text and
-day. Edit a text and *Save* it; *Regenerate* writes an AI step again (the old
+day. Edit a text and *Save* it (*Approve* also saves what you typed, then
+approves that); *Regenerate* writes an AI step again (the old
 text is kept under Earlier versions). A card lists its problems: a check that
 fails (a gap to fill, a subject too long) or a later text that repeats an
 earlier one. *Approve* is off until they are fixed. *Decline* takes them out

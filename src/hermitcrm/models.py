@@ -826,12 +826,18 @@ def _scalar(value: str) -> str:
 
 
 def _flow_item(value: str) -> str:
-    """A string inside `[a, b]`: `_scalar`, quoted also when a plain scalar
-    would break the flow list (a comma, a bracket or a brace in it)."""
+    """A string inside `[a, b]`: `_scalar`, quoted also when the plain scalar
+    would not read back as itself inside a flow list (a comma, a bracket, a
+    leading `:`, and the like)."""
     out = _scalar(value)
-    if not out.startswith(("'", '"')) and any(c in value for c in ",[]{}"):
-        out = yaml.safe_dump(value, allow_unicode=True, default_style='"',
-                             width=10**9).rstrip("\n")
+    if not out.startswith(("'", '"')):
+        try:
+            same = yaml.safe_load(f"[{out}]") == [value]
+        except yaml.YAMLError:
+            same = False
+        if not same:
+            out = yaml.safe_dump(value, allow_unicode=True, default_style='"',
+                                 width=10**9).rstrip("\n")
     return out
 
 

@@ -14,12 +14,26 @@
 
 /* Sequences pages (pages/sequences.py), linked from their templates only.
    Progressive: every form works without it. The enrol preview runs again when
-   the sequence or an Enrol anyway box changes. */
+   the sequence or an Enrol anyway box changes. A review card's text that was
+   typed but not saved asks before the page is left another way than its own
+   Save or Approve (which post it). */
 (function () {
   "use strict";
   document.addEventListener("change", function (event) {
     var form = event.target.form;
     if (!form || !form.hasAttribute("data-autosubmit")) return;
     if (event.target.name === "sequence" || event.target.name === "anyway") form.submit();
+  });
+
+  var dirty = false;
+  document.addEventListener("input", function (event) {
+    var owner = event.target.getAttribute && event.target.getAttribute("form");
+    if (owner && owner.indexOf("card-") === 0) dirty = true;
+  });
+  document.addEventListener("submit", function () { dirty = false; });
+  window.addEventListener("beforeunload", function (event) {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = "";
   });
 })();

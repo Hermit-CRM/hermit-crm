@@ -48,6 +48,7 @@
 .sequence-step.closed { color: var(--muted); }
 .sequence-step-head { margin: 0 0 4px; }
 .sequence-step-n { font-weight: 600; }
+.sequence-flag { color: var(--muted); margin: 2px 0; }
 .sequence-subject { margin: 2px 0; }
 .sequence-text {
   white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--sans); font-size: 13px;

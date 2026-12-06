@@ -24,6 +24,7 @@ and runs the enrolment's next step (`seqrun.run(only=...)`) after letting go."""
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -68,7 +69,7 @@ def _step(step: str) -> int:
 # contacts the preview resolved (never the filter again), so what is enrolled
 # is what was shown. Enrolments with AI steps are prepared in one background job.
 
-MAX_ENROL = 200
+MAX_ENROL = 100       # the preview form carries them in its URL (16 KB at most)
 
 
 def _refs(c, params, defs) -> tuple[list[str], int]:
@@ -341,13 +342,16 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
     from ..send import _channel_address
     c = ctx(request)
     company, contact = _who(c.store, e)
-    items = {s.n: i for s in e.steps if s.item
-             for i in [outreach.get_item(c.root, s.item)] if i is not None}
-    problems = seqrun.review_problems(c.store, e, list(items.values())) \
-        if e.state == "review" else {}
+    try:
+        items = {s.n: i for s in e.steps if s.item
+                 for i in [outreach.get_item(c.root, s.item)] if i is not None}
+        problems = seqrun.review_problems(c.store, e, list(items.values())) \
+            if e.state == "review" else {}
+        changed = seqrun.changed_items(c.store, e.id) if e.state in ("active", "paused") else []
+    except Exception as exc:          # a file broken by hand: say so, keep the page up
+        return _broken_card(c, e, company, contact, exc)
     days = seqrun._send_settings(c.config).days
     dates = seqrun.earliest_dates(e, c.store.today(), days)
-    changed = seqrun.changed_items(c.store, e.id) if e.state in ("active", "paused") else []
     no_text = seqrun._no_text_yet(e) if e.state == "review" else ""
     steps = []
     for s in e.steps:
@@ -356,18 +360,37 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
                     and not s.is_closed and item.state in seqrun.UNSENT and not item.message_id)
         steps.append({"run": s, "item": item, "date": dates.get(s.n), "editable": editable,
                       "problems": problems.get(item.id, []) if item is not None else [],
-                      "ai": bool(item is not None and item.ai_body)})
+                      "ai": bool(item is not None and item.ai_body),
+                      "flags": list(item.flags) if item is not None else []})
     blocked = no_text or ("fix the problems first" if problems else "")
     return {
         "e": e, "company": company, "contact": contact, "steps": steps,
         "problems": problems, "blocked": blocked,
-        "code": seqrun.review_code(c.store, e) if e.state == "review" else "",
+        # the code of exactly the texts this card shows, not of a second read
+        "code": seqrun.shown_code(c.store, list(items.values())) if e.state == "review" else "",
         "findings": _findings(items.values()),
         "preparing": _preparing_state(request, e) if e.state == "preparing" else None,
         "changed": [{"item": i, "address": _channel_address(c.store, i)} for i in changed],
         "changed_code": seqrun.shown_code(c.store, changed) if changed else "",
         "ooo": seqrun._ooo_paused(e),
     }
+
+
+def _broken_card(c, e, company, contact, exc) -> dict:
+    """The card of an enrolment one of whose files cannot be read: no texts and
+    no Approve, the problem named, Pause and Stop still there."""
+    return {"e": e, "company": company, "contact": contact, "steps": [], "problems": {},
+            "blocked": f"a file of it cannot be read ({exc}); fix the file", "code": "",
+            "findings": [], "preparing": None, "changed": [], "changed_code": "",
+            "ooo": seqrun._ooo_paused(e), "broken": str(exc)}
+
+
+def _changed_safe(store, e) -> list:
+    """`changed_items`, or one entry when a file cannot be read: it needs you."""
+    try:
+        return seqrun.changed_items(store, e.id)
+    except Exception:
+        return [None]
 
 
 def _row(store, e: enrolments.Enrolment, today_, days) -> dict:
@@ -396,7 +419,7 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
     preparing = sorted((e for e in every if e.state == "preparing"), key=_created)
     active = sorted((e for e in every if e.state == "active"), key=_created)
     paused = sorted((e for e in every if e.state == "paused"), key=_created)
-    changed = [e for e in active if seqrun.changed_items(c.store, e.id)]
+    changed = [e for e in active if _changed_safe(c.store, e)]
     needs = [e for e in paused if not seqrun._ooo_paused(e)] + changed
     ooo = [e for e in paused if seqrun._ooo_paused(e)]
     finished = sorted((e for e in every if e.state in ("finished", "stopped")),
@@ -418,6 +441,7 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
     elif tab == "review":
         size = PER_PAGE
         out["pages"] = max(1, -(-len(review) // size))
+        n = out["page"] = min(n, out["pages"])
         out["cards"] = [card(request, e) for e in review[(n - 1) * size:n * size]]
         out["preparing"] = [card(request, e) for e in preparing] if n == 1 else []
         out["ready"] = len(seqrun.ready_to_approve(c.store))
@@ -429,6 +453,7 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
     elif tab == "finished":
         size = FINISHED_PER_PAGE
         out["pages"] = max(1, -(-len(finished) // size))
+        n = out["page"] = min(n, out["pages"])
         out["rows"] = [_row(c.store, e, today_, days)
                        for e in finished[(n - 1) * size:n * size]]
     else:
@@ -525,14 +550,35 @@ def _here(request: Request, eid: str) -> str:
     return f"/sequences?tab={_tab_of(e.state) if e is not None else 'review'}"
 
 
+TYPED = re.compile(r"(subject|body|pitch|note)_(\d{1,3})")
+
+
+def _typed(form) -> dict[int, dict]:
+    """The text fields a card posts, by step: `body_2` is step 2's text."""
+    out: dict[int, dict] = {}
+    for key, value in form.multi_items():
+        m = TYPED.fullmatch(key)
+        if m and isinstance(value, str):
+            out.setdefault(int(m.group(2)), {})[m.group(1)] = value
+    return out
+
+
+def _approved(result) -> str:
+    _, saved = result
+    text = "Approved: the first step goes out when it is due."
+    if saved:
+        text += f" Your change to step {', '.join(str(n) for n in saved)} was saved first."
+    return text
+
+
 @router.post("/sequences/{eid}/approve")
 async def approve(request: Request, eid: str, csrf_token: str = Form(""),
                   shown: str = Form(""), back: str = Form("")):
     ctx(request).check_csrf(csrf_token)
+    typed = _typed(await request.form())
     return await _act(request, eid, back,
-                      lambda store: seqrun.approve(store, eid, shown=shown or "-"),
-                      "Approved: the first step goes out when it is due.",
-                      default="/sequences?tab=review")
+                      lambda store: seqrun.approve_typed(store, eid, typed, shown or "-"),
+                      _approved, default="/sequences?tab=review", hold=False)
 
 
 @router.post("/sequences/{eid}/reapprove")
@@ -588,6 +634,17 @@ def _edited(result) -> str:
     return text
 
 
+def _saved(result) -> str:
+    saved, followed = result
+    if not saved:
+        return "Nothing changed."
+    text = f"Saved step {', '.join(str(n) for n in saved)}."
+    if followed:
+        text += (f" The subject of step{'s' if len(followed) != 1 else ''} "
+                 f"{', '.join(str(n) for n in followed)} follows it.")
+    return text
+
+
 @router.post("/sequences/{eid}/edit/{step}")
 async def edit(request: Request, eid: str, step: int, csrf_token: str = Form(""),
                subject: str | None = Form(None), body: str | None = Form(None),
@@ -597,8 +654,13 @@ async def edit(request: Request, eid: str, step: int, csrf_token: str = Form("")
     e = enrolments.get(c.root, eid)
     if e is None:
         raise HTTPException(status_code=404, detail=f"unknown enrolment {eid!r}")
-    run_ = e.step_at(step)
     default = f"/sequences/{eid}"
+    typed = _typed(await request.form())
+    if typed:                    # the card's fields: save every step that changed
+        return await _act(request, eid, back,
+                          lambda store: seqrun.save_typed(store, eid, typed),
+                          _saved, default=default, hold=False)
+    run_ = e.step_at(step)
     if run_ is None or not run_.item:
         return _flashed(_back(back, default), f"Not done: step {step} has no text to edit")
     item_id = run_.item

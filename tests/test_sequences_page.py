@@ -283,3 +283,122 @@ def test_the_page_with_nobody_and_with_a_broken_file(tmp_path):
     (root / "sequences.toml").write_text("[[sequence]]\nid = 3\n", encoding="utf-8")
     library = client.get("/sequences?tab=library").text
     assert library.count('class="flash error"') >= 1
+
+
+def card_fields(page: str, eid: str) -> dict:
+    """The text fields of a card as the browser posts them with its card form."""
+    out = {}
+    for name, value in re.findall(rf'<input name="((?:subject|pitch)_\d+)" '
+                                  rf'form="card-{re.escape(eid)}" value="([^"]*)"', page):
+        out[name] = value
+    for name, value in re.findall(rf'<textarea name="(body_\d+|pitch_\d+)" '
+                                  rf'form="card-{re.escape(eid)}"[^>]*>([^<]*)</textarea>', page):
+        out[name] = value[1:] if value.startswith("\n") else value   # the parser drops it
+    return {k: v.replace("&#39;", "'").replace("&amp;", "&") for k, v in out.items()}
+
+
+def test_approve_saves_what_was_typed_and_approves_that(four):
+    root, store, es = four
+    e = es["mara-keller"]
+    client = client_for(root)
+    page = client.get(f"/sequences/{e.id}").text
+    fields = card_fields(page, e.id)
+    assert "body_1" in fields and "subject_1" in fields
+    fields["body_1"] = "Hi Mara,\r\n\r\nHow do new people start at Lindenhof?\r\n\r\nSam\r\n"
+    response = post(client, f"/sequences/{e.id}/approve", shown=shown(page, e.id), **fields)
+    assert "Approved" in flash(response) and "step 1" in flash(response)
+    e = enrolments.get(root, e.id)
+    item = outreach.get_item(root, e.steps[0].item)
+    assert e.state == "active" and "How do new people start" in item.body
+    assert item.send_hash      # stamped over the text as typed
+
+
+def test_approve_with_untouched_fields_saves_nothing(four):
+    root, store, es = four
+    e = es["mara-keller"]
+    client = client_for(root)
+    page = client.get(f"/sequences/{e.id}").text
+    before = outreach.get_item(root, e.steps[0].item)
+    fields = {k: v.replace("\n", "\r\n") for k, v in card_fields(page, e.id).items()}
+    response = post(client, f"/sequences/{e.id}/approve", shown=shown(page, e.id), **fields)
+    assert flash(response) == "Approved: the first step goes out when it is due."
+    after = outreach.get_item(root, enrolments.get(root, e.id).steps[0].item)
+    assert after.body == before.body and after.edits == before.edits
+
+
+def test_save_keeps_every_step_typed_and_the_re_subject_that_followed(four):
+    root, store, es = four
+    e = es["mara-keller"]
+    client = client_for(root)
+    page = client.get(f"/sequences/{e.id}").text
+    fields = card_fields(page, e.id)
+    fields["subject_1"] = "Onboarding at Lindenhof"
+    fields["body_3"] = "Hi Mara,\n\nA second note, shorter.\n\nSam\n"
+    response = post(client, f"/sequences/{e.id}/edit/1", **fields)
+    assert "Saved" in flash(response)
+    e = enrolments.get(root, e.id)
+    third = outreach.get_item(root, e.steps[2].item)
+    assert third.subject == "Re: Onboarding at Lindenhof" and "shorter" in third.body
+
+
+def test_the_card_code_is_of_the_texts_the_card_shows(four, monkeypatch):
+    root, store, es = four
+    e = es["mara-keller"]
+    calls = []
+    monkeypatch.setattr(seqrun, "review_code", lambda *a: calls.append(a) or "reread")
+    page = client_for(root).get(f"/sequences/{e.id}").text
+    assert shown(page, e.id) != "reread"
+
+
+def test_a_broken_item_does_not_break_the_page(four):
+    root, store, es = four
+    for name in ("daan-visser", "oliver-hart"):
+        seqrun.approve(store, es[name].id, now=NOW)
+    item = outreach.get_item(root, enrolments.get(root, es["daan-visser"].id).steps[2].item)
+    path = next(root.joinpath("outreach").rglob(f"{item.id}.md"))
+    path.write_text("---\nstate: [unclosed\n---\nbody\n", encoding="utf-8")
+    client = client_for(root)
+    for tab in ("due", "review", "active", "needs", "finished", "library"):
+        assert client.get(f"/sequences?tab={tab}").status_code == 200, tab
+    page = client.get(f"/sequences/{es['daan-visser'].id}")
+    assert page.status_code == 200 and "cannot be read" in page.text
+    assert client.get("/sequences/approve-ready").status_code == 200
+
+
+def test_approve_ready_while_a_send_runs_approves_none_and_says_so(four):
+    from hermitcrm import send
+    root, store, es = four
+    client = client_for(root)
+    picks = re.findall(r'name="pick" value="([^"]+)"', client.get("/sequences/approve-ready").text)
+    with send.SendLock(root):
+        response = post(client, "/sequences/approve-ready", pick=picks)
+    assert "a send is running" in flash(response)
+    assert all(enrolments.get(root, e.id).state == "review" for e in es.values())
+
+
+def test_a_review_page_past_the_last_shows_the_last(four, monkeypatch):
+    root, store, es = four
+    monkeypatch.setattr(seqpages, "PER_PAGE", 3)
+    page = client_for(root).get("/sequences?tab=review&page=9").text
+    assert page.count('class="sequence-card card') == 1 and "Page 2 of 2" in page
+
+
+def test_a_card_shows_the_flags_of_its_texts(four):
+    root, store, es = four
+    e = es["mara-keller"]
+    item = outreach.get_item(root, e.steps[0].item)
+    item.flags = ["research failed: the site did not answer"]
+    outreach.write_item(root, item)
+    assert "research failed: the site did not answer" in \
+        client_for(root).get(f"/sequences/{e.id}").text
+
+
+def test_a_hand_over_runs_the_text_checks_again(four, monkeypatch):
+    root, store, es = four
+    e = seqrun.approve(store, es["mara-keller"].id, now=NOW)
+    seqrun.run(root, store=store, only=e.id, now=NOW)
+    item = outreach.get_item(root, e.steps[0].item)
+    assert seqrun.hand_over_check(store, item, NOW) == ""
+    monkeypatch.setattr(seqrun, "check", lambda store, item: ["a word MESSAGING.md now bans"])
+    assert seqrun.hand_over_check(store, item, NOW) == (
+        "a check fails now that did not when it was approved: a word MESSAGING.md now bans")
