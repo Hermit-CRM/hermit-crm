@@ -361,7 +361,7 @@ def test_the_scheduled_tab_shows_a_manual_step_as_yours_to_send(tmp_path):
     [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
     seqrun.approve(store, e.id, now=NOW)
     page = client.get("/outreach?tab=scheduled")     # the page view runs the sequence
-    assert page.status_code == 200 and "Sequence step 1: goes out" in page.text
+    assert page.status_code == 200 and "step 1 of 4</a>: goes out" in page.text
     assert "waiting for its day" in page.text            # the later steps
     item = outreach.get_item(root, e.steps[0].item)
     item.state, item.queued, item.send_at = "ready", None, None

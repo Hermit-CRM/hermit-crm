@@ -25,6 +25,7 @@
     <div class="small record-meta">
       <span class="record-stage">{{ m.stage_pill(company) }}{% if company.lost_reason and 'lost_reason' not in hide %} ({{ company.lost_reason }}){% endif %}{% if company.requalify_on and 'requalify_on' not in hide %}, requalifies on {{ fmt_date(company.requalify_on) }}{% endif %} &middot; {{ company.days_in_stage(today) }}d in stage</span>
       <span>last touch: {{ company.touch_summary(fmt_date) }}</span>
+      <span><a href="/sequences/enrol?company={{ company.slug }}" title="Preview enrolling its contacts in a sequence: nothing is written until you press Enrol">Enrol in a sequence</a></span>
       {% set exits = stage_exits(company.stages) %}
       {% set drafts = open_drafts(company.slug) %}
       {% if company.stages.role_of(company.stage) in ['closed', 'parked'] %}
@@ -128,6 +129,8 @@
 </aside>
 {{ r.groups_boot() }}
 <section class="record-main" aria-label="Activity">
+  {% set seq_lines = sequence_lines(company.slug) %}{% set seq_back = '/companies/' ~ company.slug %}{% set show_who = True %}
+  {% include "sequence_line.html" %}
   {% include "assist_chips.html" %}
   {%- set middle = layout_side('company', 'middle') %}
   {%- for section in middle %}{% if section == 'quick-add' %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{# /sequences/<id> (pages/sequences.py): one enrolment's card in any state: the
+   link target from Today, a contact page and the Outreach page. #}
+{% from "sequence_card.html" import card, reapprove_card with context %}
+{% block title %}{{ c.contact.name if c.contact else c.e.record }}: {{ c.e.name or c.e.sequence }}{% endblock %}
+{% block content %}
+<script src="/static/sequences.js?v={{ asset_version }}" defer></script>
+<p class="small"><a href="/sequences">&larr; Sequences</a></p>
+<h1>{{ c.e.name or c.e.sequence }}</h1>
+{% if c.changed %}{{ reapprove_card(c, '/sequences/' ~ c.e.id) }}{% endif %}
+{{ card(c, '/sequences/' ~ c.e.id) }}
+{% endblock %}

@@ -24,6 +24,7 @@ outreach item per email step, in one commit per contact.
 from __future__ import annotations
 
 import copy
+import re
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -54,6 +55,8 @@ class Row:
     texts: dict[int, tuple[str, str]] = field(default_factory=dict)
     # The message after they accept, of a LinkedIn connect step: step n -> text.
     pitches: dict[int, str] = field(default_factory=dict)
+    approach: str = ""                  # the approach's name `select` checked them against
+    ai_steps: list[int] = field(default_factory=list)   # AI steps that run: drafted by prepare
 
     @property
     def record(self) -> str:
@@ -65,6 +68,11 @@ class Preview:
     sequence: sequences.Sequence
     rows: list[Row]                     # in
     left_out: list[Row]
+
+    @property
+    def ai_drafts(self) -> int:
+        """The AI drafts preparing this batch costs."""
+        return sum(len(r.ai_steps) for r in self.rows)
 
 
 def _send_settings(config: dict):
@@ -112,9 +120,23 @@ def _usable(library: sequences.Library, sequence_id: str) -> sequences.Sequence:
     for step in seq.steps:
         if step.type not in SUPPORTED_TYPES:
             raise sequences.SequenceError(f"{step.type} steps are not available yet")
-        if step.text == "ai":
-            raise sequences.SequenceError("AI steps are not available yet")
+        if step.text == "ai" and step.type not in outreach.CHANNELS:
+            raise sequences.SequenceError(f"step {step.n}: a {step.type} text is a template")
     return seq
+
+
+def _check_frameworks(root: Path, seq: sequences.Sequence) -> None:
+    """An AI step's `framework` must be one the folder has."""
+    named = [s for s in seq.steps if s.text == "ai" and s.framework]
+    if not named:
+        return
+    from . import frameworks
+    library = frameworks.load(root)
+    for step in named:
+        try:
+            frameworks.resolve(library, override=step.framework)
+        except ValueError as exc:
+            raise sequences.SequenceError(f"step {step.n}: {exc}") from None
 
 
 def _first_email(seq: sequences.Sequence) -> sequences.Step | None:
@@ -127,8 +149,12 @@ def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
     left out, or ""."""
     first = _first_email(seq)
     first_subject = ""
+    first_ai = first is not None and first.text == "ai"
     for step in seq.steps:
         if step.type not in sequences.TEXT_TYPES or step.n in row.skipped:
+            continue
+        if step.text == "ai":           # drafted when the enrolment is prepared
+            row.ai_steps.append(step.n)
             continue
         if step.type != "email":
             body = seq.text(step, "body", row.language)
@@ -156,7 +182,8 @@ def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
         if step.n == (first.n if first else 0):
             first_subject = subject
         if not own_subject:
-            subject = f"Re: {first_subject}" if first_subject else ""
+            # Re: an AI subject is written when the enrolment is prepared.
+            subject = f"Re: {first_subject}" if first_subject and not first_ai else ""
         row.texts[step.n] = (subject, body)
     return ""
 
@@ -203,6 +230,7 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
     config = config if config is not None else load_config(root)
     now = now or store.now()
     seq = _usable(sequences.load(root, config), sequence_id)
+    _check_frameworks(root, seq)
     settings = _send_settings(config)
     messages = messaging.load_messages(root)
     anyway = {str(r) for r in anyway}
@@ -241,7 +269,7 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
         sel = outreach.select(store, contacts=refs, channel="email", kind="first-touch",
                               limit=len(refs), config=config, today=now.date(),
                               override=override, need_approach=seq.has_ai,
-                              need_address=not need_address)
+                              need_address=not need_address, approach=seq.approach)
         if sel.gate:
             raise sequences.SequenceError(sel.gate)
         for cand in sel.excluded + sel.stage_left_out:
@@ -261,7 +289,8 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
     taken: set[str] = set()
     for cand in picked:
         company, contact = cand.company, cand.contact
-        row = Row(company.slug, contact.slug, warnings=list(cand.warnings))
+        row = Row(company.slug, contact.slug, warnings=list(cand.warnings),
+                  approach=cand.approach or "")
         if company.slug in taken:
             row.reason = "its company already has a contact in this batch"
             left_out.append(row)
@@ -334,16 +363,18 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
             if row.reason or enrolments.open_for(root, row.company):
                 continue
             e = Enrolment(id=enrolments.new_id(root, now, seq.id, row.company, row.contact),
-                          state="review", sequence=seq.id, name=seq.name,
+                          state="preparing" if row.ai_steps else "review",
+                          sequence=seq.id, name=seq.name,
                           company=row.company, contact=row.contact, language=row.language,
-                          approach=seq.approach, pool=seq.pool,
+                          approach=seq.approach or row.approach, pool=seq.pool,
                           call_stops=list(seq.call_stops), step=1,
                           steps=_step_runs(seq, row), batch=batch, created=now)
             items: list[outreach.Item] = []
             taken = ({f.stem for f in outreach.outreach_dir(root).glob("*.md")}
                      if outreach.outreach_dir(root).is_dir() else set())
             for run in e.steps:
-                if run.type not in sequences.TEXT_TYPES or run.state == "skipped":
+                if (run.type not in sequences.TEXT_TYPES or run.state == "skipped"
+                        or run.n in row.ai_steps):
                     continue
                 subject, body = row.texts[run.n]
                 kind = _kind(seq, seq.steps[run.n - 1])
@@ -402,6 +433,626 @@ def _with_opt_out(store: Store, item: outreach.Item) -> str:
         body = body + "\n\n" + line
     return body + "\n"
 
+
+
+# ---------------------------------------------------------------- prepare
+#
+# An enrolment with AI steps is written `preparing` (its template items only);
+# prepare researches the contact once and drafts each AI step, giving every
+# later draft the texts before it, then moves it to `review` in one commit. It
+# runs as a background job (`prepare_all`); a failure leaves the enrolment
+# `preparing` with the reason in `stop_note`, and nothing of its AI steps.
+
+PREPARE_KIND = "sequence-prepare"
+
+
+class PrepareError(sequences.SequenceError):
+    """A preparation that could not finish: plain words."""
+
+
+def _run_kind(e: Enrolment, run: StepRun) -> str:
+    """`_kind`'s rules on the enrolment's own snapshot of the steps."""
+    if run.type == "email":
+        first = next((s for s in e.steps if s.type == "email"), None)
+        return outreach.FIRST_TOUCH if first is not None and first.n == run.n \
+            else outreach.FOLLOW_UP
+    if run.type == "linkedin":
+        return outreach.FIRST_TOUCH if run.action == "connect" else outreach.FOLLOW_UP
+    earlier = any(s.type in sequences.TEXT_TYPES for s in e.steps if s.n < run.n)
+    return outreach.FOLLOW_UP if earlier else outreach.FIRST_TOUCH
+
+
+def _first_email_run(e: Enrolment) -> StepRun | None:
+    return next((s for s in e.steps if s.type == "email"), None)
+
+
+def earlier_texts(e: Enrolment, texts: dict[int, outreach.Item], before: int) -> str:
+    """The texts of the steps before `before`, in order, each headed with its
+    step: what a later draft must not repeat."""
+    parts = []
+    for s in e.steps:
+        if s.n >= before:
+            break
+        item = texts.get(s.n)
+        if item is None:
+            continue
+        head = f"Step {s.n} ({s.type})" + (f", subject: {item.subject}" if item.subject else "")
+        text = item.body.strip()
+        if item.pitch.strip():
+            text += f"\n(after they accept: {item.pitch.strip()})"
+        parts.append(f"{head}\n{text}")
+    return "\n\n".join(parts)[:outreach.REPLY_LIMIT]
+
+
+def _ask(store: Store, e: Enrolment, run: StepRun, kind: str, company, contact, approach,
+         research, texts: dict[int, outreach.Item], framework, drafter) -> outreach.Draft:
+    """One AI draft for `run`, given the texts of the other steps: the subject
+    set as the step needs it. Raises PrepareError when there is no usable draft."""
+    brief = outreach.make_brief(store, company, contact, approach, research,
+                                language=e.language)
+    brief.step = run.brief
+    try:
+        draft = drafter.draft(kind, company, contact, research, run.type, approach=approach,
+                              brief=brief, language=e.language, framework=framework,
+                              sequence_texts=earlier_texts(e, texts, run.n))
+    except Exception as exc:
+        raise PrepareError(f"step {run.n}: no usable draft from the AI: "
+                           f"{exc or type(exc).__name__}") from exc
+    if draft.failed:
+        raise PrepareError(f"step {run.n}: no usable draft from the AI: {draft.failed}")
+    if run.type != "email":
+        draft.subject = ""
+    else:
+        first = _first_email_run(e)
+        first_item = texts.get(first.n) if first is not None else None
+        if first is not None and first.n != run.n and run.thread != "new":
+            draft.subject = f"Re: {first_item.subject}" if first_item is not None else ""
+    return draft
+
+
+def _draft_step(store: Store, e: Enrolment, run: StepRun, company, contact, approach,
+                research, texts: dict[int, outreach.Item], library, step_framework: str,
+                drafter, now: datetime) -> outreach.Item:
+    """One AI draft for `run`, as an item (not written). Raises PrepareError."""
+    from . import frameworks
+    kind = _run_kind(e, run)
+    flags: list[str] = []
+    framework = None
+    if kind == outreach.FIRST_TOUCH:
+        try:
+            framework, note = frameworks.resolve(
+                library, approach.default_framework if approach else "", step_framework)
+        except ValueError as exc:
+            raise PrepareError(f"step {run.n}: {exc}") from None
+        if note:
+            flags.append(note)
+        framework, why = outreach.meet_needs(library, approach, framework, research.findings)
+        if why:
+            flags.append(why)
+    draft = _ask(store, e, run, kind, company, contact, approach, research, texts, framework,
+                 drafter)
+    item = outreach.Item(
+        id="", kind=kind, channel=run.type, company=e.company, contact=e.contact,
+        approach=approach.name if approach is not None else e.approach,
+        framework=framework.id if framework is not None else "",
+        research_level=research.level, findings=list(research.findings),
+        proposals=research.proposals, notes_linked=True,
+        flags=flags + [n for n in research.notes if n not in flags],
+        batch=e.batch, created=now, enrolment=e.id, step=run.n)
+    fallback = not any(f.usable for f in research.findings)
+    outreach._apply_draft(item, draft, fallback, now)
+    if run.type == "email":
+        item.body = _with_opt_out(store, item)
+    return item
+
+
+def prepare(store: Store, enrolment_id: str, researcher, drafter, *,
+            config: dict | None = None, now: datetime | None = None) -> Enrolment:
+    """Research the contact and draft every AI step of a `preparing` enrolment;
+    it goes to `review`. A failure keeps it `preparing` with the reason in
+    `stop_note` and raises; an enrolment declined meanwhile gets nothing."""
+    root = Path(store.root)
+    config = config if config is not None else load_config(root)
+    now = now or store.now()
+    e = _get(store, enrolment_id)
+    _need(e, "preparing", doing="prepared")
+    try:
+        return _prepare(store, e, researcher, drafter, config, now)
+    except Exception as exc:
+        why = str(exc) or type(exc).__name__
+        with store.lock:
+            fresh = enrolments.get(root, e.id)
+            if fresh is not None and fresh.state == "preparing":
+                fresh.stop_note = " ".join(f"preparation failed: {why}".split())[:300]
+                _commit(store, f"sequence: {e.id} preparation failed", fresh)
+        if isinstance(exc, sequences.SequenceError):
+            raise
+        raise PrepareError(why) from exc
+
+
+def _prepare(store: Store, e: Enrolment, researcher, drafter, config: dict,
+             now: datetime) -> Enrolment:
+    from . import frameworks, notes, playbook
+    from .enrich import EnrichError
+    root = Path(store.root)
+    company = store.get(e.company)
+    contact = company.contacts.get(e.contact) if company is not None else None
+    if contact is None:
+        raise PrepareError(f"{e.record} is not in the CRM any more")
+    approach = playbook.load(root).approach(e.approach) if e.approach else None
+    library = frameworks.load(root)
+    seq = sequences.load(root, config).get(e.sequence)
+    todo = [s for s in e.steps
+            if s.type in sequences.TEXT_TYPES and s.state != "skipped" and not s.item]
+    texts = {s.n: i for s in e.steps if s.item
+             for i in [outreach.get_item(root, s.item)] if i is not None}
+    drafted: list[outreach.Item] = []
+    if todo:
+        try:
+            research = researcher.research(company, contact)
+        except (EnrichError, outreach.OutreachError) as exc:
+            research = outreach.Research(level=getattr(researcher, "level", ""),
+                                         notes=[f"research failed: {exc}"])
+        with store.batch(f"sequence: {e.id} research"):
+            notes.save_findings(store, company.slug, contact.slug, research.findings)
+        research.findings = notes.snapshot(store.get(company.slug), contact.slug,
+                                           store.today())
+        for run in todo:
+            step_def = (seq.steps[run.n - 1]
+                        if seq is not None and len(seq.steps) >= run.n
+                        and seq.steps[run.n - 1].type == run.type else None)
+            item = _draft_step(store, e, run, company, contact, approach, research, texts,
+                               library, step_def.framework if step_def else "", drafter, now)
+            texts[run.n] = item
+            drafted.append(item)
+    with store.lock:
+        fresh = enrolments.get(root, e.id)
+        if fresh is None or fresh.state != "preparing":
+            return fresh if fresh is not None else e
+        taken = ({f.stem for f in outreach.outreach_dir(root).glob("*.md")}
+                 if outreach.outreach_dir(root).is_dir() else set())
+        for item in drafted:
+            item.id = unique_slug(f"{now:%Y-%m-%dT%H%M}-{item.channel}-{e.company}-"
+                                  f"{e.contact}", taken)
+            taken.add(item.id)
+            fresh.step_at(item.step).item = item.id
+            item.checks = check(store, item)
+        changed = list(drafted)
+        first = _first_email_run(fresh)
+        first_item = texts.get(first.n) if first is not None else None
+        for run in fresh.steps:     # a template reply to an AI first email: Re: its subject
+            if (run.type != "email" or first is None or run.n == first.n
+                    or run.thread == "new" or not run.item or first_item is None):
+                continue
+            item = outreach.get_item(root, run.item)
+            if item is None or item.ai_body or item.state != "drafted":
+                continue
+            if item.subject in ("", f"Re: {first_item.subject}"):
+                item.subject = f"Re: {first_item.subject}"
+                item.checks = check(store, item)
+                changed.append(item)
+        fresh.state, fresh.stop_note = "review", ""
+        _commit(store, f"sequence: {e.id} prepared", fresh, changed)
+    return fresh
+
+
+def prepare_all(store: Store, ids: list[str], researcher, drafter, report=None) -> dict:
+    """The job: prepare each enrolment; one that fails is a line, the rest go on."""
+    import logging
+    lines: list[str] = []
+    prepared = 0
+    for n, eid in enumerate(ids):
+        if report is not None:
+            report(f"Preparing {eid}", done=n, total=len(ids))
+        try:
+            e = prepare(store, eid, researcher, drafter)
+        except sequences.SequenceError as exc:
+            lines.append(f"{eid}: not prepared ({exc})")
+            continue
+        except Exception as exc:                    # one never stops the others
+            logging.getLogger(__name__).exception("preparing %s", eid)
+            lines.append(f"{eid}: not prepared ({exc})")
+            continue
+        if e.state == "review":
+            prepared += 1
+            lines.append(f"{eid}: prepared")
+        else:
+            lines.append(f"{eid}: not prepared (it is {e.state} now)")
+    return {"lines": lines, "prepared": prepared, "link": "/sequences?tab=review",
+            "link_text": "Review them"}
+
+
+# ----------------------------------------------------------------- review
+#
+# What the Sequences page's Review tab and its cards need: the problems of an
+# enrolment's texts (the hard checks, and a later text that says the same as an
+# earlier one), a code for what the card showed, editing a text before and
+# after approval, regenerating an AI step, and the earliest day of each step.
+
+REPEAT_SHARE = 0.8      # a later text that shares this much of its words repeats
+REPEAT_MIN_WORDS = 5    # texts shorter than this (a connect note) are not compared
+
+
+def _words(store: Store, item: outreach.Item) -> set[str]:
+    """The words of a text without its opt-out line, greeting and sign-off."""
+    rules = outreach.channel_rules(item.channel, messaging.load_messages(store.root))
+    line = outreach.opt_out_line(store.root, item.kind, item.channel, item.language or "en",
+                                 rules)
+    lines = [x for x in outreach.without_line(item.body, line).splitlines() if x.strip()]
+    return set(re.findall(r"\w+", "\n".join(lines[1:-1]).lower()))
+
+
+def review_problems(store: Store, e: Enrolment,
+                    items: list[outreach.Item] | None = None) -> dict[str, list[str]]:
+    """Item id -> what is wrong with its text: the hard checks, and `repeats
+    step n` when an AI text and another share `REPEAT_SHARE` of the words of
+    the shorter one. Only texts not sent yet; no problem, no key. `items`: the
+    texts as they would be (an edit not written yet), else as on disk."""
+    texts = [i for i in (items if items is not None else _items(store, e))
+             if i.state in UNSENT]
+    texts.sort(key=lambda i: i.step)
+    out = {i.id: list(check(store, i)) for i in texts}
+    words = {i.id: _words(store, i) for i in texts}
+    for n, a in enumerate(texts):
+        for b in texts[n + 1:]:
+            if not (a.ai_body or b.ai_body):
+                continue
+            small = min(len(words[a.id]), len(words[b.id]))
+            if small >= REPEAT_MIN_WORDS and \
+                    len(words[a.id] & words[b.id]) / small >= REPEAT_SHARE:
+                out[b.id].append(f"repeats step {a.step}")
+    return {k: v for k, v in out.items() if v}
+
+
+def _no_text_yet(e: Enrolment) -> str:
+    run = next((s for s in e.steps if s.type in sequences.TEXT_TYPES
+                and s.state != "skipped" and not s.item), None)
+    return f"step {run.n} has no text yet: prepare it" if run is not None else ""
+
+
+def review_code(store: Store, e: Enrolment) -> str:
+    """`shown_code` over every text of the enrolment: what its card shows."""
+    return shown_code(store, _items(store, e))
+
+
+def _problems_or_unreadable(store: Store, e: Enrolment) -> dict | str:
+    try:
+        return review_problems(store, e)
+    except Exception as exc:          # a file broken by hand: not ready, never a crash
+        return f"a file of it cannot be read: {exc}"
+
+
+def ready_to_approve(store: Store) -> list[Enrolment]:
+    """Enrolments in review with every text written and no problem, oldest first."""
+    out = [e for e in enrolments.every(store.root)
+           if e.state == "review" and not _no_text_yet(e) and not _problems_or_unreadable(store, e)]
+    return sorted(out, key=lambda e: (e.created or datetime.min, e.id))
+
+
+CHANGED_SINCE = "changed since you looked"
+
+
+def approve_ready(store: Store, wanted: dict[str, str], *,
+                  now: datetime | None = None) -> tuple[list[str], list[str]]:
+    """Approve the enrolments the person was shown (id -> `review_code`), each
+    only when it is still ready and its texts are as shown. Returns (approved
+    ids, "<id>: <why>" for the others). Approved ones are released by a run
+    after the locks are let go."""
+    done: list[str] = []
+    not_done: list[str] = []
+    with held(store):            # once: a busy send refuses the batch, not each in turn
+        ready = {e.id: e for e in ready_to_approve(store)}
+        for eid, code in wanted.items():
+            e = ready.get(eid)
+            if e is None or review_code(store, e) != code:
+                not_done.append(f"{eid}: {CHANGED_SINCE}")
+                continue
+            try:
+                approve(store, eid, now=now, shown=code)
+            except sequences.SequenceError as exc:
+                not_done.append(f"{eid}: {exc}")
+                continue
+            done.append(eid)
+    for eid in done:
+        run(store.root, store=store, only=eid, now=now)
+    return done, not_done
+
+
+def _settle(store: Store, item: outreach.Item, matched: bool, found: list[str]) -> None:
+    """After a change to an item's text: a draft gets its checks; an approved
+    item (planned and later) must pass them all, keeps no accepted problems
+    and gets a new stamp only when the old one matched the file it replaced."""
+    from .send import approval_hash
+    if item.state == "drafted":
+        item.checks = check(store, item)
+        return
+    if found:
+        raise sequences.SequenceError(f"Not saved: {item.id}: " + "; ".join(found))
+    item.checks = []
+    if matched:
+        item.send_hash = approval_hash(store, item)
+
+
+def _matches(store: Store, item: outreach.Item) -> bool:
+    from .send import approval_hash
+    return bool(item.send_hash) and item.send_hash == approval_hash(store, item)
+
+
+def _rewrite_re(store: Store, e: Enrolment, old: str, new: str,
+                matched: dict[str, bool]) -> list[outreach.Item]:
+    """The reply-thread emails whose subject is `Re: <old>` (or empty) get
+    `Re: <new>`. Not a tracked edit: the subject follows the first email."""
+    first = _first_email_run(e)
+    out = []
+    for run in e.steps:
+        if (run.type != "email" or first is None or run.n == first.n
+                or run.thread == "new" or not run.item):
+            continue
+        item = outreach.get_item(store.root, run.item)
+        if item is None or item.state not in UNSENT or item.message_id:
+            continue
+        if item.subject in ("", f"Re: {old}") and item.subject != f"Re: {new}":
+            matched[item.id] = _matches(store, item)
+            item.subject = f"Re: {new}"
+            out.append(item)
+    return out
+
+
+def _save_changed(store: Store, e: Enrolment, changed: list[outreach.Item],
+                  matched: dict[str, bool], message: str) -> None:
+    current = {i.id: i for i in _items(store, e)}
+    current.update({i.id: i for i in changed})
+    found = review_problems(store, e, list(current.values()))
+    for item in changed:
+        _settle(store, item, matched.get(item.id, False), found.get(item.id, []))
+    _commit(store, message, None, changed)
+
+
+def _clean_note(note: str) -> str:
+    try:
+        return outreach._clean_note(note)
+    except outreach.OutreachError as exc:
+        raise sequences.SequenceError(str(exc)) from None
+
+
+def edit_text(store: Store, item_id: str, subject: str | None = None,
+              body: str | None = None, pitch: str | None = None, note: str = "", *,
+              now: datetime | None = None) -> tuple[outreach.Item, list[int]]:
+    """Save the person's edit of a sequence text (None: that part unchanged),
+    in review or after approval. An AI text's change is a tracked edit with
+    `note`. After approval the text must pass every check (else nothing is
+    saved) and keeps its approval: the person wrote it. A file someone changed
+    by hand since approval keeps its moved fingerprint (Read and approve again).
+    A new subject on the first email carries over to the replies. Returns the
+    item and the steps whose subject followed. One commit."""
+    now = now or store.now()
+    note = _clean_note(note)
+    if body is not None and not body.strip():
+        raise sequences.SequenceError("Not saved: the text is empty")
+    with held(store):
+        item = outreach.get_item(store.root, item_id)
+        if item is None or not item.enrolment:
+            raise sequences.SequenceError(f"no sequence text {item_id!r}")
+        e = _get(store, item.enrolment)
+        _need(e, "review", "active", "paused", doing="edited")
+        if item.message_id:
+            raise sequences.SequenceError(
+                f"{item.id}: a try to send it may have gone out; look in Sent first")
+        if item.state not in UNSENT:
+            raise sequences.SequenceError(f"{item.id} is {item.state}; only a text not sent "
+                                          "yet can be edited")
+        run_ = e.step_at(item.step)
+        if run_ is None or run_.is_closed:
+            raise sequences.SequenceError(f"step {item.step} is already done or skipped")
+        matched = {item.id: _matches(store, item)}
+        old_subject = item.subject
+        outreach._edit(item, subject, body, pitch)
+        if item.channel == "email":
+            item.body = _with_opt_out(store, item)
+        outreach.track_edit(item, note, now)
+        changed = [item]
+        first = _first_email_run(e)
+        if first is not None and first.n == item.step and item.subject != old_subject:
+            changed += _rewrite_re(store, e, old_subject, item.subject, matched)
+        _save_changed(store, e, changed, matched, f"sequence: {e.id} step {item.step} edited")
+    return item, [i.step for i in changed[1:]]
+
+
+def _typed_differs(item: outreach.Item, typed: dict) -> bool:
+    """Whether the fields as a browser posted them differ from the item's text
+    (line endings and a subject's spacing do not count)."""
+    import copy
+    probe = copy.copy(item)
+    outreach._edit(probe, typed.get("subject"), typed.get("body"), typed.get("pitch"))
+    return (probe.subject, probe.body, probe.pitch) != (item.subject, item.body, item.pitch)
+
+
+def save_typed(store: Store, enrolment_id: str, typed: dict[int, dict], *,
+               now: datetime | None = None) -> tuple[list[int], list[int]]:
+    """Save every step whose text as posted from its card (step -> subject, body,
+    pitch, note) differs from the text the card was rendered from. A `Re:`
+    subject that followed an edit of the first email is kept when its own field
+    was left as shown. Returns (saved steps, steps whose subject followed)."""
+    saved: list[int] = []
+    followed: list[int] = []
+    with held(store):
+        e = _get(store, enrolment_id)
+        before = {i.step: i for i in _items(store, e)}
+        for n in sorted(typed):
+            item = before.get(n)
+            if item is None or not _typed_differs(item, typed[n]):
+                continue
+            fresh = outreach.get_item(store.root, item.id)
+            fields = {k: typed[n].get(k) for k in ("subject", "body", "pitch")}
+            if fresh is not None and fresh.subject != item.subject and \
+                    fields["subject"] is not None and \
+                    " ".join(fields["subject"].split()) == item.subject:
+                fields["subject"] = None          # it followed step 1: keep that
+            _, rewritten = edit_text(store, item.id, note=typed[n].get("note", ""),
+                                     now=now, **fields)
+            saved.append(n)
+            followed += [r for r in rewritten if r not in followed]
+    return saved, [n for n in followed if n not in saved]
+
+
+def approve_typed(store: Store, enrolment_id: str, typed: dict[int, dict], shown: str, *,
+                  now: datetime | None = None) -> tuple[Enrolment, list[int]]:
+    """Approve from a card: first save what was typed in its fields, then approve
+    those texts. `shown` is the code of the texts the card was rendered with, so
+    nothing else is approved. Returns the enrolment and the steps saved."""
+    with held(store):
+        e = _get(store, enrolment_id)
+        _need(e, "review", doing="approved")
+        if review_code(store, e) != shown:
+            raise sequences.SequenceError(
+                "not approved: the texts changed since you read them; look again")
+        saved, _ = save_typed(store, enrolment_id, typed, now=now)
+        try:
+            e = approve(store, enrolment_id, now=now,
+                        shown=review_code(store, _get(store, enrolment_id)))
+        except sequences.SequenceError as exc:
+            if not saved:
+                raise
+            steps = ", ".join(str(n) for n in saved)
+            raise sequences.SequenceError(
+                f"your change to step {steps} is saved, but {exc}") from None
+    return e, saved
+
+def regenerate(store: Store, enrolment_id: str, step: int, drafter, note: str = "", *,
+               now: datetime | None = None) -> outreach.Item:
+    """A new AI draft for one AI step of an enrolment in review, from the notes
+    as they are now. The old text, its edits and `note` move to `earlier`. The
+    draft is written only when nothing changed meanwhile (an approval, an edit);
+    a failed draft changes nothing. One commit."""
+    from . import frameworks, notes, playbook
+    now = now or store.now()
+    note = _clean_note(note)
+    root = Path(store.root)
+    e = _get(store, enrolment_id)
+    _need(e, "review", doing="regenerated")
+    run_ = e.step_at(step)
+    if run_ is None or not run_.item:
+        raise sequences.SequenceError(f"step {step} has no text to regenerate")
+    item = outreach.get_item(root, run_.item)
+    if item is None:
+        raise sequences.SequenceError(f"item {run_.item} is missing")
+    if not item.ai_body:
+        raise sequences.SequenceError(f"step {step} is a template text: edit it instead")
+    if item.state != "drafted":
+        raise sequences.SequenceError(f"{item.id} is {item.state}")
+    start = (item.subject, item.body, item.pitch, list(item.edits))
+    company = store.get(e.company)
+    contact = company.contacts.get(e.contact) if company is not None else None
+    if contact is None:
+        raise sequences.SequenceError(f"{e.record} is not in the CRM any more")
+    approach = playbook.load(root).approach(item.approach) if item.approach else None
+    kind = _run_kind(e, run_)
+    framework = None
+    if kind == outreach.FIRST_TOUCH:
+        library = frameworks.load(root)
+        framework, _ = outreach.item_framework(library, item)
+        if framework is not None:
+            framework, _ = outreach.meet_needs(library, approach, framework, item.findings)
+    research = outreach.Research(
+        findings=notes.snapshot(company, contact.slug, store.today()),
+        level=item.research_level)
+    texts = {s.n: i for s in e.steps if s.item and s.n != step
+             for i in [outreach.get_item(root, s.item)] if i is not None}
+    draft = _ask(store, e, run_, kind, company, contact, approach, research, texts, framework,
+                 drafter)
+    with held(store):
+        fresh = enrolments.get(root, e.id)
+        cur = outreach.get_item(root, item.id)
+        if (fresh is None or fresh.state != "review" or cur is None or cur.state != "drafted"
+                or (cur.subject, cur.body, cur.pitch, list(cur.edits)) != start):
+            raise sequences.SequenceError("it changed while the new text was being written; "
+                                          "nothing was saved")
+        old_subject = cur.subject
+        cur.earlier.append(outreach.Earlier(
+            ai_subject=cur.ai_subject, ai_pitch=cur.ai_pitch, ai_body=cur.ai_body,
+            model=cur.model, drafted=outreach.fmt_datetime(cur.drafted),
+            replaced=outreach.fmt_datetime(now), why=note, edits=cur.edits))
+        cur.edits = []
+        cur.findings = list(research.findings)
+        if framework is not None:
+            cur.framework = framework.id
+        fallback = not any(f.usable for f in research.findings)
+        outreach._apply_draft(cur, draft, fallback, now)
+        if cur.channel == "email":
+            cur.body = _with_opt_out(store, cur)
+        changed = [cur]
+        matched: dict[str, bool] = {}
+        first = _first_email_run(fresh)
+        if first is not None and first.n == step and cur.subject != old_subject:
+            changed += _rewrite_re(store, fresh, old_subject, cur.subject, matched)
+        _save_changed(store, fresh, changed, matched,
+                      f"sequence: {e.id} step {step} regenerated")
+    return cur
+
+
+def earliest_dates(e: Enrolment, today: date, days: tuple[int, ...]) -> dict[int, date]:
+    """Step number -> its day: the due day of a step that came due, else the
+    earliest it can come due (the engine's rule: its wait counts from the latest
+    closed step before it, or the approval; a step not closed yet closes today
+    at the earliest). Skipped steps have none unless they were due."""
+    out: dict[int, date] = {}
+    last: date | None = e.approved.date() if e.approved else None
+    for s in e.steps:
+        if s.is_closed:
+            if s.due is not None:
+                out[s.n] = s.due
+            if s.done is not None:
+                last = max(last, s.done.date()) if last else s.done.date()
+            continue
+        if s.state == "due" and s.due is not None:
+            out[s.n] = s.due
+            last = max(s.due, today)
+            continue
+        start = add_working_days(last if last else today, s.wait_days, days)
+        out[s.n] = add_working_days(max(start, today), 0, days)
+        last = out[s.n]
+    return out
+
+
+def _day(d: date) -> str:
+    return f"{d:%a} {d.day} {d:%b}"
+
+
+def status_line(store: Store, e: Enrolment, *, today: date | None = None,
+                days: tuple[int, ...] | None = None) -> str:
+    """Where an open enrolment stands, in one line for a contact or company page:
+    `In sequence <name>: step 2 of 6, next: call on Tue 8 Dec`."""
+    head = f"In sequence {e.name or e.sequence}"
+    if e.state == "preparing":
+        return f"{head}: being prepared"
+    if e.state == "review":
+        return f"{head}: in review"
+    of = len(e.steps)
+    at = f"step {min(e.step, of)} of {of}"
+    if e.state == "paused":
+        if _ooo_paused(e):
+            return f"{head}: {at}, paused until {_day(e.paused_until)} (out of office)"
+        return f"{head}: {at}, paused: {e.stop_note or 'by you'}"
+    nxt = next((s for s in e.steps if not s.is_closed), None)
+    if nxt is None:
+        return f"{head}: {at}, nothing left to do"
+    if days is None:
+        days = _send_settings(load_config(store.root)).days
+    when = earliest_dates(e, today or store.today(), days).get(nxt.n)
+    kind = nxt.type + (f" {nxt.action}" if nxt.action else "")
+    return f"{head}: {at}, next: {kind}" + (f" on {_day(when)}" if when else "")
+
+
+def record_lines(store: Store, company: str, contact: str = "") -> list[dict]:
+    """The open enrolments of a company (or one of its contacts) with their
+    status lines, for the record pages: [{"e", "line", "ooo"}]."""
+    found = enrolments.open_for(store.root, company, contact) if contact \
+        else enrolments.open_for(store.root, company)
+    if not found:
+        return []
+    days = _send_settings(load_config(store.root)).days
+    return [{"e": e, "line": status_line(store, e, days=days), "ooo": _ooo_paused(e)}
+            for e in found]
 
 # ------------------------------------------------------------------ facts
 
@@ -541,18 +1192,27 @@ def _rules_refusal(store: Store, e: Enrolment, config: dict, now: datetime) -> s
     return ""
 
 
-def approve(store: Store, enrolment_id: str, *, now: datetime | None = None) -> Enrolment:
+def approve(store: Store, enrolment_id: str, *, now: datetime | None = None,
+            shown: str | None = None) -> Enrolment:
     """The person approves the enrolment and its texts. People reply, bounce and
     get disqualified while a batch waits in review, so it looks again first: an
     exit rule stops the enrolment instead; a rule of the preview that cannot be
     lifted, or a text that fails its checks now, refuses and changes nothing.
-    Nothing is released here: the next run does that (`run(only=...)`)."""
+    Nothing is released here: the next run does that (`run(only=...)`).
+    `shown`: the `review_code` of the texts the person read (the page passes
+    it; the command line does not), refused when they changed since."""
     from .send import approval_hash
     now = now or store.now()
     config = load_config(store.root)
     with store.lock:
         e = _get(store, enrolment_id)
         _need(e, "review", doing="approved")
+        if shown is not None and review_code(store, e) != shown:
+            raise sequences.SequenceError("not approved: the texts changed since you read "
+                                          "them; look again")
+        missing_text = _no_text_yet(e)
+        if missing_text:
+            raise sequences.SequenceError(f"not approved: {missing_text}")
         trial = copy.deepcopy(e)
         trial.state, trial.approved = "active", now
         event = seqengine.exit_event(trial, facts(store, trial, now, config))
@@ -568,7 +1228,8 @@ def approve(store: Store, enrolment_id: str, *, now: datetime | None = None) -> 
         missing = [s.item for s in e.steps if s.item and s.item not in {i.id for i in items}]
         if missing:
             raise sequences.SequenceError(f"not approved: item {missing[0]} is missing")
-        problems = [f"{i.id}: {p}" for i in items for p in check(store, i)]
+        problems = [f"{k}: {p}" for k, v in review_problems(store, e, items).items()
+                    for p in v]
         if problems:
             raise sequences.SequenceError("not approved, a check fails:\n" + "\n".join(problems))
         wrong = [i for i in items if i.state != "drafted"]
@@ -587,8 +1248,8 @@ def shown_code(store: Store, changed: list[outreach.Item]) -> str:
     person reads them, then confirms with this code, so a text changed again in
     between is never approved unseen."""
     import hashlib
-    from .send import _address
-    parts = sorted(f"{i.id}\n{i.subject}\n{i.body}\n{_address(store, i)}" for i in changed)
+    from .send import approval_hash
+    parts = sorted(f"{i.id}\n{approval_hash(store, i)}" for i in changed)
     return hashlib.sha256("\n\n".join(parts).encode("utf-8")).hexdigest()[:8]
 
 
@@ -734,7 +1395,8 @@ def _resume_refusal(store: Store, e: Enrolment) -> str:
     if changed:
         n = len(changed)
         return (f"{n} text{'s' if n != 1 else ''} changed outside the app: read and approve "
-                f"{'them' if n != 1 else 'it'} with hermitcrm sequence reapprove {e.id}")
+                f"{'them' if n != 1 else 'it'} again (Needs you on the Sequences page, or "
+                f"hermitcrm sequence reapprove {e.id})")
     return ""
 
 
@@ -989,7 +1651,16 @@ def hand_over_check(store: Store, item: outreach.Item, now: datetime) -> str:
     from .send import CHANGED_AFTER_APPROVAL, _sequence_check, approval_hash
     if not item.send_hash or item.send_hash != approval_hash(store, item):
         return CHANGED_AFTER_APPROVAL
-    return _sequence_check(store, item, now)
+    why = _sequence_check(store, item, now)
+    if why:
+        return why
+    try:
+        now_problems = [p for p in check(store, item) if p not in item.checks]
+    except Exception as exc:
+        return f"the checks could not run: {exc}"
+    if now_problems:
+        return "a check fails now that did not when it was approved: " + now_problems[0]
+    return ""
 
 
 def whatsapp_sent(store: Store, enrolment_id: str, step: int, *,

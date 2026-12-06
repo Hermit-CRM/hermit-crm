@@ -1,0 +1,34 @@
+{# The open sequences of a contact or company page, one line each with Pause or
+   Resume and Stop (pages/sequences.py routes), coming back to this page.
+   Expects `seq_lines` (seqrun.record_lines) and `seq_back`. #}
+{% from "icons.html" import icon %}
+{% if seq_lines %}
+<div class="sequence-lines">
+{% for s in seq_lines %}{% set e = s.e %}
+  <div class="sequence-line">{{ icon('sequences') }}<a href="/sequences/{{ e.id }}">{{ s.line }}</a>{% if show_who and e.contact %} <span class="small">{{ (company.contacts.get(e.contact).name if company.contacts.get(e.contact) else e.contact) }}</span>{% endif %}
+    <span class="sequence-line-actions">
+    {% if e.state == 'active' %}
+    <form method="post" action="/sequences/{{ e.id }}/pause" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ seq_back }}">
+      <button type="submit" class="ghost">Pause</button>
+    </form>
+    {% elif e.state == 'paused' and not s.ooo %}
+    <form method="post" action="/sequences/{{ e.id }}/resume" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ seq_back }}">
+      <button type="submit" class="ghost">Resume</button>
+    </form>
+    {% elif e.state in ('review', 'preparing') %}<a class="small" href="/sequences/{{ e.id }}">Review it</a>{% endif %}
+    {% if e.state in ('active', 'paused') %}
+    <form method="post" action="/sequences/{{ e.id }}/stop" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ seq_back }}">
+      <button type="submit" class="ghost" onclick="return confirm('Stop this sequence for good? Nothing more of it is sent.')">Stop</button>
+    </form>
+    {% endif %}
+    </span>
+  </div>
+{% endfor %}
+</div>
+{% endif %}

@@ -253,6 +253,8 @@ def _step(table, n: int, sid: str, first_email: bool, filename: str,
                             bad(f"{key}: unknown field {{{name}}}")
         elif how == "ai" and not brief.strip():
             bad("brief is required for an AI text")
+        if how == "ai" and kind == "whatsapp":
+            bad("a WhatsApp text is a template (the AI drafts emails and LinkedIn texts)")
     if kind == "task":
         title = text("title")
         if not title.strip():

@@ -8,6 +8,7 @@
 <h1>Contacts ({{ rows | length }}){% if q %} matching &ldquo;{{ q }}&rdquo;{% endif %}</h1>
 <p class="page-actions"><span class="btn-group"><a class="button" href="/contacts/new">{{ icon('plus') }}New contact</a><a class="button" href="/import?mode=contacts">Import</a></span></p>
 {{ m.filter_form('contact-filters', '/contacts', active, q, sort, dir) }}
+{% if rows %}<p class="small list-actions"><a href="/sequences/enrol?from=contacts{% if request.url.query %}&amp;{{ request.url.query }}{% endif %}" title="Preview enrolling the contacts this table shows (its search and filters) in a sequence">Enrol these in a sequence</a></p>{% endif %}
 <div class="table-scroll"><table class="filterable">
   <thead>
   <tr>{% for col in filter_columns %}<th{{ m.head_attrs(col) }}>{{ col.label }} {{ m.sort_links(col, sort, dir, sort_url) }}</th>{% endfor %}</tr>

@@ -795,6 +795,7 @@ class Brief:
     fit: str = ""
     icp: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
+    step: str = ""      # a sequence step's own brief: what this message is for
 
     def text(self) -> str:
         lines = [f"Person: {self.who}" + (f", {self.title}" if self.title else "")]
@@ -814,6 +815,8 @@ class Brief:
             lines.append("Culture norms: " + "; ".join(norms_applied(self.norms)))
         if self.flags:
             lines.append("Not known: " + "; ".join(self.flags))
+        if self.step:
+            lines.append(f"This message: {self.step}")
         return "\n".join(lines)
 
 
@@ -1449,7 +1452,8 @@ def framework_block(framework: Framework) -> str:
 
 def draft_prompt(kind: str, brief: Brief, ctx: CheckContext, approach, playbook_text: str,
                  owner: str = "", problems: list[str] | None = None, reply=None,
-                 template: str = "", earlier=None, exemplars: str = "") -> str:
+                 template: str = "", earlier=None, exemplars: str = "",
+                 sequence_texts: str = "") -> str:
     """The prompt for one draft. A reply to interest also gets their reply
     (`reply`, an interaction) and the filled wording template; a follow-up gets
     your earlier message (`earlier`) and its template. Neither has findings.
@@ -1526,6 +1530,10 @@ def draft_prompt(kind: str, brief: Brief, ctx: CheckContext, approach, playbook_
     if approach is not None:
         parts.append(f"--- offer line (approach \"{approach.name}\") ---\n"
                      f"{approach.offer_line}\n--- end ---")
+    if sequence_texts.strip():   # a sequence step: what the earlier steps already said
+        parts.append("--- the earlier steps of this sequence (do not repeat them; say "
+                     "something new) ---\n" + sequence_texts.strip()[:REPLY_LIMIT]
+                     + "\n--- end ---")
     parts.append("--- proof (cite only these, word for word, in proof_used; in the message, "
                  "say it in the message's language) ---\n"
                  + ("\n".join(f"- {p}" for p in ctx.proof) or "none") + "\n--- end ---")
@@ -1581,7 +1589,8 @@ class AIDrafter:
 
     def draft(self, kind, company, contact, research, channel, approach=None,
               brief: Brief | None = None, reply=None, earlier=None, critique: str = "",
-              language: str = "", framework: Framework | None = None, **_) -> Draft:
+              language: str = "", framework: Framework | None = None,
+              sequence_texts: str = "", **_) -> Draft:
         if kind not in BUILT_KINDS:
             raise OutreachError(f"{kind} drafts come in a later version")
         if kind == FIRST_TOUCH and framework is None:
@@ -1619,7 +1628,8 @@ class AIDrafter:
         for attempt in (1, 2):
             prompt = draft_prompt(kind, brief, ctx, approach, pb_text, owner, problems,
                                   reply=reply, template=template, earlier=earlier,
-                                  exemplars=examples.block if examples else "")
+                                  exemplars=examples.block if examples else "",
+                                  sequence_texts=sequence_texts)
             try:
                 data = self.enricher.runner(prompt, DRAFT_SCHEMA, tools="")
                 result = clean_answer(data, ctx)

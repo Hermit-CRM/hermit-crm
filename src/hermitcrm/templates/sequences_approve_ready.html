@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{# /sequences/approve-ready (pages/sequences.py): the enrolments in review with
+   every text written and no problem. Approving posts each one with the code of
+   its texts as listed here, so one that changed since is left in review. #}
+{% block title %}Approve the ready ones{% endblock %}
+{% block content %}
+<p class="small"><a href="/sequences?tab=review">&larr; Review</a></p>
+{% if ready %}
+<h1>Approve {{ ready | length }} enrolment{{ 's' if ready | length != 1 }}?</h1>
+<p class="small">Each of these has every text written and no problem found, and is approved with its texts as last saved (a change typed on a card and not saved is not part of it). Approving them sends nothing now: each step goes out on its day. One whose texts change before you press Approve stays in review.</p>
+<form method="post" action="/sequences/approve-ready">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <ul class="sequences-ready-list">
+  {% for r in ready %}
+    <li><input type="hidden" name="pick" value="{{ r.e.id }}:{{ r.code }}">
+      {% if r.contact %}<a href="/sequences/{{ r.e.id }}">{{ r.contact.name }}</a> <span class="small">{{ r.company.name }}</span>{% else %}{{ r.e.record }}{% endif %}
+      <span class="small">&middot; {{ r.e.name or r.e.sequence }}</span></li>
+  {% endfor %}
+  </ul>
+  <button type="submit" data-busy="Approving&hellip;">Approve {{ ready | length }}</button>
+  <a href="/sequences?tab=review" class="sequences-cancel">Cancel</a>
+</form>
+{% else %}
+<h1>Nothing is ready to approve</h1>
+<p class="empty">Every enrolment in review has a problem to fix or a text still to write. <a href="/sequences?tab=review">Back to Review</a>.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{# /sequences (pages/sequences.py): every enrolment by tab. Due lists the steps
+   that are yours today (the Today rows); Review holds the cards to read and
+   approve; Needs you holds paused ones and texts changed after approval. #}
+{% from "sequence_card.html" import card, reapprove_card with context %}
+{% block title %}Sequences{% endblock %}
+{% block content %}
+<script src="/static/sequences.js?v={{ asset_version }}" defer></script>
+<div class="sequences-head">
+  <h1>Sequences</h1>
+  <div class="sequences-head-actions">
+    <a class="button" href="/contacts">Enrol from Contacts</a>
+    <form method="post" action="/sequences/pause-all" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary" onclick="return confirm('Pause every running sequence? Nothing more goes out until you resume them.')">Pause all</button>
+    </form>
+    {% if paused_all %}<form method="post" action="/sequences/resume-all" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">Resume all</button>
+    </form>{% endif %}
+  </div>
+</div>
+<p class="small">A sequence is a series of emails, calls and messages to one person, spaced out over days. You read and approve every text first; then each step runs on its day, and a reply, a bounce or a closed deal stops it. <a href="/help/sending#sequences">How it works</a></p>
+
+<nav class="outreach-tabs sequences-tabs" aria-label="Sequences">
+  {% for t, label, count in tabs %}<a href="/sequences?tab={{ t }}"{% if t == tab %} aria-current="page" class="on"{% endif %}>{{ label }} ({{ count }})</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}
+</nav>
+
+{% if not total and tab != 'library' %}
+<p class="empty">Nobody is in a sequence. Pick people on a contact or company page, or filter the <a href="/contacts">Contacts</a> table, then Enrol in a sequence.</p>
+{% endif %}
+
+{% macro pager(base) -%}
+{% if pages > 1 %}<p class="small sequences-pager">Page {{ page }} of {{ pages }}:
+  {% if page > 1 %}<a href="{{ base }}&amp;page={{ page - 1 }}">previous</a>{% endif %}
+  {% if page < pages %}<a href="{{ base }}&amp;page={{ page + 1 }}">next</a>{% endif %}</p>{% endif %}
+{%- endmacro %}
+
+{% macro who(r) -%}
+{% if r.contact %}<a href="/companies/{{ r.e.company }}/contacts/{{ r.e.contact }}">{{ r.contact.name }}</a> <span class="small">{{ r.company.name }}</span>{% else %}{{ r.e.record }}{% endif %}
+{%- endmacro %}
+
+{% if tab == 'due' %}
+<section aria-label="Due">
+{% if due %}
+<ol class="today-list">
+  {% for i in due %}
+  <li class="today-row today-{{ i.kind }}" id="{{ i.key }}">
+    <span class="today-who"><a href="{{ i.href }}">{{ i.who }}</a> <span class="small">{{ i.company.name }}</span></span>
+    <span class="today-what">{{ i.title }}</span>
+    <span class="today-why">{{ i.reason }}</span>
+    <span class="today-actions">
+      {% for a in i.actions %}{% if a.method == 'post' %}
+      <form method="post" action="{{ a.href }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="back" value="/sequences?tab=due">
+        {% for k, v in a.fields %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <button type="submit"{% if a.secondary %} class="secondary"{% endif %}>{{ a.label }}</button>
+      </form>
+      {% else %}<a class="today-act{% if a.secondary %} secondary{% endif %}" href="{{ a.href }}"{% if a.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ a.label }}</a>{% endif %}{% endfor %}
+    </span>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}<p class="empty">Nothing is due for you today. Emails a sequence sends by itself are not listed here.</p>{% endif %}
+</section>
+
+{% elif tab == 'review' %}
+<section aria-label="Review">
+{% if ready %}
+<p class="sequences-ready"><a class="button" href="/sequences/approve-ready">Approve the {{ ready }} without problems</a> <span class="small">You see the list before anything is approved.</span></p>
+{% endif %}
+{% if preparing %}
+<h2>Being prepared <span class="today-count">{{ preparing | length }}</span></h2>
+<p class="small">Their AI steps are being written. Declining one here blocks nothing later: the reason stays on the enrolment only.</p>
+{% for c in preparing %}{{ card(c, '/sequences?tab=review') }}{% endfor %}
+{% endif %}
+{% for c in cards %}{{ card(c, '/sequences?tab=review&page=' ~ page) }}{% endfor %}
+{% if not cards and not preparing %}<p class="empty">Nothing waits for review.</p>{% endif %}
+{{ pager('/sequences?tab=review') }}
+</section>
+
+{% elif tab == 'active' %}
+<section aria-label="Active">
+{% if rows %}
+<div class="table-scroll">
+<table class="sequences-table">
+  <thead><tr><th scope="col">Who</th><th scope="col">Sequence</th><th scope="col">Step</th><th scope="col">Next</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="Who">{{ who(r) }}</td>
+    <td data-label="Sequence"><a href="/sequences/{{ r.e.id }}">{{ r.e.name or r.e.sequence }}</a></td>
+    <td data-label="Step">{{ r.e.step if r.e.step <= r.of else r.of }} of {{ r.of }}</td>
+    <td data-label="Next">{% if r.next %}{{ r.next.type }}{% if r.next.title %}: {{ r.next.title }}{% endif %}{% if r.when %}, {{ 'due' if r.next.state == 'due' else 'earliest' }} {{ fmt_date(r.when) }}{% endif %}{% else %}nothing left{% endif %}</td>
+    <td data-label="Actions" class="sequences-row-actions">
+      <form method="post" action="/sequences/{{ r.e.id }}/pause" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="back" value="/sequences?tab=active">
+        <button type="submit" class="secondary">Pause</button>
+      </form>
+      <form method="post" action="/sequences/{{ r.e.id }}/stop" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="back" value="/sequences?tab=active">
+        <button type="submit" class="secondary" onclick="return confirm('Stop this sequence for good? Nothing more of it is sent.')">Stop</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="empty">Nothing is running.</p>{% endif %}
+</section>
+
+{% elif tab == 'needs' %}
+<section aria-label="Needs you">
+{% for c in cards %}
+  {% if c.changed %}{{ reapprove_card(c, '/sequences?tab=needs') }}{% endif %}
+  {% if c.e.state == 'paused' %}{{ card(c, '/sequences?tab=needs') }}{% endif %}
+{% else %}<p class="empty">Nothing needs you.</p>{% endfor %}
+{% if ooo %}
+<h2>Out of office <span class="today-count">{{ ooo | length }}</span></h2>
+<p class="small">Paused by an out-of-office reply; each resumes by itself.</p>
+<ul class="sequences-ooo">
+{% for r in ooo %}<li>{{ who(r) }}: resumes by itself on {{ fmt_date(r.e.paused_until) }} <a class="small" href="/sequences/{{ r.e.id }}">open</a></li>{% endfor %}
+</ul>
+{% endif %}
+</section>
+
+{% elif tab == 'finished' %}
+<section aria-label="Finished">
+{% if rows %}
+<div class="table-scroll">
+<table class="sequences-table">
+  <thead><tr><th scope="col">Who</th><th scope="col">Sequence</th><th scope="col">How it ended</th><th scope="col">When</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="Who">{{ who(r) }}</td>
+    <td data-label="Sequence"><a href="/sequences/{{ r.e.id }}">{{ r.e.name or r.e.sequence }}</a></td>
+    <td data-label="How it ended">{% if r.e.state == 'finished' %}every step behind{% else %}stopped: {{ r.e.stop_reason | replace('-', ' ') }}{% if r.e.decline_reason %} ({{ r.e.decline_reason | replace('-', ' ') }}){% endif %}{% endif %}{% if r.e.stop_note %}<br><span class="small">{{ r.e.stop_note }}</span>{% endif %}</td>
+    <td data-label="When">{{ fmt_date(r.e.finished) if r.e.finished else '' }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{{ pager('/sequences?tab=finished') }}
+{% else %}<p class="empty">Nothing has finished yet.</p>{% endif %}
+</section>
+
+{% else %}
+<section aria-label="Library">
+<p class="small">Your sequences live in <code>sequences.toml</code> in your data folder. Edit them there for now (<a href="/help/sending#sequences">how</a>); an editor here comes later.</p>
+{% for p in problems %}<p class="flash error" role="alert">{{ p }}</p>{% endfor %}
+{% for s in library %}
+<article class="card sequence-def" aria-labelledby="def-{{ s.id }}">
+  <h3 id="def-{{ s.id }}">{{ s.name }} <span class="small">{{ s.id }}{% if in_use.get(s.id) %} &middot; {{ in_use[s.id] }} open enrolment{{ 's' if in_use[s.id] != 1 }}{% endif %}{% if s.approach %} &middot; approach {{ s.approach }}{% endif %}</span></h3>
+  <ol class="sequence-steps">
+  {% for st in s.steps %}
+    <li>{{ st.type }}{% if st.action %} {{ st.action }}{% endif %}{% if st.title %}: {{ st.title }}{% endif %}
+      <span class="small">{% if st.wait_days %}after {{ st.wait_days }} working day{{ 's' if st.wait_days != 1 }}{% else %}at once{% endif %}{% if st.text %} &middot; {{ 'AI' if st.text == 'ai' else 'template' }}{% endif %}{% if st.mode %} &middot; {{ st.mode }}{% endif %}{% if st.brief %} &middot; {{ st.brief }}{% endif %}</span></li>
+  {% endfor %}
+  </ol>
+</article>
+{% else %}<p class="empty">No sequence yet.</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}
