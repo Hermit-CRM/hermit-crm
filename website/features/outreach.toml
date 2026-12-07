@@ -104,7 +104,7 @@ Each enrolment then waits under **Review**, where you read every step's text, ed
 through the sending above. Calls, tasks, LinkedIn and WhatsApp messages and manual emails show on Today for you to do.
 """
 points = [
-  "**A reply stops it**, from them or anyone at their company, read from the sending mailbox. So do a meeting, a bounce, an opt-out, a do-not-contact tag and a closed deal. An out-of-office pauses it until the return date it names.",
+  "**A reply stops it**, from them or anyone at their company, read from the sending mailbox. So do a meeting, a bounce, an opt-out, a do-not-contact tag and a closed deal. An out-of-office pauses it until the return date it names, or for a week when it names none.",
   "**Several mailboxes**, each with its own address, daily cap and pause. All of an enrolment's emails go from one address.",
   "**Write them in the Library** or by hand in `sequences.toml`. A step's text is a template, or written by your AI tool after it reads their website.",
   "**Reports** per sequence, step and mailbox. Over MCP an agent can read sequences, but cannot enrol, approve or send.",

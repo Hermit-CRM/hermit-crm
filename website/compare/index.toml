@@ -113,7 +113,7 @@ hermit = "Download it and let your AI coding tool install it. It needs Python 3.
 [[rows]]
 key    = "support"
 label  = "Maturity and support"
-hermit = "Version 1.0. No warranty and no support."
+hermit = "Version 1.6. No warranty and no support."
 
 
 # ── Headings used on every comparison page ───────────────────────────
