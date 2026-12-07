@@ -15,16 +15,22 @@
 /* Sequences pages (pages/sequences.py), linked from their templates only.
    Progressive: every form works without it. The enrol preview runs again when
    the sequence or an Enrol anyway box changes; the Library editor updates its
-   form when a step's type, mode or text kind changes. A review card's text that was
-   typed but not saved asks before the page is left another way than its own
-   Save or Approve (which post it). */
+   form when a step's type, mode or text kind changes, back at that step. A
+   review card's text that was typed but not saved asks before the page is left
+   another way than its own Save or Approve (which post it). */
 (function () {
   "use strict";
   document.addEventListener("change", function (event) {
     var form = event.target.form;
-    // The Library editor: a new step type, mode or text kind shows its own fields.
+    // The Library editor: a new step type, mode or text kind shows its own fields,
+    // and the form comes back at that step (its buttons carry #step-N themselves).
     if (form && event.target.hasAttribute("data-refresh")) {
       var refresh = form.querySelector('button[name="action"][value="refresh"]');
+      var step = event.target.closest(".sequence-edit-step");
+      // getAttribute: the form's buttons are named "action", so form.action is one of them.
+      if (step && step.id) {
+        form.setAttribute("action", form.getAttribute("action").split("#")[0] + "#" + step.id);
+      }
       if (refresh && form.requestSubmit) form.requestSubmit(refresh);
       return;
     }

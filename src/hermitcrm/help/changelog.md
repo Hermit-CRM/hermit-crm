@@ -31,7 +31,8 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   against its cap. Every number links to its rows.
 - **Agents can read sequences over MCP.** Three read-only tools,
   `list_sequences`, `list_enrolments` and `show_enrolment`. None enrols,
-  approves, moves, edits or sends.
+  approves, moves, edits or sends, and `undo` leaves the Library's changes to
+  you. The `report` tool includes the Sequences section.
 - **Template steps stay out of learning.** A sequence step with an AI draft
   feeds the learning loop like any draft; a template step does not, since it
   says nothing about AI drafting. So the texts of a declined enrolment whose

@@ -477,15 +477,28 @@ def _unknown_keys(table: dict) -> list[str]:
     return out
 
 
-def _preparing(root, ids) -> int:
+def _preparing(root, ids) -> tuple[int, int]:
+    """The enrolments of `ids` that are `preparing`: (being prepared, failed).
+    A failed one stays `preparing` with the reason in `stop_note` (seqrun.prepare)."""
     from hermitcrm import enrolments
-    return sum(1 for e in enrolments.every(root) if e.state == "preparing" and e.sequence in ids)
+    found = [e for e in enrolments.every(root) if e.state == "preparing" and e.sequence in ids]
+    failed = sum(1 for e in found if e.stop_note)
+    return len(found) - failed, failed
 
 
-def _preparing_problem(n: int) -> str:
-    return (f"{n} enrolment{'s' if n != 1 else ''} of this sequence "
-            f"{'are' if n != 1 else 'is'} being prepared (the AI reads the sequence while it "
-            "writes); edit it once they are in Review")
+def _preparing_problem(counts: tuple[int, int]) -> str:
+    running, failed = counts
+    out = []
+    if running:
+        out.append(f"{running} enrolment{'s' if running != 1 else ''} of this sequence "
+                   f"{'are' if running != 1 else 'is'} being prepared (the AI reads the "
+                   "sequence while it writes); edit it once they are in Review")
+    if failed:
+        one = failed == 1
+        out.append(f"preparing failed for {failed} enrolment{'' if one else 's'} of this "
+                   f"sequence: prepare {'it' if one else 'them'} again or decline "
+                   f"{'it' if one else 'them'} in Review")
+    return "; ".join(out)
 
 
 def _mine(problems: list[str], sid: str) -> list[str]:
@@ -519,7 +532,7 @@ def editable(root, sid: str) -> str:
         return (f"it has keys the Library does not edit ({', '.join(unknown)}); edit it in "
                 f"{FILENAME}")
     preparing = _preparing(root, {sid})
-    if preparing:
+    if any(preparing):
         return _preparing_problem(preparing)
     return ""
 
@@ -576,7 +589,7 @@ def save(store, table: dict, *, old_id: str = "", base: str = "") -> str:
                 raise SequenceProblems([f"it has keys the Library does not edit "
                                         f"({', '.join(unknown)}); edit it in {FILENAME}"])
         preparing = _preparing(root, {old_id, new_id} - {""})
-        if preparing:
+        if any(preparing):
             raise SequenceProblems([_preparing_problem(preparing)])
         try:
             block = dump(table)
@@ -646,7 +659,7 @@ def remove(store, sid: str, *, base: str) -> str:
                                         f"yours to remove"])
             raise SequenceProblems([f"no sequence '{sid}' in {FILENAME}"])
         preparing = _preparing(root, {sid})
-        if preparing:
+        if any(preparing):
             raise SequenceProblems([_preparing_problem(preparing)])
         current = file.text
         start, end, _ = file.block(sid)

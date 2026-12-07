@@ -620,12 +620,15 @@ def hygiene(store: Store, today: date, rows: Rows | None = None) -> dict:
 
 
 def build(store: Store, period: Period, today: date | None = None,
-          window_days: int = 14, outcomes=None, config: dict | None = None) -> dict:
+          window_days: int = 14, outcomes=None, config: dict | None = None, *,
+          sequences: bool = True) -> dict:
     """Every section for one period; `today` (default store.today()) drives
     message status and hygiene, `outcomes` the message status columns (see
     resolve_outcomes). `rows` is the Rows registry behind every number.
-    `sequences` is None in a folder without sequences (seqreports.report);
-    `config` is the folder's config for it, read from config.toml when None."""
+    `sequences` is None in a folder without sequences (seqreports.report),
+    and with `sequences=False`, for a page that does not show it (home, a
+    dashboard): it reads every outreach item. `config` is the folder's config
+    for it, read from config.toml when None."""
     from . import seqreports     # it imports this module
     today = today or store.today()
     rows = Rows()
@@ -636,7 +639,8 @@ def build(store: Store, period: Period, today: date | None = None,
         "funnel": funnel(store, period, rows),
         "outcomes": outcomes_section(store, period, rows),
         "messages": messages(store, period, today, window_days, outcomes, rows),
-        "sequences": seqreports.report(store, period, today, rows, config),
+        "sequences": seqreports.report(store, period, today, rows, config)
+        if sequences else None,
         "sources": sources(store, period, rows),
         "hygiene": hygiene(store, today, rows),
         "rows": rows,

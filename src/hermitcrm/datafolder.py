@@ -988,6 +988,8 @@ DEMO_SEQUENCES = '''# A demo sequence (hermitcrm init --demo). Edit or remove it
 [[sequence]]
 id = "demo-call-first"
 name = "Demo: call, then two emails"
+pool = "main"
+call_stops = ["conversation"]
 
   [[sequence.step]]
   type = "call"
@@ -999,15 +1001,16 @@ name = "Demo: call, then two emails"
   wait_days = 2
   mode = "manual"
   text = "template"
-  subject = "After my call, {first}"
-  body = "Hi {first},\\n\\nHow does {company} plan the week for its team today? My call earlier this week did not reach you, so here is the question in writing.\\n\\nAlex\\n"
+  subject = "Planning the week at {company}"
+  body = "Hi {first},\\n\\nHow does {company} plan the week for its team today? If it takes more of your time than it should, a short demo may help.\\n\\nAlex\\n"
 
   [[sequence.step]]
   type = "email"
   wait_days = 3
   mode = "manual"
   text = "template"
-  body = "Hi {first},\\n\\nA short follow-up to my last note. Is planning on your list this quarter?\\n\\nAlex\\n"
+  thread = "reply"
+  body = "Hi {first},\\n\\nIs planning the team's week on your list this quarter? If it is, I can show you in 20 minutes how teams like yours do it.\\n\\nAlex\\n"
 '''
 
 # Five companies only the demo's sequences use: (name, website, country,

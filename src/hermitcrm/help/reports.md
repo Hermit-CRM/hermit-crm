@@ -43,9 +43,10 @@ page and in `hermitcrm report`. On the page every number links to its rows.
   successful, or you confirmed it as interested.
 - **Per step**: done (a skipped step is not counted), replied, positive. A
   reply is credited to the last step done before it, else to step 1.
-- **Per mailbox**: every outreach email sent in the period, in a sequence or
-  not, by the mailbox it went from; how many of those bounced; and today's
-  count against the mailbox's daily cap. Without a mailboxes list there is one
-  row; mail sent before the list has a row of its own.
+- **Per mailbox**: every outreach email sent in the period and logged on its
+  company, in a sequence or not, by the mailbox it went from; how many of
+  those bounced; and today's count against the mailbox's daily cap. Without a
+  mailboxes list there is one row; mail sent before the list has a row of its
+  own.
 
 Related: [Pipeline](/help/pipeline), [Messages](/help/messages), [Sequences](/help/sequences), [CLI](/help/cli)

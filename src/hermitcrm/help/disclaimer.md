@@ -76,10 +76,10 @@ it to read, and AI command-line tools such as Claude Code or Codex.
 ## Sending email
 
 Hermit CRM sends email only when you turn sending on, and then from your own
-mailbox, and only mail you approved. Cold email needs the recipient's consent
-in some countries (Germany, for example); you are the sender and the
-controller, and you decide whom to write to and what to send. Hermit CRM does
-not check the law of your country.
+mailbox, and only mail you chose to send or approved. Cold email needs the
+recipient's consent in some countries (Germany, for example); you are the
+sender and the controller, and you decide whom to write to and what to send.
+Hermit CRM does not check the law of your country.
 
 ## Support
 

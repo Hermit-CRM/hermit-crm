@@ -304,7 +304,8 @@ in the web app:
   name contains `send`, `ready` or `schedule`, and a test keeps it that way.
 - **Approve a sequence.** Approving an enrolment is sending: its emails then go
   out on their days. No tool approves one, and `undo` refuses a sequence's
-  commits and the opt-out list (undoing a stop would let mail go out again).
+  commits, the Library's changes to `sequences.toml` and the opt-out list
+  (undoing a stop would let mail go out again).
 - **Run a routine or turn one on.** A run asks your AI tool and writes drafts.
   `list_routines` shows them; `adjust_write` can only add one paused.
 - **Delete anything.** No tool deletes a company, contact, interaction, task or

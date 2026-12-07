@@ -265,7 +265,8 @@ def _mailboxes(store: Store, period: Period, today, items, rows: Rows, config: d
     for box in ids:
         h = health.get(box)
         label = BEFORE_LIST_LABEL if box == BEFORE_LIST else (
-            h["from"] if h is not None else f"{box} (not a working mailbox in config.toml)")
+            (h["from"] or box) if h is not None
+            else f"{box} (not a working mailbox in config.toml)")
         found = {"sent": sent.get(box, []), "bounced": hit.get(box, [])}
         out.append({"id": box, "label": label, "from": h["from"] if h is not None else "",
                     "count": h["count"] if h is not None else None,

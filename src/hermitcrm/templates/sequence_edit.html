@@ -112,15 +112,17 @@
       {% if v.one[key] %}<input type="hidden" name="{{ f ~ key }}" value="{{ v.one[key] }}">{% endif %}
       {% for lang in languages %}{% if v.per[key][lang] %}<input type="hidden" name="{{ f ~ key ~ '-' ~ lang }}" value="{{ v.per[key][lang] }}">{% endif %}{% endfor %}
     {% endfor %}
+    {# Each button brings the re-rendered form back to the step it acted on. #}
+    {% set after_remove = v.n if v.n < steps | length else v.n - 1 %}
     <div class="sequence-edit-step-actions">
-      {% if v.n > 1 %}<button type="submit" name="action" value="up:{{ v.n }}" class="secondary">Move up</button>{% endif %}
-      <button type="submit" name="action" value="remove:{{ v.n }}" class="secondary">Remove step {{ v.n }}</button>
+      {% if v.n > 1 %}<button type="submit" name="action" value="up:{{ v.n }}" class="secondary" formaction="/sequences/library/save#step-{{ v.n - 1 }}">Move up</button>{% endif %}
+      <button type="submit" name="action" value="remove:{{ v.n }}" class="secondary" formaction="/sequences/library/save#{{ 'step-' ~ after_remove if after_remove else 'step-actions' }}">Remove step {{ v.n }}</button>
     </div>
   </fieldset>
   {% endfor %}
 
-  <div class="actions sequence-edit-actions">
-    {% if steps | length < max_steps %}<button type="submit" name="action" value="add" class="secondary">Add a step</button>{% endif %}
+  <div class="actions sequence-edit-actions" id="step-actions">
+    {% if steps | length < max_steps %}<button type="submit" name="action" value="add" class="secondary" formaction="/sequences/library/save#step-{{ steps | length + 1 }}">Add a step</button>{% endif %}
     <button type="submit" name="action" value="refresh" class="secondary">Update the form</button>
     <button type="submit" name="action" value="save">Save</button>
     <a href="/sequences?tab=library">Cancel</a>

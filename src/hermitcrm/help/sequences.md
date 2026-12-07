@@ -149,13 +149,15 @@ sequence's part of the file and leaves every other line as it is; a file laid
 out in a way the Library cannot change safely is left alone, and you edit it
 by hand. A file changed since you opened the form (by hand, or in another
 window) is not overwritten: open it again. A shipped sequence you edit becomes
-your own copy (*Back to the shipped version* undoes it). *Remove* takes a
-sequence out of the file; with open enrolments it asks you to tick *Remove
-anyway*.
+your own copy (*Back to the shipped version* undoes it). Renaming a sequence
+with open enrolments asks you to tick *Rename anyway*; they keep running under
+the old id. *Remove* takes a sequence out of the file; with open enrolments it
+asks you to tick *Remove anyway*.
 
 A change applies to new enrolments. Running enrolments keep their own copy of
 the steps, and enrolments waiting in Review keep the texts they were given. One
-whose AI texts are being written blocks the edit until it is in Review.
+whose AI texts are being written blocks the edit until it is in Review; one
+whose preparation failed blocks it until you prepare it again or decline it.
 
 In the file, a sequence is a `[[sequence]]` table with its steps under it:
 
@@ -205,11 +207,11 @@ per step and per mailbox. See [Reports](/help/reports#sequences).
 Over MCP an agent can read sequences and enrolments (`list_sequences`,
 `list_enrolments`, `show_enrolment`; the texts with `show_outreach`). No tool
 enrols, approves, moves, edits a sequence or sends, and `undo` refuses a
-sequence's commits. An agent with a shell enrols, pauses, resumes, stops or
-runs a sequence only when you ask it in that conversation, and may edit
-`sequences.toml` when asked: approving and reapproving are the person's; see
-the agent rules in the folder's `CLAUDE.md` and `AGENTS.md`, and
-[AI agents](/help/ai-agents#what-an-agent-cannot-do-over-mcp).
+sequence's commits, the Library's changes included. An agent with a shell
+enrols, pauses, resumes, stops or runs a sequence only when you ask it in that
+conversation, and may edit `sequences.toml` when asked: approving and
+reapproving are the person's; see the agent rules in the folder's `CLAUDE.md`
+and `AGENTS.md`, and [AI agents](/help/ai-agents#what-an-agent-cannot-do-over-mcp).
 
 ## Cold email and consent
 
