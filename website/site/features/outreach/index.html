@@ -254,7 +254,25 @@
     </section>
     <section class="part feature" aria-labelledby="s10">
       <div class="col">
-        <h2 id="s10">Every step is a file and a commit</h2>
+        <h2 id="s10">Sequences: several steps, every text read first</h2>
+        <p>A sequence is a series of steps to one person over working days: emails, calls, LinkedIn and WhatsApp messages and tasks. Enrol people from a contact or company page or from the filtered Contacts table. A preview shows who would be enrolled and who is left out and why, and nothing is written until you press <strong>Enrol</strong>. Each enrolment then waits under <strong>Review</strong>, where you read every step’s text, edit it, and approve or decline it. Approving is sending: the automatic emails go out on their days through the sending above. Calls, tasks, LinkedIn and WhatsApp messages and manual emails show on Today for you to do.</p>
+        <ul class="points">
+          <li><strong>A reply stops it</strong>, from them or anyone at their company, read from the sending mailbox. So do a meeting, a bounce, an opt-out, a do-not-contact tag and a closed deal. An out-of-office pauses it until the return date it names.</li>
+          <li><strong>Several mailboxes</strong>, each with its own address, daily cap and pause. All of an enrolment’s emails go from one address.</li>
+          <li><strong>Write them in the Library</strong> or by hand in <code>sequences.toml</code>. A step’s text is a template, or written by your AI tool after it reads their website.</li>
+          <li><strong>Reports</strong> per sequence, step and mailbox. Over MCP an agent can read sequences, but cannot enrol, approve or send.</li>
+        </ul>
+      </div>
+      <div class="wide shot">
+        <figure class="window">
+          <div class="window-bar"><i></i><i></i><i></i><span>127.0.0.1:8765/sequences?tab=review</span></div>
+          <a class="zoom" href="../../img/sequences-review.png"><img src="../../img/sequences-review.png" alt="The Review tab of the Sequences page in Hermit CRM: tabs for Due, Review, Active, Needs you, Finished and Library, and one enrolment in a demo sequence waiting for approval: a call with its brief, then two emails with their subject and text to edit, and the buttons Save, Approve and Decline." width="2400" height="1989" loading="lazy"></a>
+        </figure>
+      </div>
+    </section>
+    <section class="part feature" aria-labelledby="s11">
+      <div class="col">
+        <h2 id="s11">Every step is a file and a commit</h2>
         <p>Each draft is one Markdown file in <code>outreach/</code>, with the message below its front matter, and each step is one commit that <code>hermitcrm undo</code> takes back. The command line does the same steps: <code>hermitcrm outreach preview</code>, <code>build</code>, <code>list</code>, <code>show</code>, <code>ready</code> and <code>skip</code>. It needs an approach filled in your playbook and an AI tool you already use (Claude Code, Codex, Gemini CLI or Grok): the research and the critic run on a light model, the draft on a medium one.</p>
       </div>
     </section>

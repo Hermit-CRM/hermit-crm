@@ -6,7 +6,7 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
-## Unreleased
+## 1.6.0 (2026-12-07)
 
 - **Help for sequences.** Sequences has a help topic of its own (Help >
   Sequences, `hermitcrm help sequences`), and the Help link on the Sequences
