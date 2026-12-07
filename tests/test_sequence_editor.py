@@ -568,7 +568,8 @@ def test_running_enrolments_keep_their_steps(folder):
     saved(store, t, old_id="trial")
     assert snapshot(root) == before
     sequences.remove(store, "trial-renamed", base=sequences.fingerprint(root))
-    assert snapshot(root) == before and sequences.load(root).sequences == {}
+    assert snapshot(root) == before
+    assert not {"trial", "trial-renamed"} & set(sequences.load(root).sequences)
 
     later = datetime(2026, 10, 21, 9, 0)
     seqrun.approve(store, review.id, now=NOW)

@@ -522,8 +522,7 @@ def editable(root, sid: str) -> str:
         lib = sequences.parse(file.text, outcomes, custom_fields=custom)
     else:
         table = shipped
-        lib = sequences.parse(sequences.default_text(), outcomes, filename=sequences.SHIPPED,
-                              custom_fields=custom)
+        lib = sequences.shipped(outcomes, custom)
     mine = _mine(lib.problems, sid)
     if mine:
         return f"fix it in {FILENAME}: " + "; ".join(mine)
@@ -634,9 +633,7 @@ def save(store, table: dict, *, old_id: str = "", base: str = "") -> str:
             if old_id in mine:
                 was = lib_now.sequences.get(old_id)
             else:
-                was = sequences.parse(sequences.default_text(), outcomes,
-                                      filename=sequences.SHIPPED,
-                                      custom_fields=custom).sequences.get(old_id)
+                was = sequences.shipped(outcomes, custom).sequences.get(old_id)
             if was == seq:
                 return ""
         message = f"sequences: {new_id} saved"

@@ -21,9 +21,13 @@ from hermitcrm import cli, sequences
 from sequence_fakes import TASK_STEP, TRIAL, write_trial
 
 
-def test_the_shipped_library_is_empty_and_valid():
+def test_the_shipped_library_is_valid():
+    # Its three sequences and their texts: tests/test_shipped_sequences.py.
     lib = sequences.parse(sequences.default_text())
-    assert lib.sequences == {} and lib.problems == []
+    assert lib.sequences and lib.problems == []
+
+
+SHIPPED_IDS = set(sequences.parse(sequences.default_text()).sequences)
 
 
 def test_trial_parses():
@@ -94,12 +98,13 @@ def test_a_custom_field_is_known_only_through_the_folder():
 def test_broken_toml_is_one_problem_not_a_crash(tmp_path):
     write_trial(tmp_path, "[[sequence]\nid = ")
     lib = sequences.load(tmp_path)
-    assert lib.sequences == {} and len(lib.problems) == 1 and "sequences.toml" in lib.problems[0]
+    assert set(lib.sequences) == SHIPPED_IDS          # only the shipped ones
+    assert len(lib.problems) == 1 and "sequences.toml" in lib.problems[0]
 
 
 def test_load_reads_the_folder(tmp_path):
     write_trial(tmp_path)
-    assert list(sequences.load(tmp_path).sequences) == ["trial"]
+    assert set(sequences.load(tmp_path).sequences) == SHIPPED_IDS | {"trial"}
     assert sequences.validate(tmp_path) == []
 
 

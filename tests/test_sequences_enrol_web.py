@@ -20,7 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.datastructures import URL, QueryParams
 
-from hermitcrm import enrolments
+from hermitcrm import enrolments, sequences
 from hermitcrm.enrich import Enricher
 from hermitcrm.pages import sequences as seqpages
 from hermitcrm.store import load_config
@@ -173,8 +173,9 @@ def test_an_unknown_sequence_is_said_on_the_page(trial):
     assert page.status_code == 200 and "no sequence &#39;nope&#39;" in page.text
 
 
-def test_the_only_sequence_is_picked_by_itself(trial):
+def test_the_only_sequence_is_picked_by_itself(trial, monkeypatch):
     root, client = trial
+    monkeypatch.setattr(sequences, "default_text", lambda: "")      # no shipped ones
     page = client.get(f"/sequences/enrol?contact={WHO}")
     assert "Enrol 1" in page.text
 

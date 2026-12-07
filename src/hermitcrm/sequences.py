@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
 
@@ -389,11 +389,27 @@ def parse_args(root: Path | str | None,
     return outcomes, custom
 
 
+def shipped(call_outcomes: tuple[str, ...] = (),
+            custom_fields: tuple[str, ...] = ()) -> Library:
+    """The shipped library as a folder with these call outcomes reads it. A
+    shipped `call_stops` outcome the folder does not have (it renamed or dropped
+    `conversation`) is left out, not a problem: the person cannot fix the
+    shipped file, and an outcome no call of theirs can have never ends an
+    enrolment anyway. Their own copy, made in the Library, picks the folder's."""
+    library = parse(default_text(), filename=SHIPPED, custom_fields=custom_fields)
+    if call_outcomes:
+        for sid, seq in list(library.sequences.items()):
+            stops = tuple(s for s in seq.call_stops if s in call_outcomes)
+            if stops != seq.call_stops:
+                library.sequences[sid] = replace(seq, call_stops=stops)
+    return library
+
+
 def load(root: Path | str | None, config: dict | None = None) -> Library:
     """The shipped library, then the folder's `sequences.toml`: a sequence there
     replaces a shipped one with the same id as a whole."""
     outcomes, custom = parse_args(root, config)
-    library = parse(default_text(), outcomes, filename=SHIPPED, custom_fields=custom)
+    library = shipped(outcomes, custom)
     path = Path(root) / FILENAME if root is not None else None
     if path is not None and path.is_file():
         try:
