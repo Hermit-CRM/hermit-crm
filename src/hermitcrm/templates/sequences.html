@@ -165,6 +165,7 @@
     <form method="post" action="/sequences/library/{{ s.id }}/remove" class="inline" onsubmit="return confirm({{ (('Go back to the shipped version of ' ~ s.name ~ '?') if o == 'override' else ('Remove ' ~ s.name ~ ' from sequences.toml?')) ~ ((' ' ~ in_use[s.id] ~ (' open enrolments keep running from their' if in_use[s.id] != 1 else ' open enrolment keeps running from its') ~ ' own copy of the steps.') if in_use.get(s.id) else '') | tojson | forceescape }})">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="base" value="{{ base }}">
+      {% if in_use.get(s.id) %}<label class="check"><input type="checkbox" name="remove_ok" value="1"> Remove anyway</label>{% endif %}
       <button type="submit" class="secondary">{{ 'Back to the shipped version' if o == 'override' else 'Remove' }}</button>
     </form>
     {% endif %}

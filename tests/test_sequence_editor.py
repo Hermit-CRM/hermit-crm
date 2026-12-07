@@ -834,6 +834,8 @@ def test_review_waiting_notice_after_save(folder):
     assert sequences.load(root).get("trial") is not None
     r = post_form(client, [*renamed, ("rename_ok", "1")])
     assert r.status_code == 303 and sequences.load(root).get("trial-two") is not None
+    page = client.get(r.headers["location"]).text      # counted under the id they carry
+    assert "2 enrolments of this sequence wait for review with the earlier texts" in page
     r = client.post("/sequences/library/trial-two/remove",
                     data={"csrf_token": client.app.state.csrf_token,
                           "base": sequences.fingerprint(root)})
@@ -850,3 +852,57 @@ def test_a_sequence_with_a_problem_opens_a_fix_it_page(folder):
     assert page.status_code == 200
     assert "fix it in sequences.toml" in page.text and "title is required" in page.text
     assert 'action="/sequences/library/save"' not in page.text
+
+
+def test_an_odd_step_number_never_fails(folder):
+    root, _ = folder
+    write_trial(root)
+    client = client_for(root)
+    fields = form_fields(client.get("/sequences/library/trial/edit").text)
+    for action in ("up:\u00b2", "remove:\u0663", "remove:" + "9" * 400, "up:-1", "remove:"):
+        r = post_form(client, fields, action)
+        assert r.status_code == 200, action
+        kinds = [v for k, v in form_fields(r.text) if k.endswith("-type")]
+        assert kinds == ["email", "call", "email", "task"], action
+    assert raw(root) == TRIAL
+
+
+def test_renaming_an_override_says_the_shipped_one_comes_back(folder, shipped):
+    root, store = folder
+    t = table(root, "shipped-one")
+    t["name"] = "Mine now"
+    saved(store, t, old_id="shipped-one")
+    client = client_for(root)
+    fields = [(k, "my-one" if k == "id" else v) for k, v in
+              form_fields(client.get("/sequences/library/shipped-one/edit").text)]
+    r = post_form(client, fields)
+    assert r.status_code == 200 and "Rename anyway" in r.text
+    assert "The shipped shipped-one comes back in the Library under its own id." in r.text
+    assert sequences.load(root).get("my-one") is None
+    r = post_form(client, [*fields, ("rename_ok", "1")])
+    assert r.status_code == 303
+    lib = sequences.load(root)
+    assert lib.get("my-one").name == "Mine now"
+    assert lib.get("shipped-one").name == "Shipped: one email"
+    # A plain folder sequence with nothing open renames without asking.
+    fields = [(k, "my-two" if k == "id" else v) for k, v in
+              form_fields(client.get("/sequences/library/my-one/edit").text)]
+    assert post_form(client, fields).status_code == 303
+    assert sequences.load(root).get("my-two") is not None
+
+
+def test_removing_with_open_enrolments_asks_first(folder):
+    root, store = folder
+    prepare(root, store)
+    write_trial(root)
+    seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    client = client_for(root)
+    library = client.get("/sequences?tab=library").text
+    assert 'name="remove_ok" value="1"' in library and "Remove anyway" in library
+    data = {"csrf_token": client.app.state.csrf_token, "base": sequences.fingerprint(root)}
+    r = client.post("/sequences/library/trial/remove", data=data)
+    assert r.status_code == 303 and flash(r).startswith("Not removed: 1 open enrolment")
+    assert raw(root) == TRIAL
+    r = client.post("/sequences/library/trial/remove", data={**data, "remove_ok": "1"})
+    assert r.status_code == 303 and "Removed" in flash(r)
+    assert sequences.load(root).get("trial") is None

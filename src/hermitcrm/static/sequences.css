@@ -71,7 +71,8 @@
 .sequence-reapprove { border-color: var(--warn-line); }
 .sequence-def { max-width: 860px; }
 .sequence-def-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; }
-.sequence-def-actions form.inline { display: inline; }
+.sequence-def-actions form.inline { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sequence-def-actions label.check { margin: 0; }
 
 /* The Library editor: one sequence of sequences.toml as a form */
 .sequence-editor .sequence-stops { border: 0; padding: 0; margin: 10px 0 0; min-width: 0; }

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from urllib.parse import quote
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -691,7 +692,7 @@ async def library_save(request: Request, csrf_token: str = Form("")):
     table, problems = sequences.table_from_form(form)
     steps = table["step"]
     kind, _, arg = action.partition(":")
-    at = int(arg) if arg.isdigit() else 0
+    at = int(arg) if re.fullmatch(r"[0-9]{1,3}", arg) else 0
     if kind != "save":
         if kind == "add":
             if len(steps) >= sequences.MAX_STEPS:
@@ -707,12 +708,18 @@ async def library_save(request: Request, csrf_token: str = Form("")):
     if problems:
         return _editor(request, table, old_id=old_id, base=base, problems=problems)
     new_id = table["id"]
-    open_ = sum(_of_sequence(c.root, old_id).values()) if old_id else 0
-    if old_id and new_id != old_id and open_ and form.get("rename_ok") != "1":
-        return _editor(request, table, old_id=old_id, base=base, rename_ask=True, problems=[
-            f"{open_} open enrolment{'s' if open_ != 1 else ''} of '{old_id}' keep running "
-            "from their own copy of the steps, under the old id. Tick Rename anyway and "
-            "save again to rename it."])
+    renamed = bool(old_id) and new_id != old_id
+    if renamed and form.get("rename_ok") != "1":
+        asks = []
+        open_ = sum(_of_sequence(c.root, old_id).values())
+        if open_:
+            asks.append(f"{open_} open enrolment{'s' if open_ != 1 else ''} of '{old_id}' keep "
+                        "running from their own copy of the steps, under the old id.")
+        if sequences.origin(c.root, old_id) == "override":
+            asks.append(f"The shipped {old_id} comes back in the Library under its own id.")
+        if asks:
+            return _editor(request, table, old_id=old_id, base=base, rename_ask=True,
+                           problems=asks + ["Tick Rename anyway and save again to rename it."])
     try:
         message = await run_in_threadpool(sequences.save, c.store, table, old_id=old_id,
                                           base=base)
@@ -721,15 +728,22 @@ async def library_save(request: Request, csrf_token: str = Form("")):
     if not message:
         return _flashed("/sequences?tab=library", "Nothing changed: the sequence reads the "
                         "same as before.")
-    return _flashed(f"/sequences?tab=library&saved={new_id}",
+    # The enrolments waiting in Review carry the id they were enrolled under.
+    return _flashed(f"/sequences?tab=library&saved={quote(old_id if renamed else new_id)}",
                     f"Saved {table['name'] or new_id}. It applies to new enrolments.")
 
 
 @router.post("/sequences/library/{sid}/remove")
 async def library_remove(request: Request, sid: str, csrf_token: str = Form(""),
-                         base: str = Form("")):
+                         base: str = Form(""), remove_ok: str = Form("")):
     c = ctx(request)
     c.check_csrf(csrf_token)
+    open_ = sum(_of_sequence(c.root, sid).values())
+    if open_ and remove_ok != "1":
+        return _flashed("/sequences?tab=library",
+                        f"Not removed: {open_} open enrolment{'s' if open_ != 1 else ''} of "
+                        f"{sid} keep running from their own copy of the steps. Tick Remove "
+                        "anyway and remove it again.")
     override = sequences.origin(c.root, sid) == "override"
     try:
         await run_in_threadpool(lambda: sequences.remove(c.store, sid, base=base))
