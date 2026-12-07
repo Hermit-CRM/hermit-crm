@@ -371,6 +371,16 @@ def shown(report):
         for s, n in r["counts"].items():
             yield n, r["status_keys"][s]
         yield r["other"], r["status_keys"]["other"]
+    sq = report["sequences"]   # None in a folder without sequences (the demo)
+    for r in sq["sequences"] if sq else []:
+        for what, key in r["keys"].items():
+            yield r[what], key
+        for x in r["steps"]:
+            for what, key in x["keys"].items():
+                yield x[what], key
+    for m in sq["mailboxes"] if sq else []:
+        for what, key in m["keys"].items():
+            yield m[what], key
     for r in report["sources"]["rows"]:
         yield r["created"], r["created_key"]
         yield r["won"], r["won_key"]

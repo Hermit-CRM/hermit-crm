@@ -37,6 +37,13 @@
 {{ rs.section_messages(report, rows_query) }}
 </section>
 
+{% if report.sequences is not none %}
+<section id="sequences">
+<h2>Sequences</h2>
+{{ rs.section_sequences(report, rows_query) }}
+</section>
+{% endif %}
+
 <section id="sources">
 <h2>Sources</h2>
 {{ rs.section_sources(report, rows_query) }}

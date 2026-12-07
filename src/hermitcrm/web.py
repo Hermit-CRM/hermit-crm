@@ -2469,7 +2469,8 @@ def create_app(root: Path, config: dict | None = None,
         return "; ".join(exc.errors.values()) if isinstance(exc, ValidationError) else str(exc)
 
     def build_report(span: reports.Period, today) -> dict:
-        return reports.build(store, span, today, message_window, config.get("outcomes"))
+        return reports.build(store, span, today, message_window, config.get("outcomes"),
+                             config=config)
 
     def learning_blocks(report: dict) -> dict:
         """The "Style profile" and "Outreach quality" blocks of the Reports page,

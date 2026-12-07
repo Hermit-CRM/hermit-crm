@@ -80,6 +80,29 @@
 </div>
 {% endmacro %}
 
+{# Sequences (seqreports.report): the enrolments approved in the period, per
+   sequence and per step, and the mail sent per mailbox. #}
+{% macro section_sequences(report, q) %}{% set sq = report.sequences %}
+<div class="report-grid">
+<div><table class="report">
+  <tr><th>sequence
+    {%- call ui.hint('sequences-cohort-help', 'Which enrolments count') %} The enrolments approved in the period, and everything that happened to them since. A reply counts for the last step done before it.{% endcall %}</th><th class="num">enrolled</th><th class="num">replied</th><th class="num">positive</th><th class="num">bounced</th><th class="num">opted out</th><th class="num">finished, no reply</th></tr>
+  {% for r in sq.sequences %}<tr><td>{{ r.name }}</td>{% for f in ['enrolled', 'replied', 'positive', 'bounced', 'opted_out', 'finished_no_reply'] %}<td class="num">{{ n(r[f], r['keys'][f], q) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="7" class="empty">none approved in the period</td></tr>{% endfor %}
+</table></div>
+{% for r in sq.sequences %}
+<div><table class="report">
+  <tr><th>{{ r.name }}: step</th><th class="num">done</th><th class="num">replied</th><th class="num">positive</th></tr>
+  {% for x in r.steps %}<tr><td>{{ x.label }}</td>{% for f in ['done', 'replied', 'positive'] %}<td class="num">{{ n(x[f], x['keys'][f], q) }}</td>{% endfor %}</tr>{% endfor %}
+</table></div>
+{% endfor %}
+<div><table class="report">
+  <tr><th>mailbox</th><th class="num">sent</th><th class="num">bounced</th><th class="num">today</th></tr>
+  {% for m in sq.mailboxes %}<tr><td>{{ m.label }}</td><td class="num">{{ n(m.sent, m['keys'].sent, q) }}</td><td class="num">{{ n(m.bounced, m['keys'].bounced, q) }}</td><td class="num">{{ '' if m.cap is none else '%d of %d' % (m.count, m.cap) }}</td></tr>{% else %}<tr><td colspan="4" class="empty">none</td></tr>{% endfor %}
+</table></div>
+</div>
+{% for note in sq.notes %}<p class="small warning">{{ note }}</p>{% endfor %}
+{% endmacro %}
+
 {% macro section_sources(report, q) %}
 <table class="report" style="max-width: 700px">
   <tr><th>source</th><th class="num">created</th><th class="num">won</th><th></th></tr>
