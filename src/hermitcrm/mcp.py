@@ -52,9 +52,10 @@ from .help import TOPICS as HELP_TOPICS
 PROTOCOL_VERSION = "2025-06-18"
 
 # What `undo` answers for a commit of a sequence or of the opt-out list.
-UNDO_SEQUENCE = ("This commit belongs to a sequence or to the opt-out list, so it is not "
-                 "undone from here: undoing a stop or an opt-out would let mail go out "
-                 "again. The person can undo it in the app.")
+UNDO_SEQUENCE = ("This commit belongs to a sequence, the sequences Library or the opt-out "
+                 "list, so it is not undone from here: undoing a stop or an opt-out would "
+                 "let mail go out again, and the sequences are the person's to change. "
+                 "The person can undo it in the app.")
 SERVER_INFO = {"name": "hermitcrm", "version": __version__}
 
 # JSON-RPC error codes we use; the rest of the space is not ours.
@@ -770,8 +771,11 @@ def build_tools(root: Path, store) -> list[Tool]:
                 f"To bring the change back: undo({new})")
 
     def sequence_commit(sha: str) -> bool:
-        """A commit of a sequence or of the opt-out list: undoing a stop or an
-        opt-out from here would let mail go out again."""
+        """A commit of a sequence, of the Library (`sequences: <id> saved|removed`,
+        which rewrites sequences.toml) or of the opt-out list: undoing a stop or
+        an opt-out from here would let mail go out again, and undoing a Library
+        change would edit a sequence's definition, which MCP never does. An
+        agent's own `ai:` edit of sequences.toml stays undoable."""
         from . import suppress
 
         shown = subprocess.run(["git", "show", "--name-only", "--format=%s", sha, "--"],
@@ -779,7 +783,7 @@ def build_tools(root: Path, store) -> list[Tool]:
         if shown.returncode != 0:
             return False            # history.undo says what is wrong with the sha
         subject, *paths = [line for line in shown.stdout.splitlines() if line.strip()] or [""]
-        return (subject.startswith("sequence:")
+        return (subject.startswith(("sequence:", "sequences:"))
                 or any(p.startswith("sequences/") or p == suppress.FILE for p in paths))
 
     def no_link(rel: str) -> Path:
@@ -864,7 +868,8 @@ def build_tools(root: Path, store) -> list[Tool]:
              title="Recent interactions", annotations=READS),
         Tool("report",
              "Activity, funnel and conversion, time in stage, message outcomes and "
-             "data hygiene over the last N days, as Markdown tables.",
+             "data hygiene over the last N days, as Markdown tables; with a Sequences "
+             "section (per sequence, step and mailbox) when the folder uses sequences.",
              schema({"days": days_field}), report_tool,
              title="Activity report", annotations=READS),
         Tool("followups",
@@ -1040,11 +1045,12 @@ def build_tools(root: Path, store) -> list[Tool]:
              undo_tool,
              title="Undo a commit", annotations=hints(destructive=True)),
     ]
-    from . import mcp_meta, mcp_outreach, mcp_records, mcp_search
+    from . import mcp_meta, mcp_outreach, mcp_records, mcp_search, mcp_sequences
 
     folder = Folder(root, store)
     return [*first, *mcp_search.tools(folder), *mcp_records.tools(folder),
-            *mcp_outreach.tools(folder), *mcp_meta.tools(folder)]
+            *mcp_outreach.tools(folder), *mcp_sequences.tools(folder),
+            *mcp_meta.tools(folder)]
 
 
 class ToolError(Exception):

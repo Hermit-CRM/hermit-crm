@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{# Sequences > Library > New or Edit (pages/sequences.py, seqedit.py): one
+   sequence of sequences.toml as a form. Every button but Save re-renders the
+   form from what was posted and writes nothing; the first submit button is a
+   hidden Update, so Enter in a field never adds, moves or removes a step. #}
+{% block title %}{% if old_id %}Edit {{ table.name or old_id }}{% else %}New sequence{% endif %}{% endblock %}
+{% macro choice(name, options, current, refresh=False) -%}
+<select name="{{ name }}"{% if refresh %} data-refresh{% endif %}>
+  {%- for o in options %}<option value="{{ o }}"{% if o == current %} selected{% endif %}>{{ o }}</option>{% endfor -%}
+  {%- if current and current not in options %}<option value="{{ current }}" selected>{{ current }}</option>{% endif -%}
+</select>
+{%- endmacro %}
+{% macro area(name, value, rows=3) -%}
+<textarea name="{{ name }}" rows="{{ rows }}">
+{{ value }}</textarea>
+{%- endmacro %}
+{% block content %}
+<script src="/static/sequences.js?v={{ asset_version }}" defer></script>
+<p class="small"><a href="/sequences?tab=library">Sequences &rsaquo; Library</a></p>
+<h1>{% if old_id %}Edit {{ table.name or old_id }}{% else %}New sequence{% endif %}</h1>
+
+{% if blocked %}
+<div class="errors" role="alert"><p>The Library cannot open this sequence: {{ blocked }}.</p></div>
+<p class="small">Open <code>sequences.toml</code> in your data folder (or ask your AI tool), fix it there, then come back. <a href="/help/sequences#the-library-and-sequences-toml">How it is written</a></p>
+{% else %}
+
+{% if origin == 'shipped' %}
+<p class="warning-box">This is a sequence that comes with Hermit CRM. Saving writes your own copy to <code>sequences.toml</code>; it replaces the shipped one until you choose Back to the shipped version in the Library.</p>
+{% endif %}
+{% set n_open = open.values() | sum %}
+{% if n_open %}
+<p class="warning-box">{{ n_open }} open enrolment{{ 's' if n_open != 1 }} of this sequence{% if open.get('review') %} ({{ open.review }} in Review){% endif %}. They keep their own copy of the steps: a change here applies to new enrolments.</p>
+{% endif %}
+<p class="small">Saving rewrites this sequence's part of <code>sequences.toml</code> from the form (comments inside it are not kept); every other line of the file stays as it is.</p>
+
+{% if problems %}
+<div class="errors" role="alert" id="problems"><p>Not saved yet:</p><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<form method="post" action="/sequences/library/save" class="record-form sequence-editor">
+  <button type="submit" name="action" value="refresh" class="visually-hidden" tabindex="-1" aria-hidden="true">Update the form</button>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="old_id" value="{{ old_id }}">
+  <input type="hidden" name="base" value="{{ base }}">
+  <input type="hidden" name="track_opens" value="{{ 'true' if table.track_opens else '' }}">
+  <input type="hidden" name="call_stops_present" value="1">
+  {% if rename_ask %}
+  <p class="warning-box"><label class="check"><input type="checkbox" name="rename_ok" value="1"> Rename anyway</label></p>
+  {% endif %}
+
+  <fieldset class="form-group">
+    <legend>Sequence</legend>
+    <div class="form-grid">
+      <label class="span-3">Id <input name="id" value="{{ table.id }}" autocomplete="off" required maxlength="40" pattern="[a-z0-9][a-z0-9\-]*"><span class="small">Lower case letters, digits and hyphens.</span></label>
+      <label class="span-9">Name <input name="name" value="{{ table.name }}" autocomplete="off" required></label>
+      <label class="span-6">Approach
+        <select name="approach"><option value="">none</option>
+          {%- for a in approaches %}<option value="{{ a }}"{% if a == table.approach %} selected{% endif %}>{{ a }}</option>{% endfor -%}
+        </select>
+        <span class="small">The playbook approach its AI texts follow.</span></label>
+      <label class="span-6">Pool <input name="pool" value="{{ table.pool or 'main' }}" autocomplete="off"><span class="small">The mailboxes its emails go from.</span></label>
+    </div>
+    <fieldset class="sequence-stops">
+      <legend class="small">A call with one of these outcomes ends it</legend>
+      {% for o in outcomes %}<label class="check"><input type="checkbox" name="call_stops" value="{{ o }}"{% if o in (table.call_stops or []) %} checked{% endif %}> {{ o }}</label>{% endfor %}
+      {% if not table.call_stops %}<p class="small">None ticked: no call outcome ends this sequence; a reply or a closed deal still does.</p>{% endif %}
+    </fieldset>
+  </fieldset>
+
+  {% for v in steps %}{% set st = v.step %}{% set f = 'step-' ~ v.n ~ '-' %}
+  <fieldset class="form-group sequence-edit-step" id="step-{{ v.n }}">
+    <legend>Step {{ v.n }}{% if v.type %}: {{ v.type }}{% endif %}</legend>
+    {% if by_step.get(v.n) %}<div class="errors" id="step-{{ v.n }}-problems"><ul>{% for p in by_step[v.n] %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+    <div class="form-grid">
+      <label class="span-3">Type {{ choice(f ~ 'type', types, v.type, refresh=True) }}</label>
+      <label class="span-3">Wait, working days <input name="{{ f }}wait_days" value="{{ st.wait_days if st.wait_days is not none else 0 }}" inputmode="numeric" autocomplete="off"><span class="small">After the step before; 0 is the same day.</span></label>
+      {% if v.type == 'email' %}<label class="span-3">Sent {{ choice(f ~ 'mode', modes, st.mode or 'auto', refresh=True) }}<span class="small">auto: the send queue; manual: yours to send.</span></label>{% endif %}
+      {% if v.type != 'email' or st.mode == 'manual' %}<label class="span-3">Skip after, days <input name="{{ f }}skip_after_days" value="{{ st.skip_after_days if st.skip_after_days is not none else '' }}" inputmode="numeric" autocomplete="off"><span class="small">Empty: it waits for you.</span></label>{% endif %}
+      {% if v.type in ('email', 'linkedin', 'whatsapp') %}<label class="span-3">Text {{ choice(f ~ 'text', texts, st.text or 'template', refresh=True) }}<span class="small">ai: your AI tool drafts it at enrolment.</span></label>{% endif %}
+      {% if v.type == 'email' and not v.first_email %}<label class="span-3">Thread {{ choice(f ~ 'thread', threads, st.thread or 'reply') }}<span class="small">reply: Re: the first email.</span></label>{% endif %}
+      {% if v.type == 'linkedin' %}<label class="span-3">LinkedIn {{ choice(f ~ 'action', actions, st.action or 'connect', refresh=True) }}</label>{% endif %}
+      {% if v.type == 'task' %}<label class="span-9">Title <input name="{{ f }}title" value="{{ st.title }}" autocomplete="off"></label>{% endif %}
+      {% if st.text == 'ai' %}
+      <label class="span-6">Framework
+        <select name="{{ f }}framework"><option value="">the default</option>
+          {%- for fw in frameworks %}<option value="{{ fw }}"{% if fw == st.framework %} selected{% endif %}>{{ fw }}</option>{% endfor -%}
+          {%- if st.framework and st.framework not in frameworks %}<option value="{{ st.framework }}" selected>{{ st.framework }}</option>{% endif -%}
+        </select></label>
+      {% elif st.framework %}<input type="hidden" name="{{ f }}framework" value="{{ st.framework }}">{% endif %}
+      <label class="span-12">{% if st.text == 'ai' %}Brief: what the AI writes{% elif v.type == 'call' %}Brief: what the call is for{% else %}Brief (optional){% endif %}
+        {{ area(f ~ 'brief', st.brief or '', 2) }}</label>
+      {% for key in v.shown %}
+      <label class="span-12">{{ key | capitalize }}, for every language
+        {{ area(f ~ key, v.one[key], 1 if key == 'subject' else 5) }}</label>
+      {% endfor %}
+    </div>
+    {% if v.shown %}
+    <p class="small sequence-edit-lang-note">A text in one language replaces the text for every language for contacts who write in it.</p>
+    {% for lang in languages %}
+    <details class="sequence-edit-lang"{% for key in v.shown if v.per[key][lang] %}{% if loop.first %} open{% endif %}{% endfor %}>
+      <summary class="small">Texts in {{ lang }}</summary>
+      <div class="form-grid">
+      {% for key in v.shown %}
+        <label class="span-12">{{ key | capitalize }} in {{ lang }}
+          {{ area(f ~ key ~ '-' ~ lang, v.per[key][lang], 1 if key == 'subject' else 5) }}</label>
+      {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+    {% endif %}
+    {% for key in v.carried %}
+      {% if v.one[key] %}<input type="hidden" name="{{ f ~ key }}" value="{{ v.one[key] }}">{% endif %}
+      {% for lang in languages %}{% if v.per[key][lang] %}<input type="hidden" name="{{ f ~ key ~ '-' ~ lang }}" value="{{ v.per[key][lang] }}">{% endif %}{% endfor %}
+    {% endfor %}
+    {# Each button brings the re-rendered form back to the step it acted on. #}
+    {% set after_remove = v.n if v.n < steps | length else v.n - 1 %}
+    <div class="sequence-edit-step-actions">
+      {% if v.n > 1 %}<button type="submit" name="action" value="up:{{ v.n }}" class="secondary" formaction="/sequences/library/save#step-{{ v.n - 1 }}">Move up</button>{% endif %}
+      <button type="submit" name="action" value="remove:{{ v.n }}" class="secondary" formaction="/sequences/library/save#{{ 'step-' ~ after_remove if after_remove else 'step-actions' }}">Remove step {{ v.n }}</button>
+    </div>
+  </fieldset>
+  {% endfor %}
+
+  <div class="actions sequence-edit-actions" id="step-actions">
+    {% if steps | length < max_steps %}<button type="submit" name="action" value="add" class="secondary" formaction="/sequences/library/save#step-{{ steps | length + 1 }}">Add a step</button>{% endif %}
+    <button type="submit" name="action" value="refresh" class="secondary">Update the form</button>
+    <button type="submit" name="action" value="save">Save</button>
+    <a href="/sequences?tab=library">Cancel</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

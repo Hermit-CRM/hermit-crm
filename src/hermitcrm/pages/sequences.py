@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from urllib.parse import quote
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -33,6 +34,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.datastructures import QueryParams
 
 from .. import enrolments, messaging, outreach, seqrun, seqtoday, sequences, suppress  # noqa: F401  (seqtoday registers)
+from .. import seqedit
 from ._ctx import ctx
 
 router = APIRouter()
@@ -502,6 +504,10 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
         out["library"] = sorted(library.sequences.values(), key=lambda s: s.name.lower())
         out["problems"] = library.problems
         out["in_use"] = in_use
+        out["origins"] = {s.id: sequences.origin(c.root, s.id) for s in out["library"]}
+        out["base"] = sequences.fingerprint(c.root)
+        saved = request.query_params.get("saved", "")
+        out["saved_waiting"] = sum(1 for e in review if e.sequence == saved) if saved else 0
     out["paused_all"] = any(e.stop_note == seqrun.PAUSE_ALL_NOTE for e in paused)
     out["skip_reasons"] = outreach.MANUAL_SKIP_REASONS
     return c.render(request, "sequences.html", out)
@@ -566,6 +572,187 @@ async def pause_all(request: Request, csrf_token: str = Form("")):
 async def resume_all(request: Request, csrf_token: str = Form("")):
     return await _all(request, csrf_token, lambda store: seqrun.resume_all(store),
                       "Resumed {n}.")
+
+
+# ------------------------------------------------------------------ library
+#
+# The Library editor (seqedit, via `sequences`): a form for one sequence of the
+# folder's sequences.toml. Add, Remove, Up and Update re-render the form from
+# what was posted and write nothing; only Save writes. These routes come before
+# /sequences/{eid}, which would take "library" for an enrolment id.
+
+NEW_STEP = {"type": "email", "wait_days": 2, "mode": "auto", "text": "template"}
+_AT_STEP = re.compile(r"^step (\d+)\b")
+
+
+def _new_table() -> dict:
+    return {"id": "", "name": "", "pool": "main", "call_stops": ["conversation"],
+            "step": [{"type": "email", "wait_days": 0, "mode": "auto", "text": "template"}]}
+
+
+def _of_sequence(root, sid: str) -> dict[str, int]:
+    """Open enrolments of sequence `sid`, by state."""
+    out: dict[str, int] = {}
+    for e in enrolments.every(root):
+        if e.sequence == sid and e.is_open:
+            out[e.state] = out.get(e.state, 0) + 1
+    return out
+
+
+def _step_view(step: dict, n: int, first_email: bool) -> dict:
+    """One step of the table as the form shows it: every text split into the
+    text for every language and the texts by language."""
+    one, per = {}, {}
+    for key in sequences.TEXT_FIELDS:
+        value = step.get(key)
+        if isinstance(value, dict):
+            one[key] = value.get("", "")
+            per[key] = {lang: value.get(lang, "") for lang in sequences.LANGUAGES}
+        else:
+            one[key] = value if isinstance(value, str) else ""
+            per[key] = {lang: "" for lang in sequences.LANGUAGES}
+    kind = step.get("type", "")
+    shown = list(seqedit.text_fields(kind))
+    if kind == "linkedin" and step.get("action", "connect") != "connect":
+        shown.remove("pitch")
+    if step.get("text") == "ai":
+        shown = []
+    return {"n": n, "step": step, "type": kind, "one": one, "per": per, "shown": shown,
+            "carried": [k for k in sequences.TEXT_FIELDS if k not in shown],
+            "first_email": first_email}
+
+
+def _editor(request: Request, table: dict, *, old_id: str, base: str,
+            problems: list[str] | tuple = (), rename_ask: bool = False, blocked: str = "",
+            status_code: int = 200):
+    c = ctx(request)
+    from .. import frameworks, playbook
+    approaches = [a.name for a in playbook.load(c.root).approaches]
+    if table.get("approach") and table["approach"] not in approaches:
+        approaches.append(table["approach"])
+    try:
+        framework_ids = list(frameworks.load(c.root).ids)
+    except Exception:           # a broken frameworks file is `check`'s to report
+        framework_ids = []
+    outcomes, _ = sequences.parse_args(c.root, c.config)
+    steps, seen_email = [], False
+    for n, step in enumerate(table.get("step", []), start=1):
+        if not isinstance(step, dict):
+            continue
+        steps.append(_step_view(step, n, step.get("type") == "email" and not seen_email))
+        seen_email = seen_email or step.get("type") == "email"
+    by_step: dict[int, list[str]] = {}
+    for p in problems:
+        m = _AT_STEP.match(p)
+        if m:
+            by_step.setdefault(int(m.group(1)), []).append(p)
+    origin = sequences.origin(c.root, old_id) if old_id else ""
+    return c.render(request, "sequence_edit.html", {
+        "table": table, "steps": steps, "old_id": old_id, "base": base,
+        "problems": list(problems), "by_step": by_step, "rename_ask": rename_ask,
+        "blocked": blocked, "origin": origin, "open": _of_sequence(c.root, old_id) if old_id
+        else {}, "approaches": approaches, "frameworks": framework_ids,
+        "outcomes": [o for o in outcomes] + [s for s in table.get("call_stops", [])
+                                             if s not in outcomes],
+        "types": sequences.STEP_TYPES, "modes": sequences.MODES, "texts": sequences.TEXTS,
+        "threads": sequences.THREADS, "actions": sequences.ACTIONS,
+        "languages": sequences.LANGUAGES, "max_steps": sequences.MAX_STEPS,
+    }, status_code=status_code)
+
+
+@router.get("/sequences/library/new", response_class=HTMLResponse)
+def library_new(request: Request):
+    c = ctx(request)
+    return _editor(request, _new_table(), old_id="", base=sequences.fingerprint(c.root))
+
+
+@router.get("/sequences/library/{sid}/edit", response_class=HTMLResponse)
+def library_edit(request: Request, sid: str):
+    c = ctx(request)
+    why = sequences.editable(c.root, sid)
+    if why.startswith("no sequence"):
+        raise HTTPException(status_code=404, detail=why)
+    base = sequences.fingerprint(c.root)
+    if why:
+        return _editor(request, {"id": sid, "name": "", "step": []}, old_id=sid, base=base,
+                       blocked=why)
+    seq = sequences.load(c.root, c.config).get(sid)
+    if seq is None:
+        raise HTTPException(status_code=404, detail=f"no sequence '{sid}'")
+    return _editor(request, sequences.table_of(seq), old_id=sid, base=base)
+
+
+@router.post("/sequences/library/save")
+async def library_save(request: Request, csrf_token: str = Form("")):
+    c = ctx(request)
+    c.check_csrf(csrf_token)
+    form = await request.form()
+    action = str(form.get("action") or "save")
+    old_id, base = str(form.get("old_id") or ""), str(form.get("base") or "")
+    table, problems = sequences.table_from_form(form)
+    steps = table["step"]
+    kind, _, arg = action.partition(":")
+    at = int(arg) if re.fullmatch(r"[0-9]{1,3}", arg) else 0
+    if kind != "save":
+        if kind == "add":
+            if len(steps) >= sequences.MAX_STEPS:
+                problems.append(f"a sequence has at most {sequences.MAX_STEPS} steps")
+            else:
+                steps.append(dict(NEW_STEP))
+        elif kind == "remove" and 1 <= at <= len(steps):
+            del steps[at - 1]
+        elif kind == "up" and 2 <= at <= len(steps):
+            steps[at - 2], steps[at - 1] = steps[at - 1], steps[at - 2]
+        # "refresh" and anything else: the form again, with what was typed
+        return _editor(request, table, old_id=old_id, base=base, problems=problems)
+    if problems:
+        return _editor(request, table, old_id=old_id, base=base, problems=problems)
+    new_id = table["id"]
+    renamed = bool(old_id) and new_id != old_id
+    if renamed and form.get("rename_ok") != "1":
+        asks = []
+        open_ = sum(_of_sequence(c.root, old_id).values())
+        if open_:
+            asks.append(f"{open_} open enrolment{'s' if open_ != 1 else ''} of '{old_id}' keep "
+                        "running from their own copy of the steps, under the old id.")
+        if sequences.origin(c.root, old_id) == "override":
+            asks.append(f"The shipped {old_id} comes back in the Library under its own id.")
+        if asks:
+            return _editor(request, table, old_id=old_id, base=base, rename_ask=True,
+                           problems=asks + ["Tick Rename anyway and save again to rename it."])
+    try:
+        message = await run_in_threadpool(sequences.save, c.store, table, old_id=old_id,
+                                          base=base)
+    except sequences.SequenceProblems as exc:
+        return _editor(request, table, old_id=old_id, base=base, problems=exc.problems)
+    if not message:
+        return _flashed("/sequences?tab=library", "Nothing changed: the sequence reads the "
+                        "same as before.")
+    # The enrolments waiting in Review carry the id they were enrolled under.
+    return _flashed(f"/sequences?tab=library&saved={quote(old_id if renamed else new_id)}",
+                    f"Saved {table['name'] or new_id}. It applies to new enrolments.")
+
+
+@router.post("/sequences/library/{sid}/remove")
+async def library_remove(request: Request, sid: str, csrf_token: str = Form(""),
+                         base: str = Form(""), remove_ok: str = Form("")):
+    c = ctx(request)
+    c.check_csrf(csrf_token)
+    open_ = sum(_of_sequence(c.root, sid).values())
+    if open_ and remove_ok != "1":
+        return _flashed("/sequences?tab=library",
+                        f"Not removed: {open_} open enrolment{'s' if open_ != 1 else ''} of "
+                        f"{sid} keep running from their own copy of the steps. Tick Remove "
+                        "anyway and remove it again.")
+    override = sequences.origin(c.root, sid) == "override"
+    try:
+        await run_in_threadpool(lambda: sequences.remove(c.store, sid, base=base))
+    except sequences.SequenceProblems as exc:
+        return _flashed("/sequences?tab=library", f"Not removed: {exc}")
+    if override:
+        return _flashed("/sequences?tab=library", f"Back to the shipped version of {sid}.")
+    return _flashed("/sequences?tab=library", f"Removed {sid}. Open enrolments of it keep "
+                    "running from their own copy of the steps.")
 
 
 @router.get("/sequences/{eid}", response_class=HTMLResponse)

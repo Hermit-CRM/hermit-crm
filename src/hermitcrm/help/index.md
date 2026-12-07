@@ -23,7 +23,7 @@ page for the screen you are on; `hermitcrm help <topic>` prints the same text.
 - [Playbook](/help/playbook): what you sell and to whom (`MESSAGING.md`), for the drafts and the outreach bot.
 - [Outreach bot](/help/outreach): a batch of researched, checked first messages for you to review, send and log (`hermitcrm outreach`).
 - [Sending](/help/sending): send approved email from the app, now or spaced over the working day, from a mailbox of its own; a paced LinkedIn session where you click Send; bounces, opt-outs and the kill switch.
-- [Sequences](/help/sending#sequences): emails, calls, LinkedIn and WhatsApp messages to one person over days; enrol from a preview, review and approve every text, and each step runs on its day.
+- [Sequences](/help/sequences): emails, calls, LinkedIn and WhatsApp messages to one person over days; enrol from a preview, review and approve every text, and each step runs on its day.
 - [Learning](/help/learning): what your edits and outcomes teach the outreach bot, as lessons you accept (`hermitcrm learn`).
 - [Reports](/help/reports): activity, funnel, outcomes, messages, sources, hygiene.
 - [Settings](/help/settings): you, BCC capture, calendar, backup, enrichment, outcomes, schedule, phone and MCP access, support, about.
@@ -56,7 +56,7 @@ The groups, in this order:
 2. **Overdue tasks**: open tasks whose date has passed.
 3. **Today**: today's meetings from the calendar import, and today's brief
    from a [brief routine](/help/adjust-routines).
-4. **Sequence steps due**: the steps of a [sequence](/help/sending#sequence-steps-that-are-yours)
+4. **Sequence steps due**: the steps of a [sequence](/help/sequences#steps-that-are-yours)
    that are yours to do today (a call, a task, a WhatsApp message, a LinkedIn
    step, a manual email), the people waiting for your review and the sequences
    that are paused and need you.

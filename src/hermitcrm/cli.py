@@ -145,7 +145,7 @@ def cmd_serve(root: Path, port: int | None = None, host: str | None = None) -> N
 
 def cmd_init(target: Path, demo: bool = False) -> tuple[str, int]:
     try:
-        path = init_folder(target, demo=demo)
+        path = init_folder(target, demo=demo, demo_sequences=demo)
     except InitError as exc:
         return (str(exc), 2)
     lines = [f"Created a Hermit CRM data folder in {path}" + (" with demo data." if demo else "."),
@@ -1641,7 +1641,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_init = sub.add_parser("init", help="create a new data folder (a git repo)")
     p_init.add_argument("dir", type=Path)
-    p_init.add_argument("--demo", action="store_true", help="add thirteen fictional companies")
+    p_init.add_argument("--demo", action="store_true", help="add fictional companies and a demo sequence")
     p_init.add_argument("--no-setup", action="store_true",
                         help="skip the setup questions (also skipped without a terminal)")
 

@@ -59,6 +59,14 @@ class SequenceError(Exception):
     """A sequence cannot be used, or a text cannot be rendered: plain words."""
 
 
+class SequenceProblems(SequenceError):
+    """The Library editor refused a save or a remove: every reason, in `problems`."""
+
+    def __init__(self, problems: list[str]):
+        self.problems = list(problems)
+        super().__init__("; ".join(self.problems))
+
+
 @dataclass(frozen=True)
 class Step:
     n: int                      # 1-based
@@ -364,9 +372,10 @@ def custom_field_keys(root: Path | str) -> tuple[str, ...]:
                  and d.key not in RESERVED_SLOTS and d.key not in FIELDS)
 
 
-def load(root: Path | str | None, config: dict | None = None) -> Library:
-    """The shipped library, then the folder's `sequences.toml`: a sequence there
-    replaces a shipped one with the same id as a whole."""
+def parse_args(root: Path | str | None,
+               config: dict | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(call_outcomes, custom_fields): what `parse` checks a folder's sequences
+    against, exactly as `load` does."""
     if config is None and root is not None:
         from hermitcrm.store import load_config
         try:
@@ -377,6 +386,13 @@ def load(root: Path | str | None, config: dict | None = None) -> Library:
     outcomes = tuple(str(o) for o in ((config or {}).get("call_outcomes")
                                       or DEFAULT_CALL_OUTCOMES))
     custom = custom_field_keys(root) if root is not None else ()
+    return outcomes, custom
+
+
+def load(root: Path | str | None, config: dict | None = None) -> Library:
+    """The shipped library, then the folder's `sequences.toml`: a sequence there
+    replaces a shipped one with the same id as a whole."""
+    outcomes, custom = parse_args(root, config)
     library = parse(default_text(), outcomes, filename=SHIPPED, custom_fields=custom)
     path = Path(root) / FILENAME if root is not None else None
     if path is not None and path.is_file():
@@ -397,3 +413,17 @@ def load(root: Path | str | None, config: dict | None = None) -> Library:
 
 def validate(root: Path | str) -> list[str]:
     return load(root).problems
+
+
+# The Library editor (create, edit and remove a folder sequence) lives in
+# seqedit.py; its names are part of this module's interface. Looked up when
+# first used: seqedit imports this module, in whichever order the two load.
+EDITOR = ("blocks", "dump", "editable", "fingerprint", "origin", "remove", "save",
+          "table_from_form", "table_of")
+
+
+def __getattr__(name: str):
+    if name in EDITOR:
+        from hermitcrm import seqedit
+        return getattr(seqedit, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

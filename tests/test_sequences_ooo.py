@@ -147,7 +147,7 @@ def test_auto_replies_is_written_only_when_there_is_one(queued):
 
 
 def test_migration_30_changes_no_file():
-    assert migrations.LATEST == 30
+    assert migrations.LATEST == 31
     m30 = {m.version: m for m in migrations.MIGRATIONS}[30]
     assert m30.glob == "sequences/*.md"
     meta = {"state": "active"}

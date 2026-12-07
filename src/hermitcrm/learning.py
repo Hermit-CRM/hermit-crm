@@ -564,8 +564,11 @@ def signal_of(store: Store, item, config: dict | None = None, checks: dict | Non
 def reviewed(item) -> bool:
     """The person was done with it. Not an item the system skipped because its
     company left an open stage, or because its sequence stopped: that says nothing
-    about the draft."""
+    about the draft. Nor a sequence's template step (an `enrolment` and no AI
+    original): it says nothing about AI drafting, edited, skipped or declined."""
     if item.state == "skipped" and item.skip_reason in outreach.SYSTEM_SKIP_REASONS:
+        return False
+    if item.enrolment and not item.ai_body:
         return False
     return item.state in REVIEWED_STATES or bool(item.edits)
 

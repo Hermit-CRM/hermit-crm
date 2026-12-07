@@ -130,15 +130,15 @@ def _value(companies) -> int:
 
 @dataclass(frozen=True)
 class Row:
-    """One record behind a report number: a company, a contact or an
-    interaction, plus the columns the rows page shows for it."""
-    kind: str                  # company | contact | interaction
+    """One record behind a report number: a company, a contact, an
+    interaction or an enrolment, plus the columns the rows page shows for it."""
+    kind: str                  # company | contact | interaction | enrolment
     slug: str                  # company slug
     company: str               # company name
     label: str                 # link text of the record itself
     cslug: str = ""            # contact slug (contact rows, interactions with a known contact)
     contact: str = ""          # contact name (or the slug an interaction refers to)
-    id: str = ""               # interaction id
+    id: str = ""               # interaction id, enrolment id
     date: date | datetime | None = None
     channel: str = ""          # "email out"
     stage: str = ""
@@ -152,6 +152,8 @@ class Row:
             return f"/companies/{self.slug}/interactions/{self.id}/edit"
         if self.kind == "contact":
             return f"/companies/{self.slug}/contacts/{self.cslug}"
+        if self.kind == "enrolment":
+            return f"/sequences/{self.id}"
         return f"/companies/{self.slug}"
 
     @property
@@ -163,8 +165,8 @@ class Row:
         return f"{self.date:%Y-%m-%d}"
 
 
-ROW_COLUMNS = ["company", "contact", "interaction", "date", "channel", "stage",
-               "status", "value", "note"]
+ROW_COLUMNS = ["company", "contact", "interaction", "enrolment", "date", "channel",
+               "stage", "status", "value", "note"]
 
 
 def row_columns(rows: list[Row]) -> list[str]:
@@ -173,8 +175,8 @@ def row_columns(rows: list[Row]) -> list[str]:
     for r in rows:
         if r.kind == "contact" or r.contact:
             present.add("contact")
-        if r.kind == "interaction":
-            present.add("interaction")
+        if r.kind in ("interaction", "enrolment"):
+            present.add(r.kind)
         if r.date is not None:
             present.add("date")
         for col in ("channel", "stage", "status", "note"):
@@ -618,10 +620,16 @@ def hygiene(store: Store, today: date, rows: Rows | None = None) -> dict:
 
 
 def build(store: Store, period: Period, today: date | None = None,
-          window_days: int = 14, outcomes=None) -> dict:
+          window_days: int = 14, outcomes=None, config: dict | None = None, *,
+          sequences: bool = True) -> dict:
     """Every section for one period; `today` (default store.today()) drives
     message status and hygiene, `outcomes` the message status columns (see
-    resolve_outcomes). `rows` is the Rows registry behind every number."""
+    resolve_outcomes). `rows` is the Rows registry behind every number.
+    `sequences` is None in a folder without sequences (seqreports.report),
+    and with `sequences=False`, for a page that does not show it (home, a
+    dashboard): it reads every outreach item. `config` is the folder's config
+    for it, read from config.toml when None."""
+    from . import seqreports     # it imports this module
     today = today or store.today()
     rows = Rows()
     return {
@@ -631,6 +639,8 @@ def build(store: Store, period: Period, today: date | None = None,
         "funnel": funnel(store, period, rows),
         "outcomes": outcomes_section(store, period, rows),
         "messages": messages(store, period, today, window_days, outcomes, rows),
+        "sequences": seqreports.report(store, period, today, rows, config)
+        if sequences else None,
         "sources": sources(store, period, rows),
         "hygiene": hygiene(store, today, rows),
         "rows": rows,
@@ -726,6 +736,11 @@ def render_text(report: dict, md: bool = False) -> str:
                       [[r["preview"].replace("|", "/"), r["uses"], _pct(r["rate"])]
                        for r in m["reused"]], md))
 
+    sq = report.get("sequences")
+    if sq is not None:
+        out.append(f"{h}Sequences")
+        out += _sequences_text(sq, md)
+
     s = report["sources"]
     out.append(f"{h}Sources")
     out.append(_table(["source", "created", "won"],
@@ -741,3 +756,22 @@ def render_text(report: dict, md: bool = False) -> str:
     out.append(_table([f"contacts without email ({len(hy['no_email'])})", "company"],
                       [[r["name"], r["slug"]] for r in hy["no_email"]], md))
     return "\n\n".join(out) + "\n"
+
+
+def _sequences_text(sq: dict, md: bool) -> list[str]:
+    """The blocks of the Sequences section (seqreports.report)."""
+    out = [_table(["sequence", "enrolled", "replied", "positive", "bounced", "opted out",
+                   "finished, no reply"],
+                  [[r["name"].replace("|", "/"), r["enrolled"], r["replied"], r["positive"],
+                    r["bounced"], r["opted_out"], r["finished_no_reply"]]
+                   for r in sq["sequences"]], md)]
+    steps = [[r["name"].replace("|", "/"), x["label"], x["done"], x["replied"], x["positive"]]
+             for r in sq["sequences"] for x in r["steps"]]
+    if steps:
+        out.append(_table(["sequence", "step", "done", "replied", "positive"], steps, md))
+    out.append(_table(["mailbox", "sent", "bounced", "today"],
+                      [[m["label"], m["sent"], m["bounced"],
+                        "" if m["cap"] is None else f"{m['count']} of {m['cap']}"]
+                       for m in sq["mailboxes"]], md))
+    out += sq.get("notes", [])
+    return out

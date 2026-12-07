@@ -1943,7 +1943,7 @@ def create_app(root: Path, config: dict | None = None,
             all_steps = welcome_steps()
             intro = welcome.should_show(config, all_steps)
         today = store.today()
-        report = build_report(reports.period_for("30d", today), today)
+        report = build_report(reports.period_for("30d", today), today, sequences=False)
         return render(request, "home.html", {
             "today": today,
             "feedback_ask": feedback_ask(today, intro),
@@ -2468,8 +2468,12 @@ def create_app(root: Path, config: dict | None = None,
     def report_error(exc: Exception) -> str:
         return "; ".join(exc.errors.values()) if isinstance(exc, ValidationError) else str(exc)
 
-    def build_report(span: reports.Period, today) -> dict:
-        return reports.build(store, span, today, message_window, config.get("outcomes"))
+    def build_report(span: reports.Period, today, sequences: bool = True) -> dict:
+        """The report of the Reports page. `sequences=False` for a page that
+        does not show the Sequences section (home, a dashboard's report
+        widget): it reads every outreach item, so those pages skip it."""
+        return reports.build(store, span, today, message_window, config.get("outcomes"),
+                             config=config, sequences=sequences)
 
     def learning_blocks(report: dict) -> dict:
         """The "Style profile" and "Outreach quality" blocks of the Reports page,
@@ -2567,7 +2571,8 @@ def create_app(root: Path, config: dict | None = None,
             query = reports.period_query("custom", fmt_date(span.start), fmt_date(today))
         else:
             query = reports.period_query(period)
-        return build_report(span, today), query
+        # dashboards.SECTIONS has no "sequences": a widget never shows it.
+        return build_report(span, today, sequences=False), query
 
     def dashboard_span(period: str) -> reports.Period:
         """The days a dashboard period covers, ending today; `all` runs from
