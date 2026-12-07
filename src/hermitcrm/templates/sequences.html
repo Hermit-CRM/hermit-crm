@@ -20,7 +20,7 @@
     </form>{% endif %}
   </div>
 </div>
-<p class="small">A sequence is a series of emails, calls and messages to one person, spaced out over days. You read and approve every text first; then each step runs on its day, and a reply, a bounce or a closed deal stops it. <a href="/help/sending#sequences">How it works</a></p>
+<p class="small">A sequence is a series of emails, calls and messages to one person, spaced out over days. You read and approve every text first; then each step runs on its day, and a reply, a bounce or a closed deal stops it. <a href="/help/sequences">How it works</a></p>
 
 <nav class="outreach-tabs sequences-tabs" aria-label="Sequences">
   {% for t, label, count in tabs %}<a href="/sequences?tab={{ t }}"{% if t == tab %} aria-current="page" class="on"{% endif %}>{{ label }} ({{ count }})</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}
@@ -153,7 +153,7 @@
 
 {% else %}
 <section aria-label="Library">
-<p class="sequences-ready"><a class="button" href="/sequences/library/new">New sequence</a> <span class="small">Your sequences live in <code>sequences.toml</code> in your data folder: edit them here or in the file (<a href="/help/sending#sequences">how</a>). A change applies to new enrolments; running ones keep their own copy of the steps.</span></p>
+<p class="sequences-ready"><a class="button" href="/sequences/library/new">New sequence</a> <span class="small">Your sequences live in <code>sequences.toml</code> in your data folder: edit them here or in the file (<a href="/help/sequences#the-library-and-sequences-toml">how</a>). A change applies to new enrolments; running ones keep their own copy of the steps.</span></p>
 {% if saved_waiting %}<p class="warning-box">{{ saved_waiting }} enrolment{{ 's' if saved_waiting != 1 }} of this sequence wait{{ 's' if saved_waiting == 1 }} for review with the earlier texts; Library changes apply to new enrolments. <a href="/sequences?tab=review">Review</a></p>{% endif %}
 {% for p in problems %}<p class="flash error" role="alert">{{ p }}</p>{% endfor %}
 {% for s in library %}{% set o = origins.get(s.id) %}

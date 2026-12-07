@@ -8,6 +8,34 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Help for sequences.** Sequences has a help topic of its own (Help >
+  Sequences, `hermitcrm help sequences`), and the Help link on the Sequences
+  pages opens it. Old links to the sequence sections of Sending still land
+  there, with a link on.
+- **Cold email and consent.** The disclaimer and the Sequences help say it
+  plainly: cold email needs the recipient's consent in some countries
+  (Germany, for example), you are the sender and the controller, and you
+  decide whom to write to. Hermit does not check the law of your country.
+- **Edit sequences in the app.** *Sequences > Library* has *New sequence*,
+  *Edit* and *Remove*: a form with the steps in order, each with its type,
+  wait and texts. *Save* checks the sequence and rewrites only its part of
+  `sequences.toml`; a file laid out in a way the Library cannot change safely,
+  or changed since you opened the form, is left alone. A change applies to new
+  enrolments: running ones keep their own copy of the steps, and those in
+  Review keep their texts.
+- **Reports per sequence, step and mailbox.** Reports has a Sequences section
+  once you have an enrolment: per sequence the enrolments approved in the
+  period and what came of them (replied, positive, bounced, opted out,
+  finished without a reply), per step what was done and which step a reply
+  came after, and per mailbox the email sent, the bounces and today's count
+  against its cap. Every number links to its rows.
+- **Agents can read sequences over MCP.** Three read-only tools,
+  `list_sequences`, `list_enrolments` and `show_enrolment`. None enrols,
+  approves, moves, edits or sends.
+- **Template steps stay out of learning.** A sequence step with an AI draft
+  feeds the learning loop like any draft; a template step does not, since it
+  says nothing about AI drafting. So the texts of a declined enrolment whose
+  steps are all templates no longer reach learning as skipped drafts.
 - **A demo folder shows sequences.** `hermitcrm init --demo` adds five more
   made-up companies in a demo sequence, `demo-call-first` (a call, then two
   emails you send yourself), so every tab of Sequences has someone in it. Its
