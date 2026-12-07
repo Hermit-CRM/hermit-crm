@@ -68,7 +68,7 @@ def test_a_second_run_changes_nothing(tmp_path):
 
 
 def test_an_edited_bullet_is_left_alone(tmp_path):
-    edited = OLD_RULES.replace("without being asked", "unless Gijs says so")
+    edited = OLD_RULES.replace("without being asked", "unless Alex Example says so")
     put(tmp_path, edited)
     assert run(tmp_path) == []
     assert read(tmp_path) == edited
