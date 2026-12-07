@@ -8,6 +8,10 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Agent rules know the mailboxes list.** Existing folders' `CLAUDE.md` and
+  `AGENTS.md` learn that the `mailboxes` list in `config.toml` is yours, like the
+  other sending settings (format 31). Only the exact old line is replaced; a file
+  you edited is left alone.
 - **Send from several mailboxes.** *Settings > Sending > Mailboxes* adds
   mailboxes to send from, each with its own address, app password, daily cap,
   ramp and pause; the window, the days and the gaps stay shared. The first one

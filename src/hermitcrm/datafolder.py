@@ -295,6 +295,12 @@ AGENT_SEND_RULES = """Sending mail (`hermitcrm help sending`):
 
 AGENT_RULES += "\n" + AGENT_SEND_RULES
 
+# The send-rules bullet as it read before the mailboxes list (format 30 and
+# older). Migration 31 swaps it for the current one in CLAUDE.md and AGENTS.md.
+AGENT_SEND_RULES_OLD_LINE = """- Never change the `send_*` and `linkedin_*` settings in config.toml, the sending
+  password, `outreach/suppressed.toml` or `.git/hermitcrm-send.json` without being asked.
+"""
+
 # Sequences (`hermitcrm sequence`): approving an enrolment is sending. Its own
 # constant so migration 29 can add it to CLAUDE.md and AGENTS.md files written before it.
 AGENT_SEQUENCE_RULES = """Sequences (`hermitcrm sequence`):
