@@ -1,0 +1,71 @@
+<section class="setup-step" id="send">
+  <div class="setting-head"><h2>Sending</h2><span class="setup-status pending">off</span><a class="how" href="/help/sending">How it works</a></div>
+  <p class="summary">Send approved outreach from the Outreach page, now or spaced over the working day, from a mailbox of its own.
+<span class="help hint" tabindex="0" role="button" aria-label="What goes out" aria-describedby="send-help"><span class="help-dot" aria-hidden="true">?</span><span class="tip" role="tooltip" id="send-help"> You still approve every message. Mail is plain text only: no links, no tracking pixel.</span></span></p>
+  <p class="meta">Use a separate mailbox, ideally on its own domain: cold email can hurt the reputation of the domain it is sent from. 50 a day is the plan; a new mailbox starts at 10 and steps up over the ramp below.</p>
+  
+  
+  
+  <div class="actions">
+    
+  </div>
+  
+  <details class="edit" open>
+    <summary>Set up sending</summary>
+    <form method="post" action="/settings/send" class="record-form" id="send-form">
+      <input type="hidden" name="csrf_token" value="TOKEN">
+      <label class="check"><input type="checkbox" name="enabled" value="1"> Sending is on (Send now and Schedule appear on the Outreach page)</label>
+      <label>Mail provider
+        <select id="send-provider" aria-describedby="send-provider-note">
+          <option value="">other (type the servers yourself)</option>
+          <option value="gmail" data-smtp="smtp.gmail.com" data-port="587" data-imap="imap.gmail.com" selected>Gmail / Google Workspace</option><option value="icloud" data-smtp="smtp.mail.me.com" data-port="587" data-imap="imap.mail.me.com">iCloud Mail (untested)</option><option value="fastmail" data-smtp="smtp.fastmail.com" data-port="587" data-imap="imap.fastmail.com">Fastmail (untested)</option><option value="outlook" data-smtp="smtp.office365.com" data-port="587" data-imap="outlook.office365.com">Outlook.com / Microsoft 365</option>
+        </select>
+      </label>
+      
+      <p class="small provider-note" data-send-provider="gmail" id="send-provider-note">
+        <strong>Gmail / Google Workspace:</strong> Needs 2-Step Verification, then an app password named &#34;Hermit CRM&#34;. A Workspace admin can switch app passwords off, and changing the account password revokes them. <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Create the app password</a>.
+      </p>
+      
+      <p class="small provider-note" data-send-provider="icloud" id="" hidden>
+        <strong>iCloud Mail (untested):</strong> An app-specific password. Not tested end to end. <a href="https://account.apple.com" target="_blank" rel="noopener">Create the app password</a>.
+      </p>
+      
+      <p class="small provider-note" data-send-provider="fastmail" id="" hidden>
+        <strong>Fastmail (untested):</strong> An app password with SMTP and IMAP access. Not tested end to end.
+      </p>
+      
+      <p class="small provider-note warning" data-send-provider="outlook" id="" hidden>
+        <strong>Outlook.com / Microsoft 365:</strong> Microsoft has switched off password sign-in for most accounts, so this usually fails. Use a Gmail or Fastmail mailbox for sending.
+      </p>
+      
+      <div class="row">
+        <label class="grow">Send from <input name="from_addr" value="sam@mail.example.com" placeholder="cold@mail.example.com" autocomplete="off"></label>
+        <label class="grow">Login (if not the same address) <input name="smtp_user" value="" autocomplete="off"></label>
+      </div>
+      <label>App password <input type="password" name="password" value="" autocomplete="new-password" placeholder="paste the 16-character app password"></label>
+      
+      <p class="small">Stored in <code>.secrets.toml</code> (mode 600), never in <code>config.toml</code>. One app password covers sending and the reply check (IMAP). </p>
+      <div class="row">
+        <label class="grow">SMTP server <input name="smtp_host" id="send-smtp-host" value="smtp.gmail.com"></label>
+        <label>Port <input name="smtp_port" id="send-smtp-port" value="587" size="5" inputmode="numeric"></label>
+        <label class="grow">IMAP server (reply check, Sent check, bounces) <input name="imap_host" id="send-imap-host" value="imap.gmail.com"></label>
+      </div>
+      <h3>When and how much</h3>
+      <div class="row">
+        <label title="Mail goes out only inside this window, on the days ticked, in your local time">Window <input name="window" value="08:30-17:30" size="11" placeholder="08:30-17:30"></label>
+        <label>Most per day <input name="daily_cap" value="50" size="5" inputmode="numeric"></label>
+        <label class="grow">Ramp, per week from the first send <input name="ramp" value="10, 20, 30, 40" placeholder="10, 20, 30, 40"></label>
+      </div>
+      <fieldset class="send-days"><legend>Days</legend>
+        <label class="check inline-check"><input type="checkbox" name="days" value="mon" checked> mon</label> <label class="check inline-check"><input type="checkbox" name="days" value="tue" checked> tue</label> <label class="check inline-check"><input type="checkbox" name="days" value="wed" checked> wed</label> <label class="check inline-check"><input type="checkbox" name="days" value="thu" checked> thu</label> <label class="check inline-check"><input type="checkbox" name="days" value="fri" checked> fri</label> <label class="check inline-check"><input type="checkbox" name="days" value="sat"> sat</label> <label class="check inline-check"><input type="checkbox" name="days" value="sun"> sun</label> 
+      </fieldset>
+      <div class="row">
+        <label>Least minutes between two mails <input name="min_gap" value="3" size="4" inputmode="numeric"></label>
+        <label>Least hours between two mails to one company <input name="company_gap_hours" value="24" size="4" inputmode="numeric"></label>
+        <label class="grow">Never email these countries (e.g. DE, AT; empty = none) <input name="countries" value="" placeholder="none"></label>
+      </div>
+      <p class="small">More than 150 a day for more than 1-2 days in a row is strongly discouraged: after two such days the third is held at 150. German and Austrian law ask for consent to advertising email, B2B included; that is yours to judge (not legal advice), so a country can be switched off above.</p>
+      <button type="submit">Save</button>
+    </form>
+  </details>
+</section>

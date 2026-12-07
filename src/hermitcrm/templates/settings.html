@@ -299,7 +299,9 @@
   <p class="summary">Send approved outreach from the Outreach page, now or spaced over the working day, from a mailbox of its own.
     {%- call m.hint('send-help', 'What goes out') %} You still approve every message. Mail is plain text only: no links, no tracking pixel.{% endcall %}</p>
   <p class="meta">Use a separate mailbox, ideally on its own domain: cold email can hurt the reputation of the domain it is sent from. 50 a day is the plan; a new mailbox starts at 10 and steps up over the ramp below.</p>
-  {% for problem in send_problems %}<p class="warning-box">Config: {{ problem }}</p>{% endfor %}
+  {% for problem in send_problems %}<p class="warning-box">Config: {{ problem }}</p>{% endfor %}{% if send_form.per_mailbox %}
+  <p class="meta">Mail goes from {{ send_mailboxes | length }} mailbox{{ 'es' if send_mailboxes | length != 1 }}{% if send_mailboxes %} ({{ send_mailboxes | join(', ') }}){% endif %}, each with its own address, login and app password. <a href="/settings/mailboxes">Mailboxes</a></p>{% else %}
+  <p class="meta">Send from more than one mailbox: <a href="/settings/mailboxes">Mailboxes</a></p>{% endif %}
   {% if send_cap_note %}<p class="warning-box">{{ send_cap_note }}</p>{% endif %}
   {% if send_form.enabled %}
   <p class="meta">{{ send_status.line }}</p>
@@ -324,7 +326,8 @@
     <summary>{{ 'Change the sending settings' if send_form.enabled else 'Set up sending' }}</summary>
     <form method="post" action="/settings/send" class="record-form" id="send-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="check"><input type="checkbox" name="enabled" value="1"{% if send_form.enabled %} checked{% endif %}> Sending is on (Send now and Schedule appear on the Outreach page)</label>
+      <label class="check"><input type="checkbox" name="enabled" value="1"{% if send_form.enabled %} checked{% endif %}> Sending is on (Send now and Schedule appear on the Outreach page)</label>{% if send_form.per_mailbox %}
+      <p class="small per-mailbox">Send from, login, app password and servers: per mailbox, under <a href="/settings/mailboxes">Mailboxes</a>. Most per day and the ramp below are the default of a mailbox that has none of its own.</p>{% else %}
       <label>Mail provider
         <select id="send-provider" aria-describedby="send-provider-note">
           <option value="">other (type the servers yourself)</option>
@@ -347,7 +350,7 @@
         <label class="grow">SMTP server <input name="smtp_host" id="send-smtp-host" value="{{ send_form.smtp_host }}"></label>
         <label>Port <input name="smtp_port" id="send-smtp-port" value="{{ send_form.smtp_port }}" size="5" inputmode="numeric"></label>
         <label class="grow">IMAP server (reply check, Sent check, bounces) <input name="imap_host" id="send-imap-host" value="{{ send_form.imap_host }}"></label>
-      </div>
+      </div>{% endif %}
       <h3>When and how much</h3>
       <div class="row">
         <label title="Mail goes out only inside this window, on the days ticked, in your local time">Window <input name="window" value="{{ send_form.window }}" size="11" placeholder="08:30-17:30"></label>

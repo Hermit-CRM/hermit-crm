@@ -24,10 +24,10 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from . import assist, capture, jobs, live, live_sync, search, sequences, today
+from . import assist, capture, jobs, live, live_sync, mailboxes, search, sequences, today
 
 ROUTERS = (today.router, search.router, jobs.router, live.router, capture.router,
-           assist.router, live_sync.router, sequences.router)
+           assist.router, live_sync.router, sequences.router, mailboxes.router)
 
 
 def register(app: FastAPI) -> None:

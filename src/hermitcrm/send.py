@@ -38,10 +38,12 @@ Message-ID. Standard library only (`smtplib`, `imaplib`, `email`, `fcntl`).
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import imaplib
 import json
 import logging
+import os
 import re
 import smtplib
 import socket
@@ -79,7 +81,12 @@ NEVER_APPROVED = "it was never approved in the app"
 CHANGED_AFTER_APPROVAL = "the text or the address changed after it was approved"
 SEND_NOW_WAIT = 10.0     # seconds Send now waits for a tick that holds the lock
 STATE_FILE = "hermitcrm-send.json"
+BOX_PAUSE_FIELDS = ("kind", "message", "since", "until")     # SendState.boxes[id]
 LOCK_FILE = "hermitcrm-send.lock"
+# SendState.update's lock. Not LOCK_FILE: the tick holds that one (flock) for its whole
+# run and pauses from inside it, and a second flock on the same file, even in the same
+# process, would wait for itself.
+STATE_LOCK_FILE = "hermitcrm-send-state.lock"
 
 # What each common provider needs. Only Gmail and Google Workspace are tested;
 # Microsoft has switched off password sign-in, as on the BCC page.
@@ -132,6 +139,14 @@ class SendSettings:
     my_addresses: tuple = ()
     attachment_max_mb: int = 10  # all the files of one mail together (1 to 25)
     problems: tuple = ()         # config values that could not be read (defaults were used)
+    # Which mailbox these settings send as (see mailboxes.py) and where its app password
+    # is kept; `fallback_secret` is the older shared one, for the heir on the same account.
+    mailbox: str = "default"
+    secret: str = "send_password"
+    fallback_secret: str = ""
+    # A `mailboxes` list is in config.toml: each mailbox has its own from address, so
+    # these settings need no send_from of their own (the list's problems stop sending).
+    listed: bool = False
 
     @property
     def domain(self) -> str:
@@ -146,7 +161,11 @@ class SendSettings:
 
     @property
     def missing(self) -> str:
-        """'' when it can send, else what is missing (for Settings and doctor)."""
+        """'' when it can send, else what is missing (for Settings and doctor). With a
+        mailboxes list the Sending settings themselves send nothing: each mailbox's
+        from address is checked by mailboxes.load (and in my_addresses) instead."""
+        if self.listed and self.mailbox == "default":
+            return ""
         if not self.from_addr or not valid_email(self.from_addr):
             return "no sending address: set send_from (or owner_email) in Settings > Sending"
         if self.from_addr not in self.my_addresses:
@@ -217,7 +236,7 @@ def settings_from_config(config: dict) -> SendSettings:
         my_addresses=tuple(sorted({normalise_email(a) for a in c.get("my_addresses") or []}
                                   | ({normalise_email(c.get("owner_email"))}
                                      if c.get("owner_email") else set()))),
-        problems=tuple(problems))
+        problems=tuple(problems), listed="mailboxes" in c)
 
 
 PLAN_CAP = 50   # the daily cap the plan starts from; Settings warns above it
@@ -249,16 +268,33 @@ def password_stored(settings: SendSettings, root, *, env=None, runner=subprocess
 def get_password(settings: SendSettings, root, *, env=None, runner=subprocess.run,
                  platform=None) -> str:
     """The sending mailbox's app password (environment, .secrets.toml, then the OS
-    store; account = the SMTP user), without the spaces Google shows in it."""
-    password = secrets.get("send_password", root,
-                           {"send_keychain_service": settings.keychain_service},
-                           account=settings.smtp_user, env=env, runner=runner,
-                           platform=platform)
+    store; account = the SMTP user), without the spaces Google shows in it. A
+    mailbox reads its own secret (`settings.secret`); the heir also falls back to
+    the older shared one when it is the same account (`fallback_secret`)."""
+    password = ""
+    for name in (settings.secret, settings.fallback_secret):
+        if name and not password:
+            password = secrets.get(name, root,
+                                   {"send_keychain_service": settings.keychain_service},
+                                   account=settings.smtp_user, env=env, runner=runner,
+                                   platform=platform)
     if not password:
         who = settings.smtp_user or "the sending mailbox"
+        if settings.secret != "send_password":
+            raise SendError(AUTH, f"no app password found for {who} (mailbox "
+                            f"{settings.mailbox}): save it in Settings > Sending (or set "
+                            f"{secrets.env_name(settings.secret)})")
         raise SendError(AUTH, f"no app password found for {who}: save it in Settings > "
                         "Sending (or set HERMITCRM_SEND_PASSWORD)")
     return password.replace(" ", "")
+
+
+def refuse_password_override(config: dict | None, password: str | None) -> None:
+    """With a mailboxes list every mailbox has its own password, so a one-off
+    password for "the" mailbox would be sent to the wrong one."""
+    if password and config is not None and "mailboxes" in config:
+        raise SendError(REFUSED, "a one-off password cannot be used when config.toml has a "
+                        "mailboxes list: each mailbox reads its own app password")
 
 
 # ------------------------------------------------------------------- errors
@@ -482,9 +518,10 @@ class SmtpSender:
     `message_id` must already be written (see deliver)."""
 
     def __init__(self, store: Store, settings: SendSettings, password: str,
-                 smtp_factory=None, timeout: float = TIMEOUT):
+                 smtp_factory=None, timeout: float = TIMEOUT, new_thread: bool = False):
         self.store, self.settings, self.password = store, settings, password
         self.smtp_factory, self.timeout = smtp_factory, timeout
+        self.new_thread = new_thread    # no In-Reply-To: what it follows went from another box
 
     def message_for(self, item) -> EmailMessage:
         company = self.store.get(item.company)
@@ -494,7 +531,7 @@ class SmtpSender:
         to = normalise_email(contact.email)
         if not valid_email(to):
             raise SendError(RECIPIENT, f"{contact.name} has no email address")
-        reply_to, refs = thread_refs(company, item)
+        reply_to, refs = ("", "") if self.new_thread else thread_refs(company, item)
         return build_message(item, to, self.settings, message_id=item.message_id,
                              in_reply_to=reply_to, references=refs, when=self.store.now(),
                              attachments=self.files_of(item))
@@ -888,7 +925,14 @@ def runtime_dir(root: Path | str) -> Path:
 class SendState:
     """Why sending is paused beyond the Pause button (which is config
     `send_paused`): a login that fails, a daily quota, a bounce spike. Kept in
-    `.git/hermitcrm-send.json`. A damaged file reads as paused: fail closed."""
+    `.git/hermitcrm-send.json`. A damaged file reads as paused: fail closed (and so
+    every mailbox of a list is paused with it).
+
+    The web app and the worker both write it, so every change (pause, resume, per
+    mailbox or for all, and the scan time) goes through `update`: under a lock the
+    file is read again, the one change is made and it is saved. Nobody writes back
+    an old copy over another's pause. The object a change was made on is then the
+    file as it is now."""
 
     root: Path
     paused: bool = False
@@ -898,6 +942,9 @@ class SendState:
     until: str = ""          # a quota pause ends by itself at the next window
     bounce_scan: str = ""    # when delivery reports were last read
     damaged: bool = False
+    # A pause per mailbox (several mailboxes, spec 6.8): {id: {"kind", "message", "since",
+    # "until"}}. Saved only when there is one, so a folder without a list keeps its file.
+    boxes: dict = field(default_factory=dict)
 
     @property
     def path(self) -> Path:
@@ -920,37 +967,139 @@ class SendState:
         state.paused = bool(data.get("paused"))
         for key in ("kind", "message", "since", "until", "bounce_scan"):
             setattr(state, key, str(data.get(key) or ""))
+        boxes = data.get("boxes")
+        if isinstance(boxes, dict):
+            state.boxes = {str(k): {f: str(v.get(f) or "") for f in BOX_PAUSE_FIELDS}
+                           for k, v in boxes.items() if isinstance(v, dict)}
         return state
 
     def save(self) -> None:
+        """Write the file as this object has it (whole, then renamed into place, so a
+        reader never sees half a file and takes it for damaged)."""
         data = {"paused": self.paused, "kind": self.kind, "message": self.message,
                 "since": self.since, "until": self.until, "bounce_scan": self.bounce_scan}
-        self.path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n",
-                             encoding="utf-8")
+        if self.boxes:
+            data["boxes"] = self.boxes
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, self.path)
         self.damaged = False
 
-    def pause(self, kind: str, message: str, now: datetime, until: datetime | None = None):
-        self.paused, self.kind, self.message = True, kind, message
-        self.since = now.strftime("%Y-%m-%dT%H:%M")
-        self.until = until.strftime("%Y-%m-%dT%H:%M") if until else ""
-        self.save()
+    def _values(self) -> tuple:
+        return (self.paused, self.kind, self.message, self.since, self.until,
+                self.bounce_scan, json.dumps(self.boxes, sort_keys=True))
 
-    def resume(self) -> bool:
-        """Clear the pause; True when there was one."""
-        was = self.paused
-        self.paused, self.kind, self.message, self.since, self.until = False, "", "", "", ""
-        self.save()
-        return was
+    @classmethod
+    def update(cls, root: Path | str, fn) -> "SendState":
+        """Under a lock (fcntl, in .git): read the file again, apply `fn` to it, save
+        it when `fn` changed something (a folder that never paused keeps no file).
+        Returns the state as it is now."""
+        handle = open(runtime_dir(root) / STATE_LOCK_FILE, "a") if fcntl is not None else None
+        try:
+            if handle is not None:
+                fcntl.flock(handle, fcntl.LOCK_EX)
+            state = cls.load(root)
+            before = state._values()
+            fn(state)
+            if state._values() != before:
+                state.save()
+            return state
+        finally:
+            if handle is not None:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_UN)
+                finally:
+                    handle.close()
+
+    def _change(self, fn) -> None:
+        """`update` with `fn`, then this object becomes what was saved."""
+        fresh = SendState.update(self.root, fn)
+        for f in dataclasses.fields(self):
+            setattr(self, f.name, getattr(fresh, f.name))
+
+    def pause(self, kind: str, message: str, now: datetime, until: datetime | None = None):
+        since = now.strftime("%Y-%m-%dT%H:%M")
+        end = until.strftime("%Y-%m-%dT%H:%M") if until else ""
+
+        def change(s: "SendState") -> None:
+            s.paused, s.kind, s.message, s.since, s.until = True, kind, message, since, end
+
+        self._change(change)
+
+    def resume(self, kinds: tuple = ()) -> bool:
+        """Clear the pause; True when there was one. A mailbox's own pause stays.
+        `kinds`: only a pause of one of these kinds, decided on the file as it is now
+        (a newer pause of another kind written meanwhile stays)."""
+        was: list[bool] = []
+
+        def change(s: "SendState") -> None:
+            if kinds and s.kind not in kinds:
+                was.append(False)
+                return
+            was.append(s.paused)
+            s.paused, s.kind, s.message, s.since, s.until = False, "", "", "", ""
+
+        self._change(change)
+        return was[0]
+
+    def pause_box(self, box_id: str, kind: str, message: str, now: datetime,
+                  until: datetime | None = None) -> None:
+        """Pause one mailbox of a list (its login failed, its quota is used up). The
+        implicit `default` box has no pause of its own: that is the global one."""
+        if box_id == "default":
+            raise ValueError("the implicit mailbox is paused with pause(), not per mailbox")
+        entry = {"kind": kind, "message": message, "since": now.strftime("%Y-%m-%dT%H:%M"),
+                 "until": until.strftime("%Y-%m-%dT%H:%M") if until else ""}
+
+        def change(s: "SendState") -> None:
+            s.boxes[box_id] = dict(entry)
+
+        self._change(change)
+
+    def resume_box(self, box_id: str, kinds: tuple = ()) -> bool:
+        """Clear one mailbox's pause; True when it had one. `kinds`: only a pause of
+        one of these kinds, decided on the file as it is now."""
+        was: list[bool] = []
+
+        def change(s: "SendState") -> None:
+            entry = s.boxes.get(box_id)
+            if entry is None or (kinds and entry.get("kind") not in kinds):
+                was.append(False)
+                return
+            was.append(s.boxes.pop(box_id, None) is not None)
+
+        self._change(change)
+        return was[0]
 
     def is_paused(self, now: datetime) -> bool:
+        stamp = now.strftime("%Y-%m-%dT%H:%M")
         if self.paused and self.kind == QUOTA and self.until and not self.damaged:
-            if now.strftime("%Y-%m-%dT%H:%M") >= self.until:
-                self.resume()
+            if stamp >= self.until:
+                def change(s: "SendState") -> None:
+                    # Decided again on the file: a pause written since (a login that
+                    # failed) is not a quota that ran out.
+                    if s.paused and s.kind == QUOTA and s.until and stamp >= s.until:
+                        s.paused, s.kind, s.message, s.since, s.until = False, "", "", "", ""
+
+                self._change(change)
         return self.paused
 
+    def box_paused(self, box_id: str, now: datetime) -> str:
+        """Why this mailbox is paused ('' when it is not, or its `until` has passed)."""
+        entry = self.boxes.get(box_id)
+        if not entry:
+            return ""
+        if entry.get("until") and now.strftime("%Y-%m-%dT%H:%M") >= entry["until"]:
+            return ""
+        return entry.get("message") or f"paused ({entry.get('kind') or 'unknown'})"
+
     def mark_scan(self, now: datetime) -> None:
-        self.bounce_scan = now.strftime("%Y-%m-%dT%H:%M")
-        self.save()
+        stamp = now.strftime("%Y-%m-%dT%H:%M")
+
+        def change(s: "SendState") -> None:
+            s.bounce_scan = stamp
+
+        self._change(change)
 
 
 class SendLock:
@@ -1010,9 +1159,11 @@ class SendBusy(Exception):
 # ------------------------------------------------------------- caps, history
 
 
-def sent_history(store: Store) -> list[sendplan.Sent]:
+def sent_history(store: Store, sent_map: dict | None = None) -> list[sendplan.Sent]:
     """Every email the app has sent (interactions with source outreach), for the
-    caps and the company spread. Mail you send from Gmail yourself is not here."""
+    caps and the company spread. Mail you send from Gmail yourself is not here.
+    `sent_map` (mailboxes.sent_map) gives each its mailbox; "" when not in it."""
+    sent_map = sent_map or {}
     out = []
     for company in store.companies.values():
         for it in company.interactions:
@@ -1020,7 +1171,8 @@ def sent_history(store: Store) -> list[sendplan.Sent]:
                     and it.date is not None:
                 contact = company.contacts.get(it.contact)
                 out.append(sendplan.Sent(when=it.date, company=company.slug,
-                                         domain=_domain(contact.email if contact else "")))
+                                         domain=_domain(contact.email if contact else ""),
+                                         mailbox=sent_map.get(it.id, "")))
     return sorted(out, key=lambda s: s.when)
 
 
@@ -1029,8 +1181,19 @@ def _domain(address: str) -> str:
 
 
 def cap_status(store: Store, settings: SendSettings, now: datetime,
-               history: list | None = None) -> tuple[int, int]:
-    """(sent today, today's cap)."""
+               history: list | None = None, roster=None) -> tuple[int, int]:
+    """(sent today, today's cap). Settings of one box of a mailboxes list
+    (`mailboxes.settings_for`): only that box's mail counts, and what was sent before
+    the list counts for the box on the `send_*` account (`mailboxes.sent_by`); `history` then needs its mailboxes (a sent_map), and
+    `roster` saves reading config.toml again."""
+    if settings.mailbox != "default":
+        from . import mailboxes
+        if roster is None:
+            roster = mailboxes.load(load_config(store.root))
+        if history is None:
+            history = sent_history(store, mailboxes.sent_map(store))
+        history = [s for s in mailboxes.history_for(roster, history)
+                   if s.mailbox == settings.mailbox]
     history = history if history is not None else sent_history(store)
     counts = sendplan.count_by_day(history)
     cap = sendplan.day_cap(now.date(), sendplan.first_send_day(history), counts, settings.plan)
@@ -1164,13 +1327,39 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
     return ""
 
 
-def mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
+UNREAD_BOX = "could not read mailbox {} for replies"
+UNREAD_PREFIX = UNREAD_BOX.split("{}")[0]
+
+
+def mailbox_hold(item, address: str, box: Mailbox, root=None, *, others=()) -> str:
     """The reply guard against the sending mailbox itself: mail from the contact
     since the day the item was approved; for a sequence's mail, since the day it
     was enrolled (a reply while it waited in review counts), and also a reply
     from any address in the thread of the sequence's mails sent so far. An
     out-of-office does not count (`mailscan.is_auto_reply`); anything it is not
-    sure about, or a header that cannot be read, does."""
+    sure about, or a header that cannot be read, does.
+
+    `others` (a mailboxes list): (id, a function that opens it) for every other
+    mailbox that sent to this contact, asked the same; one that cannot be read holds
+    the mail (`UNREAD_BOX`), as a reply may be waiting there."""
+    return _mailbox_hold(item, address, box, root) or others_hold(item, address, others, root)
+
+
+def others_hold(item, address: str, others, root=None) -> str:
+    """`mailbox_hold` in the other mailboxes that sent to this contact (`others`: id,
+    a function that opens it); one that cannot be read holds (`UNREAD_BOX`)."""
+    for box_id, open_box in others:
+        try:
+            with open_box() as other:
+                why = _mailbox_hold(item, address, other, root)
+        except (SendError, OSError, imaplib.IMAP4.error) as exc:
+            return UNREAD_BOX.format(box_id) + f" ({_text(exc)})"
+        if why:
+            return why
+    return ""
+
+
+def _mailbox_hold(item, address: str, box: Mailbox, root=None) -> str:
     from .mailscan import is_auto_reply
     since = item.ready
     sent_ids: list[str] = []
@@ -1255,11 +1444,20 @@ MAY_HAVE_GONE_OUT = ("Hermit stopped while sending it ({error}); it may have gon
 def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime | None = None,
             scheduled: bool = True, smtp_factory=None, imap_factory=None,
             password: str | None = None, config: dict | None = None,
-            state: SendState | None = None, new_id=new_message_id) -> Outcome:
+            state: SendState | None = None, new_id=new_message_id, roster=None,
+            sent_map: dict | None = None, history: list | None = None) -> Outcome:
     """Send one approved item: guards, Message-ID first, SMTP, log. `scheduled`
     False is Send now (a ready or failed item; the text hash is not checked and a
     missing opt-out line is a warning). Never raises for a send problem: the
-    Outcome says what happened and the item is left in the right state."""
+    Outcome says what happened and the item is left in the right state.
+
+    The mailbox comes first (`mailboxes.item_box`): an item whose mailbox is gone is
+    held; with a mailboxes list that has a problem, or a box that is paused or at
+    its cap, nothing is sent and the item is left as it is ("paused"). Every step
+    after that (password, the Sent lookup, the reply guard, SMTP, a pause) is the
+    box's own (`mailboxes.settings_for`). `settings` are the base settings; `roster`,
+    `sent_map` and `history` save reading them again (the tick has them)."""
+    from . import mailboxes
     root = store.root
     now = now or store.now()
     item = outreach._refresh(store, item_id)
@@ -1269,6 +1467,30 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                                      f"{' or '.join(allowed)} item can be sent")
     state = state or SendState.load(root)
     config = config if config is not None else load_config(root)
+    refuse_password_override(config, password)
+    roster = roster if roster is not None else mailboxes.load(config, settings)
+    if not roster.implicit and sent_map is None:
+        sent_map = mailboxes.sent_map(store)
+    box, gone, stop = box_check(store, item, roster, settings, state, now,
+                                sent_map=sent_map, history=history)
+    if stop:
+        return Outcome("paused", item, stop)
+    if gone:
+        return _held(store, item, gone, now, scheduled)
+    own = "" if roster.implicit else box.id          # a box of a list pauses on its own
+    base, settings = settings, mailboxes.settings_for(settings, box)
+    others, new_thread = [], False
+    if not roster.implicit:
+        # Every other box that wrote to them may hold their reply (spec 6.8). One with
+        # no incoming server is not read, as this box is not without one.
+        for other_id in mailboxes.senders(store, roster, item, sent_map):
+            other = roster.get(other_id)
+            if other_id != box.id and mailboxes.settings_for(base, other).imap_host:
+                others.append((other_id, _opener(other, base, state, now,
+                                                 imap_factory, root)))
+        if item.follows:            # what it follows went from another box: a new thread
+            followed = roster.get(mailboxes.sent_by(roster, sent_map.get(item.follows, "")))
+            new_thread = followed is None or followed.id != box.id
     warnings: list[str] = []
     attempted = bool(item.message_id)       # written before SMTP: it may have gone out
     wrote = False                           # this run counted its try (see _write_attempt)
@@ -1276,46 +1498,116 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
     try:
         # A new send checks the cheap guards first. One that was attempted before asks
         # Sent first: if it went out, log it, whatever the guards would say now.
-        why = "" if attempted else local_hold(store, item, settings, scheduled=scheduled,
-                                              config=config, now=now)
+        why = "" if attempted else _guards(store, item, settings, scheduled=scheduled,
+                                           config=config, now=now)
         if why:
             return _held(store, item, why, now, scheduled)
         pw = password or get_password(settings, root)
         if settings.imap_host:
-            with Mailbox(settings, pw, imap_factory) as box:
-                if attempted and box.has_sent(item.message_id):
+            with Mailbox(settings, pw, imap_factory) as mbox:
+                if attempted and mbox.has_sent(item.message_id):
                     OutreachLogger(store, now).log(item, outreach.SendResult(True, "in Sent"))
                     return Outcome("recovered", outreach._refresh(store, item.id),
                                    "it had gone out before the last run stopped; logged now")
                 if attempted:
-                    why = local_hold(store, item, settings, scheduled=scheduled, config=config,
-                                     now=now)
+                    why = _guards(store, item, settings, scheduled=scheduled, config=config,
+                                  now=now)
                 if not why:
-                    why = mailbox_hold(item, _address(store, item), box, root)
-                    replied = bool(why)
+                    why = mailbox_hold(item, _address(store, item), mbox, root, others=others)
+                    replied = bool(why) and not why.startswith(UNREAD_PREFIX)
         elif attempted and scheduled:
             # No incoming server, so Sent cannot be asked whether the last try went
             # out. The sender never guesses: the person looks and decides (Send now).
             why = UNCHECKABLE
         elif attempted:
-            why = local_hold(store, item, settings, scheduled=scheduled, config=config, now=now)
+            why = _guards(store, item, settings, scheduled=scheduled, config=config, now=now)
+        if not why and others and not settings.imap_host:
+            # This box cannot be read, but the others that wrote to them can (or hold).
+            why = others_hold(item, _address(store, item), others, root)
+            replied = bool(why) and not why.startswith(UNREAD_PREFIX)
         if why:
             return _held(store, item, why, now, scheduled, replied=replied)
         if not scheduled:
             warnings += [w for w in (opt_out_problem(store, item),) if w]
-        changed = _write_attempt(store, item, settings, new_id, now=now)
+        changed = _write_attempt(store, item, settings, new_id, now=now, mailbox=own)
         if changed:
             fresh = outreach._refresh(store, item.id)
             if changed == _CHANGED_MEANWHILE:
                 return Outcome("held", fresh, changed)      # the person's change stands
             return _held(store, fresh, changed, now, scheduled)
         wrote = True
-        sent = SmtpSender(store, settings, pw, smtp_factory).send(item)
+        sent = SmtpSender(store, settings, pw, smtp_factory, new_thread=new_thread).send(item)
         OutreachLogger(store, now).log(item, sent)
     except SendError as err:
+        # A guard that failed before any mailbox was asked (the suppression list cannot
+        # be read) is everyone's problem, not this box's.
         return _failed_send(store, outreach._refresh(store, item.id), err, settings, now,
-                            state, counted=wrote)
+                            state, counted=wrote,
+                            box="" if getattr(err, "everywhere", False) else own)
     return Outcome("sent", outreach._refresh(store, item.id), sent.detail, warnings)
+
+
+def _opener(box, base: SendSettings, state: SendState, now: datetime, imap_factory, root):
+    """A function that opens another box of the list to read it for replies; it raises
+    a SendError when that box cannot be read (its login is paused, no password)."""
+    from . import mailboxes
+
+    def open_box() -> Mailbox:
+        if mailboxes.login_paused(state, box.id, now):
+            raise SendError(AUTH, f"its login is paused: {state.box_paused(box.id, now)}")
+        own = mailboxes.settings_for(base, box)
+        if not own.imap_host:
+            raise SendError(TEMPORARY, "no incoming mail server is set for it")
+        return Mailbox(own, get_password(own, root), imap_factory)
+
+    return open_box
+
+
+def _guards(store: Store, item, settings: SendSettings, **kw) -> str:
+    """`local_hold`; a SendError from it is marked as not the mailbox's."""
+    try:
+        return local_hold(store, item, settings, **kw)
+    except SendError as err:
+        err.everywhere = True
+        raise
+
+
+def box_check(store: Store, item, roster, settings: SendSettings, state: SendState,
+              now: datetime, *, sent_map: dict | None = None,
+              history: list | None = None) -> tuple:
+    """(box, gone, stop) for an email item about to be sent. `gone`: its mailbox is
+    not in the list (the item is held, never sent from another address). `stop`: it
+    may not go now and stays as it is: the list has a problem, or (a box of a list)
+    the box is paused or today's cap of the box is reached. Without a list only
+    `gone` can be set: the global pause and cap are checked where they always were."""
+    from . import mailboxes
+    if roster.problems:
+        return None, "", mailboxes.problem_line(roster)
+    if roster.implicit:
+        box = roster.resolve(item.mailbox)
+        return box, "" if box is not None else mailboxes.gone(item, {}, listed=False), ""
+    if state.is_paused(now):        # a pause made while this tick ran (another box's send)
+        return None, "", f"paused ({state.kind}): {state.message}"
+    if sent_map is None:
+        sent_map = mailboxes.sent_map(store)
+    box = mailboxes.item_box(roster, item, sent_map, store)
+    if box is None:
+        return None, mailboxes.gone(item, sent_map, store), ""
+    if (item.message_id and str(item.mailbox or "").strip() in ("", mailboxes.DEFAULT_ID)
+            and not mailboxes.same_account(box, settings)):
+        # Tried before the list existed (a try with a list always writes its box), so
+        # from send_from's account: this box's Sent folder cannot say whether it went out.
+        return box, mailboxes.SENT_ELSEWHERE.format(settings.from_addr or "send_from"), ""
+    why = mailboxes.usable(box, state, now)
+    if why:
+        return box, "", f"mailbox {box.id} is paused: {why}"
+    if history is None:
+        history = sent_history(store, sent_map)
+    count, cap = cap_status(store, mailboxes.settings_for(settings, box), now, history,
+                            roster=roster)
+    if count >= cap:
+        return box, "", f"mailbox {box.id}: today's cap of {cap} is reached ({count} sent)"
+    return box, "", ""
 
 
 def _address(store: Store, item) -> str:
@@ -1338,7 +1630,7 @@ _CHANGED_MEANWHILE = "it changed while it was being checked; nothing was sent"
 
 
 def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
-                   now: datetime | None = None) -> str:
+                   now: datetime | None = None, mailbox: str = "") -> str:
     """Step 2: the Message-ID and the try, on disk and committed, before SMTP.
 
     The checks before took seconds (the mailbox), and someone may have stopped,
@@ -1346,11 +1638,17 @@ def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
     is read again: when its state, text or approval moved, nothing is written and
     the reason comes back (the change made meanwhile stands). A sequence's mail is
     checked against its enrolment once more here, at the last moment. Returns ""
-    when the attempt was written and SMTP may go ahead."""
+    when the attempt was written and SMTP may go ahead.
+
+    `mailbox` (a box of a mailboxes list) is written on the item with the attempt,
+    also when the item named none and went by its thread or as the heir's: the sent
+    history and a later Sent lookup then know which box it was. A sequence's mail
+    was approved with the box it resolved to, so its fingerprint is stamped again
+    with the box written out (just checked to match above)."""
     with store.lock:
         fresh = outreach.get_item(store.root, item.id)
         if (fresh is None or fresh.state != item.state or fresh.send_hash != item.send_hash
-                or fresh.message_id != item.message_id
+                or fresh.message_id != item.message_id or fresh.mailbox != item.mailbox
                 or item_hash(fresh) != item_hash(item)):
             return _CHANGED_MEANWHILE
         if item.enrolment:
@@ -1359,11 +1657,26 @@ def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
                 why = CHANGED_AFTER_APPROVAL
             if why:
                 return why
+        if mailbox and item.mailbox != mailbox:
+            pin_box(store, item, mailbox)
         item.message_id = item.message_id or new_id(settings.domain)
         item.send_tries += 1
         outreach.write_item(store.root, item)
         store.notify(f"outreach: sending {item.record} ({item.id})", [item.path])
     return ""
+
+
+def pin_box(store: Store, item, box_id: str) -> None:
+    """Write `box_id` as the item's mailbox (in memory; the caller writes the file). A
+    sequence's mail is approved with the box it resolved to, so when its fingerprint
+    matched before, it is stamped again with the box written out; one that did not
+    match (changed after approval) stays unapproved. Outside a sequence the mailbox is
+    not in the fingerprint."""
+    matched = (bool(item.enrolment) and bool(item.send_hash)
+               and item.send_hash == approval_hash(store, item))
+    item.mailbox = box_id
+    if matched:
+        item.send_hash = approval_hash(store, item)
 
 
 def _held(store: Store, item, reason: str, now: datetime, scheduled: bool, *,
@@ -1374,14 +1687,23 @@ def _held(store: Store, item, reason: str, now: datetime, scheduled: bool, *,
 
 
 def _failed_send(store: Store, item, err: SendError, settings: SendSettings, now: datetime,
-                 state: SendState, counted: bool = True) -> Outcome:
+                 state: SendState, counted: bool = True, box: str = "") -> Outcome:
     """Step 8: what each kind of error does (the table in the spec). `counted` is
     whether this run already counted its try; one that failed before the SMTP call
-    (the mailbox could not be reached) still counts, or it would be retried forever."""
+    (the mailbox could not be reached) still counts, or it would be retried forever.
+    `box`: the mailbox of a list it went from; a refused login or a used-up quota
+    then pauses that box only (the bounce rate stays everyone's)."""
     if err.kind in (AUTH, REFUSED):
+        if box:
+            state.pause_box(box, err.kind, err.text, now)
+            return Outcome("paused", item, f"mailbox {box} is paused: {err.text}")
         state.pause(err.kind, err.text, now)
         return Outcome("paused", item, f"sending is paused: {err.text}")
     if err.kind == QUOTA:
+        if box:
+            state.pause_box(box, QUOTA, err.text, now, until=next_window_start(now, settings))
+            return Outcome("paused", item, f"mailbox {box} reached its daily quota "
+                           f"({err.text}); it resumes at the next window")
         state.pause(QUOTA, err.text, now, until=next_window_start(now, settings))
         return Outcome("paused", item, f"the daily quota is reached ({err.text}); sending "
                        "resumes at the next window")
@@ -1448,6 +1770,7 @@ def send_now(store: Store, item_id: str, *, settings: SendSettings | None = None
     is off or paused. It runs the same guards and the same send-and-log steps as
     the worker."""
     config = load_config(store.root)
+    refuse_password_override(config, password)
     settings = settings or settings_from_config(config)
     now = now or store.now()
     item = outreach._refresh(store, item_id)
@@ -1465,15 +1788,27 @@ def send_now(store: Store, item_id: str, *, settings: SendSettings | None = None
         raise outreach.OutreachError("sending is paused (the Pause button); resume it first")
     if state.is_paused(now):
         raise outreach.OutreachError(f"sending is paused: {state.message}")
-    count, cap = cap_status(store, settings, now)
-    if count >= cap:
-        raise outreach.OutreachError(f"today's cap of {cap} is reached ({count} sent); it "
-                                     "can go out tomorrow, or raise the cap in Settings")
+    from . import mailboxes
+    roster = mailboxes.load(config, settings)
+    if roster.implicit:
+        count, cap = cap_status(store, settings, now)
+        if count >= cap:
+            raise outreach.OutreachError(f"today's cap of {cap} is reached ({count} sent); it "
+                                         "can go out tomorrow, or raise the cap in Settings")
+    else:
+        # The same reasons the worker has, said instead of skipped. The cap is checked
+        # again inside the lock (deliver), where nothing can send in between.
+        _, gone, stop = box_check(store, item, roster, settings, state, now)
+        if gone or stop:
+            raise outreach.OutreachError(
+                stop + ("; it can go out tomorrow, or raise the cap in Settings"
+                        if "cap of" in stop else "") if stop else gone)
     try:
         with SendLock(store.root, wait=SEND_NOW_WAIT):
             return deliver(store, item_id, settings=settings, now=now, scheduled=False,
                            smtp_factory=smtp_factory, imap_factory=imap_factory,
-                           password=password, config=config, state=state, new_id=new_id)
+                           password=password, config=config, state=None, new_id=new_id,
+                           roster=roster)       # the state read again inside the lock
     except SendBusy as exc:
         raise outreach.OutreachError(str(exc)) from exc
 
@@ -1487,14 +1822,39 @@ class ProbeResult:
         return " ".join(self.lines)
 
 
+def probe_settings(config: dict, box_id: str = "") -> tuple[SendSettings | None, str, str]:
+    """(settings, box id, why not) for a test or a login check: the mailbox named, by
+    default the heir of a mailboxes list (or the one mailbox there is without one).
+    The box id is "" without a list."""
+    from . import mailboxes
+    base = settings_from_config(config)
+    roster = mailboxes.load(config, base)
+    if roster.implicit:
+        if box_id in ("", mailboxes.DEFAULT_ID):
+            return base, "", ""
+        return None, "", (f"config.toml has no mailboxes list, so there is no mailbox "
+                          f"{box_id}")
+    box = roster.get(box_id) if box_id else roster.get(roster.heir)
+    if box is None:
+        if box_id:
+            known = ", ".join(roster.ids) or "none"
+            return None, "", f"there is no mailbox {box_id} in config.toml (known: {known})"
+        return None, "", mailboxes.problem_line(roster) or "the mailboxes list has no heir"
+    return mailboxes.settings_for(base, box), box.id, ""
+
+
 def send_test(root: Path | str, config: dict | None = None, *, smtp_factory=None,
               imap_factory=None, password: str | None = None, now: datetime | None = None,
-              to: str = "") -> ProbeResult:
+              to: str = "", box_id: str = "") -> ProbeResult:
     """Settings > Sending > Send a test to myself: log in to SMTP and IMAP and mail
     one line to the owner. A failure shows the server's exact reply. A passing
-    test is what ends an auth pause."""
+    test is what ends an auth pause. `box_id`: the mailbox of a list to test (by
+    default the heir); a passing test ends that mailbox's login pause."""
     config = config if config is not None else load_config(root)
-    settings = settings_from_config(config)
+    refuse_password_override(config, password)
+    settings, box_id, problem = probe_settings(config, box_id)
+    if settings is None:
+        return ProbeResult(False, [f"The test failed: {problem}"])
     now = now or datetime.now()
     lines: list[str] = []
     if settings.missing:
@@ -1518,7 +1878,8 @@ def send_test(root: Path | str, config: dict | None = None, *, smtp_factory=None
             raise classify_smtp(exc) from exc
         finally:
             _quit(conn)
-        lines.append(f"Test mail sent to {target} through {settings.smtp_host}.")
+        lines.append((f"Mailbox {box_id} ({settings.from_addr}): " if box_id else "")
+                     + f"Test mail sent to {target} through {settings.smtp_host}.")
     except SendError as err:
         return ProbeResult(False, [f"The test failed: {err.text}"])
     if settings.imap_host:
@@ -1532,23 +1893,32 @@ def send_test(root: Path | str, config: dict | None = None, *, smtp_factory=None
             return ProbeResult(False, [*lines, f"IMAP failed, so the reply guard cannot "
                                       f"run: {err.text}"])
     state = SendState.load(root)
-    if state.paused and state.kind in (AUTH, REFUSED, "state"):
-        state.resume()
+    if state.resume(kinds=(AUTH, REFUSED, "state")):
         lines.append("Sending was paused by a login problem; it can run again.")
+    if box_id and state.resume_box(box_id, kinds=(AUTH, REFUSED)):
+        lines.append(f"Mailbox {box_id} was paused by a login problem; it can run again.")
     return ProbeResult(True, lines)
 
 
 def login_check(root: Path | str, config: dict | None = None, *, smtp_factory=None,
-                imap_factory=None, password: str | None = None) -> list[tuple[str, str, str]]:
+                imap_factory=None, password: str | None = None,
+                box_id: str = "", env=None, runner=subprocess.run,
+                platform=None) -> list[tuple[str, str, str]]:
     """For doctor: log in to SMTP and IMAP without sending anything. Rows of
-    (name, status, detail) with status ok/warn/fail."""
+    (name, status, detail) with status ok/warn/fail. `box_id`: the mailbox of a list
+    (by default the heir). `env`, `runner`, `platform`: where its app password is
+    looked up (doctor's seams)."""
     config = config if config is not None else load_config(root)
-    settings = settings_from_config(config)
+    refuse_password_override(config, password)
+    settings, box_id, problem = probe_settings(config, box_id)
+    if settings is None:
+        return [("smtp login", "fail", problem)]
     if settings.missing:
         return [("smtp login", "fail", settings.missing)]
     rows = []
     try:
-        pw = password or get_password(settings, root)
+        pw = password or get_password(settings, root, env=env, runner=runner,
+                                      platform=platform)
         _quit(connect(settings, pw, smtp_factory))
         rows.append(("smtp login", "ok", f"{settings.smtp_user} on {settings.smtp_host}"))
     except SendError as err:
@@ -1561,3 +1931,47 @@ def login_check(root: Path | str, config: dict | None = None, *, smtp_factory=No
         except SendError as err:
             rows.append(("send imap login", "fail", err.text))
     return rows
+
+
+# ------------------------------------------------------------------ banner
+
+_BANNER_WAYS = {
+    AUTH: "Nothing is retried until Send a test passes in Settings > Sending.",
+    REFUSED: "Nothing is retried until Send a test passes in Settings > Sending.",
+    QUOTA: "It resumes by itself at the next sending window.",
+    "bounces": "This is a list-quality problem: look at the bounced addresses, then press "
+               "Resume on the Outreach page.",
+    "state": "Press Resume on the Outreach page."}
+_BOX_WAYS = {
+    AUTH: "Its mail waits until Send a test for it passes in Settings > Sending; the "
+          "other mailboxes go on.",
+    REFUSED: "Its mail waits until Send a test for it passes in Settings > Sending; the "
+             "other mailboxes go on.",
+    QUOTA: "It resumes by itself at the next sending window; the other mailboxes go on."}
+
+
+def send_banner(root: Path | str, config: dict, now: datetime) -> dict | None:
+    """The red banner on every page when sending stopped by itself (a login that
+    fails, the daily quota, a bounce spike): the server's own words, and the way
+    out. With a mailboxes list also when one mailbox stopped (`box` names it); a
+    mailbox paused in config.toml was paused on purpose and has no banner."""
+    if not config.get("send_enabled"):
+        return None
+    state = SendState.load(root)
+    if state.is_paused(now):
+        return {"kind": state.kind, "message": state.message, "box": "",
+                "way": _BANNER_WAYS.get(state.kind, "")}
+    if "mailboxes" not in config or not state.boxes:
+        return None
+    from . import mailboxes
+    roster = mailboxes.load(config)
+    stopped = [(b, state.box_paused(b.id, now)) for b in roster.boxes]
+    stopped = [(b, why) for b, why in stopped if why]
+    if not stopped:
+        return None
+    box, why = stopped[0]
+    kind = state.boxes[box.id].get("kind", "")
+    others = [b.id for b, _ in stopped[1:]]
+    message = f"{box.from_addr}: {why}" + (
+        f" (paused too: mailbox {', '.join(others)})" if others else "")
+    return {"kind": kind, "message": message, "box": box.id, "way": _BOX_WAYS.get(kind, "")}

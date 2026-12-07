@@ -149,7 +149,7 @@
     <ul>{% for p in file_problems %}<li><code>{{ p }}</code></li>{% endfor %}</ul>
   </div>{% endif %}
   {% if send_banner %}<div class="send-banner" role="alert">
-    <strong>Email sending is paused.</strong> {{ send_banner.message }} {{ send_banner.way }}
+    <strong>{% if send_banner.box %}Mailbox {{ send_banner.box }} is paused.{% else %}Email sending is paused.{% endif %}</strong> {{ send_banner.message }} {{ send_banner.way }}
     <a href="/outreach">Outreach</a> &middot; <a href="/settings#send">Settings &gt; Sending</a>
   </div>{% endif %}
   {% if off_board %}<div class="warning-box">

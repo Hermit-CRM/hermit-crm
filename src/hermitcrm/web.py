@@ -67,7 +67,7 @@ from . import enrolments as seq_enrolments
 from . import dateformat, schedule, scrape, secrets, task_types, usertheme, vcard
 from . import stage_ops
 from . import stages as stages_mod
-from . import (exemplars, learning, linkedin, notes, outreach, routines, send,
+from . import (exemplars, learning, linkedin, mailboxes, notes, outreach, routines, send,
                sendplan, sendqueue, seqrun, sequences, suppress)
 from . import help as helpdocs
 from . import setup as setup_steps
@@ -1131,6 +1131,9 @@ def create_app(root: Path, config: dict | None = None,
         config_reloaded()
         setup_steps.commit_config(root, store.notify)
 
+    app.state.config_saved = config_saved   # pages/mailboxes.py: a save there commits too
+    app.state.find_os_store = os_store      # the OS secret store, probed once per platform
+
     # What is wrong with a file the app re-reads while it runs, by file name:
     # the banner on every page, until the file is fixed.
     file_problems: dict[str, list[str]] = {}
@@ -1185,7 +1188,7 @@ def create_app(root: Path, config: dict | None = None,
         problems = adjust.validate_config(root)
         # A near-miss key name (`silent_dayz`) is shown, but the rest still loads.
         derived = None
-        if not [p for p in problems if adjust.UNKNOWN_KEY not in p]:
+        if not adjust.blocking(problems):
             try:
                 fresh = load_config(root)
                 keep = {k: config[k] for k in ("start_update_check",) if k in config}
@@ -1694,21 +1697,10 @@ def create_app(root: Path, config: dict | None = None,
 
     def send_banner() -> dict | None:
         """The red banner on every page when sending stopped by itself (a login that
-        fails, the daily quota, a bounce spike): the server's own words, and the way
-        out. Never raises: a page must always render."""
+        fails, the daily quota, a bounce spike), or one mailbox of a list did
+        (send.send_banner). Never raises: a page must always render."""
         try:
-            if not config.get("send_enabled"):
-                return None
-            state = send.SendState.load(root)
-            if not state.is_paused(store.now()):
-                return None
-            way = {send.AUTH: "Nothing is retried until Send a test passes in Settings > Sending.",
-                   send.REFUSED: "Nothing is retried until Send a test passes in Settings > Sending.",
-                   send.QUOTA: "It resumes by itself at the next sending window.",
-                   "bounces": "This is a list-quality problem: look at the bounced addresses, "
-                              "then press Resume on the Outreach page.",
-                   "state": "Press Resume on the Outreach page."}.get(state.kind, "")
-            return {"kind": state.kind, "message": state.message, "way": way}
+            return send.send_banner(root, config, store.now())
         except Exception:
             logger.exception("could not read the sending state")
             return None
@@ -4132,6 +4124,8 @@ def create_app(root: Path, config: dict | None = None,
             "send_cap_note": send.cap_warning(
                 send.settings_from_config(config).daily_cap),
             "send_problems": list(send.settings_from_config(config).problems),
+            "send_mailboxes": [b.id for b in mailboxes.load(config).boxes]
+            if "mailboxes" in config else [],
             "enrich_providers": setup_steps.ENRICH_PROVIDERS,
             "enrich_accounts": setup_steps.ENRICH_ACCOUNTS,
             "enrich_status": {"available": enricher.available,
@@ -4287,7 +4281,7 @@ def create_app(root: Path, config: dict | None = None,
                 "smtp_port": smtp_port, "smtp_user": smtp_user, "imap_host": imap_host,
                 "window": window, "days": days, "daily_cap": daily_cap, "ramp": ramp,
                 "min_gap": min_gap, "company_gap_hours": company_gap_hours,
-                "countries": countries}
+                "countries": countries, "per_mailbox": "mailboxes" in config}
         result = setup_steps.save_send(root, form, password, use_keychain=bool(keychain),
                                        runner=app.state.setup_runner,
                                        platform=app.state.setup_platform)
@@ -4296,12 +4290,13 @@ def create_app(root: Path, config: dict | None = None,
         return setup_done(result, "send")
 
     @app.post("/settings/send/test")
-    async def setup_send_test(csrf_token: str = Form("")):
-        """Send a test to myself: the server's exact reply on failure."""
+    async def setup_send_test(csrf_token: str = Form(""), mailbox: str = Form("")):
+        """Send a test to myself: the server's exact reply on failure. `mailbox`: one
+        mailbox of a list (by default the heir)."""
         check_csrf(csrf_token)
         result = await run_in_threadpool(
             lambda: send.send_test(root, dict(config), smtp_factory=app.state.send_smtp,
-                                   imap_factory=app.state.send_imap))
+                                   imap_factory=app.state.send_imap, box_id=mailbox.strip()))
         return flashed("/settings", result.text(), anchor="send")
 
     @app.post("/settings/send/job")
@@ -5769,12 +5764,18 @@ def create_app(root: Path, config: dict | None = None,
                        "Resume lifts it.")
 
     @app.post("/outreach/send/resume")
-    def outreach_send_resume(csrf_token: str = Form("")):
+    def outreach_send_resume(csrf_token: str = Form(""), mailbox: str = Form("")):
+        """Resume: everything, or (`mailbox`) one mailbox of a list."""
         check_csrf(csrf_token)
-        lifted = sendqueue.resume(store)
+        try:
+            lifted = sendqueue.resume(store, mailbox.strip())
+        except outreach.OutreachError as exc:
+            return flashed("/outreach", f"Not resumed: {exc}")
         config_reloaded()
-        return flashed("/outreach", ("Resumed: " + "; ".join(lifted) + ".") if lifted
-                       else "Sending was not paused.")
+        if lifted:
+            return flashed("/outreach", "Resumed: " + "; ".join(lifted) + ".")
+        return flashed("/outreach", f"Mailbox {mailbox.strip()} was not paused."
+                       if mailbox.strip() else "Sending was not paused.")
 
     @app.post("/outreach/schedule-all")
     async def outreach_schedule_all(csrf_token: str = Form("")):

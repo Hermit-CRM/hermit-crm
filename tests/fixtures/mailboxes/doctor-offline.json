@@ -1,0 +1,27 @@
+[
+ [
+  "imap login",
+  "ok",
+  "not checked; add --online"
+ ],
+ [
+  "send password",
+  "ok",
+  "found (not shown)"
+ ],
+ [
+  "send login",
+  "ok",
+  "not checked; add --online (no mail is sent)"
+ ],
+ [
+  "send job",
+  "warn",
+  "nothing sends the queue; run hermitcrm schedule install --send (or Settings > Sending > Turn on scheduled sending)"
+ ],
+ [
+  "send queue",
+  "ok",
+  "0 queued, nothing overdue"
+ ]
+]

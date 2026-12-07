@@ -91,10 +91,13 @@ hermitcrm outreach send-now ID             send one approved email now (same che
 hermitcrm outreach opt-out COMPANY/CONTACT
                                         they asked not to be written to: suppress the address and skip
                                         their open items
-hermitcrm send test [--to ADDRESS]         log in over SMTP and IMAP and mail a test to yourself
+hermitcrm send test [--to ADDRESS] [--mailbox ID]
+                                        log in over SMTP and IMAP and mail a test to yourself (one
+                                        mailbox of a mailboxes list; by default the heir)
 hermitcrm send status                      on/off, today's count against the cap, the queue, why paused
-hermitcrm send due [--dry-run]             one tick of the worker (at most one email per run)
-hermitcrm send pause | resume              the kill switch, and lifting any pause
+hermitcrm send due [--dry-run]             one tick of the worker (at most one email per mailbox per run)
+hermitcrm send pause | resume [--mailbox ID]
+                                        the kill switch, and lifting any pause (or one mailbox's own)
 hermitcrm sequence list | validate         the sequences you can use; check sequences.toml
 hermitcrm sequence enrol SEQ --contact C/S [--anyway C/S] [--dry-run]
                                         enrol people (they wait in review)
@@ -104,6 +107,10 @@ hermitcrm sequence reapprove ID [--yes]    texts changed outside the app: read, 
 hermitcrm sequence decline ID --reason R   not this contact after all
 hermitcrm sequence pause|resume ID|--all   hold or carry on (--all: every enrolment)
 hermitcrm sequence stop ID                 end it; its open items are skipped
+hermitcrm sequence move ID --mailbox M [--checked [CODE]]
+                                        another mailbox of its pool: a new thread, approve its
+                                        texts again (--checked: you looked in the old Sent;
+                                        shows the tries, then --checked CODE puts them back)
 hermitcrm sequence done|skip ID            done: the current call or task; skip: any step but an automatic email
 hermitcrm sequence status | show ID        the open enrolments; one in full
 hermitcrm sequence run [--dry-run]         advance the sequences now (the send job does it too)

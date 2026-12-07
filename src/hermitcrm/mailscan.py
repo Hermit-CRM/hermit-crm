@@ -256,6 +256,17 @@ def mark_tried(root: Path | str, settings: send.SendSettings, now: datetime) -> 
     _save_cursor(root, settings.smtp_user, tried=now.strftime(_STAMP))
 
 
+def bounce_stamp(root: Path | str, settings: send.SendSettings) -> str:
+    """When a mailbox of a mailboxes list last had its delivery reports read
+    (sendqueue.scan_bounces); "" for never. Without a list that time is in the send
+    state file, as it always was."""
+    return str(cursor(root, settings).get("bounces") or "")
+
+
+def mark_bounce_scan(root: Path | str, settings: send.SendSettings, now: datetime) -> None:
+    _save_cursor(root, settings.smtp_user, bounces=now.strftime(_STAMP))
+
+
 def _stamp(value) -> datetime | None:
     try:
         return datetime.strptime(str(value), _STAMP)
@@ -296,7 +307,9 @@ def due(root: Path | str, settings: send.SendSettings, config: dict, now: dateti
     """Is a mailbox scan due? Cheapest check first: switched on
     (`send_reply_scan_minutes` above 0), set up to read the mailbox, not tried
     in the last `send_reply_scan_minutes`, and something to watch (an
-    open enrolment, or a mail sent in the last REPLY_WINDOW_DAYS)."""
+    open enrolment, or a mail sent in the last REPLY_WINDOW_DAYS). Per mailbox:
+    `settings` of one box of a mailboxes list (`mailboxes.settings_for`) ask about
+    that box, with its own cursor (by its SMTP user) and its own last try."""
     minutes = _minutes(config)
     if minutes <= 0 or not (settings.imap_host and settings.smtp_user) or settings.missing:
         return False

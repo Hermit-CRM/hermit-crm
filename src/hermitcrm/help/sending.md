@@ -112,9 +112,9 @@ refused while sending is paused. It is meant for replies and one-offs.
 
 | What happened | What it does |
 |---|---|
-| The login is refused (a revoked app password) | Pauses everything; a red banner on every page shows the server's own words; nothing retries until a new **Send a test** passes |
+| The login is refused (a revoked app password) | Pauses everything (with [several mailboxes](/help/sending#several-mailboxes), only that mailbox); a red banner on every page shows the server's own words; nothing retries until a new **Send a test** passes |
 | The mail server's certificate cannot be verified (self-signed, expired or for another host name) | Pauses everything with the same banner, which says what is wrong; fix the host name or the server, then a passing **Send a test** lifts it |
-| The daily quota is exceeded | Pauses until the next window, then plans again |
+| The daily quota is exceeded | Pauses (that mailbox only, with several) until the next window, then plans again |
 | A temporary error (421, 450, a timeout, no network) | Tries again in 15 minutes, up to 3 times, then the item is failed. Without an incoming mail server, the retry is held back to Ready instead (see below) |
 | The address does not exist | The item is failed and the address goes on the suppression list |
 | The server refuses the one message: too large (code 552 or "message size exceeds"), or a file type it blocks | That item is failed with the server's words. Sending is **not** paused and the address is **not** suppressed: attach fewer or smaller files, or send a link, then **Retry** |
@@ -280,6 +280,119 @@ number or address are the ones you approved. Otherwise the row says why and
 offers *Skip* alone; a changed text is approved again on its sequence's page
 (Read and approve again). If you sent a message anyway, log it on their page.
 
+## Several mailboxes
+
+One mailbox sends about 50 a day before it starts to look like a bulk sender.
+To send more, send from several: **Settings > Sending > Mailboxes**
+([/settings/mailboxes](/settings/mailboxes)). Without a list nothing changes:
+mail goes from the Sending settings, as before. With a list each mailbox has its
+own address, so `send_from` is not needed.
+
+**A mailbox** is one address mail can go out from, with its own app password
+(a Gmail or Google Workspace mailbox, best on a domain of its own), its own
+daily cap and ramp, and its own **Pause**. The window, the days, the gaps
+between sends and the countries you never email are the Sending settings, for
+all of them. Each mailbox is read for replies and bounces, as one mailbox was.
+
+**Adding one.** *Add a mailbox*: an id (a short name such as `kim`), the
+address, the app password, and the servers when they are not Gmail's. Press
+**Test** on its row: it logs in and sends one line to you from that address.
+The first mailbox starts from your Sending settings, so the address you send
+from today becomes mailbox one. Every address must be one of your addresses
+(Settings adds it). The password is kept in the Keychain or `.secrets.toml`,
+one per mailbox, never in `config.toml`.
+
+**The heir.** The first mailbox is marked *heir*. Mail that names no mailbox
+goes from it: a single email from the Outreach page, mail you approved before
+the list existed. To make another one the heir, tick *Make this the heir* on
+it; that is refused while mail that names no mailbox is waiting, because it
+would then go from the new heir.
+
+**Mail sent before the list** went from the Sending settings' account. The
+mailbox on that account (the same login and SMTP server) keeps its count and
+its ramp, so adding a list to a folder that already sends does not start the
+ramp again, and it is asked for replies to it. A new mailbox starts its own
+ramp at week 1. When no mailbox is that account, the old mail counts for no
+mailbox's cap or ramp, but it still spaces mail to the same company, and a
+follow-up to it goes from the heir as a new thread.
+
+**The pool.** Mailboxes belong to a pool, `main` unless you name another. A
+sequence sends from the mailboxes of its pool (`pool = "..."` in
+`sequences.toml`, `main` by default), so a sequence for one market can use its
+own mailboxes.
+
+**One company, one mailbox.** When you approve an enrolment it is pinned to
+one mailbox, and all its emails go from that address:
+
+- the mailbox of the company's other running (active or paused) enrolment,
+  else the mailbox that last wrote to the company, when it may send;
+- else the mailbox of the pool with the least mail planned for the next seven
+  days, for its cap.
+
+A mailbox that cannot send (paused, a refused login) is passed over. When none
+of the pool can send, the enrolment is pinned all the same and waits under
+*Needs you*; only a pool with no mailbox at all refuses the approval.
+
+A follow-up goes from the mailbox that sent the mail it follows, also outside
+a sequence; an answer to their reply from the mailbox that last wrote to that
+person (else to their company, else the heir). Mail never goes from another
+address on its own: when its mailbox cannot send, it waits.
+
+**Mail approved before the list.** On its first run after you add the list,
+the send job pins every email that is approved but not sent to the mailbox it
+would go from (the heir, or the mailbox of its thread), and the enrolments with
+it, in one commit ("send: pinned 3 queued mails to their mailbox"). A sequence
+that was running carries on from the address that started it.
+
+**When a mailbox stops.** A refused login or a full daily quota pauses that
+mailbox only; the others go on sending. The red banner names the mailbox and
+its server's words, the Outreach strip has a *Resume* for it, and a passing
+**Test** lifts a login pause. Its enrolments show under *Needs you* ("waiting
+on mailbox kim: ...") with **Move**. A problem in the list itself (two
+mailboxes with one login, no heir, an address that is not yours) stops all
+sending with one plain line, until it is fixed; replies are still read.
+
+**Move.** *Move* on the card of a running or paused enrolment (or `hermitcrm
+sequence move ID --mailbox M`) pins it to another mailbox of its pool. Its next email
+then starts a new thread from the new address, so read and approve its texts
+again. If a send from the old mailbox may have gone out halfway, Move looks in
+that mailbox's Sent folder first; when it cannot, tick *I checked* on the page
+after you looked yourself (on the command line, `--checked` followed by the code
+it prints).
+
+**Pause and Remove.** *Pause* keeps a mailbox's mail waiting; it is still read
+for replies. *Remove* is refused while an enrolment is pinned to it or its mail
+is not sent yet (Move the enrolments, or wait until the mail is sent or skip
+it), for the heir while there are others, and for 30 days after its last send,
+so replies to it are still read: pause it instead. Removing the last mailbox
+removes the list: mail goes from the Sending settings again.
+
+**What doctor shows.** `hermitcrm doctor` has a line per mailbox: its address,
+today's count against its cap, its ramp week, and ok or why it is paused; then
+whether its password is stored and, while a sequence is open, whether replies
+are read from it. With
+`--online` it logs in to each, and looks up the SPF, DMARC and DKIM records of
+each sending domain (it needs `dig`; DKIM only for Google's selector, and
+`gmail.com` is skipped).
+
+**Limits.**
+
+- A mailbox you take out of `config.toml` by hand is no longer read for
+  replies. Remove it on the page, which waits until its replies are in.
+- An empty SMTP or IMAP server on the page means the Sending one. To stop a
+  mailbox from being read, edit `config.toml` (`imap_host = ""`). A mailbox
+  that is not read is not asked for replies before another mailbox writes to
+  the same person; one whose login is paused is, so that mail waits until it
+  can be read.
+- A daily cap or a ramp equal to the Sending value is not written for the
+  mailbox, so it follows the Sending value when that changes. Write another
+  number to fix it.
+- The page refuses to change a mailbox's address, login or servers while it has
+  mail on its way (add a new mailbox and Move instead); an edit of
+  `config.toml` by hand is not caught.
+- `hermitcrm sequence move --checked` needs the code it prints, so a check
+  cannot be skipped by accident.
+
 ## LinkedIn
 
 LinkedIn's User Agreement (8.2) forbids automated sending, and a restricted account
@@ -328,10 +441,11 @@ LinkedIn. It is empty by default: each folder decides.
 ## From the command line
 
 ```
-hermitcrm send test               log in over SMTP and IMAP and mail a test to yourself
+hermitcrm send test [--mailbox ID]   log in over SMTP and IMAP and mail a test to yourself
 hermitcrm send status             on/off, today's count against the cap, the queue, why paused
 hermitcrm send due [--dry-run]    one tick of the worker
-hermitcrm send pause | resume     the kill switch
+hermitcrm send pause | resume [--mailbox ID]   the kill switch, and lifting a pause
+hermitcrm sequence move ID --mailbox M [--checked CODE]   pin an enrolment to another mailbox
 hermitcrm outreach schedule ID... | --all-ready [--dry-run]
 hermitcrm outreach unschedule ID | front ID | retry ID | send-now ID
 hermitcrm outreach opt-out COMPANY/CONTACT

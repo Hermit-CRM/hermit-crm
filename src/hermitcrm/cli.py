@@ -2063,13 +2063,18 @@ def _build_parser() -> argparse.ArgumentParser:
     s_sub = p_send.add_subparsers(dest="action", required=True)
     s_test = s_sub.add_parser("test", help="log in over SMTP and IMAP and mail a test to yourself")
     s_test.add_argument("--to", default="", help="another address (default: owner_email)")
+    s_test.add_argument("--mailbox", default="", metavar="ID",
+                        help="the mailbox of the mailboxes list to test (default: the heir)")
     s_sub.add_parser("status", help="on/off, today's count against the cap, the queue, why paused")
     s_due = s_sub.add_parser("due", help="one tick of the worker: send the next queued email "
                              "when it is time (what the launchd job runs every 3 minutes)")
     s_due.add_argument("--dry-run", action="store_true",
                        help="say what would happen; send and write nothing")
     s_sub.add_parser("pause", help="the kill switch: nothing goes out from the next tick")
-    s_sub.add_parser("resume", help="lift the pause (the button and any automatic one)")
+    s_resume = s_sub.add_parser("resume", help="lift the pause (the button and any automatic "
+                                "one, every mailbox's included)")
+    s_resume.add_argument("--mailbox", default="", metavar="ID",
+                          help="only this mailbox's own pause (a refused login, its quota)")
 
     p_seq = sub.add_parser("sequence", help="sequences: several steps (email, call, task) to "
                            "one person over days: list, enrol, review, approve, run, status, "
@@ -2113,6 +2118,14 @@ def _build_parser() -> argparse.ArgumentParser:
         q = q_sub.add_parser(verb, help=text)
         q.add_argument("enrolment")
         q.add_argument("--note", default="")
+    q = q_sub.add_parser("move", help="move an enrolment to another mailbox of its pool "
+                         "(a new thread; approve its texts again)")
+    q.add_argument("enrolment")
+    q.add_argument("--mailbox", required=True, metavar="ID", help="the mailbox id")
+    q.add_argument("--checked", nargs="?", const="", default=None, metavar="CODE",
+                   help="you looked in Sent of the old mailbox yourself and a try that may "
+                        "have gone out is not there: shows those tries first; with the code "
+                        "printed under them it puts them back")
     q_sub.add_parser("status", help="every open enrolment: its state and step")
     q_sub.add_parser("show", help="one enrolment in full").add_argument("enrolment")
     q = q_sub.add_parser("run", help="advance the sequences now (the send job does this "
@@ -2326,7 +2339,7 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
         stamp = f"{datetime.now():%Y-%m-%d %H:%M}"       # launchd appends every tick to one log
         return ("\n".join(f"{stamp} {line}" for line in lines), 0)
     if action == "test":
-        result = send.send_test(root, config, to=args.to)
+        result = send.send_test(root, config, to=args.to, box_id=args.mailbox)
         return (result.text(), 0 if result.ok else 1)
     settings = send.settings_from_config(config)
     if action == "pause":
@@ -2334,8 +2347,15 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
         return ("Sending is paused: nothing goes out from the next tick. "
                 "hermitcrm send resume lifts it.", 0)
     if action == "resume":
-        lifted = sendqueue.resume(store)
-        return (("Resumed: " + "; ".join(lifted) + ".") if lifted else "Sending was not paused.", 0)
+        from hermitcrm import outreach
+        try:
+            lifted = sendqueue.resume(store, args.mailbox)
+        except outreach.OutreachError as exc:
+            return (f"error: {exc}", 1)
+        if lifted:
+            return ("Resumed: " + "; ".join(lifted) + ".", 0)
+        return (f"Mailbox {args.mailbox} was not paused." if args.mailbox
+                else "Sending was not paused.", 0)
     info = sendqueue.status(store, settings)
     lines = [sendqueue.strip_line(info)]
     if info["missing"] and info["enabled"]:
@@ -2344,6 +2364,9 @@ def cmd_send(store: Store | None, root: Path, config: dict, args) -> tuple[str, 
         lines.append(f"{info['overdue']} queued item(s) are overdue; the next tick plans them again.")
     if info["last_sent"]:
         lines.append(f"Last sent: {info['last_sent']:%Y-%m-%d %H:%M}")
+    for box in info.get("boxes") or []:
+        lines.append(f"Mailbox {box['id']} ({box['from']}): {box['count']}/{box['cap']} today"
+                     + (f", paused: {box['paused']}" if box["paused"] else ""))
     lines += [f"Config: {p}" for p in info["problems"]]
     from hermitcrm import schedule
     try:
@@ -2524,6 +2547,26 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
     if action == "stop":
         e = seqrun.stop(store, args.enrolment, "manual", args.note)
         return (f"stopped: {e.id}", 0)
+    if action == "move":
+        tries = seqrun.open_tries(store, args.enrolment) if args.checked is not None else []
+        code = seqrun.tries_code(tries)
+        if tries and args.checked != code:
+            lines = [f"step {i.step}: {i.id}, Message-ID {i.message_id}, tried from mailbox "
+                     f"{i.mailbox or 'default (send_from, before the list)'}" for i in tries]
+            n = len(tries)
+            lines.append(f"{n} tr{'ies' if n != 1 else 'y'} to send may have gone out. Look in "
+                         "Sent of that mailbox yourself; only if it is not there, put "
+                         f"{'them' if n != 1 else 'it'} back and move with: hermitcrm sequence "
+                         f"move {args.enrolment} --mailbox {args.mailbox} --checked {code}")
+            return ("\n".join(lines), 1)
+        moved: list[str] = []
+        e = seqrun.move_mailbox(store, args.enrolment, args.mailbox, checked=bool(tries),
+                                report=moved, shown=code if tries else None)
+        lines = [f"moved: {e.id} to " + moved[0].removeprefix("moved to "), *moved[1:]]
+        if seqrun.changed_items(store, e.id):
+            lines.append(f"then: hermitcrm sequence reapprove {e.id}")
+        lines += seqrun.run(root, store=store, only=e.id)
+        return ("\n".join(lines), 0)
     if action in ("done", "skip"):
         before = enrolments.get(root, args.enrolment)
         e = seqrun.step_done(store, args.enrolment, skipped=action == "skip", note=args.note)
