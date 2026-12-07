@@ -41,8 +41,8 @@ Rows keys (enrolment rows, except the mailboxes' interaction rows):
     seq.<sequence id>.enrolled | replied | positive | bounced | opted_out
                      | finished_no_reply
     seq.<sequence id>.step.<n>.done | replied | positive
-    seq.mailbox.<box id>.sent | bounced        (box id `before-list` for mail
-                                                sent before the list)
+    seqbox.<box id>.sent | bounced         (box id `before-list` for mail sent
+                                            before the list)
 """
 
 from __future__ import annotations
@@ -50,6 +50,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from . import enrolments, mailboxes, outreach, send, sequences, suppress
+from .models import ValidationError
 from .reports import Period, Row, Rows, interaction_row
 from .store import Store, load_config
 
@@ -72,15 +73,36 @@ def report(store: Store, period: Period, today, rows: Rows,
     mailboxes' count and cap."""
     root = store.root
     every = enrolments.every(root)
-    items = outreach.items(root)
-    if not every and not any(i.channel == "email" and i.enrolment for i in items):
+    if not every and not _any_sequence_email(root):
         return None
+    items = outreach.items(root)
     if config is None:
         config = load_config(root)
     notes: list[str] = []
     return {"sequences": _sequences(store, period, every, rows, config),
             "mailboxes": _mailboxes(store, period, today, items, rows, config, notes),
             "notes": notes}
+
+
+def _any_sequence_email(root) -> bool:
+    """Cheap: is any outreach item an email of an enrolment? Only a file whose
+    front matter has an `enrolment:` line (written only when set) is parsed, and
+    the scan stops at the first one."""
+    folder = outreach.outreach_dir(root)
+    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            continue
+        if "\nenrolment:" not in text.split("\n---", 1)[0]:
+            continue
+        try:
+            item = outreach.item_from_text(path.stem, text)
+        except (ValidationError, ValueError):
+            continue
+        if item.channel == "email" and item.enrolment:
+            return True
+    return False
 
 
 # ------------------------------------------------------------------ sequences
@@ -243,13 +265,13 @@ def _mailboxes(store: Store, period: Period, today, items, rows: Rows, config: d
     for box in ids:
         h = health.get(box)
         label = BEFORE_LIST_LABEL if box == BEFORE_LIST else (
-            h["from"] if h is not None else f"{box} (not in config.toml any more)")
+            h["from"] if h is not None else f"{box} (not a working mailbox in config.toml)")
         found = {"sent": sent.get(box, []), "bounced": hit.get(box, [])}
         out.append({"id": box, "label": label, "from": h["from"] if h is not None else "",
                     "count": h["count"] if h is not None else None,
                     "cap": h["cap"] if h is not None else None,
                     **{f: len(found[f]) for f in MAILBOX_FIELDS},
-                    "keys": {f: rows.put(f"seq.mailbox.{box}.{f}",
+                    "keys": {f: rows.put(f"seqbox.{box}.{f}",
                                          f"Mailbox {label}: {LABELS[f]}", found[f])
                              for f in MAILBOX_FIELDS}})
     return out

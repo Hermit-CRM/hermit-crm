@@ -307,8 +307,9 @@ def test_every_number_links_to_its_rows(tmp_path):
     pairs = list(shown(s))
     assert len(pairs) == 6 + 4 * 3 + 2 and sum(n for n, _ in pairs) > 10
     for count, key in pairs:
-        assert key.startswith("seq.") and len(rows.get(key)) == count, key
-    assert {k for _, k in pairs} == {k for k in rows.keys() if k.startswith("seq.")}
+        assert key.startswith(("seq.", "seqbox.")) and len(rows.get(key)) == count, key
+    assert {k for _, k in pairs} == {k for k in rows.keys()
+                                     if k.startswith(("seq.", "seqbox."))}
     # The page links every number that is not zero, with the period's query.
     page = client(root).get("/reports?period=custom&from=2026-10-01&to=2026-10-30").text
     body = page.split('<section id="sequences">', 1)[1].split("</section>", 1)[0]
@@ -353,10 +354,10 @@ def test_mailboxes_sent_bounced_and_cap(tmp_path):
     assert [(m["count"], m["cap"]) for m in s["mailboxes"]] == [
         (h["count"], h["cap"]) for h in health]
     rows = build(store)["rows"]
-    assert sorted(r.id for r in rows.get("seq.mailbox.a.sent")) == sorted(
+    assert sorted(r.id for r in rows.get("seqbox.a.sent")) == sorted(
         [a1.sent_with, [i for i in outreach.items(root) if i.company == INES[0]][0].sent_with])
-    assert [r.kind for r in rows.get("seq.mailbox.b.bounced")] == ["interaction"]
-    assert rows.get("seq.mailbox.b.bounced")[0].id == b1.sent_with
+    assert [r.kind for r in rows.get("seqbox.b.bounced")] == ["interaction"]
+    assert rows.get("seqbox.b.bounced")[0].id == b1.sent_with
 
 
 def test_mail_before_the_list_has_a_row(tmp_path):
@@ -366,9 +367,11 @@ def test_mail_before_the_list_has_a_row(tmp_path):
     enrol(root, DAAN)
     sent_item(root, store, DAAN, at(20), mailbox="")
     sent_item(root, store, INES, at(21), mailbox="kim")
+    sent_item(root, store, OLIVER, at(22), mailbox="gone")     # not a box of the list
     s = section(store)
     assert [(m["id"], m["sent"]) for m in s["mailboxes"]] == [
-        ("kim", 1), ("lee", 0), (seqreports.BEFORE_LIST, 1)]
+        ("kim", 1), ("lee", 0), ("gone", 1), (seqreports.BEFORE_LIST, 1)]
+    assert s["mailboxes"][2]["label"] == "gone (not a working mailbox in config.toml)"
     before = s["mailboxes"][-1]
     assert before["label"] == "before the mailboxes list" and before["cap"] is None
     assert len(build(store)["rows"].get(before["keys"]["sent"])) == 1
@@ -409,6 +412,10 @@ def test_the_page_and_text_show_the_section(tmp_path):
     enrol(root, DAAN, state="stopped", stop_reason="replied", finished=at(19),
           done={1: ("done", at(16, 10))})
     reply(store, DAAN, at(19))
+    enrolments.write(root, Enrolment(id="2026-10-16T0900-bare-ravenmoor-systems-ines-moreau",
+                                     state="finished", sequence="bare", name="Bare: no steps",
+                                     company=INES[0], contact=INES[1], created=at(16),
+                                     approved=at(16), finished=at(16)))
     page = client(root).get("/reports?period=30d")
     assert page.status_code == 200
     assert '<section id="sequences">\n<h2>Sequences</h2>' in page.text
@@ -416,6 +423,8 @@ def test_the_page_and_text_show_the_section(tmp_path):
         < page.text.index('id="sources"')
     body = page.text.split('<section id="sequences">', 1)[1].split("</section>", 1)[0]
     assert TRIAL in body and "sam@mail.example.com" in body and 'class="report"' in body
+    bare = body.split("Bare: no steps: step</th>", 1)[1].split("</table>", 1)[0]
+    assert '<td colspan="4" class="empty">none</td>' in bare
     md = reports.render_text(build(store), md=True)
     assert "\n## Sequences\n" in md
     assert md.index("## Messages") < md.index("## Sequences") < md.index("## Sources")
@@ -433,10 +442,16 @@ def test_no_enrolments_no_section(tmp_path):
         company=DAAN[0], contact=DAAN[1], body="Hi", created=at(20), sent=at(20)))
     report = build(store)
     assert report["sequences"] is None
-    assert not [k for k in report["rows"].keys() if k.startswith("seq.")]
+    assert not [k for k in report["rows"].keys() if k.startswith(("seq.", "seqbox."))]
     assert (reports.render_text(report, md=True), reports.render_text(report)) == before
     page = client(root).get("/reports?period=30d")
     assert page.status_code == 200 and 'id="sequences"' not in page.text
+    # A LinkedIn item of an enrolment is not mail: still no section.
+    outreach.write_item(root, outreach.Item(
+        id="2026-10-20T0900-linkedin-kestrel-metrics-daan-visser", state="sent",
+        channel="linkedin", company=DAAN[0], contact=DAAN[1], body="Hi", created=at(20),
+        sent=at(20), enrolment="2026-10-16T0900-trial-x"))
+    assert build(store)["sequences"] is None
     # An email item that carries an enrolment is enough to show the section.
     sent_item(root, store, INES, at(20))
     s = build(store)["sequences"]
