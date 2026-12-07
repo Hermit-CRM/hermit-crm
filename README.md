@@ -78,8 +78,9 @@ Windows is not supported yet.
 
 On the empty home page, **Look at a sample account** adds a made-up company to
 look at, and **Remove it** deletes it again in one commit. `hermitcrm init --demo`
-adds thirteen. `hermitcrm doctor` checks the whole installation, and every page of
-the web app has a Help link (`hermitcrm help [topic]` prints the same pages).
+adds eighteen, five of them in a demo sequence. `hermitcrm doctor` checks the
+whole installation, and every page of the web app has a Help link
+(`hermitcrm help [topic]` prints the same pages).
 
 ## What you get
 

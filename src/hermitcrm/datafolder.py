@@ -20,7 +20,7 @@ import json
 import os
 import subprocess
 from contextlib import contextmanager
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from . import fields, guard, migrations
@@ -581,7 +581,11 @@ def _git(args: list[str], cwd: Path) -> str:
     return proc.stdout
 
 
-def init_folder(target: str | Path, demo: bool = False, now: datetime | None = None) -> Path:
+def init_folder(target: str | Path, demo: bool = False, now: datetime | None = None,
+                demo_sequences: bool = False) -> Path:
+    """A new data folder at `target`. `demo`: with the fictional companies;
+    `demo_sequences` (the command line's `init --demo`): also a demo sequence
+    with someone in every tab of the Sequences page."""
     path = Path(target).expanduser().resolve()
     if path.exists() and not path.is_dir():
         raise InitError(f"{path} exists and is not a folder.")
@@ -618,7 +622,7 @@ def init_folder(target: str | Path, demo: bool = False, now: datetime | None = N
     store = Store(path)
     store.load()
     if demo:
-        store = load_demo(path, now or datetime.now())
+        store = load_demo(path, now or datetime.now(), sequences=demo_sequences)
     pipeline.write(store)
     _git(["add", "-A"], path)
     _git([*GIT_AUTHOR, "commit", "-q", "-m", INIT_COMMIT], path)
@@ -897,10 +901,142 @@ class _Demo:
             made.append(s)
         return made
 
+    # --- the sequences (only `hermitcrm init --demo`; never `sample add`)
 
-def load_demo(path: Path, now: datetime) -> Store:
+    def _last_workday(self, days: tuple[int, ...]) -> date:
+        """The last working day before today: a demo made on a Saturday or a
+        Monday still has a call that came due on Friday."""
+        work = set(days) or set(range(7))
+        day = self.today - timedelta(days=1)
+        while day.weekday() not in work:
+            day -= timedelta(days=1)
+        return day
+
+    def sequences(self) -> list[str]:
+        """Five demo-only companies run through `demo-call-first` by the real
+        engine, on the last working day before today: one waits in Review, one
+        has its call due, one called and waits for its email, one is paused and
+        one stopped when they replied. Refused in a folder that could send: a
+        demo approval must never put mail on its way."""
+        from . import enrolments, safewrite, send, seqrun, sequences
+        from .store import load_config
+
+        root = Path(self.store.root)
+        config = load_config(root)
+        if config.get("send_enabled") or "mailboxes" in config:
+            raise InitError("Demo sequences are only for a folder that cannot send: "
+                            "send_enabled is on or a mailboxes list is set.")
+        if (root / sequences.FILENAME).exists():
+            return []           # the folder has its own sequences: leave them alone
+        safewrite.write_text(root / sequences.FILENAME, DEMO_SEQUENCES)
+        day = self._last_workday(send.settings_from_config(config).days)
+        ago = (self.today - day).days
+        made = []
+        for name, site, country, oneliner, (first, last, title, phone) in \
+                DEMO_SEQUENCE_COMPANIES:
+            self.at(ago + 6, 9)
+            slug = self.store.create_company(name, website=site, country=country,
+                                             source="list", product_oneliner=oneliner,
+                                             tags=["demo"],
+                                             notes=f"Demo company. {oneliner}.\n").slug
+            self.person(slug, ago + 6, first, last, title, phone=phone)
+            made.append(slug)
+        refs = [f"{slug}/{next(iter(self.store.get(slug).contacts))}" for slug in made]
+
+        def moment(hour: int, minute: int = 0) -> datetime:
+            self.at(ago, hour, minute)
+            return self.when
+
+        plan = seqrun.preview(self.store, DEMO_SEQUENCE, refs, config=config,
+                              now=moment(9))
+        if plan.left_out:
+            raise InitError("Demo sequences: " + "; ".join(
+                f"{r.record}: {r.reason}" for r in plan.left_out))
+        enrolled = {e.company: e.id for e in seqrun.enrol(self.store, plan, now=moment(9))}
+        review, due, called, paused, replied = (enrolled[slug] for slug in made)
+        for eid in (due, called, paused, replied):
+            seqrun.approve(self.store, eid, now=moment(9, 30))
+            seqrun.run(root, now=moment(9, 45), store=self.store, only=eid)
+        # The call is done the way the person does it: they log the call, and
+        # the next run ticks the step off and starts the wait for the email.
+        e = enrolments.get(root, called)
+        self.log(e.company, ago, "call", "out", e.contact,
+                 "Reached her; she wants the follow-up by email.",
+                 subject="Call: send the follow-up", hour=11)
+        seqrun.run(root, now=moment(11, 15), store=self.store, only=called)
+        moment(12)
+        seqrun.pause(self.store, paused, "On holiday: call him when he is back")
+        e = enrolments.get(root, replied)
+        self.log(e.company, ago, "email", "in", e.contact,
+                 "Hi Alex,\nsaw your missed call. Not this quarter, sorry; try us "
+                 "again in the spring.\n", subject="Your call", hour=14)
+        seqrun.run(root, now=moment(14, 30), store=self.store, only=replied)
+        # Parked, as they asked: so the outreach bot does not offer them as new.
+        self.move(e.company, ago, hour=15, stage="temp-disqualified",
+                  requalify_on=self.due(90), lost_reason="Not this quarter; try again in "
+                                                         "the spring")
+        return made
+
+
+# The demo's own sequence: a call, then two emails. Every email is manual (the
+# person sends it), so approving it in the demo can never send mail by itself,
+# even after sending is switched on.
+DEMO_SEQUENCE = "demo-call-first"
+DEMO_SEQUENCES = '''# A demo sequence (hermitcrm init --demo). Edit or remove it in the
+# Library tab of Sequences; `hermitcrm help sequences` explains the format.
+
+[[sequence]]
+id = "demo-call-first"
+name = "Demo: call, then two emails"
+
+  [[sequence.step]]
+  type = "call"
+  wait_days = 0
+  brief = "Ask how they plan the week for their team, and whether a short demo helps."
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 2
+  mode = "manual"
+  text = "template"
+  subject = "After my call, {first}"
+  body = "Hi {first},\\n\\nHow does {company} plan the week for its team today? My call earlier this week did not reach you, so here is the question in writing.\\n\\nAlex\\n"
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 3
+  mode = "manual"
+  text = "template"
+  body = "Hi {first},\\n\\nA short follow-up to my last note. Is planning on your list this quarter?\\n\\nAlex\\n"
+'''
+
+# Five companies only the demo's sequences use: (name, website, country,
+# oneliner, (first, last, title, phone)). US phone numbers from the 555-01xx
+# range reserved for fiction.
+DEMO_SEQUENCE_COMPANIES = [
+    ("Mossgate Software", "https://mossgate-software.example.com", "US",
+     "Shift planning for veterinary clinics",
+     ("Hannah", "Price", "Head of Operations", "+1 512 555 0151")),
+    ("Pebblecrest Labs", "https://pebblecrest-labs.example.org", "GB",
+     "Lab booking software for universities",
+     ("Marcus", "Webb", "COO", "+1 512 555 0152")),
+    ("Larkspur Freight", "https://larkspur-freight.example.com", "US",
+     "Route planning for regional hauliers",
+     ("Olivia", "Grant", "VP Operations", "+1 512 555 0153")),
+    ("Fernhollow Analytics", "https://fernhollow-analytics.example.com", "IE",
+     "Footfall reports for shopping centres",
+     ("Tom", "Ellis", "Founder", "+1 512 555 0154")),
+    ("Juniper Row Studio", "https://juniper-row.example.org", "GB",
+     "Video production for training teams",
+     ("Grace", "Hollis", "Managing Director", "+1 512 555 0155")),
+]
+
+
+def load_demo(path: Path, now: datetime, sequences: bool = False) -> Store:
     """Thirteen fictional companies spread over the last six weeks, every stage,
-    and the sample account's dashboard and paused routine."""
+    and the sample account's dashboard and paused routine. `sequences`: also
+    five companies in a demo sequence, one in every tab of the Sequences page
+    (`hermitcrm init --demo` only)."""
     from . import sample
 
     fields.write(path, DEMO_FIELDS)
@@ -913,5 +1049,7 @@ def load_demo(path: Path, now: datetime) -> Store:
                       demo.quartzline, demo.emberoak, demo.driftwood, demo.glasshouse,
                       demo.prospects):
             build()
+        if sequences:
+            demo.sequences()
     store.load()
     return store

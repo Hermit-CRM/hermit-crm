@@ -8,6 +8,10 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **A demo folder shows sequences.** `hermitcrm init --demo` adds five more
+  made-up companies in a demo sequence, `demo-call-first` (a call, then two
+  emails you send yourself), so every tab of Sequences has someone in it. Its
+  emails are manual: nothing in the demo is ever sent by itself.
 - **Agent rules know the mailboxes list.** Existing folders' `CLAUDE.md` and
   `AGENTS.md` learn that the `mailboxes` list in `config.toml` is yours, like the
   other sending settings (format 31). Only the exact old line is replaced; a file
