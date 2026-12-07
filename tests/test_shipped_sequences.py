@@ -195,6 +195,27 @@ def test_no_text_leans_on_another_step():
                 assert not found, (seq.id, step.n, found)
 
 
+def test_the_texts_open_with_them_and_name_the_sender_only_in_the_sign_off():
+    """The maintainer's choice of 7 Dec 2026: no self-introduction, the reason
+    for writing first. The app refuses a text that opens with I / Ich / Ik / Je
+    (outreach.opens_with_i), so the opening line leads with their company."""
+    for seq in library().sequences.values():
+        for step, key, lang, value in every_text(seq):
+            if key != "body":
+                continue
+            where = (seq.id, step.n, lang)
+            assert not outreach.opens_with_i(value), where
+            assert not outreach.opens_with_i(sequences.render(value, TRIAL_NAMES)), where
+            lines = value.rstrip("\n").splitlines()
+            # the sender's name, in any form, only in the sign-off
+            assert not any("{owner_" in line for line in lines[:-1]), where
+            assert not re.search(r"my name is|mein name ist|mijn naam is|me présenter",
+                                 value.lower()), where
+            if lang == "fr":
+                assert ("Cordialement,\n{owner_name}" in value
+                        or value.rstrip().endswith("Cordialement, {owner_name}")), where
+
+
 def test_the_texts_keep_the_house_style():
     for seq in library().sequences.values():
         firsts = {}

@@ -154,6 +154,7 @@
 {% else %}
 <section aria-label="Library">
 <p class="sequences-ready"><a class="button" href="/sequences/library/new">New sequence</a> <span class="small">Your sequences live in <code>sequences.toml</code> in your data folder: edit them here or in the file (<a href="/help/sequences#the-library-and-sequences-toml">how</a>). A change applies to new enrolments; running ones keep their own copy of the steps.</span></p>
+{% if origins.values() | select('in', ['shipped', 'override']) | list %}<p class="small sequences-consent">The sequences that come with Hermit CRM have texts in English, German, Dutch and French. Cold email needs the recipient's consent in some countries, Germany for example: you decide whom to write to, and Hermit does not check the law. <code>send_email_block_countries</code> keeps a country out of email (<a href="/help/sequences#cold-email-and-consent">more</a>).</p>{% endif %}
 {% if saved_waiting %}<p class="warning-box">{{ saved_waiting }} enrolment{{ 's' if saved_waiting != 1 }} of this sequence wait{{ 's' if saved_waiting == 1 }} for review with the earlier texts; Library changes apply to new enrolments. <a href="/sequences?tab=review">Review</a></p>{% endif %}
 {% for p in problems %}<p class="flash error" role="alert">{{ p }}</p>{% endfor %}
 {% for s in library %}{% set o = origins.get(s.id) %}
