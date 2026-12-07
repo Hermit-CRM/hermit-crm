@@ -211,7 +211,20 @@ once it is logged (by hand or by the BCC import).
 
 A sequence is a series of emails, calls, LinkedIn and WhatsApp messages and
 tasks to one person, spaced out over working days. You write the sequences in
-`sequences.toml` in your data folder; **Sequences** in the menu runs them.
+*Sequences > Library*, or by hand in `sequences.toml` in your data folder;
+**Sequences** in the menu runs them.
+
+**The Library.** *New sequence* and *Edit* open a sequence as a form: its
+steps in order, each with its type, its wait in working days, and its texts
+(one for every language, or one per language). *Add a step*, *Move up* and
+*Remove step* change the form only; *Save* writes it to `sequences.toml` and
+checks it as the app reads it. Saving rewrites that sequence's part of the
+file and leaves every other line as it is; a file laid out in a way the
+Library cannot change safely is left alone, and you edit it by hand. A
+shipped sequence you edit becomes your own copy (*Back to the shipped
+version* undoes it). A change applies to new enrolments: running ones keep
+their own copy of the steps, and one whose AI texts are being written blocks
+the edit until it is in *Review*.
 
 **Enrol.** *Enrol in a sequence* on a contact or company page, or *Enrol these
 in a sequence* above the Contacts table (it takes the table's search and

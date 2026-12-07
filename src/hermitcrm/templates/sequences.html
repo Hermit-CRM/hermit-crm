@@ -153,15 +153,26 @@
 
 {% else %}
 <section aria-label="Library">
-<p class="small">Your sequences live in <code>sequences.toml</code> in your data folder. Edit them there for now (<a href="/help/sending#sequences">how</a>); an editor here comes later.</p>
+<p class="sequences-ready"><a class="button" href="/sequences/library/new">New sequence</a> <span class="small">Your sequences live in <code>sequences.toml</code> in your data folder: edit them here or in the file (<a href="/help/sending#sequences">how</a>). A change applies to new enrolments; running ones keep their own copy of the steps.</span></p>
+{% if saved_waiting %}<p class="warning-box">{{ saved_waiting }} enrolment{{ 's' if saved_waiting != 1 }} of this sequence wait{{ 's' if saved_waiting == 1 }} for review with the earlier texts; Library changes apply to new enrolments. <a href="/sequences?tab=review">Review</a></p>{% endif %}
 {% for p in problems %}<p class="flash error" role="alert">{{ p }}</p>{% endfor %}
-{% for s in library %}
+{% for s in library %}{% set o = origins.get(s.id) %}
 <article class="card sequence-def" aria-labelledby="def-{{ s.id }}">
-  <h3 id="def-{{ s.id }}">{{ s.name }} <span class="small">{{ s.id }}{% if in_use.get(s.id) %} &middot; {{ in_use[s.id] }} open enrolment{{ 's' if in_use[s.id] != 1 }}{% endif %}{% if s.approach %} &middot; approach {{ s.approach }}{% endif %}</span></h3>
+  <h3 id="def-{{ s.id }}">{{ s.name }} <span class="small">{{ s.id }}{% if o == 'shipped' %} &middot; comes with Hermit CRM{% elif o == 'override' %} &middot; your version of a shipped one{% endif %}{% if in_use.get(s.id) %} &middot; {{ in_use[s.id] }} open enrolment{{ 's' if in_use[s.id] != 1 }}{% endif %}{% if s.approach %} &middot; approach {{ s.approach }}{% endif %}</span></h3>
+  <div class="sequence-def-actions">
+    <a class="button secondary" href="/sequences/library/{{ s.id }}/edit">Edit</a>
+    {% if o in ('folder', 'override') %}
+    <form method="post" action="/sequences/library/{{ s.id }}/remove" class="inline" onsubmit="return confirm({{ (('Go back to the shipped version of ' ~ s.name ~ '?') if o == 'override' else ('Remove ' ~ s.name ~ ' from sequences.toml?')) ~ ((' ' ~ in_use[s.id] ~ (' open enrolments keep running from their' if in_use[s.id] != 1 else ' open enrolment keeps running from its') ~ ' own copy of the steps.') if in_use.get(s.id) else '') | tojson | forceescape }})">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="base" value="{{ base }}">
+      <button type="submit" class="secondary">{{ 'Back to the shipped version' if o == 'override' else 'Remove' }}</button>
+    </form>
+    {% endif %}
+  </div>
   <ol class="sequence-steps">
   {% for st in s.steps %}
-    <li>{{ st.type }}{% if st.action %} {{ st.action }}{% endif %}{% if st.title %}: {{ st.title }}{% endif %}
-      <span class="small">{% if st.wait_days %}after {{ st.wait_days }} working day{{ 's' if st.wait_days != 1 }}{% else %}at once{% endif %}{% if st.text %} &middot; {{ 'AI' if st.text == 'ai' else 'template' }}{% endif %}{% if st.mode %} &middot; {{ st.mode }}{% endif %}{% if st.brief %} &middot; {{ st.brief }}{% endif %}</span></li>
+    <li>{{ st.type }}{% if st.type == 'linkedin' %} {{ st.action }}{% endif %}{% if st.title %}: {{ st.title }}{% endif %}
+      <span class="small">{% if st.wait_days %}after {{ st.wait_days }} working day{{ 's' if st.wait_days != 1 }}{% else %}at once{% endif %}{% if st.text %} &middot; {{ 'AI' if st.text == 'ai' else 'template' }}{% endif %}{% if st.type == 'email' %} &middot; {{ st.mode }}{% endif %}{% if st.brief %} &middot; {{ st.brief }}{% endif %}</span></li>
   {% endfor %}
   </ol>
 </article>

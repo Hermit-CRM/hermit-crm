@@ -70,6 +70,19 @@
 .sequence-actions select, .sequence-actions input { width: auto; margin: 0; }
 .sequence-reapprove { border-color: var(--warn-line); }
 .sequence-def { max-width: 860px; }
+.sequence-def-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; }
+.sequence-def-actions form.inline { display: inline; }
+
+/* The Library editor: one sequence of sequences.toml as a form */
+.sequence-editor .sequence-stops { border: 0; padding: 0; margin: 10px 0 0; min-width: 0; }
+.sequence-editor .sequence-stops label.check { display: inline-flex; margin: 0 14px 4px 0; }
+.sequence-edit-step { border-top: 1px solid var(--line); padding-top: 10px; }
+.sequence-edit-step .errors { margin: 0 0 8px; }
+.sequence-edit-lang-note { margin: 6px 0 0; }
+.sequence-edit-lang { margin: 4px 0 0; }
+.sequence-edit-lang summary { cursor: pointer; }
+.sequence-edit-lang .form-grid { margin-top: 6px; }
+.sequence-edit-step-actions, .sequence-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .sequences-ooo { padding-left: 18px; }
 
 @media (max-width: 600px) {
