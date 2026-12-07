@@ -16,6 +16,8 @@
 structured results, paging with an opaque cursor, and the safety line that no
 tool can mark a draft ready, schedule or send it."""
 
+import re
+
 import pytest
 
 from hermitcrm import mcp
@@ -27,7 +29,8 @@ HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
 READ_ONLY = {"list_pipeline", "show_company", "company_folder", "search_companies",
              "digest", "report", "followups", "keep_in_touch", "brief", "adjust_help",
              "adjust_read", "bulk_preview", "search", "show_contact", "list_tasks",
-             "list_outreach", "show_outreach", "list_routines"}
+             "list_outreach", "show_outreach", "list_routines", "list_sequences",
+             "list_enrolments", "show_enrolment"}
 
 
 @pytest.fixture
@@ -178,9 +181,21 @@ def test_the_more_line_names_the_cursor_only_when_there_is_more():
 # ----------------------------------------------------------- the safety line
 
 
-def test_no_tool_can_send_schedule_or_mark_ready(tools):
-    """Approving, scheduling and sending a message are a person's acts in the
-    web app. An agent over MCP may read, edit and skip a draft, nothing more."""
+def forbidden(name):
+    """True when a tool name says send, ready, schedule, approve, or enrol as a verb
+    (`list_enrolments` and `show_enrolment` are the noun, and fine)."""
+    return (any(word in name for word in ("send", "ready", "schedule", "approve"))
+            or bool(re.search(r"enrol(?!ment)", name)))
+
+
+def test_the_forbidden_words_refuse_a_verb_and_allow_the_noun():
+    assert forbidden("enrol_contact") and forbidden("approve_enrolment")
+    assert not forbidden("list_enrolments") and not forbidden("show_enrolment")
+
+
+def test_no_tool_can_send_schedule_approve_enrol_or_mark_ready(tools):
+    """Approving, scheduling and sending a message, and enrolling a contact, are a
+    person's acts in the web app. An agent over MCP may read, edit and skip a
+    draft, and read sequences and enrolments, nothing more."""
     for name in tools:
-        for word in ("send", "ready", "schedule"):
-            assert word not in name, name
+        assert not forbidden(name), name

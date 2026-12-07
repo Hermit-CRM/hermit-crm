@@ -1040,11 +1040,12 @@ def build_tools(root: Path, store) -> list[Tool]:
              undo_tool,
              title="Undo a commit", annotations=hints(destructive=True)),
     ]
-    from . import mcp_meta, mcp_outreach, mcp_records, mcp_search
+    from . import mcp_meta, mcp_outreach, mcp_records, mcp_search, mcp_sequences
 
     folder = Folder(root, store)
     return [*first, *mcp_search.tools(folder), *mcp_records.tools(folder),
-            *mcp_outreach.tools(folder), *mcp_meta.tools(folder)]
+            *mcp_outreach.tools(folder), *mcp_sequences.tools(folder),
+            *mcp_meta.tools(folder)]
 
 
 class ToolError(Exception):

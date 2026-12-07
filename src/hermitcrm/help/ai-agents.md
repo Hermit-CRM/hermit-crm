@@ -239,6 +239,9 @@ The tools, reads first:
 | `list_tasks` | The to-do list: overdue, today, the next 7 days, every open task, or done; for one company or all. |
 | `list_outreach` | The Outreach drafts by status (drafted, ready, skipped, sent, ...). |
 | `show_outreach` | One draft in full: who it is for, research, checks, subject and text. |
+| `list_sequences` | The sequences you can use (yours and the shipped ones), how many enrolments each has open, and the library's problems. |
+| `list_enrolments` | Who is in a sequence and where each one stands: open ones, all, or one state; for one sequence or all. |
+| `show_enrolment` | One enrolment: every step with its state and due day, and why it stopped. The texts stay with `show_outreach`. |
 | `list_routines` | The routines, on or paused, what each does and how its last run went. |
 | `add_company` | Create a company; returns the slug. `notes` is saved as a company note, not a body. |
 | `add_contact` | Create a contact under a company. |
