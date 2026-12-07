@@ -77,9 +77,9 @@ call_stops = ["conversation"]
   en = """
 Hi {first},
 
-My name is {owner_name}, and I work with companies like {company}. Rather than send you a long pitch, I would like to ask one plain question.
+My name is {owner_name}, and I work with companies like {company}. Rather than send you a long pitch, I'd like to ask one simple question.
 
-Would a short conversation be worth it to see whether we can be useful to {company}, or is this not a topic for you right now?
+Would a short conversation be worth it to see whether we can be useful to {company}, or is it not a priority for you right now?
 
 Best,
 {owner_first_name}
@@ -87,22 +87,22 @@ Best,
   de = """
 Guten Tag {first} {last},
 
-mein Name ist {owner_name}, und ich arbeite mit Unternehmen wie {company} zusammen. Statt Ihnen eine lange Präsentation zu schicken, stelle ich lieber eine direkte Frage.
+mein Name ist {owner_name}, und ich arbeite mit Unternehmen wie {company} zusammen. Statt Ihnen lange Unterlagen zu schicken, stelle ich lieber eine direkte Frage.
 
 Wäre ein kurzes Gespräch sinnvoll, um zu sehen, ob wir {company} weiterhelfen können, oder ist das für Sie gerade kein Thema?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
 
-Mijn naam is {owner_name} en ik werk met bedrijven zoals {company}. In plaats van een lang verhaal stel ik je liever één directe vraag.
+Mijn naam is {owner_name} en ik werk samen met bedrijven zoals {company}. In plaats van een lang verhaal stel ik je liever één directe vraag.
 
-Is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of is dit nu geen onderwerp voor je?
+Is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of speelt dit nu niet bij jullie?
 
 Met vriendelijke groet,
-{owner_first_name}
+{owner_name}
 """
   fr = """
 Bonjour {first},
@@ -112,7 +112,7 @@ Permettez-moi de me présenter : {owner_name}. Je travaille avec des entreprises
 Un court échange vous semblerait-il utile pour voir si nous pouvons apporter quelque chose à {company}, ou le sujet n'est-il pas d'actualité pour vous ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
@@ -140,7 +140,7 @@ in einem kurzen Gespräch lässt sich meist am schnellsten klären, ob zwei Unte
 Wäre das für {company} interessant?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
@@ -160,7 +160,7 @@ Un court échange est souvent le moyen le plus rapide de savoir si deux entrepri
 Serait-ce utile pour {company} ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
@@ -174,7 +174,7 @@ Bien à vous,
   en = """
 Hi {first},
 
-Who at {company} would be the right person to talk to about working with us? If it is you, a one-line reply is enough. If it is someone else, a name would help, and I will contact them instead.
+Who at {company} would be the right person to talk to about working with us? If it's you, a one-line reply is enough. If it's someone else, a name would help, and I'll contact them instead.
 
 {owner_first_name}
 """
@@ -184,7 +184,7 @@ Guten Tag {first} {last},
 wer wäre bei {company} die richtige Ansprechperson für eine mögliche Zusammenarbeit mit uns? Wenn Sie das sind, genügt eine kurze Antwort. Wenn es jemand anderes ist, hilft mir ein Name, und ich wende mich direkt an diese Person.
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
@@ -200,7 +200,7 @@ Bonjour {first},
 Quelle est, chez {company}, la bonne personne pour parler d'une éventuelle collaboration avec nous ? Si c'est vous, une réponse d'une ligne suffit. Si c'est quelqu'un d'autre, un nom m'aiderait beaucoup, et je m'adresserai directement à cette personne.
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
@@ -214,7 +214,7 @@ Bien à vous,
   en = """
 Hi {first},
 
-It may not be the right moment for {company}, and that is a perfectly good answer.
+It may not be the right moment for {company}, and that is completely fine.
 
 Would a conversation in a few months suit you better, or is it a no for now?
 
@@ -223,17 +223,17 @@ Would a conversation in a few months suit you better, or is it a no for now?
   de = """
 Guten Tag {first} {last},
 
-vielleicht ist es für {company} gerade nicht der richtige Zeitpunkt, und das ist eine völlig berechtigte Antwort.
+vielleicht ist es für {company} gerade nicht der richtige Zeitpunkt, und das wäre völlig in Ordnung.
 
 Passt ein Gespräch in ein paar Monaten besser, oder ist es vorerst ein Nein?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
 
-Misschien is het voor {company} nu niet het goede moment, en dat is een prima antwoord.
+Misschien is het voor {company} nu niet het goede moment, en dat is helemaal prima.
 
 Komt een gesprek over een paar maanden beter uit, of is het voorlopig een nee?
 
@@ -243,12 +243,12 @@ Groet,
   fr = """
 Bonjour {first},
 
-Ce n'est peut-être pas le bon moment pour {company}, et c'est une réponse tout à fait valable.
+Ce n'est peut-être pas le bon moment pour {company}, et ce serait tout à fait compréhensible.
 
 Serait-il plus opportun d'échanger dans quelques mois, ou est-ce un non pour l'instant ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
 [[sequence]]
@@ -273,9 +273,9 @@ call_stops = ["conversation"]
   en = """
 Hi {first},
 
-My name is {owner_name}, and I work with companies like {company}. Rather than send you a long pitch, I would like to ask one plain question.
+My name is {owner_name}, and I work with companies like {company}. Rather than send you a long pitch, I'd like to ask one simple question.
 
-Would a short conversation be worth it to see whether we can be useful to {company}, or is this not a topic for you right now?
+Would a short conversation be worth it to see whether we can be useful to {company}, or is it not a priority for you right now?
 
 Best,
 {owner_first_name}
@@ -283,22 +283,22 @@ Best,
   de = """
 Guten Tag {first} {last},
 
-mein Name ist {owner_name}, und ich arbeite mit Unternehmen wie {company} zusammen. Statt Ihnen eine lange Präsentation zu schicken, stelle ich lieber eine direkte Frage.
+mein Name ist {owner_name}, und ich arbeite mit Unternehmen wie {company} zusammen. Statt Ihnen lange Unterlagen zu schicken, stelle ich lieber eine direkte Frage.
 
 Wäre ein kurzes Gespräch sinnvoll, um zu sehen, ob wir {company} weiterhelfen können, oder ist das für Sie gerade kein Thema?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
 
-Mijn naam is {owner_name} en ik werk met bedrijven zoals {company}. In plaats van een lang verhaal stel ik je liever één directe vraag.
+Mijn naam is {owner_name} en ik werk samen met bedrijven zoals {company}. In plaats van een lang verhaal stel ik je liever één directe vraag.
 
-Is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of is dit nu geen onderwerp voor je?
+Is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of speelt dit nu niet bij jullie?
 
 Met vriendelijke groet,
-{owner_first_name}
+{owner_name}
 """
   fr = """
 Bonjour {first},
@@ -308,7 +308,7 @@ Permettez-moi de me présenter : {owner_name}. Je travaille avec des entreprises
 Un court échange vous semblerait-il utile pour voir si nous pouvons apporter quelque chose à {company}, ou le sujet n'est-il pas d'actualité pour vous ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
@@ -319,15 +319,15 @@ Bien à vous,
 
   [sequence.step.body]
   en = "Hi {first}, I work with companies like {company} and would be glad to have you in my network. {owner_first_name}"
-  de = "Guten Tag {first} {last}, ich arbeite mit Unternehmen wie {company} zusammen und würde mich freuen, Sie in meinem Netzwerk zu haben. Viele Grüße, {owner_first_name}"
-  nl = "Beste {first}, ik werk met bedrijven zoals {company} en zou je graag aan mijn netwerk toevoegen. Groet, {owner_first_name}"
-  fr = "Bonjour {first}, je travaille avec des entreprises comme {company} et j'aimerais vous ajouter à mon réseau. Bien à vous, {owner_first_name}"
+  de = "Guten Tag {first} {last}, ich arbeite mit Unternehmen wie {company} zusammen und würde mich gern mit Ihnen vernetzen. Viele Grüße, {owner_name}"
+  nl = "Beste {first}, ik werk samen met bedrijven zoals {company} en zou je graag aan mijn netwerk toevoegen. Groet, {owner_first_name}"
+  fr = "Bonjour {first}, je travaille avec des entreprises comme {company} et j'aimerais vous ajouter à mon réseau. Bien à vous, {owner_name}"
 
   [[sequence.step]]
   type = "call"
   wait_days = 2
   skip_after_days = 2
-  brief = "Say who you are in one sentence, then ask whether working with you is a topic for them, or who at the company owns it. Do not ask whether they saw your email or invitation. Logged as a conversation, the call ends the sequence; no answer or a voicemail does not."
+  brief = "Say who you are in one sentence, then ask whether working with you is a topic for them, or who at the company owns it. Do not ask whether they saw your email or invitation. A call logged with an outcome the sequence stops on (conversation, unless you changed your call outcomes) ends it; no answer or a voicemail does not."
 
   [[sequence.step]]
   type = "email"
@@ -354,7 +354,7 @@ in einem kurzen Gespräch lässt sich meist am schnellsten klären, ob zwei Unte
 Wäre das für {company} interessant?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
@@ -374,7 +374,7 @@ Un court échange est souvent le moyen le plus rapide de savoir si deux entrepri
 Serait-ce utile pour {company} ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
@@ -387,7 +387,7 @@ Bien à vous,
   en = """
 Hi {first},
 
-A direct question: who at {company} would be the right person to talk to about working with an outside partner like us? If it is you, a one-line answer is plenty.
+A direct question: who at {company} would be the right person to talk to about working with an outside partner like us? If it's you, a one-line answer is plenty.
 
 {owner_first_name}
 """
@@ -397,7 +397,7 @@ Guten Tag {first} {last},
 eine direkte Frage: Wer wäre bei {company} die richtige Ansprechperson für eine Zusammenarbeit mit einem externen Partner wie uns? Wenn Sie das sind, genügt eine kurze Antwort.
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
@@ -413,7 +413,7 @@ Bonjour {first},
 Une question directe : quelle est, chez {company}, la bonne personne pour parler d'une collaboration avec un partenaire externe comme nous ? Si c'est vous, une réponse d'une ligne suffit.
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
@@ -427,7 +427,7 @@ Bien à vous,
   en = """
 Hi {first},
 
-It may not be the right moment for {company}, and that is a perfectly good answer.
+It may not be the right moment for {company}, and that is completely fine.
 
 Would a conversation in a few months suit you better, or is it a no for now?
 
@@ -436,17 +436,17 @@ Would a conversation in a few months suit you better, or is it a no for now?
   de = """
 Guten Tag {first} {last},
 
-vielleicht ist es für {company} gerade nicht der richtige Zeitpunkt, und das ist eine völlig berechtigte Antwort.
+vielleicht ist es für {company} gerade nicht der richtige Zeitpunkt, und das wäre völlig in Ordnung.
 
 Passt ein Gespräch in ein paar Monaten besser, oder ist es vorerst ein Nein?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
 
-Misschien is het voor {company} nu niet het goede moment, en dat is een prima antwoord.
+Misschien is het voor {company} nu niet het goede moment, en dat is helemaal prima.
 
 Komt een gesprek over een paar maanden beter uit, of is het voorlopig een nee?
 
@@ -456,12 +456,12 @@ Groet,
   fr = """
 Bonjour {first},
 
-Ce n'est peut-être pas le bon moment pour {company}, et c'est une réponse tout à fait valable.
+Ce n'est peut-être pas le bon moment pour {company}, et ce serait tout à fait compréhensible.
 
 Serait-il plus opportun d'échanger dans quelques mois, ou est-ce un non pour l'instant ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
 [[sequence]]
@@ -478,9 +478,9 @@ call_stops = ["conversation"]
 
   [sequence.step.body]
   en = "Hi {first}, I work with companies like {company} and would be glad to have you in my network. {owner_first_name}"
-  de = "Guten Tag {first} {last}, ich arbeite mit Unternehmen wie {company} zusammen und würde mich freuen, Sie in meinem Netzwerk zu haben. Viele Grüße, {owner_first_name}"
-  nl = "Beste {first}, ik werk met bedrijven zoals {company} en zou je graag aan mijn netwerk toevoegen. Groet, {owner_first_name}"
-  fr = "Bonjour {first}, je travaille avec des entreprises comme {company} et j'aimerais vous ajouter à mon réseau. Bien à vous, {owner_first_name}"
+  de = "Guten Tag {first} {last}, ich arbeite mit Unternehmen wie {company} zusammen und würde mich gern mit Ihnen vernetzen. Viele Grüße, {owner_name}"
+  nl = "Beste {first}, ik werk samen met bedrijven zoals {company} en zou je graag aan mijn netwerk toevoegen. Groet, {owner_first_name}"
+  fr = "Bonjour {first}, je travaille avec des entreprises comme {company} et j'aimerais vous ajouter à mon réseau. Bien à vous, {owner_name}"
 
   [[sequence.step]]
   type = "linkedin"
@@ -492,22 +492,22 @@ call_stops = ["conversation"]
   en = """
 Hi {first},
 
-A plain question rather than a pitch: would a short conversation be worth it to see whether we can be useful to {company}, or is this not a topic for you right now?
+A plain question rather than a pitch: would a short conversation be worth it to see whether we can be useful to {company}, or is it not a priority for you right now?
 
 {owner_first_name}
 """
   de = """
 Guten Tag {first} {last},
 
-eine direkte Frage statt einer Präsentation: Wäre ein kurzes Gespräch sinnvoll, um zu sehen, ob wir {company} weiterhelfen können, oder ist das für Sie gerade kein Thema?
+eine direkte Frage statt langer Unterlagen: Wäre ein kurzes Gespräch sinnvoll, um zu sehen, ob wir {company} weiterhelfen können, oder ist das für Sie gerade kein Thema?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
 
-Een directe vraag in plaats van een verhaal: is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of is dit nu geen onderwerp voor je?
+Een directe vraag in plaats van een verhaal: is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of speelt dit nu niet bij jullie?
 
 Groet,
 {owner_first_name}
@@ -518,7 +518,7 @@ Bonjour {first},
 Une question simple plutôt qu'un argumentaire : un court échange vous semblerait-il utile pour voir si nous pouvons apporter quelque chose à {company}, ou le sujet n'est-il pas d'actualité pour vous ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
@@ -537,7 +537,7 @@ Bien à vous,
   en = """
 Hi {first},
 
-My name is {owner_name}, and I work with companies like {company}. Before sending anything long, I would like to be sure I am writing to the right person.
+My name is {owner_name}, and I work with companies like {company}. Before sending anything long, I'd like to be sure I'm writing to the right person.
 
 Are you the one to talk to about working with an outside partner like us, or does that sit with someone else at {company}?
 
@@ -552,17 +552,17 @@ mein Name ist {owner_name}, und ich arbeite mit Unternehmen wie {company} zusamm
 Sind Sie bei {company} dafür zuständig, mit externen Partnern wie uns zu sprechen, oder liegt das bei jemand anderem?
 
 Viele Grüße
-{owner_first_name}
+{owner_name}
 """
   nl = """
 Beste {first},
 
-Mijn naam is {owner_name} en ik werk met bedrijven zoals {company}. Voordat ik je iets uitgebreids stuur, wil ik zeker weten dat ik bij de juiste persoon ben.
+Mijn naam is {owner_name} en ik werk samen met bedrijven zoals {company}. Voordat ik je iets uitgebreids stuur, wil ik zeker weten dat ik bij de juiste persoon ben.
 
-Ben jij bij {company} degene om mee te praten over samenwerken met een externe partner zoals wij, of ligt dat bij iemand anders?
+Ben jij bij {company} de juiste persoon voor een gesprek over samenwerking met een externe partner zoals wij, of ligt dat bij iemand anders?
 
 Met vriendelijke groet,
-{owner_first_name}
+{owner_name}
 """
   fr = """
 Bonjour {first},
@@ -572,11 +572,11 @@ Permettez-moi de me présenter : {owner_name}. Je travaille avec des entreprises
 Est-ce à vous qu'il faut s'adresser, chez {company}, pour parler d'une collaboration avec un partenaire externe comme nous, ou plutôt à quelqu'un d'autre ?
 
 Bien à vous,
-{owner_first_name}
+{owner_name}
 """
 
   [[sequence.step]]
   type = "call"
   wait_days = 3
   skip_after_days = 2
-  brief = "Say who you are in one sentence, then ask whether working with you is a topic for them, or who at the company owns it. Do not ask whether they saw your email or invitation. Logged as a conversation, the call ends the sequence; no answer or a voicemail does not."
+  brief = "Say who you are in one sentence, then ask whether working with you is a topic for them, or who at the company owns it. Do not ask whether they saw your email or invitation. A call logged with an outcome the sequence stops on (conversation, unless you changed your call outcomes) ends it; no answer or a voicemail does not."

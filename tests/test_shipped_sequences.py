@@ -94,6 +94,10 @@ HYPE = {
     "fr": ["révolution", "incroyable", "unique", "j'espère que vous allez bien",
            "j'espère que tout va bien", "synergie", "petit message"],
 }
+# How an email signs: the full name under Sie and vous, and under the formal
+# Dutch "Met vriendelijke groet," of a first email (set in the test).
+SIGN = {"en": "{owner_first_name}\n", "de": "{owner_name}\n", "nl": "{owner_first_name}\n",
+        "fr": "{owner_name}\n"}
 # The forms of address the person agreed: de Sie, nl je, fr vous.
 WRONG_FORM = {
     "de": re.compile(r"\b(du|dich|dir|dein|deine|deinen|deinem|deiner|euch|euer)\b", re.I),
@@ -101,6 +105,10 @@ WRONG_FORM = {
     "fr": re.compile(r"\b(tu|toi|ton|tes)\b", re.I),
 }
 # Long but real-looking values: a connection note must still fit LinkedIn.
+# The trial's names: a free LinkedIn account allows a 200-character note.
+TRIAL_NAMES = {"first": "Mara", "last": "Keller", "company": "Lindenhof Data",
+               "title": "Head of Sales", "owner_first_name": "Sam",
+               "owner_name": "Sam Example"}
 LONG = {"first": "Maximiliane", "last": "Lindqvist-Hohenberg",
         "company": "Northern Lights Analytics Services", "title": "Head of Operations",
         "owner_first_name": "Alexandra", "owner_name": "Alexandra Featherstonehaugh"}
@@ -202,11 +210,14 @@ def test_the_texts_keep_the_house_style():
             assert value.startswith(GREETING[lang]), where
             questions = value.count("?")
             if step.type == "linkedin" and step.action == "connect":
-                assert questions <= 1 and len(sequences.render(value, LONG).strip()) <= 260
+                assert questions <= 1, where
+                assert len(sequences.render(value, TRIAL_NAMES).strip()) <= 200, where
+                assert len(sequences.render(value, LONG).strip()) <= 300, where
             else:
                 assert questions == 1, where
             if step.type == "email":
-                assert value.endswith("{owner_first_name}\n"), where
+                assert value.endswith(SIGN[lang] if lang != "nl" or step.thread != "new"
+                                      else "{owner_name}\n"), where
                 if step.thread == "new":
                     firsts[lang] = words(value)
                     assert words(value) <= 90, where
@@ -295,3 +306,23 @@ def test_shipped_library_has_no_problems_with_custom_call_outcomes(tmp_path):
     lib = sequences.load(root)
     assert lib.problems == []
     assert all(s.call_stops == ("conversation",) for s in lib.sequences.values())
+
+
+def test_a_shipped_sequence_saves_in_a_folder_with_custom_call_outcomes(tmp_path):
+    """The editor's save path compares with the shipped sequence as the folder
+    reads it: unchanged is no write, an edit saves a copy with no stop."""
+    root, store, _ = make_folder(tmp_path)
+    set_config_values(root / "config.toml", {"call_outcomes": ["reached", "no answer"]})
+    table = sequences.table_of(sequences.load(root).get("cold-email"))
+    assert table["call_stops"] == []
+    assert sequences.save(store, table, old_id="cold-email",
+                          base=sequences.fingerprint(root)) == ""
+    assert not (root / sequences.FILENAME).exists()
+    table["name"] = "Cold email: my four emails"
+    assert sequences.save(store, table, old_id="cold-email",
+                          base=sequences.fingerprint(root)) == "sequences: cold-email saved"
+    lib = sequences.load(root)
+    assert lib.problems == []
+    assert lib.get("cold-email").name == "Cold email: my four emails"
+    assert lib.get("cold-email").call_stops == ()
+    assert seqedit.origin(root, "cold-email") == "override"
