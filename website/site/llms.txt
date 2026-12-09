@@ -8,7 +8,7 @@ Hermit CRM is a free, open-source CRM for founders, freelancers and anyone doing
 
 There is no account to sign up for and no demo to book: Hermit CRM is a free download that you install on your own computer.
 
-- [Download for Mac and Linux](https://hermitcrm.io/download/hermitcrm-1.5.0.tar.gz): Use your AI coding tool to install it: Claude Code, Codex, Cursor, Gemini CLI, Grok Build or another.
+- [Download for Mac and Linux](https://hermitcrm.io/download/hermitcrm-1.6.0.tar.gz): Use your AI coding tool to install it: Claude Code, Codex, Cursor, Gemini CLI, Grok Build or another.
 - [Install in three steps](https://hermitcrm.io/#install): Download it. Unpack it and open the folder in your AI coding tool. Send your AI this message: "Read INSTALL.md and set up Hermit CRM for me."
 - [Install it by hand](https://github.com/Hermit-CRM/hermit-crm#install)
 - [Read the docs](https://hermitcrm.io/docs/)
@@ -18,7 +18,7 @@ There is no account to sign up for and no demo to book: Hermit CRM is a free dow
 
 What Hermit CRM does, feature by feature: the app's own Help pages for the released version. Read the AI agents page first if you will work in a data folder or over MCP.
 
-- [All docs in one file](https://hermitcrm.io/llms-full.txt): every topic below as Markdown, for version 1.5.0
+- [All docs in one file](https://hermitcrm.io/llms-full.txt): every topic below as Markdown, for version 1.6.0
 - [Docs](https://hermitcrm.io/docs/): the same as one web page
 - [Pipeline](https://hermitcrm.io/docs/#pipeline): The board at /pipeline: one column per open stage, cards you can drag to another column or move with a dropdown, closed companies in lists below. The stages are yours to name and order (Settings > Deal stages); this page describes the defaults.
 - [Calendar](https://hermitcrm.io/docs/#calendar): /calendar: meetings this week, your tasks on their due date, and accounts going quiet. The list of all tasks, with filters, is on the Tasks page.
@@ -31,6 +31,7 @@ What Hermit CRM does, feature by feature: the app's own Help pages for the relea
 - [Playbook](https://hermitcrm.io/docs/#playbook): MESSAGING.md in your data folder: what you sell, to whom, and how you write, per approach.
 - [Outreach bot](https://hermitcrm.io/docs/#outreach): Picks a batch of contacts, reads what their websites say, drafts a first message per person and checks it, answers replies that show interest and follows up on messages nobody answered; you review and approve each one. Nothing is sent that you did not approve, and until you turn on sending nothing is sent for you at all: you send and log it yourself.
 - [Sending](https://hermitcrm.io/docs/#sending): Sends the email you approved from the Outreach page, now or spaced over the working day, from a mailbox of its own; LinkedIn is a paced session where you click Send yourself. You approve every message.
+- [Sequences](https://hermitcrm.io/docs/#sequences): Several steps to one person over working days (emails, calls, LinkedIn and WhatsApp messages, tasks): you read and approve every text once, each step then runs on its day, and a reply stops it.
 - [Learning](https://hermitcrm.io/docs/#learning): What your edits and the answers to your messages teach the outreach bot, as short lessons in MESSAGING.md that you accept one by one.
 - [Reports](https://hermitcrm.io/docs/#reports): /reports: numbers for a period, each with the change against the previous period of the same length.
 - [Make it yours](https://hermitcrm.io/docs/#adjust): Describe a change to Hermit CRM and your own AI agent builds it in your data folder; this page is the rules that agent follows, and the first thing it reads.
@@ -117,4 +118,4 @@ One page for each link in the app's left navigation.
 - Source code: Open source, Apache License 2.0.
 - Runs on: macOS, and Linux where it is less tested, in your browser. No Windows and no mobile app.
 - Setup: Download it and let your AI coding tool install it. It needs Python 3.11 and git and installs them when they are missing.
-- Maturity and support: Version 1.0. No warranty and no support.
+- Maturity and support: Version 1.6. No warranty and no support.
