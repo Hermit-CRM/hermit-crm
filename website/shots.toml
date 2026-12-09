@@ -11,7 +11,7 @@ file = "feature-home.png"
 alt = "The Hermit CRM home page: five tasks due this week with their companies, two replies owed to Jonas Brandt and Joris Veldkamp, and last month's numbers in four tiles."
 address = "127.0.0.1:8765"
 path = "/"
-height = 680
+until = ".start-cards.numbers"
 thumb = "home"
 
 [pipeline-board]
@@ -40,7 +40,7 @@ thumb = "tasks"
 
 [companies]
 file = "feature-companies.png"
-alt = "The Hermit CRM Companies table: twelve demo companies with country, stage, source, scores, tags, last touch, next step and due date, with a filter above each column."
+alt = "The Hermit CRM Companies table: sixteen demo companies with country, stage, source, scores, tags, last touch, next step and due date, with a filter above each column."
 address = "127.0.0.1:8765/companies"
 path = "/companies"
 height = 800
@@ -56,7 +56,7 @@ height = 860
 
 [contacts]
 file = "feature-contacts.png"
-alt = "The Hermit CRM Contacts table: fifteen demo people with their company, title, email, phone, last touch and number of interactions, with a filter above each column."
+alt = "The Hermit CRM Contacts table: twenty demo people with their company, title, email, phone, last touch and number of interactions, with a filter above each column."
 address = "127.0.0.1:8765/contacts"
 path = "/contacts"
 height = 770
@@ -136,7 +136,7 @@ file = "outreach-card.png"
 alt = "A drafted outreach card for a contact at a made-up company: the notes the draft used, the norms applied for German, the subject and message, the critic's score and the buttons Mark ready, Re-check, Skip and Regenerate."
 address = "127.0.0.1:8765/outreach"
 prep = "card"
-height = 900
+height = 1080
 thumb = "outreach"
 
 [outreach-ready]
@@ -144,7 +144,7 @@ file = "outreach-ready.png"
 alt = "An approved outreach card on the Ready tab, with its message and the buttons Copy, Open in mail and Log it."
 address = "127.0.0.1:8765/outreach?tab=ready"
 prep = "ready"
-height = 800
+until = "article.outreach-card"
 
 [outreach-followups]
 file = "outreach-followups.png"
@@ -188,7 +188,7 @@ alt = "The Sending section of Hermit CRM settings, switched off: the sending mai
 address = "127.0.0.1:8765/settings#send"
 path = "/settings#tab-mail"
 from = "#send"
-height = 560
+until = "#send-form"
 
 [settings-upgrade]
 file = "settings-upgrade.png"
@@ -202,7 +202,7 @@ height = 230
 
 [make-it-yours-dashboard]
 file = "make-it-yours-dashboard.png"
-alt = "The Monday review dashboard in Hermit CRM, pinned in the sidebar: 3 open deals, 5 tasks due this week, the deals by stage and the open deals with their next step."
+alt = "The Monday review dashboard in Hermit CRM, pinned in the sidebar: 4 open deals, 5 tasks due this week, the deals by stage and the open deals with their next step."
 address = "127.0.0.1:8765/d/monday-review"
 path = "/d/monday-review"
 width = 900

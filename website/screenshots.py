@@ -250,8 +250,12 @@ def scene_routine(folder: Path, python: str, src: Path) -> list[str]:
 
 
 def scene_upgrade(folder: Path, python: str, src: Path) -> list[str]:
-    """A newer release, made up, so the app shows its Upgrade button."""
-    return ["--newer", "1.0.1"]
+    """A newer release, made up, so the app shows its Upgrade button: the next
+    minor version of the release being shot (a fixed one went stale, and the
+    picture offered an "upgrade" to an older version)."""
+    text = (src / "hermitcrm" / "__init__.py").read_text(encoding="utf-8")
+    major, minor = text.split('__version__ = "', 1)[1].split(".")[:2]
+    return ["--newer", f"{major}.{int(minor) + 1}.0"]
 
 
 SCENES = {"field": scene_field, "routine": scene_routine, "upgrade": scene_upgrade}
