@@ -1,6 +1,8 @@
 # The sequences Hermit CRM ships with. A data folder's own sequences.toml (next
 # to config.toml) adds sequences, and one with the same id replaces a shipped
-# one as a whole. This file ships empty: the reviewed examples come later.
+# one as a whole. Three sequences ship, below the format: cold-email,
+# cold-multichannel and linkedin-first, each in English, German, Dutch and
+# French. Use one as it is, or edit it in the Library to make your own copy.
 #
 # A sequence is a list of steps; an enrolment is one contact going through it.
 # Every text of an enrolment is approved once, at enrolment, and the steps then
@@ -44,3 +46,537 @@
 # A contact for whom a field is empty, or whose language has no text, is left
 # out when you enrol. No text may lean on another step having happened ("as I
 # said on the phone"): steps can be skipped.
+
+
+# ------------------------------------------------------------------ shipped
+# Three sequences, each text in English, German (Sie), Dutch (je) and French
+# (vous). They are generic openers: they name no product, so they can go out
+# as they are, and they read better once you say what you offer (edit one in
+# Sequences > Library: it becomes your own copy). Every text stands on its
+# own, because any step can be skipped. The opt-out line is added by the app.
+
+[[sequence]]
+id = "cold-email"
+name = "Cold email: four emails"
+pool = "main"
+call_stops = ["conversation"]
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 0
+  mode = "auto"
+  text = "template"
+
+  [sequence.step.subject]
+  en = "A question for {company}"
+  de = "Eine Frage an {company}"
+  nl = "Een vraag voor {company}"
+  fr = "Une question pour {company}"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+{company} is the kind of company I work with. Rather than send you a long pitch, I'd like to ask one simple question.
+
+Would a short conversation be worth it to see whether we can be useful to {company}, or is it not a priority for you right now?
+
+Best,
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+mit Unternehmen wie {company} arbeite ich häufig zusammen. Statt Ihnen lange Unterlagen zu schicken, stelle ich lieber eine direkte Frage.
+
+Wäre ein kurzes Gespräch sinnvoll, um zu sehen, ob wir {company} weiterhelfen können, oder ist das für Sie gerade kein Thema?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Met bedrijven zoals {company} werk ik vaak samen. In plaats van een lang verhaal stel ik je liever één directe vraag.
+
+Is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of speelt dit nu niet bij jullie?
+
+Met vriendelijke groet,
+{owner_name}
+"""
+  fr = """
+Bonjour {first},
+
+{company} correspond au profil des entreprises avec lesquelles je travaille. Plutôt que de vous envoyer un long argumentaire, je préfère vous poser une question simple.
+
+Un court échange vous semblerait-il utile pour voir si nous pouvons apporter quelque chose à {company}, ou le sujet n'est-il pas d'actualité pour vous ?
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 3
+  mode = "auto"
+  text = "template"
+  thread = "reply"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+A short call is often the quickest way to find out whether two companies have something to talk about. Fifteen minutes is enough, at a time that suits you.
+
+Would that be useful for {company}?
+
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+in einem kurzen Gespräch lässt sich meist am schnellsten klären, ob zwei Unternehmen einander etwas zu bieten haben. Eine Viertelstunde reicht, zu einem Zeitpunkt, der Ihnen passt.
+
+Wäre das für {company} interessant?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+In een kort gesprek zie je meestal het snelst of twee bedrijven iets aan elkaar hebben. Een kwartier is genoeg, op een moment dat jou uitkomt.
+
+Zou dat voor {company} nuttig zijn?
+
+Groet,
+{owner_first_name}
+"""
+  fr = """
+Bonjour {first},
+
+Un court échange est souvent le moyen le plus rapide de savoir si deux entreprises ont quelque chose à se dire. Un quart d'heure suffit, au moment qui vous convient.
+
+Serait-ce utile pour {company} ?
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 4
+  mode = "auto"
+  text = "template"
+  thread = "reply"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+Who at {company} would be the right person to talk to about working with us? If it's you, a one-line reply is enough. If it's someone else, a name would help, and I'll contact them instead.
+
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+wer wäre bei {company} die richtige Ansprechperson für eine mögliche Zusammenarbeit mit uns? Wenn Sie das sind, genügt eine kurze Antwort. Wenn es jemand anderes ist, hilft mir ein Name, und ich wende mich direkt an diese Person.
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Wie is bij {company} de juiste persoon om over een samenwerking met ons te praten? Ben jij dat, dan is een kort antwoord genoeg. Is het iemand anders, dan helpt een naam al, en neem ik contact op met die persoon.
+
+Groet,
+{owner_first_name}
+"""
+  fr = """
+Bonjour {first},
+
+Quelle est, chez {company}, la bonne personne pour parler d'une éventuelle collaboration avec nous ? Si c'est vous, une réponse d'une ligne suffit. Si c'est quelqu'un d'autre, un nom m'aiderait beaucoup, et je m'adresserai directement à cette personne.
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 5
+  mode = "auto"
+  text = "template"
+  thread = "reply"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+It may not be the right moment for {company}, and that is completely fine.
+
+Would a conversation in a few months suit you better, or is it a no for now?
+
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+vielleicht ist es für {company} gerade nicht der richtige Zeitpunkt, und das wäre völlig in Ordnung.
+
+Passt ein Gespräch in ein paar Monaten besser, oder ist es vorerst ein Nein?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Misschien is het voor {company} nu niet het goede moment, en dat is helemaal prima.
+
+Komt een gesprek over een paar maanden beter uit, of is het voorlopig een nee?
+
+Groet,
+{owner_first_name}
+"""
+  fr = """
+Bonjour {first},
+
+Ce n'est peut-être pas le bon moment pour {company}, et ce serait tout à fait compréhensible.
+
+Serait-il plus opportun d'échanger dans quelques mois, ou est-ce un non pour l'instant ?
+
+Cordialement,
+{owner_name}
+"""
+
+[[sequence]]
+id = "cold-multichannel"
+name = "Cold, several channels: email, LinkedIn, call"
+pool = "main"
+call_stops = ["conversation"]
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 0
+  mode = "auto"
+  text = "template"
+
+  [sequence.step.subject]
+  en = "A question for {company}"
+  de = "Eine Frage an {company}"
+  nl = "Een vraag voor {company}"
+  fr = "Une question pour {company}"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+{company} is the kind of company I work with. Rather than send you a long pitch, I'd like to ask one simple question.
+
+Would a short conversation be worth it to see whether we can be useful to {company}, or is it not a priority for you right now?
+
+Best,
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+mit Unternehmen wie {company} arbeite ich häufig zusammen. Statt Ihnen lange Unterlagen zu schicken, stelle ich lieber eine direkte Frage.
+
+Wäre ein kurzes Gespräch sinnvoll, um zu sehen, ob wir {company} weiterhelfen können, oder ist das für Sie gerade kein Thema?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Met bedrijven zoals {company} werk ik vaak samen. In plaats van een lang verhaal stel ik je liever één directe vraag.
+
+Is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of speelt dit nu niet bij jullie?
+
+Met vriendelijke groet,
+{owner_name}
+"""
+  fr = """
+Bonjour {first},
+
+{company} correspond au profil des entreprises avec lesquelles je travaille. Plutôt que de vous envoyer un long argumentaire, je préfère vous poser une question simple.
+
+Un court échange vous semblerait-il utile pour voir si nous pouvons apporter quelque chose à {company}, ou le sujet n'est-il pas d'actualité pour vous ?
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "linkedin"
+  wait_days = 1
+  text = "template"
+  action = "connect"
+
+  [sequence.step.body]
+  en = "Hi {first}, I work with companies like {company} and would be glad to have you in my network. {owner_first_name}"
+  de = "Guten Tag {first} {last}, ich arbeite mit Unternehmen wie {company} zusammen und würde mich gern mit Ihnen vernetzen. Viele Grüße, {owner_name}"
+  nl = "Beste {first}, ik werk samen met bedrijven zoals {company} en zou je graag aan mijn netwerk toevoegen. Groet, {owner_first_name}"
+  fr = "Bonjour {first}, je travaille avec des entreprises comme {company} et j'aimerais vous ajouter à mon réseau. Cordialement, {owner_name}"
+
+  [[sequence.step]]
+  type = "call"
+  wait_days = 2
+  skip_after_days = 2
+  brief = "Say who you are in one sentence, then ask whether working with you is a topic for them, or who at the company owns it. Do not ask whether they saw your email or invitation. A call logged with an outcome the sequence stops on (conversation, unless you changed your call outcomes) ends it; no answer or a voicemail does not."
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 3
+  mode = "auto"
+  text = "template"
+  thread = "reply"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+A short call is often the quickest way to find out whether two companies have something to talk about. Fifteen minutes is enough, at a time that suits you.
+
+Would that be useful for {company}?
+
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+in einem kurzen Gespräch lässt sich meist am schnellsten klären, ob zwei Unternehmen einander etwas zu bieten haben. Eine Viertelstunde reicht, zu einem Zeitpunkt, der Ihnen passt.
+
+Wäre das für {company} interessant?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+In een kort gesprek zie je meestal het snelst of twee bedrijven iets aan elkaar hebben. Een kwartier is genoeg, op een moment dat jou uitkomt.
+
+Zou dat voor {company} nuttig zijn?
+
+Groet,
+{owner_first_name}
+"""
+  fr = """
+Bonjour {first},
+
+Un court échange est souvent le moyen le plus rapide de savoir si deux entreprises ont quelque chose à se dire. Un quart d'heure suffit, au moment qui vous convient.
+
+Serait-ce utile pour {company} ?
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "linkedin"
+  wait_days = 2
+  text = "template"
+  action = "message"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+A direct question: who at {company} would be the right person to talk to about working with an outside partner like us? If it's you, a one-line answer is plenty.
+
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+eine direkte Frage: Wer wäre bei {company} die richtige Ansprechperson für eine Zusammenarbeit mit einem externen Partner wie uns? Wenn Sie das sind, genügt eine kurze Antwort.
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Een directe vraag: wie is bij {company} de juiste persoon om te praten over samenwerken met een externe partner zoals wij? Ben jij dat, dan is een kort antwoord genoeg.
+
+Groet,
+{owner_first_name}
+"""
+  fr = """
+Bonjour {first},
+
+Une question directe : quelle est, chez {company}, la bonne personne pour parler d'une collaboration avec un partenaire externe comme nous ? Si c'est vous, une réponse d'une ligne suffit.
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 4
+  mode = "auto"
+  text = "template"
+  thread = "reply"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+It may not be the right moment for {company}, and that is completely fine.
+
+Would a conversation in a few months suit you better, or is it a no for now?
+
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+vielleicht ist es für {company} gerade nicht der richtige Zeitpunkt, und das wäre völlig in Ordnung.
+
+Passt ein Gespräch in ein paar Monaten besser, oder ist es vorerst ein Nein?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Misschien is het voor {company} nu niet het goede moment, en dat is helemaal prima.
+
+Komt een gesprek over een paar maanden beter uit, of is het voorlopig een nee?
+
+Groet,
+{owner_first_name}
+"""
+  fr = """
+Bonjour {first},
+
+Ce n'est peut-être pas le bon moment pour {company}, et ce serait tout à fait compréhensible.
+
+Serait-il plus opportun d'échanger dans quelques mois, ou est-ce un non pour l'instant ?
+
+Cordialement,
+{owner_name}
+"""
+
+[[sequence]]
+id = "linkedin-first"
+name = "LinkedIn first, then email and a call"
+pool = "main"
+call_stops = ["conversation"]
+
+  [[sequence.step]]
+  type = "linkedin"
+  wait_days = 0
+  text = "template"
+  action = "connect"
+
+  [sequence.step.body]
+  en = "Hi {first}, I work with companies like {company} and would be glad to have you in my network. {owner_first_name}"
+  de = "Guten Tag {first} {last}, ich arbeite mit Unternehmen wie {company} zusammen und würde mich gern mit Ihnen vernetzen. Viele Grüße, {owner_name}"
+  nl = "Beste {first}, ik werk samen met bedrijven zoals {company} en zou je graag aan mijn netwerk toevoegen. Groet, {owner_first_name}"
+  fr = "Bonjour {first}, je travaille avec des entreprises comme {company} et j'aimerais vous ajouter à mon réseau. Cordialement, {owner_name}"
+
+  [[sequence.step]]
+  type = "linkedin"
+  wait_days = 4
+  text = "template"
+  action = "message"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+A plain question rather than a pitch: would a short conversation be worth it to see whether we can be useful to {company}, or is it not a priority for you right now?
+
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+eine direkte Frage statt langer Unterlagen: Wäre ein kurzes Gespräch sinnvoll, um zu sehen, ob wir {company} weiterhelfen können, oder ist das für Sie gerade kein Thema?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Een directe vraag in plaats van een verhaal: is een kort gesprek de moeite waard om te zien of we iets voor {company} kunnen betekenen, of speelt dit nu niet bij jullie?
+
+Groet,
+{owner_first_name}
+"""
+  fr = """
+Bonjour {first},
+
+Une question simple plutôt qu'un argumentaire : un court échange vous semblerait-il utile pour voir si nous pouvons apporter quelque chose à {company}, ou le sujet n'est-il pas d'actualité pour vous ?
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "email"
+  wait_days = 3
+  mode = "auto"
+  text = "template"
+
+  [sequence.step.subject]
+  en = "A question for {company}"
+  de = "Eine Frage an {company}"
+  nl = "Een vraag voor {company}"
+  fr = "Une question pour {company}"
+
+  [sequence.step.body]
+  en = """
+Hi {first},
+
+{company} is the kind of company I work with. Before sending anything long, I'd like to be sure I'm writing to the right person.
+
+Are you the one to talk to about working with an outside partner like us, or does that sit with someone else at {company}?
+
+Best,
+{owner_first_name}
+"""
+  de = """
+Guten Tag {first} {last},
+
+mit Unternehmen wie {company} arbeite ich häufig zusammen. Bevor ich Ihnen etwas Ausführliches schicke, möchte ich sichergehen, dass ich mich an die richtige Person wende.
+
+Sind Sie bei {company} dafür zuständig, mit externen Partnern wie uns zu sprechen, oder liegt das bei jemand anderem?
+
+Viele Grüße
+{owner_name}
+"""
+  nl = """
+Beste {first},
+
+Met bedrijven zoals {company} werk ik vaak samen. Voordat ik je iets uitgebreids stuur, wil ik zeker weten dat ik bij de juiste persoon ben.
+
+Ben jij bij {company} de juiste persoon voor een gesprek over samenwerking met een externe partner zoals wij, of ligt dat bij iemand anders?
+
+Met vriendelijke groet,
+{owner_name}
+"""
+  fr = """
+Bonjour {first},
+
+{company} correspond au profil des entreprises avec lesquelles je travaille. Avant de vous envoyer quoi que ce soit de détaillé, je voudrais m'assurer de m'adresser à la bonne personne.
+
+Est-ce à vous qu'il faut s'adresser, chez {company}, pour parler d'une collaboration avec un partenaire externe comme nous, ou plutôt à quelqu'un d'autre ?
+
+Cordialement,
+{owner_name}
+"""
+
+  [[sequence.step]]
+  type = "call"
+  wait_days = 3
+  skip_after_days = 2
+  brief = "Say who you are in one sentence, then ask whether working with you is a topic for them, or who at the company owns it. Do not ask whether they saw your email or invitation. A call logged with an outcome the sequence stops on (conversation, unless you changed your call outcomes) ends it; no answer or a voicemail does not."
