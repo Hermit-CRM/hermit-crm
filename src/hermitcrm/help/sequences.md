@@ -154,6 +154,14 @@ with open enrolments asks you to tick *Rename anyway*; they keep running under
 the old id. *Remove* takes a sequence out of the file; with open enrolments it
 asks you to tick *Remove anyway*.
 
+Hermit CRM comes with three sequences, *Cold email: four emails*, *Cold, several
+channels* and *LinkedIn first*, with texts in English, German, Dutch and French.
+They name no product, so make them yours in the Library before you use them.
+Their emails are cold email, and cold email needs the recipient's consent in
+some countries (Germany, for example): see
+[Cold email and consent](/help/sequences#cold-email-and-consent). `send_email_block_countries`
+keeps a country's companies out of email.
+
 A change applies to new enrolments. Running enrolments keep their own copy of
 the steps, and enrolments waiting in Review keep the texts they were given. One
 whose AI texts are being written blocks the edit until it is in Review; one

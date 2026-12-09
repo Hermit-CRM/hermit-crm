@@ -84,6 +84,24 @@ def test_the_disclaimer_says_cold_email_needs_consent(client):
     assert "consent in some countries (Germany, for example)" in plain(r.text)
 
 
+def test_the_built_in_sequences_carry_the_consent_note(client):
+    """The maintainer's choice of 7 Dec 2026: keep the German cold emails and
+    say, next to the built-in sequences, that consent may be needed and which
+    setting keeps a country out of email."""
+    library = plain(helpdocs.read("sequences")).split("## The Library and sequences.toml", 1)[1]
+    library = library.split(" ## ", 1)[0]
+    assert "Hermit CRM comes with three sequences" in library
+    assert "cold email needs the recipient's consent in some countries (Germany, for example)" in library
+    assert "send_email_block_countries" in library
+    r = client.get("/sequences?tab=library")
+    assert r.status_code == 200
+    page = plain(r.text)
+    assert ("Cold email needs the recipient's consent in some countries, Germany for "
+            "example: you decide whom to write to, and Hermit does not check the law.") in page
+    assert "send_email_block_countries keeps a country out of email" in page
+    assert 'href="/help/sequences#cold-email-and-consent"' in r.text
+
+
 def test_old_anchors_still_land():
     page = helpdocs.render(helpdocs.read("sending"))
     for anchor in ("sequences", "sequence-steps-that-are-yours", "several-mailboxes"):

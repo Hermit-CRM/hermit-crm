@@ -8,6 +8,15 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 ## Unreleased
 
+- **Three sequences ship with Hermit.** *Cold email: four emails*, *Cold,
+  several channels: email, LinkedIn, call* and *LinkedIn first, then email and
+  a call* are in the Library, each text in English, German (Sie), Dutch and
+  French. Use them as they are, or edit one in the Library to say what you
+  offer: it becomes your own copy. In a folder whose call outcomes have no
+  `conversation`, their calls do not end the sequence until you pick an
+  outcome in your copy.
+  The Library says next to them that cold email needs consent in some
+  countries, Germany for example, and names `send_email_block_countries`.
 - **Help for sequences.** Sequences has a help topic of its own (Help >
   Sequences, `hermitcrm help sequences`), and the Help link on the Sequences
   pages opens it. Old links to the sequence sections of Sending still land
