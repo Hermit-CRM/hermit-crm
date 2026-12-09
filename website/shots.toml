@@ -8,7 +8,7 @@
 
 [home-dashboard]
 file = "feature-home.png"
-alt = "The Hermit CRM home page: five tasks due this week with their companies, two replies owed to Jonas Brandt and Joris Veldkamp, and last month's numbers in four tiles."
+alt = "The Hermit CRM home page: what to do now, with a reply owed to Jonas Brandt, an overdue task, three sequence steps due, a task due today and a message waiting on Joris Veldkamp, and the last 30 days in four tiles."
 address = "127.0.0.1:8765"
 path = "/"
 until = ".start-cards.numbers"
@@ -24,7 +24,7 @@ thumb = "pipeline"
 
 [calendar]
 file = "feature-calendar.png"
-alt = "The Hermit CRM calendar for October 2026: meetings this week, a month grid with tasks on their due dates, and a list of accounts silent for 14 days or more."
+alt = "The Hermit CRM calendar: meetings this week, a month grid with tasks on their due dates, and a list of accounts silent for 14 days or more."
 address = "127.0.0.1:8765/calendar"
 path = "/calendar"
 height = 1060
@@ -40,7 +40,7 @@ thumb = "tasks"
 
 [companies]
 file = "feature-companies.png"
-alt = "The Hermit CRM Companies table: sixteen demo companies with country, stage, source, scores, tags, last touch, next step and due date, with a filter above each column."
+alt = "The Hermit CRM Companies table: sixteen demo companies with country, stage, source, scores, tags and last touch, with a filter above each column."
 address = "127.0.0.1:8765/companies"
 path = "/companies"
 height = 800
@@ -79,7 +79,7 @@ height = 650
 
 [messages]
 file = "feature-messages.png"
-alt = "The Hermit CRM Messages table: seven sent messages in English, French and German with company, contact, channel, framework, outcome and the message text, each with outcome buttons."
+alt = "The Hermit CRM Messages table: eight outbound messages in English and French, by email, LinkedIn and call, with company, contact, channel, country, stage, outcome and the message text, and a filter above each column."
 address = "127.0.0.1:8765/messages"
 path = "/messages"
 width = 1500
@@ -112,14 +112,14 @@ thumb = "settings"
 
 [settings-crm]
 file = "feature-settings-crm.png"
-alt = "The Your CRM tab of Hermit CRM settings: the Playbook section, a table of fields of your own with their types and where they show, and the Drafts section."
+alt = "The Your CRM tab of Hermit CRM settings: the Playbook section with its learning settings, and a table of fields of your own with their types and where they show."
 address = "127.0.0.1:8765/settings#tab-crm"
 path = "/settings#tab-crm"
 height = 800
 
 [outreach-batch]
 file = "outreach-batch.png"
-alt = "The Build a batch form on the Outreach page and its preview: four prospects would get a draft, ranked by fit, with the ones left out listed under Not this time."
+alt = "The Build a batch form on the Outreach page and its preview: four prospects would get a draft, ranked by fit, with the six left out folded under Not this time."
 address = "127.0.0.1:8765/outreach"
 prep = "batch-preview"
 height = 660
@@ -162,7 +162,7 @@ until = ".sequence-card"
 
 [learning]
 file = "learning.png"
-alt = "The Learning page: an approach picker, the efficiency of your edits, proposals waiting, and the lessons that worked or did not."
+alt = "The Learning page: an approach picker, the efficiency of your edits, the proposals section with none waiting yet, and the lessons that worked or did not."
 address = "127.0.0.1:8765/learning"
 path = "/learning"
 height = 800
