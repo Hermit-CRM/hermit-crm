@@ -92,6 +92,11 @@ whole installation, and every page of the web app has a Help link
 - **Outreach per contact** in English, German, Dutch or French, drafted from what
   you know about the person. Sending is off until you turn it on, and only
   messages you approved go out.
+- **Sequences**: several steps to one person over working days (emails, calls,
+  LinkedIn and WhatsApp messages, tasks). You read and approve every text
+  first; automatic emails go out from your own mailbox within a daily cap, the
+  other steps wait for you on Today, and a reply, a bounce, an opt-out or a
+  closed deal stops it.
 - **Capture without typing**: BCC or forward mail to a tracking address, import
   meetings from your calendar, import from CSV or `.xlsx`, or turn the page you
   are looking at into a filled-in form with a bookmarklet.

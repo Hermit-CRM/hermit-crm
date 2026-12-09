@@ -6,7 +6,7 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
-## Unreleased
+## 1.6.0 (2026-12-09)
 
 - **Three sequences ship with Hermit.** *Cold email: four emails*, *Cold,
   several channels: email, LinkedIn, call* and *LinkedIn first, then email and

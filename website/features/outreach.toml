@@ -96,6 +96,22 @@ and Hermit copies the text, opens the profile and logs what you sent.
 """
 
 [[sections]]
+heading = "Sequences: several steps, every text read first"
+text = """
+A sequence is a series of steps to one person over working days: emails, calls, LinkedIn and WhatsApp messages and tasks. Enrol people from a contact or company page
+or from the filtered Contacts table. A preview shows who would be enrolled and who is left out and why, and nothing is written until you press **Enrol**.
+Each enrolment then waits under **Review**, where you read every step's text, edit it, and approve or decline it. Approving is sending: the automatic emails go out on their days
+through the sending above. Calls, tasks, LinkedIn and WhatsApp messages and manual emails show on Today for you to do.
+"""
+points = [
+  "**A reply stops it**, from them or anyone at their company, read from the sending mailbox. So do a meeting, a bounce, an opt-out, a do-not-contact tag and a closed deal. An out-of-office pauses it until the return date it names, or for a week when it names none.",
+  "**Several mailboxes**, each with its own address, daily cap and pause. All of an enrolment's emails go from one address.",
+  "**Write them in the Library** or by hand in `sequences.toml`. A step's text is a template, or written by your AI tool after it reads their website.",
+  "**Reports** per sequence, step and mailbox. Over MCP an agent can read sequences, but cannot enrol, approve or send.",
+]
+shot = "sequences-review"
+
+[[sections]]
 heading = "Every step is a file and a commit"
 text = """
 Each draft is one Markdown file in `outreach/`, with the message below its front matter, and each step is one commit that `hermitcrm undo` takes back. The command line does the same steps:

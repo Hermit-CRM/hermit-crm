@@ -14,16 +14,17 @@ best_for = "Sales teams that live in a deal pipeline and want automations"
 price    = "No free plan; from €14 a seat a month billed yearly"
 
 short_answer = """
-Choose **Pipedrive** if you run a sales team, want automations and email
-sequences, or need a mobile app. Choose **Hermit CRM** if you sell on your own,
-want a pipeline board without a subscription, and want the data as plain files
-on your own computer that AI tools can read. Hermit CRM is free; Pipedrive has
-a 14-day trial and starts at €14 a seat a month billed yearly.
+Choose **Pipedrive** if you run a sales team, want automations for the whole
+pipeline, or need a mobile app. Choose **Hermit CRM** if you sell on your own,
+want a pipeline board and outreach sequences without a subscription, and want
+the data as plain files on your own computer that AI tools can read. Hermit CRM
+is free; Pipedrive has a 14-day trial and starts at €14 a seat a month billed
+yearly.
 """
 
 choose_other = [
   "A team works the same pipeline and you want goals and reports per person.",
-  "You want automations and email sequences built in.",
+  "You want automations built in for the whole pipeline, not only for outreach.",
   "You need a mobile app for calls and meetings on the road.",
   "You want a vendor that supports you when something breaks.",
   "You work on Windows.",
@@ -78,9 +79,15 @@ Deals, activities and mail history do not come across.
 [[faq]]
 q = "Does Hermit CRM send email sequences like Pipedrive?"
 a = """
-No. Hermit CRM drafts messages in your wording, in English, German, Dutch or
-French, and you send them yourself from your own mail. It logs what you send
-and whether you got an answer.
+Yes, since version 1.6. A sequence is a series of steps to one person over
+working days: emails, calls, LinkedIn and WhatsApp messages and tasks. You read
+and approve every text of it first, and nothing goes out before that. Once you
+turn sending on, its automatic emails go out from your own mailbox, in your
+working hours and under a daily cap. Calls, tasks and the LinkedIn and WhatsApp
+messages are yours to do; Hermit does not send on LinkedIn. A reply, a bounce, an
+opt-out or a closed deal stops the sequence. There is no open tracking, since
+the mail is plain text with no tracking pixel, and nothing for a team: Hermit
+CRM is built for one person.
 """
 
 [[sources]]

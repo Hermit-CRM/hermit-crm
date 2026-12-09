@@ -153,6 +153,13 @@ address = "127.0.0.1:8765/outreach?tab=follow-ups"
 path = "/outreach?tab=follow-ups"
 height = 460
 
+[sequences-review]
+file = "sequences-review.png"
+alt = "The Review tab of the Sequences page in Hermit CRM: tabs for Due, Review, Active, Needs you, Finished and Library, and one enrolment in a demo sequence waiting for approval: a call with its brief, then two emails with their subject and text to edit, and the buttons Save, Approve and Decline."
+address = "127.0.0.1:8765/sequences?tab=review"
+path = "/sequences?tab=review"
+until = ".sequence-card"
+
 [learning]
 file = "learning.png"
 alt = "The Learning page: an approach picker, the efficiency of your edits, proposals waiting, and the lessons that worked or did not."
