@@ -203,6 +203,12 @@ class _Server:
         raise NotImplementedError
 
     def close(self) -> None:
+        # On Linux close() alone does not wake a thread blocked in accept(); shutdown
+        # does, so the accept thread ends and the socket is let go now, not at exit.
+        try:
+            self.listener.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         try:
             self.listener.close()
         except OSError:

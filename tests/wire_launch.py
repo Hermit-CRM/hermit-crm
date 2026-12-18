@@ -39,12 +39,25 @@ Standard library only."""
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import sys
 import traceback
 
 GUARD_EXIT = 97
-LOOPBACK_NAMES = {"localhost", "127.0.0.1", "::1"}
+LOOPBACK_NAMES = {"localhost", "::1"}
+
+
+def is_loopback(host) -> bool:
+    """`localhost`, `::1`, or an IP literal in a loopback range (127.0.0.0/8, ::1).
+    A name that merely starts with "127." is not: it would go to real DNS."""
+    host = _host(host)
+    if host in LOOPBACK_NAMES:
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _trip(reason: str) -> None:
@@ -74,9 +87,7 @@ def install_network_guard() -> None:
     real_connect = socket.socket.connect
     real_connect_ex = socket.socket.connect_ex
 
-    def loopback(host) -> bool:
-        host = _host(host)
-        return host in LOOPBACK_NAMES or host.startswith("127.")
+    loopback = is_loopback
 
     def getaddrinfo(host, *args, **kwargs):
         if not loopback(host):

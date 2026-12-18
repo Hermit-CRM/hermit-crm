@@ -271,6 +271,36 @@ class Wire:
         self.imap.close()
 
 
+SECRET_PROGRAMS = {"security", "secret-tool"}
+
+
+@pytest.fixture(autouse=True)
+def no_os_secret_store(monkeypatch):
+    """The in-process setup gets the launcher's guards too: asking the OS secret store
+    (macOS Keychain, Secret Service), or starting `security` / `secret-tool`, fails
+    the test at once. pytest.fail raises an exception outside `Exception`, so no
+    `except Exception` in the app can swallow it."""
+    def refuse(name):
+        def fail(*args, **kwargs):
+            pytest.fail(f"secrets.{name} was called in the test process: {args!r}")
+        return fail
+
+    for name in ("keychain_lookup", "secret_service_lookup", "os_store_save"):
+        monkeypatch.setattr(secrets, name, refuse(name))
+
+    real = subprocess.Popen
+
+    class GuardedPopen(real):
+        def __init__(self, args, *rest, **kwargs):
+            first = args if isinstance(args, (str, bytes)) else (list(args) or [""])[0]
+            name = os.path.basename(os.fsdecode(first).split()[0] if first else "")
+            if name in SECRET_PROGRAMS:
+                pytest.fail(f"the program {name!r} was started in the test process: {args!r}")
+            super().__init__(args, *rest, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", GuardedPopen)
+
+
 @pytest.fixture
 def wire(tmp_path):
     made: list[Wire] = []
@@ -545,3 +575,20 @@ def test_the_launcher_guards_fail_the_run_loudly(wire, what):
     assert reason in w.marker.read_text(encoding="utf-8")
     assert w.world.sent == []                     # nothing went out before it stopped
     assert not any(user == B_USER for user, _ in w.world.smtp_logins)
+
+
+def test_the_in_process_setup_cannot_reach_the_os_secret_store(tmp_path):
+    """The autouse guard is active here: the secret-store functions, `secrets.get`
+    falling through to them, and a `security` / `secret-tool` process all fail.
+    The program paths are made up, so a broken guard could not reach a store."""
+    for name in ("keychain_lookup", "secret_service_lookup", "os_store_save"):
+        with pytest.raises(pytest.fail.Exception, match=f"secrets.{name} was called"):
+            getattr(secrets, name)("hermitcrm-send", "kim@example.com", "x")
+    for platform, name in (("darwin", "keychain_lookup"), ("linux", "secret_service_lookup")):
+        with pytest.raises(pytest.fail.Exception, match=f"secrets.{name} was called"):
+            secrets.get("send_password_b", tmp_path, {"send_keychain_service": "hermitcrm-send"},
+                        account="kim@example.com", env={}, platform=platform)
+    for program in ("/nonexistent/wire-test/security", "/nonexistent/wire-test/secret-tool"):
+        with pytest.raises(pytest.fail.Exception, match="was started in the test process"):
+            subprocess.run([program, "help"], capture_output=True)
+    assert subprocess.run(["git", "--version"], capture_output=True).returncode == 0
