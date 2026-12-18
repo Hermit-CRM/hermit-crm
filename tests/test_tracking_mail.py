@@ -124,7 +124,9 @@ def test_a_tracked_sequence_mail_gets_a_token_and_goes_out_with_the_image(tmp_pa
     assert f"{RELAY}/o/{item.track_token}.gif" in html.get_content()
     logged = next(i for i in store.get(e.company).interactions if i.id == sent.sent_with)
     assert logged.body == sent.body
-    assert [c for c in guard.calls if c[0] != "urlopen"] == []
+    # The pull runs in this tick (tracking is on and an item has a token); without a
+    # saved relay secret it asks the OS store for it and makes no request.
+    assert [c for c in guard.calls if c[0] != "os-store"] == []
 
 
 @pytest.mark.parametrize("change", ["blocked-country", "no-country", "other-domain",

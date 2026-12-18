@@ -1042,6 +1042,9 @@ class SendState:
     # A pause per mailbox (several mailboxes, spec 6.8): {id: {"kind", "message", "since",
     # "until"}}. Saved only when there is one, so a folder without a list keeps its file.
     boxes: dict = field(default_factory=dict)
+    # Open tracking (tracking.py): {"pulled": minute, "cursors": {relay: cursor},
+    # "skew": text}. Saved only when there is something, like `boxes`.
+    tracking: dict = field(default_factory=dict)
 
     @property
     def path(self) -> Path:
@@ -1068,6 +1071,13 @@ class SendState:
         if isinstance(boxes, dict):
             state.boxes = {str(k): {f: str(v.get(f) or "") for f in BOX_PAUSE_FIELDS}
                            for k, v in boxes.items() if isinstance(v, dict)}
+        tracked = data.get("tracking")
+        if isinstance(tracked, dict):
+            cursors = tracked.get("cursors")
+            state.tracking = {"pulled": str(tracked.get("pulled") or ""),
+                              "skew": str(tracked.get("skew") or ""),
+                              "cursors": {str(k): str(v or "") for k, v in cursors.items()}
+                              if isinstance(cursors, dict) else {}}
         return state
 
     def save(self) -> None:
@@ -1077,6 +1087,8 @@ class SendState:
                 "since": self.since, "until": self.until, "bounce_scan": self.bounce_scan}
         if self.boxes:
             data["boxes"] = self.boxes
+        if self.tracking:
+            data["tracking"] = self.tracking
         tmp = self.path.with_name(self.path.name + ".tmp")
         tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
@@ -1084,7 +1096,8 @@ class SendState:
 
     def _values(self) -> tuple:
         return (self.paused, self.kind, self.message, self.since, self.until,
-                self.bounce_scan, json.dumps(self.boxes, sort_keys=True))
+                self.bounce_scan, json.dumps(self.boxes, sort_keys=True),
+                json.dumps(self.tracking, sort_keys=True))
 
     @classmethod
     def update(cls, root: Path | str, fn) -> "SendState":
@@ -1189,6 +1202,13 @@ class SendState:
         if entry.get("until") and now.strftime("%Y-%m-%dT%H:%M") >= entry["until"]:
             return ""
         return entry.get("message") or f"paused ({entry.get('kind') or 'unknown'})"
+
+    def set_tracking(self, **values) -> None:
+        """Open tracking's own stamps (`pulled`, `cursors`, `skew`), merged in."""
+        def change(s: "SendState") -> None:
+            s.tracking = {**s.tracking, **values}
+
+        self._change(change)
 
     def mark_scan(self, now: datetime) -> None:
         stamp = now.strftime("%Y-%m-%dT%H:%M")

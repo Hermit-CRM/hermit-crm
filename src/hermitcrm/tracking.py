@@ -28,10 +28,15 @@ from the send job. Opens are shown and never acted on.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+import socket
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
-from urllib.parse import urlparse
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote, urlparse
 
 from .models import normalise_country
 
@@ -227,3 +232,217 @@ def html_part(body: str, pixel: str) -> str:
     return (f"<html><body>\n{paras}<img src=\"{html.escape(pixel)}\" width=\"1\" "
             "height=\"1\" alt=\"\">\n</body></html>\n")
 
+
+# ---------------------------------------------------------------- pulling
+
+PULL_EVERY_MINUTES = 15     # the send job asks the relays at most this often
+HUMAN_AFTER_MINUTES = 3     # an open sooner after sending is a scanner, not a person
+SKEW_MINUTES = 2            # a relay clock further off than this is reported
+TIMEOUT = 10.0
+MAX_BYTES = 4 * 1024 * 1024
+CLASSES = ("apple-proxy", "google-proxy", "other")
+_MINUTE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+_STAMP = "%Y-%m-%dT%H:%M"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The relay answers itself or not at all: a redirect would carry the secret's
+    request somewhere else, so it is refused."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code,
+                                     "it answered with a redirect, which is not followed",
+                                     headers, fp)
+
+
+def _open(request, timeout: float):
+    return urllib.request.build_opener(_NoRedirect()).open(request, timeout=timeout)
+
+
+def _minute(value) -> datetime | None:
+    text = str(value or "")
+    if not _MINUTE.match(text):
+        return None
+    try:
+        return datetime.strptime(text, _STAMP)
+    except ValueError:
+        return None
+
+
+def _utc(local: datetime) -> datetime:
+    """A naive local time (every item date) as UTC."""
+    return local.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _local(utc: datetime) -> datetime:
+    """A naive UTC minute (the relay's) as naive local time, to the minute."""
+    return utc.replace(tzinfo=timezone.utc).astimezone().replace(tzinfo=None, second=0,
+                                                                  microsecond=0)
+
+
+def pull_due(root, config: dict | None, now: datetime, state=None) -> bool:
+    """Is it time to ask the relays? Only while tracking is on, at most every 15
+    minutes (the stamp is in the send state). Reads no secret."""
+    if not from_config(config).on:
+        return False
+    if state is None:
+        from .send import SendState
+        state = SendState.load(root)
+    last = _minute(state.tracking.get("pulled"))
+    if last is not None and last <= now < last + timedelta(minutes=PULL_EVERY_MINUTES):
+        return False
+    return any_token(root)
+
+
+def any_token(root) -> bool:
+    """Cheap: does any outreach item carry a tracking token? Only the front matter
+    is looked at, and the scan stops at the first. Without one there is nothing to
+    ask a relay about, so nothing is asked."""
+    from . import outreach
+    folder = outreach.outreach_dir(root)
+    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            continue
+        if "\ntrack_token: " in text.split("\n---", 1)[0]:
+            return True
+    return False
+
+
+def _host(relay: str) -> str:
+    return urlparse(relay).hostname or relay
+
+
+def _fetch(opener, relay: str, cursor: str, key: str) -> dict:
+    url = f"{relay}/events?after={quote(cursor, safe='')}"
+    if relay_problem(relay):                  # checked when read; once more before a request
+        raise ValueError(relay_problem(relay))
+    request = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {key}", "Accept": "application/json",
+        "User-Agent": "hermitcrm-tracking"})
+    with opener(request, timeout=TIMEOUT) as response:
+        raw = response.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("the answer is too large")
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("events"), list):
+        raise ValueError("the answer is not the relay protocol (no events list)")
+    return data
+
+
+def _why(exc: BaseException) -> str:
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code == 401:
+            return "it refused the secret (401): save the relay's secret again in Settings"
+        return f"HTTP {exc.code} {exc.reason}"
+    if isinstance(exc, urllib.error.URLError):
+        return f"cannot be reached: {exc.reason}"
+    if isinstance(exc, (TimeoutError, socket.timeout)):
+        return f"no answer within {TIMEOUT:.0f} seconds"
+    if isinstance(exc, (ValueError, UnicodeDecodeError)):
+        return f"a broken answer: {exc}"
+    return f"{type(exc).__name__}: {exc}"
+
+
+def _events(data: dict) -> list[tuple[str, datetime, str]]:
+    """(token, UTC minute, class) of the well-formed events; the rest is dropped."""
+    out = []
+    for raw in data.get("events") or []:
+        if not isinstance(raw, dict):
+            continue
+        token, when, kind = str(raw.get("token") or ""), _minute(raw.get("time")), \
+            str(raw.get("class") or "")
+        if TOKEN.match(token) and when is not None and kind in CLASSES:
+            out.append((token, when, kind))
+    return out
+
+
+def count(item, events) -> bool:
+    """Count an item's events into `opens`, `opened` and `open_last`; True when
+    something changed. Likely human: not Apple's proxy, and at least 3 minutes after
+    the mail was sent (both in UTC; an event dated before the send counts as within
+    those minutes). Only an event newer than `open_last` counts, so an event seen
+    twice (a replay, a lost cursor) is never counted twice."""
+    if item.sent is None:
+        return False
+    first = _utc(item.sent) + timedelta(minutes=HUMAN_AFTER_MINUTES)
+    changed = False
+    for _, when, kind in sorted(events, key=lambda e: e[1]):
+        if kind == "apple-proxy" or when < first:
+            continue
+        local = _local(when)
+        if item.open_last is not None and local <= item.open_last:
+            continue
+        item.opens += 1
+        item.opened = item.opened or local
+        item.open_last = local
+        changed = True
+    return changed
+
+
+def pull(store, config: dict | None, now: datetime, *, opener=None, state=None, env=None,
+         runner=None, platform=None) -> list[str]:
+    """Ask every relay for its new events and count them on the items: the report
+    lines. Nothing while tracking is off. A relay that cannot be read is one line,
+    and the next relay and the rest of the tick go on. One commit when an item
+    changed; the cursors and the stamp are saved after it."""
+    t = from_config(config)
+    if not t.on:
+        return []
+    from . import outreach
+    from .send import SendState
+    root = store.root
+    state = state if state is not None else SendState.load(root)
+    stamp = now.strftime(_STAMP)
+    key = secret(root, env=env, runner=runner, platform=platform)
+    if not key:
+        state.set_tracking(pulled=stamp)
+        return ["open tracking: no relay secret is saved (Settings > Sending > Open "
+                "tracking); opens are not read"]
+    opener = opener or _open
+    cursors = dict(state.tracking.get("cursors") or {})
+    lines: list[str] = []
+    skews: list[str] = []
+    found: dict[str, list] = {}
+    for relay in sorted(set(t.hosts.values())):
+        host = _host(relay)
+        try:
+            data = _fetch(opener, relay, cursors.get(relay, ""), key)
+        except Exception as exc:          # the relay is down or broken: the tick goes on
+            why = _why(exc)
+            logger.warning("open tracking: %s could not be read: %s", host, why)
+            lines.append(f"open tracking: {host} could not be read ({why}); "
+                         "trying again at the next pull")
+            continue
+        for token, when, kind in _events(data):
+            found.setdefault(token, []).append((token, when, kind))
+        relay_now = _minute(data.get("now"))
+        if relay_now is not None:
+            off = (relay_now - _utc(now)).total_seconds() / 60
+            if abs(off) > SKEW_MINUTES:
+                text = (f"the clock of {host} is {abs(off):.0f} minutes "
+                        f"{'ahead of' if off > 0 else 'behind'} this computer's; opens are "
+                        "dated by the relay's clock")
+                skews.append(text)
+                lines.append(f"open tracking: {text}")
+        cursor = str(data.get("cursor") or "")
+        if _minute(cursor) is not None:
+            cursors[relay] = cursor
+    changed = []
+    if found:
+        with store.lock:
+            for item in outreach.items(root):
+                if item.track_token in found and item.channel == "email" \
+                        and count(item, found[item.track_token]):
+                    outreach.write_item(root, item)
+                    changed.append(item)
+            if changed:
+                n = sum(1 for _ in changed)
+                store.notify(f"tracking: opens on {n} email{'s' if n != 1 else ''}",
+                             [i.path for i in changed])
+    if changed:
+        lines.append(f"open tracking: new opens on {len(changed)} "
+                     f"email{'s' if len(changed) != 1 else ''}")
+    state.set_tracking(pulled=stamp, cursors=cursors, skew="; ".join(skews))
+    return lines

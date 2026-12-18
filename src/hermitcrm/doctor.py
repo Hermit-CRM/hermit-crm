@@ -440,6 +440,9 @@ def tracking_check(add, root: Path, config: dict, *, env: dict, runner, platform
         level, text = WARN, (f"{text}; but no relay secret is saved (Settings > Sending > "
                              "Open tracking), so no opens are read")
     add("open tracking", OK if level == "ok" else WARN, text)
+    skew = send.SendState.load(root).tracking.get("skew", "") if t.on else ""
+    if skew:
+        add("open tracking clock", WARN, skew + " (seen at the last pull)")
 
 
 def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, env: dict,
