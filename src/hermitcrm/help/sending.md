@@ -125,12 +125,13 @@ refused while sending is paused. It is meant for replies and one-offs.
 
 Each message gets a `Message-ID` on your sending domain, written on the item and
 committed **before** it goes out; a follow-up or reply carries `In-Reply-To` and
-`References`, so it threads under the mail it follows. The mail is plain text,
-UTF-8, exactly as approved: no HTML, no links in a first touch (unless its framework
-allows one), no tracking
-pixel, no BCC and no List-Unsubscribe header (a one-to-one mail that looks like
-a newsletter is what filters punish). It is logged once, as an outbound email
-with `source: outreach`; a later BCC import of the same mail adds nothing.
+`References`, so it threads under the mail it follows. By default the mail is
+plain text, UTF-8, exactly as approved: no HTML, no links in a first touch (unless
+its framework allows one), no tracking pixel, no BCC and no List-Unsubscribe header
+(a one-to-one mail that looks like a newsletter is what filters punish). Only
+[open tracking](/help/sending#open-tracking), off unless you switch it on, adds an
+HTML copy. It is logged once, as an outbound email with `source: outreach`; a
+later BCC import of the same mail adds nothing.
 
 ### Files
 
@@ -387,6 +388,63 @@ cure that. The UK and the Netherlands are looser for B2B. This is not legal
 advice. `send_email_block_countries` (Settings > Sending > Never email these
 countries) keeps a country's companies out of the queue; the card then suggests
 LinkedIn. It is empty by default: each folder decides.
+
+## Open tracking
+
+Off by default, and most folders should leave it off. With it on, a sequence's
+email gets a second, HTML copy of the same text with a 1x1 image in it. When the
+recipient's mail app loads the image from your relay, the relay notes the minute.
+Hermit asks the relay for those notes every 15 minutes and shows them as "Opened
+3 times, last today 10:12" under the email on the enrolment's page, on a call
+that is due after it (such calls come first on Today and under Sequences > Due),
+and as an *opened* column in Reports. An open never stops, starts or skips a step.
+
+**Consent.** In the EU such a pixel needs the recipient's consent (ePrivacy
+Directive, article 5(3); the CNIL said so for email in April 2026, work addresses
+included), and cold email rarely has it. You are the sender and decide where it is
+allowed. This is not legal advice.
+
+**Unreliable.** Read the numbers as a hint, never as a fact:
+
+- Apple Mail fetches every image itself, through Apple's proxy, whether the mail
+  is read or not. Those opens do not count.
+- A security scanner often fetches images as the mail arrives. An open within 3
+  minutes of sending does not count.
+- Your own views of the sent copy in your mail app, and the copy quoted in a reply,
+  load the image too: they count as opens.
+- Mail apps that block images show nothing, so "not opened" means little.
+
+**What it takes.** All four, or nothing is tracked:
+
+1. Settings > Sending > Open tracking: tick "I understand", switch it on, and give
+   a relay per sending domain (`example.com = https://t.example.com`) and the
+   relay's secret. The secret is kept in `.secrets.toml` or your system's
+   password store, never in `config.toml`.
+2. `track_opens = true` on the sequence in `sequences.toml`. An agent may set it;
+   it does nothing until you switch tracking on in Settings.
+3. The contact's company has a country, and it is not in *Never track these
+   countries*. The default list is every EU and EEA country plus Switzerland and
+   the UK. A company without a country is never tracked.
+4. The email goes from a sending domain that has a relay.
+
+A mail that does not meet all four goes out exactly as without tracking: plain
+text, no image, no request anywhere. Manual emails and replies are never tracked.
+
+**The relay** is yours: a small Cloudflare Worker whose code is in the `relay/`
+folder of the source, with `PROTOCOL.md` on how to deploy it under your own
+domain. It stores the token, the minute and whether the fetch came from Apple's
+or Google's image proxy, for 90 days; no IP address and no browser string. The
+token is random and means nothing without your folder. Cloudflare, as the host,
+sees the IP address of each fetch.
+
+**The settings** are `tracking_understood`, `tracking_enabled`, `tracking_hosts`
+and `tracking_block_countries` in `config.toml`. `tracking_understood` is a
+setting like any other: ticking it is how you say you read the above. Each
+tracked email records `track_token`, `opens`, `opened` and `open_last` in its
+outreach file. The approval of a text does not cover the image, so switching
+tracking on or off never sends an approved text back for review. When the relay
+cannot be reached, the send job says so in one line and goes on; when its clock
+is off by more than 2 minutes, the doctor says so.
 
 ## From the command line
 

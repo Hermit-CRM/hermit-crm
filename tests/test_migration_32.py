@@ -155,7 +155,7 @@ def test_a_new_folder_already_has_the_new_bullets(tmp_path):
     assert migrations.pending(root) == []
 
 
-def test_latest_is_32():
-    assert migrations.LATEST == 32
+def test_migration_32_is_registered():
+    assert migrations.LATEST >= 32
     by = {m.version: m for m in migrations.MIGRATIONS}
     assert by[32].glob == "CLAUDE.md" and by[32].folder is migrations.m32_agent_sequence_move

@@ -563,10 +563,9 @@ def m31_agent_mailboxes(data_dir: Path, meta_by_path: dict, write: bool) -> list
     bullet becomes the current one, first occurrence only. A file the person
     edited (no exact old bullet), one that already has the new bullet, and one
     with CRLF line ends are left alone; every other byte stays."""
-    from .datafolder import AGENT_SEND_RULES, AGENT_SEND_RULES_OLD_LINE as old
+    from .datafolder import AGENT_SEND_RULES_M31_LINE as new
+    from .datafolder import AGENT_SEND_RULES_OLD_LINE as old
 
-    new = AGENT_SEND_RULES[AGENT_SEND_RULES.index("- Never change"):
-                           AGENT_SEND_RULES.index("- Pause is")]
     changed = []
     for name in ("CLAUDE.md", "AGENTS.md"):
         path = data_dir / name
@@ -591,6 +590,33 @@ def m32_agent_sequence_move(data_dir: Path, meta_by_path: dict, write: bool) -> 
 
     new = AGENT_SEQUENCE_RULES[AGENT_SEQUENCE_RULES.index("- A sequence"):
                                AGENT_SEQUENCE_RULES.index("- You may edit")]
+    changed = []
+    for name in ("CLAUDE.md", "AGENTS.md"):
+        path = data_dir / name
+        if not path.is_file():
+            continue
+        text = path.read_bytes().decode("utf-8")
+        if "\r\n" in text or new in text or old not in text:
+            continue
+        if write:
+            safewrite.write_text(path, text.replace(old, new, 1))
+        changed.append(name)
+    return changed
+
+
+def m33_agent_tracking(data_dir: Path, meta_by_path: dict, write: bool) -> list[str]:
+    """Teach the folder's agents that open tracking's settings and its relay secret
+    are the person's. In CLAUDE.md and AGENTS.md the exact "Never change the send_*
+    settings" bullet migration 31 wrote becomes the current one, first occurrence
+    only. A file the person edited (no exact bullet), one that already has the new
+    bullet, and one with CRLF line ends are left alone; every other byte stays.
+    Outreach items may now record open tracking (track_token, opens, opened,
+    open_last), absent until used: nothing to change in an item file."""
+    from .datafolder import AGENT_SEND_RULES
+    from .datafolder import AGENT_SEND_RULES_M31_LINE as old
+
+    new = AGENT_SEND_RULES[AGENT_SEND_RULES.index("- Never change"):
+                           AGENT_SEND_RULES.index("- Pause is")]
     changed = []
     for name in ("CLAUDE.md", "AGENTS.md"):
         path = data_dir / name
@@ -731,6 +757,8 @@ MIGRATIONS = [
               "CLAUDE.md", folder=m31_agent_mailboxes),
     Migration(32, "agents move an enrolment to another mailbox only when asked, never with --checked (CLAUDE.md, AGENTS.md)",
               "CLAUDE.md", folder=m32_agent_sequence_move),
+    Migration(33, "outreach items may record open tracking: track_token, opens, opened, open_last (nothing to change in a file); agents learn that the tracking settings and relay secret are the person's (CLAUDE.md, AGENTS.md)",
+              "CLAUDE.md", folder=m33_agent_tracking),
 ]
 LATEST = MIGRATIONS[-1].version
 
