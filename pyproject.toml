@@ -56,7 +56,8 @@ version = { attr = "hermitcrm.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-hermitcrm = ["templates/*.html", "static/*", "*.toml", "help/*.md", "skills/*.md"]
+hermitcrm = ["templates/*.html", "static/*", "*.toml", "help/*.md", "skills/*.md",
+             "locales/messages.pot", "locales/*/LC_MESSAGES/*.mo"]
 "hermitcrm.help" = ["*.md"]
 
 [tool.pytest.ini_options]

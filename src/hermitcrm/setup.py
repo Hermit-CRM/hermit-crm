@@ -35,7 +35,7 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from . import backup as local_backup
-from . import bcc, calendar_sync, calling, clientfiles, dateformat, secrets, stages
+from . import bcc, calendar_sync, calling, clientfiles, dateformat, i18n, secrets, stages
 from .gitops import GitOps
 from .store import DEFAULT_CONFIG, Store, load_config
 
@@ -1411,6 +1411,22 @@ def save_sidebar(data_dir: Path, state: str) -> StepResult:
     result.values = {"sidebar": state}
     set_config_values(Path(data_dir) / "config.toml", result.values)
     result.messages.append(f"Menu saved: starts {state}.")
+    return result
+
+
+def save_language(data_dir: Path, value: str) -> StepResult:
+    """Write language (auto, or a code with a catalog) to config.toml."""
+    choice = (value or "").strip().lower()
+    allowed = ("auto", *i18n.available())
+    result = StepResult()
+    if choice not in allowed:
+        result.ok = False
+        result.errors["language"] = "Pick one of the languages listed."
+        return result
+    result.values = {"language": choice}
+    set_config_values(Path(data_dir) / "config.toml", result.values)
+    label = "the browser's language" if choice == "auto" else i18n.name(choice)
+    result.messages.append(f"Language saved: {label}.")
     return result
 
 

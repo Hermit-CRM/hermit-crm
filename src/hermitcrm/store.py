@@ -160,6 +160,10 @@ DEFAULT_CONFIG = {
     # (icons and labels) or collapsed (icons only). The browser remembers the
     # toggle; this is the start state, and --sidebar-start in theme.css beats it.
     "sidebar": "expanded",
+    # The language of the web app (i18n.py): auto (the browser's
+    # Accept-Language) or a language code with a compiled catalog. English is
+    # the source language and the fallback.
+    "language": "auto",
     # A message with no reply and no explicit outcome counts as the last
     # outcome after this many days (Messages tab).
     "message_window_days": 14,

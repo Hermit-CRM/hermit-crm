@@ -193,6 +193,17 @@
     <p class="small">How the menu starts. The Collapse button at its foot, or the <kbd>[</kbd> key, switches it, and this browser remembers that until you pick a different start here. A collapsed menu shows its names while you point at it. On a phone the menu is always one row.</p>
     <button type="submit">Save</button>
   </form>
+  <form method="post" action="/settings/language" class="record-form language-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset class="switch across">
+      <legend>Language</legend>
+      {% for key, label in language_choices %}
+      <label><input type="radio" name="language" value="{{ key }}"{% if key == language %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <p class="small">The language of the web app. Automatic follows the language your browser asks for. A language appears here once its translation ships; anything a translation does not cover yet is shown in English.</p>
+    <button type="submit">Save</button>
+  </form>
   <details class="edit"{% if theme_file.problems %} open{% endif %}>
     <summary>Your own look: {{ 'in use' if theme_file.active else 'not in use' }}</summary>
     {% if theme_file.active %}
