@@ -48,7 +48,7 @@
       {% if s.run.brief and not s.item %}<p class="small">{{ s.run.brief }}</p>{% endif %}
       {% for p in s.problems %}<p class="small error">{{ p }}</p>{% endfor %}
       {% for f in s.flags %}<p class="small sequence-flag">{{ f }}</p>{% endfor %}
-      {% if s.item %}{% set item = s.item %}
+      {% if s.item %}{% set item = s.item %}{#from#}{% if s['from'] %}<p class="small mail-from">{{ s['from'] }}</p>{% endif %}{#/from#}
         {% if s.editable %}{% set n = s.run.n %}{% set f = 'card-' ~ e.id %}
         <div class="sequence-edit">
           {% if item.channel == 'email' %}<label>Subject <input name="subject_{{ n }}" form="{{ f }}" value="{{ item.subject }}"></label>{% endif %}
@@ -152,7 +152,7 @@
   </header>
   {% for ch in c.changed %}{% set item = ch.item %}
   <section class="sequence-step">
-    <p class="sequence-step-head"><span class="sequence-step-n">Step {{ item.step }}</span> {{ item.channel }} &middot; to <strong>{{ ch.address or 'no address' }}</strong></p>
+    <p class="sequence-step-head"><span class="sequence-step-n">Step {{ item.step }}</span> {{ item.channel }} &middot; to <strong>{{ ch.address or 'no address' }}</strong></p>{#from#}{% if ch['from'] %}<p class="small mail-from">{{ ch['from'] }}</p>{% endif %}{#/from#}
     {{ text_view(item) }}
     {% if item.attachments %}<p class="small">Files: {% for a in item.attachments %}{{ a.name or a }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
   </section>

@@ -1532,6 +1532,8 @@ def create_app(root: Path, config: dict | None = None,
         disqualify_stage=lambda slug: outreach.disqualify_stage(store, slug),
         sequence_lines=lambda slug, cslug="": seqrun.record_lines(store, slug, cslug),
         sequence_of=lambda eid: seq_enrolments.get(root, eid) if eid else None,
+        # "From <address> (mailbox <id>)" for an email with a box; "" without a list
+        mail_from=lambda item: mailboxes.from_line(app.state.config, item),
         company_name=lambda slug: (store.get(slug).name if store.get(slug) else slug),
         stage_keeps=lambda name: stage_keeps(store.stages, name),
         stages=list(store.stages.names),   # config_reloaded keeps it current in place

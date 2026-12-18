@@ -2503,9 +2503,14 @@ def _cmd_sequence(store: Store, root: Path, config: dict, args) -> tuple[str, in
         from hermitcrm.send import _address
         changed = seqrun.changed_items(store, args.enrolment)
         if args.yes is None and changed:
+            from hermitcrm.mailboxes import from_line
+            from hermitcrm.store import load_config
+            config = load_config(root)
             lines = []
             for item in changed:
+                sender = from_line(config, item)        # "" without a mailboxes list
                 lines += [f"{item.id}", f"To: {_address(store, item)}",
+                          *([sender] if sender else []),
                           f"Subject: {item.subject}", item.body.rstrip("\n"), ""]
             n = len(changed)
             code = seqrun.shown_code(store, changed)
