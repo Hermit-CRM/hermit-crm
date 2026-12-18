@@ -282,6 +282,24 @@ def test_the_banner_says_the_counts_and_what_it_learns_from():
                                    "replies")
 
 
+def test_one_of_a_count_is_singular_everywhere():
+    assert learning.counted(1, "reviewed") == "1 reviewed draft"
+    assert learning.counted(0, "reviewed") == "0 reviewed drafts"
+    assert learning.counted(1, "replied") == "1 reply"
+    assert learning.counted(2, "replied") == "2 replies"
+    assert learning.counted(1, "deal") == "1 deal"
+    assert learning.counted(3, "deal") == "3 deals"
+    assert learning.counted(1, "sent") == "1 sent" and learning.counted(1, "won") == "1 won"
+    assert learning.counted(1, "positive") == "1 positive"
+    ph = learning.phase({"reviewed": 1, "replied": 1, "positive": 1})
+    assert learning.banner(ph).startswith("1 reviewed draft, 1 reply, 1 positive: phase 0")
+    lower = {"learning_phases": [{"number": 1, "when": {"reviewed": 1, "replied": 1,
+                                                        "deal": 1}, "name": "Early"}]}
+    ph = learning.phase({"reviewed": 1, "replied": 1, "deal": 1}, lower)
+    assert ph.reason == ("1 reviewed draft (needs 1), 1 reply (needs 1), "
+                         "1 deal (needs 1)")
+
+
 def test_counts_use_distinct_companies_for_deals_and_wins():
     d = date(2026, 10, 1)
     sigs = [sig(company="a", rungs={"sent": d, "replied": d, "deal": d}),
