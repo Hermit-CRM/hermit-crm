@@ -328,8 +328,12 @@ each sending domain (it needs `dig`; DKIM only for Google's selector, and
   mailbox, so it follows the Sending value when that changes. Write another
   number to fix it.
 - The page refuses to change a mailbox's address, login or servers while it has
-  mail on its way (add a new mailbox and Move instead); an edit of
-  `config.toml` by hand is not caught.
+  mail on its way (add a new mailbox and Move instead). A sequence's email is
+  approved with its mailbox's From address, so after an edit of `from` in
+  `config.toml` by hand it is held until you approve it again. Not covered: mail
+  an earlier version approved (until it is approved again), the display name,
+  the login and the servers, mail outside a sequence, and `send_from` without a
+  mailboxes list.
 - `hermitcrm sequence move --checked` needs the code it prints, so a check
   cannot be skipped by accident.
 

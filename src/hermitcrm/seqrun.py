@@ -774,8 +774,10 @@ def _settle(store: Store, item: outreach.Item, matched: bool, found: list[str]) 
 
 
 def _matches(store: Store, item: outreach.Item) -> bool:
-    from .send import approval_hash
-    return bool(item.send_hash) and item.send_hash == approval_hash(store, item)
+    """Was the item approved as it is now? Not while its mailbox is gone: a new stamp
+    then would lose the box's From address, so an edit leaves it to approve again."""
+    from .send import approval_matches, box_gone
+    return approval_matches(store, item) and not box_gone(store, item)
 
 
 def _rewrite_re(store: Store, e: Enrolment, old: str, new: str,
@@ -1171,11 +1173,29 @@ def skip_items(store: Store, e: Enrolment, *, first_reason: str = "", note: str 
 
 def changed_items(store: Store, enrolment_id: str) -> list[outreach.Item]:
     """The enrolment's unsent items whose approval fingerprint is missing or no
-    longer matches: what someone changed after approval (a hand edit, an agent)."""
-    from .send import approval_hash
+    longer matches: what someone changed after approval (a hand edit, an agent). An
+    email whose mailbox is gone from the list is not in it: it waits on its mailbox
+    (`mailbox_wait`), and is approved again only once it has one."""
+    from . import mailboxes
+    from .send import approval_matches, box_gone
     e = _get(store, enrolment_id)
+    roster = mailboxes.load(load_config(store.root))
     return [i for i in _items(store, e)
-            if i.state in UNSENT and (not i.send_hash or i.send_hash != approval_hash(store, i))]
+            if i.state in UNSENT and not approval_matches(store, i, roster)
+            and not box_gone(store, i, roster)]
+
+
+def _gone_refusal(store: Store, items) -> str:
+    """"not approved: <why>" when an email of these has a mailbox that is gone from the
+    list (`send.box_gone`): a stamp then would lose its From address. "" else."""
+    from . import mailboxes
+    from .send import box_gone
+    roster = mailboxes.load(load_config(store.root))
+    for item in items:
+        why = box_gone(store, item, roster)
+        if why:
+            return f"not approved: {why}"
+    return ""
 
 
 def _rules_refusal(store: Store, e: Enrolment, config: dict, now: datetime) -> str:
@@ -1241,6 +1261,9 @@ def approve(store: Store, enrolment_id: str, *, now: datetime | None = None,
             for item in items:
                 if item.channel == "email":
                     item.mailbox = box
+        why = _gone_refusal(store, items)
+        if why:
+            raise sequences.SequenceError(why)
         for item in items:
             item.state, item.ready, item.checks = "planned", now, []
             item.send_hash = approval_hash(store, item)
@@ -1293,6 +1316,9 @@ def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None,
     with store.lock:
         e = _get(store, enrolment_id)
         _need(e, "paused", "active", doing="approved again")
+        why = _gone_refusal(store, [i for i in _items(store, e) if i.state in UNSENT])
+        if why:
+            raise sequences.SequenceError(why)
         changed = changed_items(store, e.id)
         if not changed:
             return e
@@ -1672,8 +1698,14 @@ def hand_over_check(store: Store, item: outreach.Item, now: datetime) -> str:
     the LinkedIn session or your mail program), else why not. The checks a send
     makes: the fingerprint (text and address as approved) and `send_check` on
     fresh facts. Never raises: a check that cannot be done is a reason."""
-    from .send import CHANGED_AFTER_APPROVAL, _sequence_check, approval_hash
-    if not item.send_hash or item.send_hash != approval_hash(store, item):
+    from .send import CHANGED_AFTER_APPROVAL, _sequence_check, approval_matches, box_gone
+    try:
+        gone = box_gone(store, item)
+    except Exception as exc:
+        return f"its mailbox could not be checked ({exc})"
+    if gone:
+        return gone
+    if not approval_matches(store, item):
         return CHANGED_AFTER_APPROVAL
     why = _sequence_check(store, item, now)
     if why:
@@ -1753,7 +1785,7 @@ def sequence_card_ok(store: Store, item: outreach.Item, kind: str,
         return True
     from . import suppress
     from .models import do_not_contact
-    from .send import approval_hash
+    from .send import approval_matches
     now = now or store.now()
     e = enrolments.get(store.root, item.enrolment)
     company = store.get(item.company)
@@ -1767,7 +1799,7 @@ def sequence_card_ok(store: Store, item: outreach.Item, kind: str,
         return False
     if kind != "pitch":
         return hand_over_check(store, item, now) == ""
-    if not item.send_hash or item.send_hash != approval_hash(store, item):
+    if not approval_matches(store, item):
         return False
     if e.state not in ("active", "finished"):
         return False
@@ -2229,7 +2261,7 @@ def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool 
     `imap_factory`: for tests."""
     from . import mailboxes
     from .send import CHANGED_AFTER_APPROVAL, NEVER_APPROVED, OutreachLogger, SendState
-    from .send import approval_hash
+    from .send import approval_matches
     now = now or store.now()
     lines = report if report is not None else []
     with held(store):
@@ -2323,8 +2355,7 @@ def move_mailbox(store: Store, enrolment_id: str, box_id: str, *, checked: bool 
                         item.subject = first_subject
                 lines.append(text + ")")
             e.mailbox = box.id
-            unapproved = [i for i in changed
-                          if not i.send_hash or i.send_hash != approval_hash(store, i)]
+            unapproved = [i for i in changed if not approval_matches(store, i, roster)]
             ours = e.state == "active" or (e.state == "paused" and (
                 _mailbox_note(e.stop_note) or _moved_note(e.stop_note)
                 or e.stop_note in (NEVER_APPROVED, CHANGED_AFTER_APPROVAL)))

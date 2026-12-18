@@ -388,13 +388,15 @@ def text_hash(subject: str, body: str, attachments=()) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
 
 
-def item_hash(item, address: str = "") -> str:
+def item_hash(item, address: str = "", sender: str = "") -> str:
     """The approval fingerprint of an item. For an item outside a sequence it is
     exactly `text_hash` (nothing changes for those). A sequence's item is
     approved once and sent days later, so its fingerprint also covers who it goes
     to and where it belongs: the company, the contact, the address the mail goes
     to (`address`, the contact's email; see `approval_hash`), the mailbox, the
-    enrolment and the step. A change to any of them needs a new approval."""
+    enrolment and the step. A change to any of them needs a new approval.
+    `sender`: the From address of the item's mailbox (`approval_sender`); empty, it
+    adds nothing, which is the fingerprint every release before it stamped."""
     base = text_hash(item.subject, item.body, item.attachments)
     if not item.enrolment:
         return base
@@ -402,16 +404,78 @@ def item_hash(item, address: str = "") -> str:
              str(item.step)]
     if item.pitch:      # a LinkedIn connect's message after they accept (phase 3)
         parts.append(item.pitch)
+    if sender:
+        parts.append("from:" + sender.lower())
     text = "\n".join(parts)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
 
 
-def approval_hash(store: Store, item) -> str:
-    """`item_hash` with the address the message would go to now: what approval
-    stamps and what sending compares, so a contact whose email changed after
-    approval is held. A LinkedIn or WhatsApp item counts its own channel's
-    address (the profile, the number), not the email (phase 3)."""
-    return item_hash(item, _channel_address(store, item) if item.enrolment else "")
+def _roster(store: Store, roster=None):
+    if roster is not None:
+        return roster
+    from . import mailboxes
+    return mailboxes.load(load_config(store.root))
+
+
+def approval_sender(store: Store, item, roster=None) -> str:
+    """The From address a sequence's email is approved with: that of the box its
+    `mailbox` names in the mailboxes list. "" outside a sequence, for LinkedIn and
+    WhatsApp, without a list, and when the mailbox names no box of the list (the
+    heir's "" or "default", a box that is gone): those keep the old fingerprint.
+    `roster`: the mailboxes list, when the caller has it."""
+    name = str(item.mailbox or "").strip()
+    if not item.enrolment or item.channel != "email" or not name:
+        return ""
+    roster = _roster(store, roster)
+    if roster.implicit:
+        return ""
+    box = roster.get(name)
+    return box.from_addr if box is not None else ""
+
+
+def approval_hash(store: Store, item, roster=None) -> str:
+    """`item_hash` with the address the message would go to now and the From
+    address of its mailbox: what approval stamps and what sending compares, so a
+    contact whose email changed after approval is held, and so is a mail whose
+    box got another From address by hand. A LinkedIn or WhatsApp item counts its
+    own channel's address (the profile, the number), not the email (phase 3)."""
+    if not item.enrolment:
+        return item_hash(item)
+    return item_hash(item, _channel_address(store, item),
+                     approval_sender(store, item, roster))
+
+
+def approval_matches(store: Store, item, roster=None) -> bool:
+    """Is the item's stamp its approval as it is now? The stamp with the From
+    address (`approval_hash`), or one made before the From address counted (the
+    same without it), which so stays approved after the upgrade. Every comparison
+    with an approval stamp goes through here."""
+    if not item.send_hash:
+        return False
+    now = approval_hash(store, item, roster)
+    if item.send_hash == now:
+        return True
+    if not item.enrolment:
+        return False
+    return item.send_hash == item_hash(item, _channel_address(store, item))
+
+
+def box_gone(store: Store, item, roster=None) -> str:
+    """With a mailboxes list: why a sequence's email whose mailbox is not in the
+    list (removed by hand, or left out for a problem in its entry) cannot go, the
+    reason the send path holds it with (`mailboxes.gone`); else "". Said before
+    "changed after approval", and approve and approve again refuse while it holds,
+    so a new stamp never quietly loses the From address. "" without a list."""
+    if not item.enrolment or item.channel != "email":
+        return ""
+    from . import mailboxes
+    roster = _roster(store, roster)
+    if roster.implicit:
+        return ""
+    smap = {} if str(item.mailbox or "").strip() else mailboxes.sent_map(store)
+    if mailboxes.item_box(roster, item, smap, store) is not None:
+        return ""
+    return mailboxes.gone(item, smap, store)
 
 
 def _channel_address(store: Store, item) -> str:
@@ -1253,13 +1317,19 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
             return why
         if not item.send_hash:
             return NEVER_APPROVED
-        if item.send_hash != approval_hash(store, item):
+        # A mailbox that is gone has no From address to compare: the mail cannot go
+        # (`box_check` holds it, or waits on the list's problem, before every send, and
+        # this runs again once the box is back), so the stamp is not taken for changed.
+        gone = box_gone(store, item)
+        if not gone and not approval_matches(store, item):
             return CHANGED_AFTER_APPROVAL
+    else:
+        gone = ""
     if scheduled and not item.send_hash:
         # The app always stamps the hash when it schedules; an empty one means a hand- or
         # AI-edited file that nobody approved in the app.
         return "it was never scheduled in the app (no approval fingerprint)"
-    if scheduled and item.send_hash != approval_hash(store, item):
+    if scheduled and not gone and not approval_matches(store, item):
         return "the text changed after it was scheduled"
     for att in item.attachments:
         path = store.attachment_path(item.company, att.file)
@@ -1653,7 +1723,7 @@ def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
             return _CHANGED_MEANWHILE
         if item.enrolment:
             why = _sequence_check(store, item, now)
-            if not why and item.send_hash != approval_hash(store, item):
+            if not why and not approval_matches(store, item):
                 why = CHANGED_AFTER_APPROVAL
             if why:
                 return why
@@ -1671,9 +1741,9 @@ def pin_box(store: Store, item, box_id: str) -> None:
     sequence's mail is approved with the box it resolved to, so when its fingerprint
     matched before, it is stamped again with the box written out; one that did not
     match (changed after approval) stays unapproved. Outside a sequence the mailbox is
-    not in the fingerprint."""
-    matched = (bool(item.enrolment) and bool(item.send_hash)
-               and item.send_hash == approval_hash(store, item))
+    not in the fingerprint. A stamp from before the From address counted that matched
+    is stamped again with it."""
+    matched = bool(item.enrolment) and approval_matches(store, item)
     item.mailbox = box_id
     if matched:
         item.send_hash = approval_hash(store, item)
