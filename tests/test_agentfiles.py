@@ -121,7 +121,7 @@ def test_migration_8_brings_a_format_7_folder_level_with_a_new_one(tmp_path):
     root = at_format_7(tmp_path / "crm")
     before = git(root, "rev-parse", "HEAD")
     note = migrations.ensure_current(root)
-    assert note.startswith("migrate: data format 7 → 31 (agents learn to adjust Hermit "
+    assert note.startswith("migrate: data format 7 → 32 (agents learn to adjust Hermit "
                            "(/hermit skill); interactions get an optional angle; outreach drafts record "
                            "the lessons they used and your reason chips; outreach drafts record the "
                            "examples they were shown; outreach items get the keys for scheduling, "
@@ -144,7 +144,9 @@ def test_migration_8_brings_a_format_7_folder_level_with_a_new_one(tmp_path):
                            "agents learn the rules for sequences (CLAUDE.md, AGENTS.md); "
                            "sequence enrolments may record the out-of-office mails that paused "
                            "them (nothing to change in a file); agents learn that the mailboxes list "
-                           "is the person's (CLAUDE.md, AGENTS.md)): 4 file(s) changed")
+                           "is the person's (CLAUDE.md, AGENTS.md); agents move an enrolment to "
+                           "another mailbox only when asked, never with --checked (CLAUDE.md, "
+                           "AGENTS.md)): 4 file(s) changed")
     assert git(root, "rev-list", "--count", f"{before}..HEAD") == "1"
     committed = git(root, "show", "--name-only", "--format=", "HEAD").splitlines()
     assert set(committed) == {".hermitcrm-format", SKILL, "CLAUDE.md", "AGENTS.md",
@@ -176,7 +178,7 @@ def test_migration_8_dry_run_lists_exactly_what_it_would_change(tmp_path):
     root = at_format_7(tmp_path / "crm", agents_md=False)
     claude = (root / "CLAUDE.md").read_bytes()
     text = migrations.dry_run(root)
-    assert "Data format 7 → 31:" in text
+    assert "Data format 7 → 32:" in text
     assert "8. agents learn to adjust Hermit (/hermit skill): 3 file(s)" in text
     listed = [line.strip() for line in text.splitlines()[2:5]]
     assert listed == [SKILL, "CLAUDE.md", ".gitignore"]

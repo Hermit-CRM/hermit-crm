@@ -29,6 +29,14 @@ def test_the_rules_are_in_a_new_folder_and_say_the_two_things_that_matter():
     assert "never approve or reapprove" in text and "sequences.toml" in text
 
 
+def test_the_rules_name_move_only_when_asked_and_never_checked():
+    text = datafolder.AGENT_SEQUENCE_RULES
+    asked = text[text.index("- You enrol"):text.index("- You may edit")]
+    assert "`move`" in asked and "only when the person asks" in asked
+    assert "never `sequence move --checked`" in text
+    assert datafolder.AGENT_SEQUENCE_RULES_OLD_BULLETS not in text
+
+
 def test_migration_29_adds_them_once_to_the_files_that_exist(tmp_path):
     (tmp_path / "CLAUDE.md").write_text("# Rules\n\nSomething of the user's own.\n",
                                         encoding="utf-8")
@@ -40,6 +48,15 @@ def test_migration_29_adds_them_once_to_the_files_that_exist(tmp_path):
     assert migrations.m29_agent_sequences(tmp_path, {}, write=True) == []        # idempotent
     assert not (tmp_path / "AGENTS.md").exists()
     assert migrations.LATEST >= 29              # 30: out-of-office mail on enrolments
+
+
+def test_migration_29_writes_the_current_rules_and_32_then_leaves_them(tmp_path):
+    (tmp_path / "CLAUDE.md").write_text("# Rules\n", encoding="utf-8")
+    migrations.m29_agent_sequences(tmp_path, {}, write=True)
+    text = (tmp_path / "CLAUDE.md").read_text(encoding="utf-8")
+    assert datafolder.AGENT_SEQUENCE_RULES in text
+    assert migrations.m32_agent_sequence_move(tmp_path, {}, write=True) == []
+    assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == text
 
 
 def _tools(root, store):

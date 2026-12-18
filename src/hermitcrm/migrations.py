@@ -581,6 +581,30 @@ def m31_agent_mailboxes(data_dir: Path, meta_by_path: dict, write: bool) -> list
     return changed
 
 
+def m32_agent_sequence_move(data_dir: Path, meta_by_path: dict, write: bool) -> list[str]:
+    """Teach the folder's agents that they move an enrolment to another mailbox only
+    when asked, and never with `--checked`. In CLAUDE.md and AGENTS.md the exact old
+    first two "Sequences" bullets become the current ones, first occurrence only. A
+    file the person edited (no exact old bullets), one that already has the new ones,
+    and one with CRLF line ends are left alone; every other byte stays."""
+    from .datafolder import AGENT_SEQUENCE_RULES, AGENT_SEQUENCE_RULES_OLD_BULLETS as old
+
+    new = AGENT_SEQUENCE_RULES[AGENT_SEQUENCE_RULES.index("- A sequence"):
+                               AGENT_SEQUENCE_RULES.index("- You may edit")]
+    changed = []
+    for name in ("CLAUDE.md", "AGENTS.md"):
+        path = data_dir / name
+        if not path.is_file():
+            continue
+        text = path.read_bytes().decode("utf-8")
+        if "\r\n" in text or new in text or old not in text:
+            continue
+        if write:
+            safewrite.write_text(path, text.replace(old, new, 1))
+        changed.append(name)
+    return changed
+
+
 def m17_drop_angle(meta: dict) -> dict:
     """The angle concept was retired: the `angle` key is dropped from outreach
     items (format 17) and interactions (format 18). Nothing else changes; a file
@@ -705,6 +729,8 @@ MIGRATIONS = [
               "sequences/*.md", _noop),
     Migration(31, "agents learn that the mailboxes list is the person's (CLAUDE.md, AGENTS.md)",
               "CLAUDE.md", folder=m31_agent_mailboxes),
+    Migration(32, "agents move an enrolment to another mailbox only when asked, never with --checked (CLAUDE.md, AGENTS.md)",
+              "CLAUDE.md", folder=m32_agent_sequence_move),
 ]
 LATEST = MIGRATIONS[-1].version
 
