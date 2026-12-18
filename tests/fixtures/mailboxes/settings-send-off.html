@@ -1,7 +1,7 @@
 <section class="setup-step" id="send">
   <div class="setting-head"><h2>Sending</h2><span class="setup-status pending">off</span><a class="how" href="/help/sending">How it works</a></div>
   <p class="summary">Send approved outreach from the Outreach page, now or spaced over the working day, from a mailbox of its own.
-<span class="help hint" tabindex="0" role="button" aria-label="What goes out" aria-describedby="send-help"><span class="help-dot" aria-hidden="true">?</span><span class="tip" role="tooltip" id="send-help"> You still approve every message. Mail is plain text only: no links, no tracking pixel.</span></span></p>
+<span class="help hint" tabindex="0" role="button" aria-label="What goes out" aria-describedby="send-help"><span class="help-dot" aria-hidden="true">?</span><span class="tip" role="tooltip" id="send-help"> You still approve every message. By default mail is plain text only: no links, no tracking pixel.</span></span></p>
   <p class="meta">Use a separate mailbox, ideally on its own domain: cold email can hurt the reputation of the domain it is sent from. 50 a day is the plan; a new mailbox starts at 10 and steps up over the ramp below.</p>
   
   
@@ -65,6 +65,24 @@
         <label class="grow">Never email these countries (e.g. DE, AT; empty = none) <input name="countries" value="" placeholder="none"></label>
       </div>
       <p class="small">More than 150 a day for more than 1-2 days in a row is strongly discouraged: after two such days the third is held at 150. German and Austrian law ask for consent to advertising email, B2B included; that is yours to judge (not legal advice), so a country can be switched off above.</p>
+      <button type="submit">Save</button>
+    </form>
+  </details>
+  <details class="edit" id="tracking">
+    <summary>Open tracking: off</summary>
+    <p class="warning-box">Open tracking adds a 1x1 image to a sequence&rsquo;s email, fetched from a relay you host. In the EU such a pixel needs the recipient&rsquo;s consent (ePrivacy Directive, article 5(3); CNIL, April 2026), and cold email rarely has it. You are the sender and decide where it is allowed; this is not legal advice.</p>
+    <p class="small">Only sequences with <code>track_opens = true</code> are tracked, never a company in a country below or one with no country, and only from a sending domain with a relay. Opens are unreliable (Apple Mail opens every mail by itself; your own views of a sent mail count too) and change nothing in a sequence. <a class="how" href="/help/sending#open-tracking">How it works</a></p>
+    
+    
+    <form method="post" action="/settings/send/tracking" class="record-form" id="tracking-form">
+      <input type="hidden" name="csrf_token" value="TOKEN">
+      <label class="check"><input type="checkbox" name="understood" value="1"> I understand: a tracking pixel needs the recipient&rsquo;s consent in the EU, and I am responsible for where it is used</label>
+      <label class="check"><input type="checkbox" name="enabled" value="1"> Open tracking is on</label>
+      <label>Relays, one per line: sending domain = relay address <textarea name="hosts" rows="2" placeholder="example.com = https://t.example.com"></textarea></label>
+      <label>Relay secret <input type="password" name="secret" value="" autocomplete="new-password" placeholder="the RELAY_SECRET you gave your relay"></label>
+      
+      <label>Never track these countries <input name="countries" value="AT, BE, BG, CH, CY, CZ, DE, DK, EE, ES, FI, FR, GB, GR, HR, HU, IE, IS, IT, LI, LT, LU, LV, MT, NL, NO, PL, PT, RO, SE, SI, SK" placeholder="none"></label>
+      <p class="small">The default is every EU and EEA country plus CH and GB: AT, BE, BG, CH, CY, CZ, DE, DK, EE, ES, FI, FR, GB, GR, HR, HU, IE, IS, IT, LI, LT, LU, LV, MT, NL, NO, PL, PT, RO, SE, SI, SK.</p>
       <button type="submit">Save</button>
     </form>
   </details>

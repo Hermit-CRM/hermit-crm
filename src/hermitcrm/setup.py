@@ -76,7 +76,8 @@ def toml_value(value) -> str:
     if isinstance(value, int):
         return str(value)
     if isinstance(value, dict):
-        return "{" + ", ".join(f"{k} = {toml_value(v)}" for k, v in value.items()) + "}"
+        return "{" + ", ".join(f"{_toml_key(k)} = {toml_value(v)}"
+                               for k, v in value.items()) + "}"
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(
             toml_value(v if isinstance(v, dict) or (isinstance(v, int) and not isinstance(v, bool))
@@ -85,6 +86,13 @@ def toml_value(value) -> str:
         # JSON string escapes (\" \\ \n \uXXXX) are valid TOML basic-string escapes.
         return json.dumps(value, ensure_ascii=False)
     raise TypeError(f"unsupported config value {value!r}")
+
+
+def _toml_key(key) -> str:
+    """A table key as TOML reads it back: bare when it can be (`id`, `from`), else
+    quoted (`"example.com"`, whose dot would otherwise start a sub-table)."""
+    key = str(key)
+    return key if re.fullmatch(r"[A-Za-z0-9_-]+", key) else json.dumps(key, ensure_ascii=False)
 
 
 def _value_end(lines: list[str], idx: int) -> int:
@@ -707,6 +715,106 @@ def save_send(data_dir: Path, form: dict, password: str = "", use_keychain: bool
     result.values = values
     result.messages.insert(0, "Sending settings saved" + (
         "; sending is on." if values["send_enabled"] else "; sending is off."))
+    return result
+
+
+# ------------------------------------------------------------ Open tracking
+#
+# Settings > Sending > Open tracking (spec 6.14) writes the tracking_* keys, and only
+# when it is saved: a folder that never opens it has none of them. Switching it on
+# needs the "I understand" tick. The relay's secret goes where the app password goes
+# (the OS store or .secrets.toml), never to config.toml.
+
+
+def tracking_form_values(config: dict) -> dict:
+    """What the Open tracking form shows. Reads config only (no secret lookup)."""
+    from . import tracking
+
+    t = tracking.from_config(config)
+    return {"enabled": t.enabled, "understood": t.understood, "on": t.on,
+            "hosts": "\n".join(f"{d} = {u}" for d, u in sorted(t.hosts.items())),
+            "countries": ", ".join(sorted(t.block)), "problems": list(t.problems),
+            "default_countries": ", ".join(sorted(tracking.DEFAULT_BLOCK))}
+
+
+def plan_tracking(form: dict) -> tuple[dict, dict]:
+    """(config values, errors) for the Open tracking form. Nothing is written."""
+    from . import tracking
+
+    errors: dict[str, str] = {}
+    enabled, understood = bool(form.get("enabled")), bool(form.get("understood"))
+    if enabled and not understood:
+        errors["understood"] = ("Tick that you understand the consent rule before you "
+                                "switch open tracking on.")
+    hosts: dict[str, str] = {}
+    for n, line in enumerate(str(form.get("hosts") or "").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        domain, sep, url = line.partition("=")
+        if not sep:
+            domain, _, url = line.partition(" ")
+        domain, url = tracking.clean_domain(domain), url.strip().rstrip("/")
+        why = tracking.relay_problem(url) if domain else "the part before = is not a domain"
+        if why:
+            errors["hosts"] = (f"Line {n}: {why}. One relay per line: sending domain = "
+                               "relay address, e.g. example.com = https://t.example.com.")
+            break
+        hosts[domain] = url
+    if enabled and not hosts and "hosts" not in errors:
+        errors["hosts"] = "Add the relay of at least one sending domain to switch it on."
+    countries: list[str] = []
+    for part in re.split(r"[,\s]+", str(form.get("countries") or "").strip()):
+        if not part:
+            continue
+        if not re.fullmatch(r"[A-Za-z]{2}", part):
+            errors["countries"] = "Country codes of two letters, e.g. DE, AT (or none)."
+            break
+        code = tracking.normalise_country(part)
+        if code not in countries:
+            countries.append(code)
+    if errors:
+        return {}, errors
+    return {tracking.ENABLED: enabled, tracking.UNDERSTOOD: understood,
+            tracking.HOSTS: hosts, tracking.BLOCK: countries}, errors
+
+
+def save_tracking(data_dir: Path, form: dict, secret: str = "", use_keychain: bool = False,
+                  runner=subprocess.run, platform: str | None = None,
+                  env: dict | None = None) -> StepResult:
+    """Save Settings > Sending > Open tracking: the tracking_* keys, and the relay's
+    secret through secrets.py (the OS store when asked, else .secrets.toml)."""
+    from . import tracking
+
+    data_dir = Path(data_dir)
+    values, errors = plan_tracking(form)
+    result = StepResult(ok=not errors, errors=errors)
+    if errors:
+        return result
+    secret = (secret or "").strip()
+    if secret:
+        store = secrets.os_store(platform, runner=runner, env=env) if use_keychain else None
+        if store:
+            label = secrets.STORE_LABELS[store]
+            if not secrets.os_store_save(store, tracking.KEYCHAIN_SERVICE,
+                                         tracking.KEYCHAIN_ACCOUNT, secret,
+                                         label="Hermit CRM open-tracking relay secret",
+                                         runner=runner):
+                result.ok = False
+                result.errors["secret"] = (f"Could not save the secret in {label}; try "
+                                           "again without that option.")
+                return result
+            result.messages.append(f"Relay secret saved in {label}.")
+            if secrets.unset(tracking.SECRET, data_dir):
+                result.messages.append("The old copy in .secrets.toml is removed.")
+        else:
+            secrets.set(tracking.SECRET, secret, data_dir)
+            result.messages.append("Relay secret saved in .secrets.toml.")
+    set_config_values(data_dir / CONFIG_FILE, values)
+    result.values = values
+    on = tracking.from_config(values).on
+    result.messages.insert(0, "Open tracking saved; it is " + (
+        "on for sequences with track_opens = true." if on else "off."))
     return result
 
 

@@ -70,6 +70,7 @@ from . import stages as stages_mod
 from . import (exemplars, learning, linkedin, mailboxes, notes, outreach, routines, send,
                sendplan, sendqueue, seqrun, sequences, suppress)
 from . import help as helpdocs
+from . import tracking as tracking_mod
 from . import setup as setup_steps
 from .filters import Column
 from .enrich import Enricher, EnrichError, model_label
@@ -4133,6 +4134,11 @@ def create_app(root: Path, config: dict | None = None,
             "send_problems": list(send.settings_from_config(config).problems),
             "send_mailboxes": [b.id for b in mailboxes.load(config).boxes]
             if "mailboxes" in config else [],
+            "tracking_form": setup_steps.tracking_form_values(config),
+            # Looked up only while tracking is on: with it off, no secret is read.
+            "tracking_secret_stored": tracking_mod.from_config(config).on and bool(
+                tracking_mod.secret(root, runner=app.state.setup_runner,
+                                    platform=app.state.setup_platform)),
             "enrich_providers": setup_steps.ENRICH_PROVIDERS,
             "enrich_accounts": setup_steps.ENRICH_ACCOUNTS,
             "enrich_status": {"available": enricher.available,
@@ -4294,6 +4300,24 @@ def create_app(root: Path, config: dict | None = None,
                                        platform=app.state.setup_platform)
         if not result.ok:
             return setup_invalid(request, result, "send", send_form=form)
+        return setup_done(result, "send")
+
+    @app.post("/settings/send/tracking")
+    def setup_tracking(request: Request, csrf_token: str = Form(""), enabled: str = Form(""),
+                       understood: str = Form(""), hosts: str = Form(""),
+                       countries: str = Form(""), secret: str = Form(""),
+                       keychain: str = Form("")):
+        """Settings > Sending > Open tracking: off by default; on only with the tick."""
+        check_csrf(csrf_token)
+        form = {"enabled": bool(enabled), "understood": bool(understood), "hosts": hosts,
+                "countries": countries}
+        result = setup_steps.save_tracking(root, form, secret, use_keychain=bool(keychain),
+                                           runner=app.state.setup_runner,
+                                           platform=app.state.setup_platform)
+        if not result.ok:
+            shown = {**setup_steps.tracking_form_values(config), **form,
+                     "on": False}
+            return setup_invalid(request, result, "tracking", tracking_form=shown)
         return setup_done(result, "send")
 
     @app.post("/settings/send/test")
