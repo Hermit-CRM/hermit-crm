@@ -19,6 +19,7 @@ recording fake, and a secret is put in .secrets.toml."""
 
 from __future__ import annotations
 
+import html
 import re
 import subprocess
 import tomllib
@@ -287,6 +288,67 @@ def test_the_form_saves_and_never_echoes_the_secret(tmp_path):
     assert "Open tracking: on" in page.text
     assert "a-fictional-relay-secret" not in page.text
     assert "stored; leave empty to keep it" in page.text
+
+
+def _token_text(page: str) -> str:
+    return re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+
+
+def _shown_form(page: str) -> dict:
+    """The Open tracking form's fields as the page shows them, to post back unchanged."""
+    form = page.split('id="tracking-form"', 1)[1].split("</form>", 1)[0]
+    hosts = re.search(r'<textarea name="hosts"[^>]*>(.*?)</textarea>', form, re.S).group(1)
+    countries = re.search(r'name="countries" value="([^"]*)"', form).group(1)
+    data = {"hosts": html.unescape(hosts), "countries": html.unescape(countries)}
+    for name in ("understood", "enabled"):
+        if re.search(rf'name="{name}" value="1" checked', form):
+            data[name] = "1"
+    return data
+
+
+def _folder_with(tmp_path, config):
+    root, _, _ = make_folder(tmp_path, config)
+    secrets.set("tracking_secret", "a-fictional-relay-secret", root)
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "setup")
+    return root
+
+
+@pytest.mark.parametrize("block, bad", [
+    (["Germany", "France"], ["Germany", "France"]),
+    (["DE", "EU"], ["EU"]),
+])
+def test_a_bad_block_list_is_shown_as_written_and_saving_it_unchanged_is_refused(
+        tmp_path, block, bad):
+    """Showing only the valid codes would let one Save turn ["Germany", "France"]
+    into [] and start tracking German and French companies. The field shows the
+    entries as written, so Save is refused until they are corrected."""
+    root = _folder_with(tmp_path, {**ON, "tracking_block_countries": block})
+    client = _client(root, [])
+    page = client.get("/settings").text
+    data = _shown_form(page)
+    for entry in block:
+        assert entry in data["countries"]
+    before = (root / "config.toml").read_bytes()
+    r = client.post("/settings/send/tracking", data={"csrf_token": _token_text(page), **data})
+    assert r.status_code == 400
+    assert (root / "config.toml").read_bytes() == before
+    error = r.text.split('id="tracking"', 1)[1].split("</details>", 1)[0]
+    for entry in bad:
+        assert f"&#39;{entry}&#39;" in error or f"'{entry}'" in error
+    assert not tracking.from_config(load_config(root)).block_ok
+
+
+def test_a_valid_block_list_round_trips(tmp_path):
+    root = _folder_with(tmp_path, {**ON, "tracking_block_countries": ["uk", "DE", "US"]})
+    client = _client(root, [])
+    page = client.get("/settings").text
+    data = _shown_form(page)
+    assert data["countries"] == "DE, GB, US"
+    r = client.post("/settings/send/tracking", data={"csrf_token": _token_text(page), **data})
+    assert r.status_code == 303, r.text
+    t = tracking.from_config(load_config(root))
+    assert t.block == {"DE", "GB", "US"} and t.block_ok and t.on
 
 
 # ------------------------------------------------------------ doctor

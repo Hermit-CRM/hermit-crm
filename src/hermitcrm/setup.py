@@ -733,8 +733,21 @@ def tracking_form_values(config: dict) -> dict:
     t = tracking.from_config(config)
     return {"enabled": t.enabled, "understood": t.understood, "on": t.on,
             "hosts": "\n".join(f"{d} = {u}" for d, u in sorted(t.hosts.items())),
-            "countries": ", ".join(sorted(t.block)), "problems": list(t.problems),
+            "countries": _countries_shown(config, t), "problems": list(t.problems),
             "default_countries": ", ".join(sorted(tracking.DEFAULT_BLOCK))}
+
+
+def _countries_shown(config: dict, t) -> str:
+    """The block list for the form. Valid, it is the codes, sorted. With an entry
+    that is not a code it is every entry as written: showing only the valid ones
+    would let one Save drop `Germany` and start tracking German companies, so the
+    form refuses it until the person corrects it."""
+    from . import tracking
+
+    raw = (config or {}).get(tracking.BLOCK)
+    if t.block_ok or not isinstance(raw, (list, tuple)):
+        return ", ".join(sorted(t.block))
+    return ", ".join(str(v) for v in raw if str(v).strip())
 
 
 def plan_tracking(form: dict) -> tuple[dict, dict]:
@@ -764,17 +777,23 @@ def plan_tracking(form: dict) -> tuple[dict, dict]:
     if enabled and not hosts and "hosts" not in errors:
         errors["hosts"] = "Add the relay of at least one sending domain to switch it on."
     countries: list[str] = []
+    bad: list[str] = []
     for part in re.split(r"[,\s]+", str(form.get("countries") or "").strip()):
         if not part:
             continue
         code = tracking.country_code(part)
         if not code:
-            errors["countries"] = (f"{part!r} is not a country code. Give ISO country codes "
-                                   "of two letters, e.g. DE, AT (or none); EU and EEA are not "
-                                   "codes, so list the countries or keep the default.")
-            break
+            bad.append(part)
+            continue
         if code not in countries:
             countries.append(code)
+    if bad:
+        names = ", ".join(repr(b) for b in bad)
+        verb = "is not a country code" if len(bad) == 1 else "are not country codes"
+        errors["countries"] = (f"{names} {verb}. Give ISO country codes of two letters, "
+                               "e.g. DE, AT (or none); "
+                               "EU and EEA are not codes, so list the countries or keep the "
+                               "default.")
     if errors:
         return {}, errors
     return {tracking.ENABLED: enabled, tracking.UNDERSTOOD: understood,
