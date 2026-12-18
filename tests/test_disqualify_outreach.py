@@ -412,7 +412,7 @@ def test_stage_override_is_written_only_when_set_and_round_trips(folder):
                                                     "lead_rule", "lessons_used", "exemplars_used",
                                                     "language_pick", "notes_linked",
                                                     "attachments", "enrolment", "step",
-                                                    "mailbox")]
+                                                    "mailbox", *outreach.TRACK_KEYS)]
     again = outreach.item_from_text("b", outreach.item_text(marked))
     assert again.stage_override == "disqualified"
     assert outreach.item_text(again) == outreach.item_text(marked)      # deterministic
