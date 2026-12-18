@@ -23,7 +23,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import urllib.error
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("downloads_script", ROOT / "scripts" / "downloads.py")
@@ -198,6 +201,60 @@ def test_fly_put_refuses_a_file_too_big_for_one_command(monkeypatch):
         assert "more than" in str(e)
     else:
         raise AssertionError("expected a refusal")
+
+
+class Reply:
+    """What urlopen gives back: a context manager with the body."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return b"rows"
+
+
+def fake_urlopen(monkeypatch, *outcomes):
+    """Each request takes the next outcome: an exception to raise, or a reply. Returns the requests and the pauses."""
+    requests, pauses, left = [], [], list(outcomes)
+
+    def urlopen(req, timeout):
+        requests.append((req.full_url, req.data))
+        outcome = left.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(dl.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(dl.time, "sleep", pauses.append)
+    return requests, pauses
+
+
+@pytest.mark.parametrize("slow", [TimeoutError("The read operation timed out"),
+                                  urllib.error.URLError(TimeoutError("timed out"))])
+def test_fetch_sends_the_same_request_again_after_a_timeout(monkeypatch, slow):
+    """ClickPy's free server now and then sits on a query for a minute; the next try is usually quick."""
+    requests, pauses = fake_urlopen(monkeypatch, slow, Reply())
+    assert dl.fetch("https://example.org/sql", "SELECT 1") == "rows"
+    assert requests == [("https://example.org/sql", b"SELECT 1")] * 2
+    assert len(pauses) == 1
+
+
+def test_fetch_gives_up_when_the_second_try_times_out_too(monkeypatch):
+    requests, _ = fake_urlopen(monkeypatch, TimeoutError("first"), TimeoutError("second"))
+    with pytest.raises(TimeoutError, match="second"):
+        dl.fetch("https://example.org/")
+    assert len(requests) == 2
+
+
+def test_fetch_does_not_retry_other_errors(monkeypatch):
+    """No internet or a refused request will not be fixed by asking again five seconds later."""
+    requests, pauses = fake_urlopen(monkeypatch, urllib.error.URLError(OSError(8, "name not known")))
+    with pytest.raises(urllib.error.URLError, match="name not known"):
+        dl.fetch("https://example.org/")
+    assert len(requests) == 1 and pauses == []
 
 
 def test_collect_survives_a_failing_source_and_says_so(tmp_path, monkeypatch, capsys):

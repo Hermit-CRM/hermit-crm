@@ -104,10 +104,19 @@ def run(cmd: list[str], timeout: int = 180) -> str:
 
 
 def fetch(url: str, body: str | None = None) -> str:
+    """GET the url, or POST the body. A timeout gets one more try: ClickPy runs on a free public
+    server that now and then sits on a query for over a minute and answers the next one in seconds."""
     req = urllib.request.Request(url, data=body.encode() if body else None,
                                  headers={"User-Agent": "hermitcrm-downloads/1 (+https://hermitcrm.io)"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return resp.read().decode()
+    for last_try in (False, True):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.read().decode()
+        except OSError as e:
+            # A slow connect arrives wrapped in a URLError, a slow answer as a bare TimeoutError.
+            if last_try or not isinstance(getattr(e, "reason", e), TimeoutError):
+                raise
+        time.sleep(5)
 
 
 def write_atomic(path: Path, text: str) -> None:
