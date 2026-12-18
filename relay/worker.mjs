@@ -93,10 +93,16 @@ async function pixel(token, request, env, now) {
   const kind = classify(request);
   const time = minuteOf(now);
   // A second open in the same minute of the same class writes the same key: it
-  // overwrites itself, so it is one event.
-  await env.EVENTS.put(`e:${time}:${token}:${kind}`,
-                       JSON.stringify({ token, time, class: kind }),
-                       { expirationTtl: TTL_SECONDS });
+  // overwrites itself, so it is one event. A write the store refuses (a daily
+  // limit, two writes to one key within a second) loses that event, never the
+  // image: the GIF is always answered.
+  try {
+    await env.EVENTS.put(`e:${time}:${token}:${kind}`,
+                         JSON.stringify({ token, time, class: kind }),
+                         { expirationTtl: TTL_SECONDS });
+  } catch {
+    // nothing to do: the event is lost, the open still shows the image
+  }
   return new Response(GIF, {
     status: 200,
     headers: { "Content-Type": "image/gif", "Cache-Control": "no-store",

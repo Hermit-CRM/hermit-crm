@@ -400,16 +400,15 @@ that is due after it (such calls come first on Today and under Sequences > Due),
 and as an *opened* column in Reports. An open never stops, starts or skips a step.
 
 **Consent.** In the EU such a pixel needs the recipient's consent (ePrivacy
-Directive, article 5(3); the CNIL said so for email in April 2026, work addresses
-included), and cold email rarely has it. You are the sender and decide where it is
+Directive, article 5(3); CNIL, April 2026), and cold email rarely has it. You are the sender and decide where it is
 allowed. This is not legal advice.
 
 **Unreliable.** Read the numbers as a hint, never as a fact:
 
-- Apple Mail fetches every image itself, through Apple's proxy, whether the mail
-  is read or not. Those opens do not count.
-- A security scanner often fetches images as the mail arrives. An open within 3
-  minutes of sending does not count.
+- Apple Mail often loads every image itself, through Apple's proxy, whether the
+  mail is read or not. Those opens do not count.
+- A security scanner often fetches images as the mail arrives. An open less than a
+  full 3 minutes after sending does not count.
 - Your own views of the sent copy in your mail app, and the copy quoted in a reply,
   load the image too: they count as opens.
 - Mail apps that block images show nothing, so "not opened" means little.
@@ -424,11 +423,13 @@ allowed. This is not legal advice.
    it does nothing until you switch tracking on in Settings.
 3. The contact's company has a country, and it is not in *Never track these
    countries*. The default list is every EU and EEA country plus Switzerland and
-   the UK. A company without a country is never tracked.
+   the UK. A company without a country is never tracked. The list takes ISO
+   country codes only: `EU` or `EEA` is refused, and an entry that is not a code
+   in `config.toml` stops all tracking until it is fixed (doctor names it).
 4. The email goes from a sending domain that has a relay.
 
 A mail that does not meet all four goes out exactly as without tracking: plain
-text, no image, no request anywhere. Manual emails and replies are never tracked.
+text, no image, no request anywhere. Manual emails and your replies to a contact are never tracked.
 
 **The relay** is yours: a small Cloudflare Worker whose code is in the `relay/`
 folder of the source, with `PROTOCOL.md` on how to deploy it under your own

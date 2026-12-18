@@ -103,9 +103,23 @@ def test_a_bad_relay_is_left_out_and_named():
 
 
 def test_the_block_list_is_normalised_like_company_countries():
-    t = tracking.from_config({"tracking_block_countries": ["uk", " de ", "USA", ""]})
-    assert t.block == {"GB", "DE", "US"}
+    t = tracking.from_config({"tracking_block_countries": ["uk", " de ", "USA"]})
+    assert t.block == {"GB", "DE", "US"} and t.block_ok and t.problems == ()
     assert tracking.from_config({"tracking_block_countries": []}).block == frozenset()
+
+
+def test_a_block_list_entry_that_is_not_a_country_is_a_problem_and_tracks_nothing():
+    """`EU`, `Germany`, a number or an empty entry blocks nothing a company file can
+    hold, so it would let the pixel through: it is named, and while it is there no
+    mail is tracked at all (fail closed)."""
+    t = tracking.from_config({**ON, "tracking_block_countries": ["DE", "EU", "Germany", 1, ""]})
+    assert not t.block_ok
+    assert len(t.problems) == 1
+    for bad in ("'EU'", "'Germany'", "1", "''"):
+        assert bad in t.problems[0]
+    assert "'DE'" not in t.problems[0]
+    level, text = tracking.status_line({**ON, "tracking_block_countries": ["EU"]})
+    assert level == "warn" and "no mail is tracked" in text
 
 
 def test_the_keys_are_hints_not_defaults_and_not_for_agents(tmp_path):
@@ -113,7 +127,6 @@ def test_the_keys_are_hints_not_defaults_and_not_for_agents(tmp_path):
         assert key in adjust.HINT_KEYS
         assert key not in adjust.AGENT_CONFIG_KEYS
         assert key not in DEFAULT_CONFIG
-        assert key in datafolder.OPTIONAL_CONFIG_DOCS
     assert "tracking" not in datafolder.render_config()
     root = datafolder.init_folder(tmp_path / "new", now=NOW)
     assert "tracking" not in (root / "config.toml").read_text(encoding="utf-8")
@@ -182,11 +195,32 @@ def test_the_secret_goes_to_the_os_store_through_its_own_service(tmp_path):
     ({"understood": True, "hosts": "mail.example.com = http://t.example.com"}, "hosts"),
     ({"understood": True, "hosts": "nonsense = https://t.example.com"}, "hosts"),
     ({"understood": True, "countries": "Germany"}, "countries"),
+    ({"understood": True, "countries": "DE, EU"}, "countries"),
+    ({"understood": True, "countries": "XX"}, "countries"),
 ])
 def test_a_bad_form_is_refused(tmp_path, form, field):
     root, _, _ = make_folder(tmp_path)
     result = setup.save_tracking(root, form)
     assert not result.ok and field in result.errors
+
+
+def test_eu_in_the_form_is_refused_with_a_clear_message(tmp_path):
+    root, _, _ = make_folder(tmp_path)
+    before = (root / "config.toml").read_bytes()
+    result = setup.save_tracking(root, {"understood": True, "countries": "de eea"})
+    assert not result.ok
+    assert "EEA" in result.errors["countries"] and "not a country code" in result.errors["countries"]
+    assert (root / "config.toml").read_bytes() == before
+
+
+def test_doctor_shows_a_bad_block_list(tmp_path):
+    root, _, _ = make_folder(tmp_path, {**ON, "tracking_block_countries": ["EU"]})
+    secrets.set("tracking_secret", "a-fictional-relay-secret", root)
+    rows, _ = _doctor(root)
+    assert rows["open tracking config"][0] == doctor.WARN
+    assert "'EU'" in rows["open tracking config"][1]
+    assert rows["open tracking"][0] == doctor.WARN
+    assert "no mail is tracked" in rows["open tracking"][1]
 
 
 def test_a_domain_key_with_a_dot_is_quoted_in_config_toml(tmp_path):
@@ -247,6 +281,7 @@ def test_the_form_saves_and_never_echoes_the_secret(tmp_path):
         "hosts": "mail.example.com = https://t.example.com", "countries": "DE",
         "secret": "a-fictional-relay-secret"})
     assert saved.status_code == 303, saved.text
+    assert saved.headers["location"].endswith("#tracking")
     assert tracking.from_config(load_config(root)).on
     page = client.get("/settings")
     assert "Open tracking: on" in page.text

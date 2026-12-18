@@ -154,16 +154,6 @@ CONFIG_DOCS = {
 }
 
 
-# Keys Hermit reads that are not in DEFAULT_CONFIG, so `render_config` does not write
-# them and a new config.toml keeps its bytes: Settings writes them when they are used.
-OPTIONAL_CONFIG_DOCS = {
-    "tracking_enabled": "Open tracking of sequence email (Settings > Sending > Open tracking); false by default. It counts only with tracking_understood, a relay in tracking_hosts and track_opens = true on the sequence.",
-    "tracking_understood": "Ticked in Settings: you understand that a tracking pixel needs the recipient's consent in the EU. Open tracking stays off without it.",
-    "tracking_hosts": "Your open-tracking relays: sending domain = relay address, e.g. { \"example.com\" = \"https://t.example.com\" }. https only (http only on localhost). The relay's secret is tracking_secret, never here.",
-    "tracking_block_countries": "Country codes whose companies are never tracked; a company with no country is not tracked either. The default is every EU and EEA country plus CH and GB.",
-}
-
-
 def _toml_value(value) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"

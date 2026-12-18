@@ -4318,7 +4318,7 @@ def create_app(root: Path, config: dict | None = None,
             shown = {**setup_steps.tracking_form_values(config), **form,
                      "on": False}
             return setup_invalid(request, result, "tracking", tracking_form=shown)
-        return setup_done(result, "send")
+        return setup_done(result, "tracking")
 
     @app.post("/settings/send/test")
     async def setup_send_test(csrf_token: str = Form(""), mailbox: str = Form("")):

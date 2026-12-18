@@ -767,10 +767,12 @@ def plan_tracking(form: dict) -> tuple[dict, dict]:
     for part in re.split(r"[,\s]+", str(form.get("countries") or "").strip()):
         if not part:
             continue
-        if not re.fullmatch(r"[A-Za-z]{2}", part):
-            errors["countries"] = "Country codes of two letters, e.g. DE, AT (or none)."
+        code = tracking.country_code(part)
+        if not code:
+            errors["countries"] = (f"{part!r} is not a country code. Give ISO country codes "
+                                   "of two letters, e.g. DE, AT (or none); EU and EEA are not "
+                                   "codes, so list the countries or keep the default.")
             break
-        code = tracking.normalise_country(part)
         if code not in countries:
             countries.append(code)
     if errors:

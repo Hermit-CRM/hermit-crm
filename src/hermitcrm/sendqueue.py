@@ -710,7 +710,16 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
                               _read_mailbox(store, bs, state, config, now, imap_factory,
                                             password, replies=r, bounces=s,
                                             box="" if roster.implicit else box.id)]
-                if pull:
+                if (reply or scan) and not dry_run and not stop and state.is_paused(now):
+                    lines.append(f"paused ({state.kind}): {state.message}")
+                elif stop:
+                    lines.append(stop)
+                elif soon:
+                    lines += _tick(store, settings, config, state, now, dry_run, smtp_factory,
+                                   imap_factory, password, roster)
+                elif not queue:
+                    lines.append("nothing queued")
+                if pull:                        # after the send: a slow relay never delays it
                     try:
                         lines += tracking.pull(store, config, now, opener=tracking_opener,
                                                state=state)
@@ -718,15 +727,6 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
                         logger.exception("open tracking: the pull failed")
                         lines.append("open tracking: the pull failed (an unexpected "
                                      "error; see the log); trying again next time")
-                if (reply or scan) and not dry_run and not stop and state.is_paused(now):
-                    return lines + [f"paused ({state.kind}): {state.message}"]
-                if stop:
-                    return lines + [stop]
-                if soon:
-                    lines += _tick(store, settings, config, state, now, dry_run, smtp_factory,
-                                   imap_factory, password, roster)
-                elif not queue:
-                    lines.append("nothing queued")
             finally:
                 if owned and pusher is not None:
                     pusher.push()

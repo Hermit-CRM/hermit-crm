@@ -97,6 +97,15 @@ test("the pixel is a 1x1 GIF, never cached, with no cookie", async () => {
   assert.deepEqual([...bytes.slice(6, 10)], [1, 0, 1, 0]);      // width 1, height 1
 });
 
+test("a store that refuses the write still answers the GIF", async () => {
+  const kv = new FakeKV();
+  kv.put = async () => { throw new Error("KV PUT failed: 429 Too Many Requests"); };
+  const response = await open(env(kv));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "image/gif");
+  assert.equal(new Uint8Array(await response.arrayBuffer()).length, 43);
+});
+
 test("test_the_relay_stores_no_ip_and_no_user_agent", async () => {
   const kv = new FakeKV();
   const req = request(`/o/${TOKEN}.gif`, { agent: "Mozilla/5.0 (Windows NT 10.0) Thunderbird/128",

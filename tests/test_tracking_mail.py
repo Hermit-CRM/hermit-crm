@@ -150,6 +150,13 @@ def test_what_is_not_to_be_tracked_gets_no_token(tmp_path, guard, change):
     assert first(root, e).state == "queued" and first(root, e).track_token == ""
 
 
+def test_a_block_list_with_a_bad_entry_tracks_no_mail(tmp_path):
+    """Fail closed: `EU` is not a country code, so nothing is tracked, not even a
+    company in the US, until the list is fixed."""
+    root, store, e = started(tmp_path, {**ON, "tracking_block_countries": ["EU"]})
+    assert first(root, e).track_token == ""
+
+
 def test_a_contact_in_a_blocked_country_gets_plain_text(tmp_path, guard):
     root, store, e = started(tmp_path, ON, country="DE")
     smtp, imap = FakeSmtp(), FakeImap()

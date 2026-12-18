@@ -560,7 +560,8 @@ def m29_agent_sequences(data_dir: Path, meta_by_path: dict, write: bool) -> list
 def m31_agent_mailboxes(data_dir: Path, meta_by_path: dict, write: bool) -> list[str]:
     """Teach the folder's agents that the `mailboxes` list is the person's. In
     CLAUDE.md and AGENTS.md the exact old "Never change the send_* settings"
-    bullet becomes the current one, first occurrence only. A file the person
+    bullet becomes the one frozen in `AGENT_SEND_RULES_M31_LINE` (migration 33
+    later swaps that for the current one), first occurrence only. A file the person
     edited (no exact old bullet), one that already has the new bullet, and one
     with CRLF line ends are left alone; every other byte stays."""
     from .datafolder import AGENT_SEND_RULES_M31_LINE as new

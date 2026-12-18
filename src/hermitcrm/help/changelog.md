@@ -35,7 +35,7 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   as an *opened* column in Reports, all marked unreliable. Only sequences with
   `track_opens = true` and companies with a country outside the block list (by
   default the EU, the EEA, Switzerland and the UK) are tracked; opens through
-  Apple's proxy or within 3 minutes of sending do not count. With tracking off,
+  Apple's proxy or less than a full 3 minutes after sending do not count. With tracking off,
   every mail is byte for byte what it was and no request is made. The relay is
   reference code in `relay/`, for you to deploy. The agent rules in `CLAUDE.md`
   and `AGENTS.md` add the `tracking_*` settings and the relay secret to what an

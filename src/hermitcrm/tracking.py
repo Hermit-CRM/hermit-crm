@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlparse
 
-from .models import normalise_country
+from .models import ISO_3166_ALPHA2, normalise_country
 
 logger = logging.getLogger("hermitcrm.tracking")
 
@@ -68,6 +68,9 @@ class Tracking:
     hosts: dict = field(default_factory=dict)       # sending domain -> relay base URL
     block: frozenset = frozenset(DEFAULT_BLOCK)
     problems: tuple = ()
+    # False while the block list holds an entry that is not a country code (`EU`,
+    # `Germany`): it would block nothing, so then no mail is tracked (fail closed).
+    block_ok: bool = True
 
     @property
     def on(self) -> bool:
@@ -103,10 +106,20 @@ def clean_domain(value) -> str:
     return domain if _DOMAIN.match(domain) else ""
 
 
-def block_list(raw) -> frozenset:
-    """`tracking_block_countries` as codes (`UK` is `GB`, like company files)."""
+def country_code(value) -> str:
+    """The ISO 3166 code of a block-list entry (`uk` is `GB`, like company files),
+    '' when it is not one: `EU`, `Germany`, a number, an empty entry."""
+    if not isinstance(value, str):
+        return ""
+    code = normalise_country(value)
+    return code if code in ISO_3166_ALPHA2 else ""
+
+
+def block_list(raw) -> tuple[frozenset, list]:
+    """`tracking_block_countries` as codes, and the entries that are not codes."""
     values = raw if isinstance(raw, (list, tuple)) else []
-    return frozenset(c for c in (normalise_country(v) for v in values) if c)
+    codes = [(v, country_code(v)) for v in values]
+    return frozenset(c for _, c in codes if c), [v for v, c in codes if not c]
 
 
 def from_config(config: dict | None) -> Tracking:
@@ -126,12 +139,17 @@ def from_config(config: dict | None) -> Tracking:
             problems.append(f"{HOSTS}: {why}")
             continue
         hosts[domain] = url
-    block = block_list(c[BLOCK]) if BLOCK in c else frozenset(DEFAULT_BLOCK)
+    block, bad = block_list(c[BLOCK]) if BLOCK in c else (frozenset(DEFAULT_BLOCK), [])
     if BLOCK in c and not isinstance(c[BLOCK], (list, tuple)):
         problems.append(f"{BLOCK} is a list of country codes; using the default")
         block = frozenset(DEFAULT_BLOCK)
+    if bad:
+        problems.append(f"{BLOCK}: {', '.join(repr(v) for v in bad)} "
+                        f"{'is not a country code' if len(bad) == 1 else 'are not country codes'}"
+                        " (ISO 3166, e.g. DE; EU and EEA are not codes): no mail is tracked "
+                        "until the list is fixed")
     return Tracking(enabled=c.get(ENABLED) is True, understood=c.get(UNDERSTOOD) is True,
-                    hosts=hosts, block=block, problems=tuple(problems))
+                    hosts=hosts, block=block, problems=tuple(problems), block_ok=not bad)
 
 
 def status_line(config: dict | None) -> tuple[str, str]:
@@ -145,6 +163,9 @@ def status_line(config: dict | None) -> tuple[str, str]:
                         "(Settings > Sending > Open tracking), so it stays off")
     if not t.hosts:
         return "warn", "switched on, but no relay is set (tracking_hosts), so it stays off"
+    if not t.block_ok:
+        return "warn", (f"switched on, but {BLOCK} has an entry that is not a country code, "
+                        "so no mail is tracked until it is fixed")
     return "ok", "on: " + ", ".join(f"{d} via {u}" for d, u in sorted(t.hosts.items()))
 
 
@@ -188,7 +209,7 @@ def applies(store, item, config: dict | None, *, domain: str | None = None) -> s
     block list, and a relay for the sending domain (`domain`, else worked out from
     the item's mailbox). Asked when the item is queued and again when it is sent."""
     t = from_config(config)
-    if not t.on or item.channel != "email" or not item.enrolment:
+    if not t.on or not t.block_ok or item.channel != "email" or not item.enrolment:
         return ""
     from . import enrolments, sequences
     e = enrolments.get(store.root, item.enrolment)
@@ -238,7 +259,7 @@ def html_part(body: str, pixel: str) -> str:
 PULL_EVERY_MINUTES = 15     # the send job asks the relays at most this often
 HUMAN_AFTER_MINUTES = 3     # an open sooner after sending is a scanner, not a person
 SKEW_MINUTES = 2            # a relay clock further off than this is reported
-TIMEOUT = 10.0
+TIMEOUT = 5.0               # per relay; the pull runs after the tick's send
 MAX_BYTES = 4 * 1024 * 1024
 CLASSES = ("apple-proxy", "google-proxy", "other")
 _MINUTE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
@@ -282,7 +303,9 @@ def _local(utc: datetime) -> datetime:
 
 def pull_due(root, config: dict | None, now: datetime, state=None) -> bool:
     """Is it time to ask the relays? Only while tracking is on, at most every 15
-    minutes (the stamp is in the send state). Reads no secret."""
+    minutes (the stamp is in the send state), and only when some item has a token.
+    With none yet the stamp is written all the same, so the outreach files are not
+    scanned again for 15 minutes. Reads no secret."""
     if not from_config(config).on:
         return False
     if state is None:
@@ -291,7 +314,10 @@ def pull_due(root, config: dict | None, now: datetime, state=None) -> bool:
     last = _minute(state.tracking.get("pulled"))
     if last is not None and last <= now < last + timedelta(minutes=PULL_EVERY_MINUTES):
         return False
-    return any_token(root)
+    if any_token(root):
+        return True
+    state.set_tracking(pulled=now.strftime(_STAMP))     # nothing to ask about yet
+    return False
 
 
 def any_token(root) -> bool:
@@ -300,7 +326,8 @@ def any_token(root) -> bool:
     ask a relay about, so nothing is asked."""
     from . import outreach
     folder = outreach.outreach_dir(root)
-    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+    # Newest first (the file names start with the date): a token is most likely there.
+    for path in sorted(folder.glob("*.md"), reverse=True) if folder.is_dir() else []:
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, ValueError):
@@ -360,16 +387,17 @@ def _events(data: dict) -> list[tuple[str, datetime, str]]:
 
 def count(item, events) -> bool:
     """Count an item's events into `opens`, `opened` and `open_last`; True when
-    something changed. Likely human: not Apple's proxy, and at least 3 minutes after
-    the mail was sent (both in UTC; an event dated before the send counts as within
-    those minutes). Only an event newer than `open_last` counts, so an event seen
+    something changed. Likely human: not Apple's proxy, and a full 3 minutes after
+    the mail was sent: both are minutes (in UTC), so the event's minute must be
+    later than the send's minute + 3 (an event dated before the send is a scanner
+    too). Only an event newer than `open_last` counts, so an event seen
     twice (a replay, a lost cursor) is never counted twice."""
     if item.sent is None:
         return False
     first = _utc(item.sent) + timedelta(minutes=HUMAN_AFTER_MINUTES)
     changed = False
     for _, when, kind in sorted(events, key=lambda e: e[1]):
-        if kind == "apple-proxy" or when < first:
+        if kind == "apple-proxy" or when <= first:
             continue
         local = _local(when)
         if item.open_last is not None and local <= item.open_last:
@@ -410,8 +438,7 @@ def pull(store, config: dict | None, now: datetime, *, opener=None, state=None, 
         try:
             data = _fetch(opener, relay, cursors.get(relay, ""), key)
         except Exception as exc:          # the relay is down or broken: the tick goes on
-            why = _why(exc)
-            logger.warning("open tracking: %s could not be read: %s", host, why)
+            why = _why(exc)               # one line, in the report only
             lines.append(f"open tracking: {host} could not be read ({why}); "
                          "trying again at the next pull")
             continue

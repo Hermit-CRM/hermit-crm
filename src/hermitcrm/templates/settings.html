@@ -372,7 +372,7 @@
   <details class="edit" id="tracking"{% if 'tracking' in form_errors %} open{% endif %}>
     <summary>Open tracking: {{ 'on' if tracking_form.on else 'off' }}</summary>
     <p class="warning-box">Open tracking adds a 1x1 image to a sequence&rsquo;s email, fetched from a relay you host. In the EU such a pixel needs the recipient&rsquo;s consent (ePrivacy Directive, article 5(3); CNIL, April 2026), and cold email rarely has it. You are the sender and decide where it is allowed; this is not legal advice.</p>
-    <p class="small">Only sequences with <code>track_opens = true</code> are tracked, never a company in a country below or one with no country, and only from a sending domain with a relay. Opens are unreliable (Apple Mail opens every mail by itself; your own views of a sent mail count too) and change nothing in a sequence. {{ how('/help/sending#open-tracking') }}</p>
+    <p class="small">Only sequences with <code>track_opens = true</code> are tracked, never a company in a country below or one with no country, and only from a sending domain with a relay. Opens are unreliable (Apple Mail often loads every image by itself; your own views of a sent mail count too) and change nothing in a sequence. {{ how('/help/sending#open-tracking') }}</p>
     {% for problem in tracking_form.problems %}<p class="warning-box">Config: {{ problem }}</p>{% endfor %}
     {{ step_errors('tracking') }}
     <form method="post" action="/settings/send/tracking" class="record-form" id="tracking-form">

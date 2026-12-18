@@ -60,8 +60,8 @@ is JSON:
 ```
 
 - `events`: the events with a time after `after`, oldest first, at most 1000, and
-  only those at least 5 minutes old (a store that takes a moment to show a write
-  then loses nothing). A minute is never split between two answers.
+  only those at least 5 minutes old (a margin for a store that takes a moment to
+  show a write; it rarely loses one). A minute is never split between two answers.
 - `cursor`: what Hermit sends as `after` next time.
 - `now`: the relay's clock, to the minute in UTC. Hermit warns when it differs
   from your computer's by more than 2 minutes.
@@ -73,8 +73,9 @@ it counted, so a repeat is never counted twice.
 ## What Hermit does with the events
 
 Events for a token that is on no outreach item are dropped. An `apple-proxy`
-event never counts, and neither does one less than 3 minutes after the mail was
-sent (a mail server's scanner). What is left is written on the outreach item:
+event never counts, and neither does one less than a full 3 minutes after the
+mail was sent (a mail server's scanner): both are minutes, so the event's minute
+must be later than the send's minute plus 3. What is left is written on the outreach item:
 `opens` (the count), `opened` (the first) and `open_last` (the latest). Opens are
 shown, never acted on: they do not stop, branch or release anything in a
 sequence. Your own views of the mail in your Sent folder, and a quoted reply that
@@ -83,8 +84,9 @@ shows the image, count as opens too: the numbers are a rough sign, not a fact.
 ## Deploying the reference relay (your own steps, your own account)
 
 Cloudflare hosts the Worker, so Cloudflare sees each request's IP address and
-user agent the way any web host does; the Worker itself reads neither (it reads
-the network number to tell Apple's proxy) and stores neither, and
+user agent the way any web host does; the Worker reads the user agent only to
+pick the class (with the network number, to tell Apple's proxy), never the IP,
+and stores neither, and
 `wrangler.toml` turns Cloudflare's Worker logs off. The route
 `t.<your domain>/*` needs that domain's DNS on Cloudflare.
 

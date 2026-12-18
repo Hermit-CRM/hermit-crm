@@ -121,20 +121,23 @@ def pull(root, store, relays, now=WHEN, config=None):
 
 def test_an_apple_proxy_open_and_an_open_30_seconds_after_sending_do_not_count(tmp_path):
     root, store = folder(tmp_path)
+    # Sent in minute 10:31. Minute 10:34 can be as little as 2 min 1 s later (sent
+    # 10:31:59, fetched 10:34:00), so it does not count either: a true 3 minutes.
     relays = Relays({RELAY: answer((T1, "2026-12-14T10:31", "other"),       # 30 s after
                                    (T1, "2026-12-14T10:33", "google-proxy"),  # 2 minutes
+                                   (T1, "2026-12-14T10:34", "other"),         # 2 to 3 minutes
                                    (T1, "2026-12-14T11:40", "apple-proxy"))})
     pull(root, store, relays)
     got = item(root)
     assert (got.opens, got.opened, got.open_last) == (0, None, None)
-    relays.answers[RELAY] = answer((T1, "2026-12-14T10:34", "google-proxy"),
+    relays.answers[RELAY] = answer((T1, "2026-12-14T10:35", "google-proxy"),
                                    (T1, "2026-12-14T11:02", "other"))
     pull(root, store, relays, WHEN + timedelta(minutes=15))
     got = item(root)
     assert (got.opens, got.opened, got.open_last) == (
-        2, datetime(2026, 12, 14, 10, 34), datetime(2026, 12, 14, 11, 2))
+        2, datetime(2026, 12, 14, 10, 35), datetime(2026, 12, 14, 11, 2))
     text = (root / got.path).read_text(encoding="utf-8")
-    assert "opens: 2\nopened: 2026-12-14T10:34\nopen_last: 2026-12-14T11:02\n" in text
+    assert "opens: 2\nopened: 2026-12-14T10:35\nopen_last: 2026-12-14T11:02\n" in text
 
 
 def test_an_event_dated_before_the_send_counts_as_a_scanner(tmp_path):
@@ -209,13 +212,14 @@ def test_each_relay_is_asked_with_the_secret_and_its_own_cursor(tmp_path):
     (urllib.error.URLError("connection refused"), "cannot be reached"),
     (urllib.error.HTTPError(RELAY, 401, "Unauthorized", {}, None), "refused the secret"),
     (urllib.error.HTTPError(RELAY, 503, "Service Unavailable", {}, None), "HTTP 503"),
-    (TimeoutError("timed out"), "no answer within 10 seconds"),
+    (TimeoutError("timed out"), "no answer within 5 seconds"),
     (b"<html>not json</html>", "a broken answer"),
     (b'{"no": "events"}', "not the relay protocol"),
 ], ids=["down", "401", "503", "timeout", "html", "no-events"])
-def test_the_relay_down_is_one_line_and_the_tick_goes_on(tmp_path, failure, words):
-    """One relay fails: one line; the other relay is still read; a due mail still
-    goes out in the same tick."""
+def test_the_relay_down_is_one_line_and_the_tick_goes_on(tmp_path, failure, words, caplog):
+    """One relay fails: one line (in the report, not also in the log); the other
+    relay is still read; a due mail goes out in the same tick, before the relays
+    are asked, so a slow relay never delays it."""
     other = "https://t.example.org"
     config = {**ON, "tracking_hosts": {"mail.example.com": RELAY, "example.org": other}}
     root, store, e = started(tmp_path, config)
@@ -226,6 +230,8 @@ def test_the_relay_down_is_one_line_and_the_tick_goes_on(tmp_path, failure, word
     lines = tick(root, store, when, smtp, imap, tracking_opener=relays)
     trouble = [line for line in lines if line.startswith("open tracking:")]
     assert len(trouble) == 1 and "t.example.com could not be read" in trouble[0]
+    assert lines[-1] == trouble[0]                  # asked after the send
+    assert [r for r in caplog.records if r.name == "hermitcrm.tracking"] == []
     assert words in trouble[0] and SECRET not in trouble[0]
     assert len(relays.requests) == 2
     assert len(smtp.sent) == 1 and first(root, e).state == "sent"
@@ -259,6 +265,29 @@ def test_the_pull_runs_with_sending_off_or_paused(tmp_path, config):
     relays = Relays({RELAY: answer((T1, "2026-12-14T11:00", "other"))})
     send_due(root, store, WHEN, relays)
     assert len(relays.requests) == 1 and item(root).opens == 1
+
+
+def test_the_relay_timeout_is_5_seconds():
+    assert tracking.TIMEOUT == 5.0
+
+
+def test_with_no_token_yet_the_scan_is_stamped_and_not_repeated_every_tick(tmp_path, monkeypatch):
+    root, store = folder(tmp_path)
+    for i in outreach.items(root):
+        i.track_token = ""
+        outreach.write_item(root, i)
+    scans = []
+    real = tracking.any_token
+    monkeypatch.setattr(tracking, "any_token", lambda r: scans.append(1) or real(r))
+    relays = Relays({RELAY: answer()})
+    send_due(root, store, WHEN, relays)
+    assert scans == [1] and relays.requests == []
+    assert send.SendState.load(root).tracking["pulled"] == "2026-12-14T12:00"
+    send_due(root, store, WHEN + timedelta(minutes=3), relays)
+    send_due(root, store, WHEN + timedelta(minutes=14), relays)
+    assert scans == [1]
+    send_due(root, store, WHEN + timedelta(minutes=15), relays)
+    assert scans == [1, 1] and relays.requests == []
 
 
 def test_without_a_secret_one_line_and_no_request(tmp_path):
