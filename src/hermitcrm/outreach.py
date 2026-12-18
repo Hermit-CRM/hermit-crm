@@ -169,8 +169,12 @@ ITEM_KEYS = (
     "sent", "sent_with", "skipped",
     "queued", "send_at", "send_hash", "message_id", "send_tries", "send_error", "send_note",
     "invite_sent", "accepted", "pitch_sent",
+    "track_token", "opens", "opened", "open_last",
     "ai_subject", "ai_pitch", "ai_body", "edits", "earlier",
 )
+# Open tracking (spec 6.14, format 33): written only on a tracked mail, so every
+# other item file keeps its bytes.
+TRACK_KEYS = ("track_token", "opens", "opened", "open_last")
 # Part 08: what scheduling, sending and the LinkedIn session add to an item.
 SEND_KEYS = ("queued", "send_at", "send_hash", "message_id", "send_tries", "send_error",
              "send_note", "invite_sent", "accepted", "pitch_sent")
@@ -2021,6 +2025,10 @@ class Item:
     send_tries: int = 0
     send_error: str = ""                # why it is failed
     send_note: str = ""                 # why a guard put it back to ready
+    track_token: str = ""               # open tracking: the pixel's random token (tracking.py)
+    opens: int = 0                      # ... the likely-human opens counted
+    opened: datetime | None = None      # ... the first of them
+    open_last: datetime | None = None   # ... the latest of them
     invite_sent: datetime | None = None   # LinkedIn: the connection note went out
     accepted: datetime | None = None      # LinkedIn: they accepted
     pitch_sent: datetime | None = None    # LinkedIn: the pitch went out
@@ -2062,7 +2070,7 @@ class Item:
                 value = attachments_mod.to_meta(value)
             elif key in ("framework", "lead_rule", "lessons_used", "exemplars_used", "language_pick",
                          "notes_linked", "stage_override", "enrolment", "step",
-                         "mailbox") and not value:
+                         "mailbox", *TRACK_KEYS) and not value:
                 continue    # absent until they apply (keeps older files' bytes)
             meta[key] = value
         return meta
@@ -2169,6 +2177,9 @@ def item_from_text(item_id: str, text: str) -> Item:
         message_id=s("message_id").strip(),
         send_tries=_int_or_none(meta.get("send_tries")) or 0,
         send_error=s("send_error"), send_note=s("send_note"),
+        track_token=s("track_token").strip(),
+        opens=max(0, _int_or_none(meta.get("opens")) or 0),
+        opened=when("opened"), open_last=when("open_last"),
         invite_sent=when("invite_sent"), accepted=when("accepted"),
         pitch_sent=when("pitch_sent"),
         ai_subject=s("ai_subject"), ai_pitch=s("ai_pitch"),

@@ -279,6 +279,8 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
         result.scheduled = taken
         return result
     queued_now = []
+    from . import tracking
+    track = tracking.from_config(config).on        # off: nothing below asks about it
     with store.lock:
         for old in taken:
             item = outreach.get_item(store.root, old.id)       # under the lock: still ready?
@@ -288,6 +290,8 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
             item.state, item.queued, item.send_at = "queued", now, None
             if not keep_hash:
                 item.send_hash = send.text_hash(item.subject, item.body, item.attachments)
+            if track and not item.track_token:
+                item.track_token = tracking.token_for(store, item, config)   # kept once written
             item.send_note = item.send_error = ""
             outreach.write_item(store.root, item)
             queued_now.append(item)

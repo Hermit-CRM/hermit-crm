@@ -28,11 +28,14 @@ from the send job. Opens are shown and never acted on.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 from .models import normalise_country
+
+logger = logging.getLogger("hermitcrm.tracking")
 
 # The keys in config.toml. None of them is in DEFAULT_CONFIG, so a new folder's
 # config.toml keeps its bytes; agents never write them (AGENT_SEND_RULES).
@@ -149,3 +152,78 @@ def secret(root, *, env=None, runner=None, platform=None) -> str:
     return secrets.get(SECRET, root, {"tracking_keychain_service": KEYCHAIN_SERVICE},
                        account=KEYCHAIN_ACCOUNT, env=env, runner=runner or subprocess.run,
                        platform=platform)
+
+
+# ---------------------------------------------------------------- the mail
+
+TOKEN = re.compile(r"^[0-9a-f]{32}$")
+
+
+def new_token() -> str:
+    """A random 128-bit token: it names no person and no address."""
+    import secrets as random
+    return random.token_hex(16)
+
+
+def sending_domain(store, item, config: dict) -> str:
+    """The domain of the From address an email item goes from (its mailbox's)."""
+    from . import mailboxes, send
+    settings = send.settings_from_config(config)
+    roster = mailboxes.load(config, settings)
+    if roster.implicit:
+        return settings.domain
+    box = mailboxes.item_box(roster, item, mailboxes.sent_map(store), store)
+    return mailboxes.settings_for(settings, box).domain if box is not None else ""
+
+
+def applies(store, item, config: dict | None, *, domain: str | None = None) -> str:
+    """The relay a mail is tracked through, '' when it is not tracked. Tracking on
+    (switch, tick and relays), an email of a sequence whose enrolment exists and
+    whose sequence has `track_opens = true`, a company with a country not in the
+    block list, and a relay for the sending domain (`domain`, else worked out from
+    the item's mailbox). Asked when the item is queued and again when it is sent."""
+    t = from_config(config)
+    if not t.on or item.channel != "email" or not item.enrolment:
+        return ""
+    from . import enrolments, sequences
+    e = enrolments.get(store.root, item.enrolment)
+    if e is None:
+        return ""
+    seq = sequences.load(store.root, config).get(e.sequence)
+    if seq is None or not seq.track_opens:
+        return ""
+    company = store.get(item.company)
+    country = normalise_country(company.country) if company is not None else ""
+    if not country or country in t.block:
+        return ""
+    return t.relay_for(sending_domain(store, item, config) if domain is None else domain)
+
+
+def token_for(store, item, config: dict | None) -> str:
+    """A new token when the mail is to be tracked (`applies`), else ''. Never raises:
+    a problem leaves the mail untracked."""
+    try:
+        return new_token() if applies(store, item, config) else ""
+    except Exception:
+        logger.exception("open tracking for %s could not be checked; not tracked", item.id)
+        return ""
+
+
+def pixel_url(relay: str, token: str) -> str:
+    """`<relay>/o/<token>.gif`, or '' without a relay or with a malformed token."""
+    if not relay or not TOKEN.match(token or ""):
+        return ""
+    return f"{relay.rstrip('/')}/o/{token}.gif"
+
+
+def html_part(body: str, pixel: str) -> str:
+    """The HTML part of a tracked mail: the approved text, escaped, a paragraph per
+    block between blank lines and <br> for a single line break, then the image.
+    No link and nothing else."""
+    import html
+    blocks = [b for b in re.split(r"\n(?:[ \t]*\n)+", body.replace("\r\n", "\n").strip("\n")) if b]
+    paras = "".join(f"<p>{html.escape(b).replace(chr(10), '<br>' + chr(10))}</p>\n"
+                    for b in blocks)
+    return (f"<html><body>\n{paras}<img src=\"{html.escape(pixel)}\" width=\"1\" "
+            "height=\"1\" alt=\"\">\n</body></html>\n")
+

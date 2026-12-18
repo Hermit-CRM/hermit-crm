@@ -517,11 +517,17 @@ _ADDRESS = re.compile(r"^[^@\s,;<>\"]+@[^@\s,;<>\"]+$")
 
 def build_message(item, to: str, settings: SendSettings, *, message_id: str,
                   in_reply_to: str = "", references: str = "",
-                  when: datetime | None = None, attachments=()) -> EmailMessage:
+                  when: datetime | None = None, attachments=(),
+                  pixel_url: str | None = None) -> EmailMessage:
     """The mail exactly as approved: plain text, UTF-8, the item's subject and body.
-    No BCC, no HTML, no tracking, no List-Unsubscribe (a one-to-one mail that
-    looks like a newsletter is what filters punish). `attachments` are
-    (attachments.Attachment, bytes) pairs, added after the text."""
+    By default no BCC, no HTML, no tracking, no List-Unsubscribe (a one-to-one mail
+    that looks like a newsletter is what filters punish). `attachments` are
+    (attachments.Attachment, bytes) pairs, added after the text.
+
+    `pixel_url` (open tracking, worked out by `SmtpSender.message_for` through
+    `tracking.applies`): the mail becomes multipart/alternative, the plain part
+    exactly as it is without it, plus an HTML part of the same text with a 1x1
+    image. None is the code of every untracked mail."""
     if not _ADDRESS.match(to or ""):
         raise SendError(RECIPIENT, f"{to!r} is not an email address")
     msg = EmailMessage()
@@ -537,6 +543,10 @@ def build_message(item, to: str, settings: SendSettings, *, message_id: str,
     body = item.body
     plain = body.isascii() and max((len(line) for line in body.split("\n")), default=0) < 900
     msg.set_content(body, cte="7bit" if plain else "quoted-printable")
+    if pixel_url:
+        from .tracking import html_part
+        # Before the files: an alternative cannot be added after an attachment.
+        msg.add_alternative(html_part(body, pixel_url), subtype="html", cte="quoted-printable")
     for att, data in attachments:
         maintype, _, subtype = (att.type or "application/octet-stream").partition("/")
         msg.add_attachment(data, maintype=maintype, subtype=subtype or "octet-stream",
@@ -588,10 +598,12 @@ class SmtpSender:
     `message_id` must already be written (see deliver)."""
 
     def __init__(self, store: Store, settings: SendSettings, password: str,
-                 smtp_factory=None, timeout: float = TIMEOUT, new_thread: bool = False):
+                 smtp_factory=None, timeout: float = TIMEOUT, new_thread: bool = False,
+                 config: dict | None = None):
         self.store, self.settings, self.password = store, settings, password
         self.smtp_factory, self.timeout = smtp_factory, timeout
         self.new_thread = new_thread    # no In-Reply-To: what it follows went from another box
+        self.config = config            # config.toml, for open tracking (read when needed)
 
     def message_for(self, item) -> EmailMessage:
         company = self.store.get(item.company)
@@ -604,7 +616,22 @@ class SmtpSender:
         reply_to, refs = ("", "") if self.new_thread else thread_refs(company, item)
         return build_message(item, to, self.settings, message_id=item.message_id,
                              in_reply_to=reply_to, references=refs, when=self.store.now(),
-                             attachments=self.files_of(item))
+                             attachments=self.files_of(item), pixel_url=self.pixel_for(item))
+
+    def pixel_for(self, item) -> str | None:
+        """The tracking image of a tracked mail, else None (plain text). Only an item
+        with a `track_token` is looked at, and every check of `tracking.applies` is
+        made again now: one that fails sends the mail plain. Never raises."""
+        if not item.track_token:
+            return None
+        from . import tracking
+        try:
+            config = self.config if self.config is not None else load_config(self.store.root)
+            relay = tracking.applies(self.store, item, config, domain=self.settings.domain)
+            return tracking.pixel_url(relay, item.track_token) or None
+        except Exception:                   # tracking must never stop a mail
+            logger.exception("open tracking for %s failed; sending it plain", item.id)
+            return None
 
     def files_of(self, item) -> list:
         """(Attachment, bytes) for every file of the item, read now. One that has gone
@@ -1614,7 +1641,8 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
                 return Outcome("held", fresh, changed)      # the person's change stands
             return _held(store, fresh, changed, now, scheduled)
         wrote = True
-        sent = SmtpSender(store, settings, pw, smtp_factory, new_thread=new_thread).send(item)
+        sent = SmtpSender(store, settings, pw, smtp_factory, new_thread=new_thread,
+                          config=config).send(item)
         OutreachLogger(store, now).log(item, sent)
     except SendError as err:
         # A guard that failed before any mailbox was asked (the suppression list cannot
