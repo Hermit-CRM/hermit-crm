@@ -285,9 +285,11 @@ AGENT_SEND_RULES = """Sending mail (`hermitcrm help sending`):
   schedule. You never schedule or send mail (`hermitcrm outreach schedule`,
   `outreach send-now`, `send due`) unless the person asks for it in this conversation.
   Drafting and `outreach ready` are not sending.
-- Never change the `send_*` and `linkedin_*` settings or the `mailboxes` list in
-  config.toml, the sending passwords, `outreach/suppressed.toml` or
-  `.git/hermitcrm-send.json` without being asked.
+- Never change the `send_*`, `linkedin_*` and `tracking_*` settings or the `mailboxes`
+  list in config.toml, the sending passwords, the relay secret (`tracking_secret`),
+  `outreach/suppressed.toml` or `.git/hermitcrm-send.json` without being asked. Open
+  tracking is the person's decision: `track_opens` in `sequences.toml` does nothing
+  until they switch tracking on in Settings.
 - Pause is the kill switch: `hermitcrm send pause`. Only the person lifts it
   (`hermitcrm send resume`).
 - LinkedIn is never automated: the person sends every message and invite themselves.
@@ -299,6 +301,14 @@ AGENT_RULES += "\n" + AGENT_SEND_RULES
 # older). Migration 31 swaps it for the current one in CLAUDE.md and AGENTS.md.
 AGENT_SEND_RULES_OLD_LINE = """- Never change the `send_*` and `linkedin_*` settings in config.toml, the sending
   password, `outreach/suppressed.toml` or `.git/hermitcrm-send.json` without being asked.
+"""
+
+# The send-rules bullet as migration 31 wrote it (formats 31 and 32), frozen so
+# m31's output never changes. Migration 33 swaps it for the current one, which
+# names open tracking's settings and secret.
+AGENT_SEND_RULES_M31_LINE = """- Never change the `send_*` and `linkedin_*` settings or the `mailboxes` list in
+  config.toml, the sending passwords, `outreach/suppressed.toml` or
+  `.git/hermitcrm-send.json` without being asked.
 """
 
 # Sequences (`hermitcrm sequence`): approving an enrolment is sending. Its own

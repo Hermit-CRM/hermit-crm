@@ -30,6 +30,8 @@ to them since counts, also after the period's end. They are grouped by
   step done (state `done`, never `skipped`) at or before it, else to step 1.
 - Positive: that reply or a later inbound one has outcome interested or
   successful, or a confirmed `interested` verdict (as `learning.ladder`).
+- Opened (open tracking, spec 6.14): an email of the enrolment has a likely-human
+  open. Only once any mail was tracked, and marked unreliable.
 - Per step: done (state `done`), replied, positive.
 - Per mailbox: email outreach items sent in the period whose `sent_with` is an
   interaction, by `mailboxes.sent_by` under a list ("" and `NO_BOX` on the row
@@ -40,6 +42,7 @@ Rows keys (enrolment rows, except the mailboxes' interaction rows):
 
     seq.<sequence id>.enrolled | replied | positive | bounced | opted_out
                      | finished_no_reply
+                     | opened   (only once a mail was tracked; unreliable)
     seq.<sequence id>.step.<n>.done | replied | positive
     seqbox.<box id>.sent | bounced         (box id `before-list` for mail sent
                                             before the list)
@@ -79,9 +82,16 @@ def report(store: Store, period: Period, today, rows: Rows,
     if config is None:
         config = load_config(root)
     notes: list[str] = []
-    return {"sequences": _sequences(store, period, every, rows, config),
-            "mailboxes": _mailboxes(store, period, today, items, rows, config, notes),
-            "notes": notes}
+    # Open tracking: the column is there only once a mail was tracked, and says it
+    # is unreliable. Without it the section is what it always was.
+    opened = {i.enrolment for i in items if i.enrolment and i.channel == "email"
+              and i.opens > 0} if any(i.track_token for i in items) else None
+    section = {"sequences": _sequences(store, period, every, rows, config, opened),
+               "mailboxes": _mailboxes(store, period, today, items, rows, config, notes),
+               "notes": notes}
+    if opened is not None:
+        section["opens"] = True
+    return section
 
 
 def _any_sequence_email(root) -> bool:
@@ -161,7 +171,10 @@ def _credit(store: Store, e: enrolments.Enrolment, checks: dict) -> tuple[int, b
     return credited, positive
 
 
-def _sequences(store: Store, period: Period, every, rows: Rows, config: dict) -> list[dict]:
+def _sequences(store: Store, period: Period, every, rows: Rows, config: dict,
+               opened: set | None = None) -> list[dict]:
+    """Per sequence. `opened`: the enrolments with an email opened (open tracking),
+    None when no mail was ever tracked (no `opened` column)."""
     library = sequences.load(store.root, config)
     checks = outreach.load_checks(store.root)
     groups: dict[str, list[enrolments.Enrolment]] = {}
@@ -174,10 +187,13 @@ def _sequences(store: Store, period: Period, every, rows: Rows, config: dict) ->
         name = known.name if known is not None else (
             next((e.name for e in members if e.name), "") or sid)
         found: dict[str, list[Row]] = {f: [] for f in SEQUENCE_FIELDS}
+        opens: list[Row] = []
         steps: dict[int, dict] = {}
         for e in members:
             row = _enrolment_row(store, e, name)
             found["enrolled"].append(row)
+            if opened is not None and e.id in opened:
+                opens.append(row)
             for s in e.steps:
                 if s.n not in steps:
                     steps[s.n] = {"type": s.type, "action": s.action,
@@ -208,6 +224,10 @@ def _sequences(store: Store, period: Period, every, rows: Rows, config: dict) ->
                      for f in SEQUENCE_FIELDS},
             "steps": [_step(rows, sid, name, n, steps[n]) for n in sorted(steps)],
         })
+        if opened is not None:
+            out[-1]["opened"] = len(opens)
+            out[-1]["keys"]["opened"] = rows.put(
+                f"seq.{sid}.opened", f"{name}: opened (unreliable)", opens)
     return sorted(out, key=lambda r: (r["name"].lower(), r["id"]))
 
 

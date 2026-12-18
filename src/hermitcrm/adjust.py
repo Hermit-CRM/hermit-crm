@@ -724,8 +724,11 @@ AGENT_CONFIG_KEYS = ("task_types", "outcomes", "silent_days")
 # switch off is a convention, not a rule.
 # `mailboxes` (the sending mailboxes, spec 6.8) is the user's too, never an agent's, and
 # has no DEFAULT_CONFIG entry: the key is absent until the first mailbox is added.
+# The open-tracking keys (tracking.KEYS, spec 6.14) are the same: the user's, absent
+# until Settings > Sending > Open tracking is saved, so new folders keep their bytes.
 HINT_KEYS = (*AGENT_CONFIG_KEYS, "message_window_days", "stages", "stage_rules", "mailboxes",
-             AGENT_KEY)
+             AGENT_KEY, "tracking_enabled", "tracking_understood", "tracking_hosts",
+             "tracking_block_countries")
 
 
 # The one config.toml problem that is only a warning: the app still reads the
@@ -734,11 +737,14 @@ UNKNOWN_KEY = "not a setting Hermit reads"
 # A problem in the mailboxes list is a warning in the same way: the app loads the rest of
 # the file, and sending (not reading) stops until it is fixed.
 MAILBOX_PROBLEM = "config.toml: mailboxes: "
+# So is a tracking value that cannot be used: that relay is left out (tracking.py).
+TRACKING_PROBLEM = "config.toml: open tracking: "
 
 
 def blocking(problems: list[str]) -> list[str]:
     """The problems that keep a config.toml from being used at all."""
-    return [p for p in problems if UNKNOWN_KEY not in p and not p.startswith(MAILBOX_PROBLEM)]
+    return [p for p in problems if UNKNOWN_KEY not in p
+            and not p.startswith((MAILBOX_PROBLEM, TRACKING_PROBLEM))]
 
 
 def validate_config(root: Path) -> list[str]:
@@ -764,6 +770,9 @@ def validate_config(root: Path) -> list[str]:
         except Exception as exc:   # a malformed send_* or my_addresses value
             found = [f"cannot be checked ({type(exc).__name__}: {exc})"]
         problems += [f"{MAILBOX_PROBLEM}{p}" for p in found]
+    if any(key.startswith("tracking_") for key in data):
+        from . import tracking
+        problems += [f"{TRACKING_PROBLEM}{p}" for p in tracking.from_config(data).problems]
     if AGENT_KEY in data:
         value = str(data[AGENT_KEY]).strip().lower()
         if value and value not in AGENTS:

@@ -279,6 +279,8 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
         result.scheduled = taken
         return result
     queued_now = []
+    from . import tracking
+    track = tracking.from_config(config).on        # off: nothing below asks about it
     with store.lock:
         for old in taken:
             item = outreach.get_item(store.root, old.id)       # under the lock: still ready?
@@ -288,6 +290,8 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
             item.state, item.queued, item.send_at = "queued", now, None
             if not keep_hash:
                 item.send_hash = send.text_hash(item.subject, item.body, item.attachments)
+            if track and not item.track_token:
+                item.track_token = tracking.token_for(store, item, config)   # kept once written
             item.send_note = item.send_error = ""
             outreach.write_item(store.root, item)
             queued_now.append(item)
@@ -641,14 +645,18 @@ def opt_out(store: Store, company: str, contact: str, now: datetime | None = Non
 
 def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
         smtp_factory=None, imap_factory=None, password: str | None = None,
-        store: Store | None = None) -> list[str]:
+        store: Store | None = None, tracking_opener=None) -> list[str]:
     """One tick of `hermitcrm send due`: returns the report lines. At most one
     mail per tick (per mailbox, with a mailboxes list). `dry_run` writes and sends
     nothing and says what it would do. The mailbox is read for replies (`mailscan`)
     whatever sending's state, so a sequence stops on a reply with sending off or
     paused; only a refused login, or a damaged send state, stops that too (with a
-    list: a mailbox whose own login was refused is not read; the others are)."""
+    list: a mailbox whose own login was refused is not read; the others are).
+    Open tracking's relays are asked at most every 15 minutes, only while tracking
+    is on (`tracking.pull`, through `tracking_opener` in tests), whatever sending's
+    state, and never on a dry run."""
     from . import mailscan                  # it uses this module's apply_bounce
+    from . import tracking                  # it imports send, mailboxes: inside, no cycle
     root = Path(root)
     now = now or datetime.now().replace(second=0, microsecond=0)
     config = load_config(root)
@@ -670,7 +678,8 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
     soon = [i for i in queue if i.id not in waiting and (i.send_at is None or i.send_at <= now)]
     scan = set() if stop else {b.id for b, bs in readers
                                if _scan_due(root, bs, state, queue, now)}
-    if not reply and not scan and not soon:
+    pull = not dry_run and tracking.pull_due(root, config, now, state)
+    if not reply and not scan and not soon and not pull:
         if stop:
             return [stop]
         if not queue:
@@ -702,14 +711,22 @@ def due(root: Path | str, *, now: datetime | None = None, dry_run: bool = False,
                                             password, replies=r, bounces=s,
                                             box="" if roster.implicit else box.id)]
                 if (reply or scan) and not dry_run and not stop and state.is_paused(now):
-                    return lines + [f"paused ({state.kind}): {state.message}"]
-                if stop:
-                    return lines + [stop]
-                if soon:
+                    lines.append(f"paused ({state.kind}): {state.message}")
+                elif stop:
+                    lines.append(stop)
+                elif soon:
                     lines += _tick(store, settings, config, state, now, dry_run, smtp_factory,
                                    imap_factory, password, roster)
                 elif not queue:
                     lines.append("nothing queued")
+                if pull:                        # after the send: a slow relay never delays it
+                    try:
+                        lines += tracking.pull(store, config, now, opener=tracking_opener,
+                                               state=state)
+                    except Exception:           # a bug must not stop the sends
+                        logger.exception("open tracking: the pull failed")
+                        lines.append("open tracking: the pull failed (an unexpected "
+                                     "error; see the log); trying again next time")
             finally:
                 if owned and pusher is not None:
                     pusher.push()

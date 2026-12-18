@@ -21,12 +21,17 @@ import difflib
 import pytest
 
 from hermitcrm import datafolder, migrations
-from hermitcrm.datafolder import AGENT_RULES, AGENT_SEND_RULES, AGENT_SEND_RULES_OLD_LINE, init_folder
+from hermitcrm.datafolder import (AGENT_RULES, AGENT_SEND_RULES, AGENT_SEND_RULES_M31_LINE,
+                                  AGENT_SEND_RULES_OLD_LINE, init_folder)
 
 NAMES = ("CLAUDE.md", "AGENTS.md")
-NEW = AGENT_SEND_RULES[AGENT_SEND_RULES.index("- Never change"):AGENT_SEND_RULES.index("- Pause is")]
+# m31 writes its own frozen bullet; m33 later swaps that for the current one.
+CURRENT = AGENT_SEND_RULES[AGENT_SEND_RULES.index("- Never change"):
+                           AGENT_SEND_RULES.index("- Pause is")]
+NEW = AGENT_SEND_RULES_M31_LINE
 OLD = AGENT_SEND_RULES_OLD_LINE
-OLD_RULES = AGENT_RULES.replace(NEW, OLD)
+OLD_RULES = AGENT_RULES.replace(CURRENT, OLD)
+M31_RULES = AGENT_RULES.replace(CURRENT, NEW)
 
 
 def run(root, write=True):
@@ -44,9 +49,17 @@ def read(root, n="CLAUDE.md"):
 
 
 def test_the_new_bullet_is_part_of_the_rules():
-    assert NEW in AGENT_RULES and OLD not in AGENT_RULES
+    assert CURRENT in AGENT_RULES and OLD not in AGENT_RULES and NEW not in AGENT_RULES
     assert OLD in OLD_RULES and OLD_RULES != AGENT_RULES
-    assert "mailboxes" in NEW
+    assert NEW in M31_RULES and M31_RULES != AGENT_RULES
+    assert "mailboxes" in NEW and "mailboxes" in CURRENT
+
+
+def test_m31s_bullet_is_frozen():
+    """m31's output never changes when the current rules do (migration 33)."""
+    assert NEW == ("- Never change the `send_*` and `linkedin_*` settings or the `mailboxes` "
+                   "list in\n  config.toml, the sending passwords, `outreach/suppressed.toml` "
+                   "or\n  `.git/hermitcrm-send.json` without being asked.\n")
 
 
 def test_the_old_bullet_is_replaced(tmp_path):
@@ -57,14 +70,14 @@ def test_the_old_bullet_is_replaced(tmp_path):
                 if d[0] in "+-"]
         assert [d for d in diff if d[0] == "-"] == ["- " + l for l in OLD.splitlines()]
         assert [d for d in diff if d[0] == "+"] == ["+ " + l for l in NEW.splitlines()]
-        assert read(tmp_path, n) == AGENT_RULES
+        assert read(tmp_path, n) == M31_RULES
 
 
 def test_a_second_run_changes_nothing(tmp_path):
     put(tmp_path, OLD_RULES)
     run(tmp_path)
     assert run(tmp_path) == []
-    assert read(tmp_path) == AGENT_RULES
+    assert read(tmp_path) == M31_RULES
 
 
 def test_an_edited_bullet_is_left_alone(tmp_path):
@@ -122,7 +135,7 @@ def test_the_dry_run_report_lists_both_files(tmp_path):
 def test_a_folder_at_format_13_ends_with_the_new_bullet_once(tmp_path):
     root = init_folder(tmp_path / "crm")
     # An agent file as format 13 wrote it: no sending, no sequence rules.
-    older = OLD_RULES.replace(AGENT_SEND_RULES.replace(NEW, OLD), "")
+    older = OLD_RULES.replace(AGENT_SEND_RULES.replace(CURRENT, OLD), "")
     older = older.replace(datafolder.AGENT_SEQUENCE_RULES, "")
     assert "hermitcrm help sending" not in older
     put(root, older)
@@ -130,13 +143,13 @@ def test_a_folder_at_format_13_ends_with_the_new_bullet_once(tmp_path):
     migrations.ensure_current(root)
     for n in NAMES:
         text = read(root, n)
-        assert text.count(NEW) == 1 and OLD not in text
+        assert text.count(CURRENT) == 1 and OLD not in text and NEW not in text
 
 
 def test_a_new_folder_already_has_the_new_bullet(tmp_path):
     root = init_folder(tmp_path / "crm")
     for n in NAMES:
-        assert read(root, n).count(NEW) == 1 and OLD not in read(root, n)
+        assert read(root, n).count(CURRENT) == 1 and OLD not in read(root, n)
     assert migrations.pending(root) == []
 
 

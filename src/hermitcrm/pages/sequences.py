@@ -34,6 +34,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.datastructures import QueryParams
 
 from .. import enrolments, messaging, outreach, seqrun, seqtoday, sequences, suppress  # noqa: F401  (seqtoday registers)
+from .. import tracking
 from .. import mailboxes, seqedit
 from ..store import load_config
 from ._ctx import ctx
@@ -375,6 +376,7 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
             return ""
 
     steps = []
+    today_ = c.store.today()
     for s in e.steps:
         item = items.get(s.n)
         editable = (item is not None and e.state in ("review", "active", "paused")
@@ -383,7 +385,9 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
                       "problems": problems.get(item.id, []) if item is not None else [],
                       "ai": bool(item is not None and item.ai_body),
                       "flags": list(item.flags) if item is not None else [],
-                      "from": mail_from(item)})
+                      "from": mail_from(item),
+                      "opens": tracking.opens_line([item], today_)
+                      if s.type == "email" else ""})
     blocked = no_text or ("fix the problems first" if problems else "")
     try:
         move = _move(c, e, items)
@@ -483,6 +487,7 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
     sending = seqtoday._sending_on(c.config)
     due = [r for r in (seqtoday._step_row(c.store, c.config, e, today_, sending)
                        for e in active) if r is not None]
+    due.sort(key=lambda r: r.rank)          # a call whose mail was opened first (stable)
     library = sequences.load(c.root, c.config)
     counts = {"due": len(due), "review": len(review) + len(preparing), "active": len(active),
               "needs": len(needs), "finished": len(finished),
