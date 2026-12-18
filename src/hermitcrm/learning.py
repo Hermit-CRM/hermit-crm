@@ -109,6 +109,17 @@ PHASES = (
 SMOOTH_PRIOR = {"edits": 15, "replied": 20, "positive": 10, "deal": 6, "won": 4}
 COUNT_WORDS = {"reviewed": "reviewed drafts", "sent": "sent", "replied": "replies",
                "positive": "positive", "deal": "deals", "won": "won"}
+# The same for a count of one.
+COUNT_WORD = {"reviewed": "reviewed draft", "sent": "sent", "replied": "reply",
+              "positive": "positive", "deal": "deal", "won": "won"}
+
+
+def counted(n: int, key: str) -> str:
+    """A count with its word, singular for one: "1 reply", "2 replies". Every count
+    the Learning page shows goes through here."""
+    words = COUNT_WORD if n == 1 else COUNT_WORDS
+    return f"{n} {words.get(key, key)}"
+
 WEIGHT_WORDS = {"edits": "your edits", "replied": "replies", "positive": "positive replies",
                 "deal": "deals", "won": "wins", "other": "skip reasons"}
 
@@ -658,7 +669,7 @@ def phase(counts: dict, config: dict | None = None, approach: str = "") -> Phase
         if p["when"] and all(counts.get(k, 0) >= v for k, v in p["when"].items()):
             chosen = p
     if chosen["when"]:
-        reason = ", ".join(f"{counts.get(k, 0)} {COUNT_WORDS.get(k, k)} (needs {v})"
+        reason = ", ".join(f"{counted(counts.get(k, 0), k)} (needs {v})"
                            for k, v in chosen["when"].items())
     else:
         reason = "no threshold reached yet"
@@ -679,9 +690,10 @@ def banner(ph: Phase) -> str:
     c = ph.counts
     top = sorted((w for w in ph.weights.items() if w[1] > 0), key=lambda kv: (-kv[1], kv[0]))
     mainly = " and ".join(WEIGHT_WORDS.get(k, k) for k, _ in top[:2]) or "your edits"
-    return (f"{c.get('reviewed', 0)} reviewed drafts, {c.get('replied', 0)} replies, "
-            f"{c.get('positive', 0)} positive: phase {ph.number} ({ph.name}), learning "
-            f"mainly from {mainly}" + (" (pinned)" if ph.pinned else ""))
+    return (f"{counted(c.get('reviewed', 0), 'reviewed')}, "
+            f"{counted(c.get('replied', 0), 'replied')}, "
+            f"{counted(c.get('positive', 0), 'positive')}: phase {ph.number} ({ph.name}), "
+            f"learning mainly from {mainly}" + (" (pinned)" if ph.pinned else ""))
 
 
 # ------------------------------------------------- A: features and patterns

@@ -125,6 +125,15 @@ def test_a_broken_device_setting_falls_back_to_tel(web):
     assert 'href="tel:+442079460123"' in page(client, url)
 
 
+def test_the_use_buttons_are_only_there_without_javascript(web):
+    app, client, url = web("+44 20 7946 0123",
+                           config={"my_numbers": ["+49 30 23125 111 mobile",
+                                                  "+49 30 23125 222 desk"]})
+    menu = page(client, url)
+    uses = re.findall(r"(<noscript>)?<button[^>]*>Use</button>(</noscript>)?", menu)
+    assert len(uses) == 2 and all(a and b for a, b in uses), uses
+
+
 def test_several_own_numbers_can_be_switched(web):
     app, client, url = web("+44 20 7946 0123",
                            config={"my_numbers": ["+49 30 23125 111 mobile", "+49 30 23125 222 desk"]})

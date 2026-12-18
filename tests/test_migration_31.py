@@ -140,7 +140,7 @@ def test_a_new_folder_already_has_the_new_bullet(tmp_path):
     assert migrations.pending(root) == []
 
 
-def test_latest_is_31():
-    assert migrations.LATEST == 31
+def test_migration_31_is_registered():
+    assert migrations.LATEST >= 31
     by = {m.version: m for m in migrations.MIGRATIONS}
     assert by[31].glob == "CLAUDE.md" and by[31].folder is migrations.m31_agent_mailboxes

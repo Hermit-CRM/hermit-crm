@@ -273,6 +273,12 @@ A mailbox that cannot send (paused, a refused login) is passed over. When none
 of the pool can send, the enrolment is pinned all the same and waits under
 *Needs you*; only a pool with no mailbox at all refuses the approval.
 
+Where it is decided, the page says it before the mail goes: "From
+kim@example.com (mailbox b)" on the Outreach card of a queued or ready email
+with a mailbox, on the enrolment's page, and in `hermitcrm sequence
+reapprove`. An enrolment waiting for review says "From: chosen when you
+approve (pool main)".
+
 A follow-up goes from the mailbox that sent the mail it follows, also outside
 a sequence; an answer to their reply from the mailbox that last wrote to that
 person (else to their company, else the heir). Mail never goes from another
@@ -328,8 +334,12 @@ each sending domain (it needs `dig`; DKIM only for Google's selector, and
   mailbox, so it follows the Sending value when that changes. Write another
   number to fix it.
 - The page refuses to change a mailbox's address, login or servers while it has
-  mail on its way (add a new mailbox and Move instead); an edit of
-  `config.toml` by hand is not caught.
+  mail on its way (add a new mailbox and Move instead). A sequence's email is
+  approved with its mailbox's From address, so after an edit of `from` in
+  `config.toml` by hand it is held until you approve it again. Not covered: mail
+  an earlier version approved (until it is approved again), the display name,
+  the login and the servers, mail outside a sequence, and `send_from` without a
+  mailboxes list.
 - `hermitcrm sequence move --checked` needs the code it prints, so a check
   cannot be skipped by accident.
 

@@ -350,6 +350,29 @@ def gone(item, sent_map: dict, store=None, *, listed: bool = True) -> str:
     return (GONE_TRIED if item.message_id else GONE).format(name)
 
 
+CHOSEN_AT_APPROVAL = "From: chosen when you approve (pool {})"
+
+
+def from_line(config: dict, item, *, review_pool: str | None = None) -> str:
+    """What a page says about where an email goes from, only where that is decided:
+    "From <address> (mailbox <id>)" when the item names a box of the list;
+    `review_pool` (an enrolment in review, not pinned yet): "chosen when you
+    approve". "" for anything else, and always without a mailboxes list (the pages
+    are then what they were)."""
+    if "mailboxes" not in (config or {}) or item is None or item.channel != "email":
+        return ""
+    roster = load(config)
+    if roster.implicit:
+        return ""
+    name = str(item.mailbox or "").strip()
+    box = roster.get(name) if name else None
+    if box is not None:
+        return f"From {box.from_addr} (mailbox {box.id})"
+    if not name and review_pool is not None:
+        return CHOSEN_AT_APPROVAL.format(review_pool or DEFAULT_POOL)
+    return ""
+
+
 def same_account(box: Box, base: send.SendSettings) -> bool:
     """Is this box the account send_* names (the one mail went from before the list)?"""
     return (box.id == DEFAULT_ID

@@ -60,13 +60,13 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="next" value="{{ call.next }}">
             <label>Call from <select name="call_from" onchange="this.form.submit()">{% for n in call.own %}<option value="{{ n.dial }}"{% if n == call.current %} selected{% endif %}>{{ n.raw }}{% if n.label %} {{ n.label }}{% endif %}</option>{% endfor %}</select></label>
-            <button type="submit" class="ghost">Use</button>
+            <noscript><button type="submit" class="ghost">Use</button></noscript>
           </form>{% endif %}
           <form method="post" action="/settings/calling/choose" class="inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="next" value="{{ call.next }}">
             <label>Device <select name="call_device" onchange="this.form.submit()">{% for key, label in call.devices %}<option value="{{ key }}"{% if key == call.device %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-            <button type="submit" class="ghost">Use</button>
+            <noscript><button type="submit" class="ghost">Use</button></noscript>
           </form>
         </div>
         <p class="call-foot"><a href="{{ call.log_base }}">Log a call without dialling</a> <a class="how" href="/help/contacts#call">How it works</a></p>
