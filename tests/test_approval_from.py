@@ -29,7 +29,8 @@ from sequence_fakes import prepare_social
 from test_seqrun_mailboxes import (configure, enrol, folder, item, no_network,  # noqa: F401
                                    tick, two)
 
-from hermitcrm import enrolments, mailboxes, outreach, send, seqrun, sequences
+from hermitcrm import enrolments, mailboxes, outreach, send, seqrun, sequences  # noqa: F401
+from hermitcrm.store import load_config
 
 ADDRESS = "mara@lindenhof-data.example.com"
 
@@ -168,7 +169,7 @@ def test_linkedin_and_whatsapp_hashes_are_unchanged_with_a_list(tmp_path):
     assert items[0].send_hash == send.item_hash(items[0], ADDRESS, "sam@mail.example.com")
 
 
-def test_a_gone_box_is_named_first_and_approve_again_refuses(tmp_path):
+def test_a_gone_box_is_named_first_and_never_restamped(tmp_path):
     root, store, settings = folder(tmp_path, two())
     e = approved(store)
     seqrun.run(root, now=NOW, store=store)
@@ -177,18 +178,52 @@ def test_a_gone_box_is_named_first_and_approve_again_refuses(tmp_path):
     # not "changed after approval": its mailbox is gone, and that is what it says
     assert seqrun.changed_items(store, e.id) == []
     assert seqrun.hand_over_check(store, third, NOW) == mailboxes.GONE.format("a")
-    with pytest.raises(sequences.SequenceError) as caught:
-        seqrun.reapprove(store, e.id, now=NOW)
-    assert str(caught.value) == "not approved: " + mailboxes.GONE.format("a")
-    assert item(root, e, 3).send_hash == third.send_hash          # no restamp
-    # a box left out by a problem in the list counts as gone too
-    configure(root, store, mailboxes=two(a={"heir": False, "smtp_port": 0}, heir=True))
-    assert seqrun.changed_items(store, e.id) == []
-    assert seqrun.hand_over_check(store, third, NOW) == mailboxes.GONE.format("a")
+    # approve and approve again refuse to stamp it
+    assert seqrun._gone_refusal(store, [third]) == "not approved: " + mailboxes.GONE.format("a")
+    # nothing changed: approve again is the no-op it always was, and stamps nothing
+    before = enrolments.get(root, e.id)
+    assert seqrun.reapprove(store, e.id, now=NOW).state == before.state
+    assert item(root, e, 3).send_hash == third.send_hash
     # back in the list: approved as it was
     configure(root, store, mailboxes=two())
     assert seqrun.changed_items(store, e.id) == []
     assert send.approval_matches(store, item(root, e, 3))
+
+
+def test_a_problem_in_the_list_is_named_not_a_move(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    e = approved(store)
+    # a's entry has a mistake: a is left out, and the mistake is what the person fixes
+    configure(root, store, mailboxes=two(a={"heir": False, "smtp_port": 0}, heir=True))
+    third = item(root, e, 3)
+    roster = mailboxes.load(load_config(root))
+    assert roster.problems and roster.get("a") is None
+    why = seqrun.hand_over_check(store, third, NOW)
+    assert why == mailboxes.problem_line(roster) and "smtp_port" in why
+    assert "move it" not in why
+    assert send.box_gone(store, third) == why
+    assert seqrun.changed_items(store, e.id) == []
+    assert seqrun._gone_refusal(store, [third]) == "not approved: " + why
+
+
+def test_a_gone_mailbox_does_not_block_approving_a_changed_linkedin_text(tmp_path):
+    root, store, settings = folder(tmp_path, two())
+    prepare_social(root, store)
+    e = seqrun.approve(store, seqrun.enrol(store, seqrun.preview(
+        store, "social", ["/".join(MARA)], now=NOW), now=NOW)[0].id, now=NOW)
+    steps = enrolments.get(root, e.id).steps
+    email, connect = (outreach.get_item(root, steps[n].item) for n in (0, 1))
+    assert (email.channel, email.mailbox, connect.channel) == ("email", "a", "linkedin")
+    path = root / "outreach" / f"{connect.id}.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("glad to connect",
+                                                             "happy to connect"),
+                    encoding="utf-8")
+    configure(root, store, mailboxes=[{"id": "b", "from": "kim@example.com", "heir": True}])
+    assert [i.id for i in seqrun.changed_items(store, e.id)] == [connect.id]
+    seqrun.reapprove(store, e.id, now=NOW)
+    assert send.approval_matches(store, outreach.get_item(root, connect.id))
+    assert outreach.get_item(root, email.id).send_hash == email.send_hash   # not stamped
+    assert seqrun.changed_items(store, e.id) == []
 
 
 def test_an_edit_while_the_box_is_gone_needs_a_new_approval(tmp_path):
@@ -200,16 +235,28 @@ def test_an_edit_while_the_box_is_gone_needs_a_new_approval(tmp_path):
 
 
 def test_every_comparison_goes_through_approval_matches():
+    """No stamp is compared by hand: any `send_hash ==` / `!=` (either side), or a
+    comparison with `approval_hash(...)`, outside `approval_matches` and the one
+    meanwhile check in `_write_attempt` (stamp against stamp, same file read twice)."""
     src = Path(__file__).resolve().parents[1] / "src" / "hermitcrm"
+    meanwhile = "fresh.send_hash != item.send_hash"
+    patterns = (r"send_hash\s*[=!]=", r"[=!]=\s*[\w.()\[\]]*send_hash",
+                r"[=!]=\s*approval_hash\(", r"approval_hash\([^)]*\)\s*[=!]=",
+                r"\bin\s*[{(\[]?\s*approval_hash\(")
     found = []
     for path in sorted(src.rglob("*.py")):
         text = path.read_text(encoding="utf-8")
         body = re.sub(r"\ndef approval_matches\(.*?(?=\n(?:def |class |\S))", "\n", text,
                       flags=re.S)
         for line in body.splitlines():
-            if re.search(r"[=!]=\s*approval_hash\(", line):
+            if any(re.search(p, line) for p in patterns) and meanwhile not in line:
                 found.append(f"{path.name}: {line.strip()}")
     assert found == []
+    # the guard itself sees each way of writing it
+    for bad in ("if item.send_hash != approval_hash(store, item):",
+                "if approval_hash(store, item) == item.send_hash:",
+                "ok = x == it.send_hash", "if h in {approval_hash(store, i)}:"):
+        assert any(re.search(p, bad) for p in patterns), bad
 
 
 def test_a_problem_in_the_list_never_turns_an_approval_into_a_change(tmp_path):

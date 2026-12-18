@@ -20,9 +20,6 @@ address is on example.com or example.org."""
 
 from __future__ import annotations
 
-import re
-
-import jinja2
 from send_fakes import NOW
 from test_seqrun_mailboxes import (client_for, configure, enrol, folder, item,  # noqa: F401
                                    no_network, two)
@@ -99,36 +96,45 @@ def test_the_reapprove_listing_names_the_from_address(tmp_path, capsys):
     assert "To: mara@" in out and "From " not in out
 
 
-MARKED = re.compile(r"\{#from#\}.*?\{#/from#\}", re.S)
-
-
-def _without_marks(client):
-    """The page templates with what this change added (between `{#from#}` and
-    `{#/from#}`) taken out: the templates as they were before it."""
-    env = client.app.state.templates.env
-    source_loader = env.loader
-    names = ["outreach.html", "sequence_card.html"]
-    stripped = {n: MARKED.sub("", source_loader.get_source(env, n)[0]) for n in names}
-    for n in names:
-        assert stripped[n] != source_loader.get_source(env, n)[0], n
-    env.loader = jinja2.ChoiceLoader([jinja2.DictLoader(stripped), source_loader])
-    env.bytecode_cache = None
-    env.cache.clear()
-
-
-def test_without_a_list_the_pages_are_as_they_were(tmp_path):
+def test_without_a_list_the_pages_are_as_they_were(tmp_path, monkeypatch):
     root, store, settings = folder(tmp_path)
     e = approved(store)
     review = enrol(store, "kestrel-metrics/daan-visser")
     pages = ["/outreach?tab=scheduled", "/outreach?tab=ready", "/sequences?tab=review",
              "/sequences?tab=active", f"/sequences/{e.id}", f"/sequences/{review.id}"]
+    said = []
+    real = mailboxes.from_line
+
+    def recorded(*args, **kwargs):
+        said.append(real(*args, **kwargs))
+        return said[-1]
+    monkeypatch.setattr(mailboxes, "from_line", recorded)
     client = client_for(root)
     now = {p: client.get(p).text for p in pages}
-    assert now == {p: client.get(p).text for p in pages}          # the same twice
     assert item(root, e, 1).id in now["/outreach?tab=scheduled"]
     assert "onboarding" in now[f"/sequences/{review.id}"]
-    assert all("(mailbox " not in t and "chosen when you approve" not in t
-               for t in now.values())
-    _without_marks(client)
-    before = {p: client.get(p).text for p in pages}
-    assert now == before
+    for text in now.values():
+        assert "mail-from" not in text and "(mailbox " not in text
+        assert "chosen when you approve" not in text and "From: " not in text
+    # every place asked, and every answer was nothing
+    assert said and set(said) == {""}
+    # and with the page's helper silenced outright the pages are the same, byte for byte
+    client.app.state.templates.env.globals["mail_from"] = lambda item: ""
+    monkeypatch.setattr(mailboxes, "from_line", lambda *a, **k: "")
+    assert {p: client.get(p).text for p in pages} == now
+
+
+def test_the_card_names_the_from_address_on_disk_not_a_stale_one(tmp_path, monkeypatch):
+    from hermitcrm import adjust
+    root, store, settings = folder(tmp_path, two())
+    e = approved(store)
+    client = client_for(root)
+    assert A_LINE in client.get(f"/sequences/{e.id}").text
+    # a hand edit the app does not take up (a blocking problem keeps its old settings)
+    monkeypatch.setattr(adjust, "blocking", lambda problems: True)
+    configure(root, store, mailboxes=two(a={"from": "sam@example.com",
+                                             "smtp_user": "sam@mail.example.com"}))
+    page = client.get(f"/sequences/{e.id}").text
+    assert client.app.state.config["mailboxes"][0]["from"] == "sam@mail.example.com"
+    assert "Read and approve again" in page
+    assert "From sam@example.com (mailbox a)" in page and A_LINE not in page

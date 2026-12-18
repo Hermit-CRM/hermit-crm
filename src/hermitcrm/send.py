@@ -410,11 +410,13 @@ def item_hash(item, address: str = "", sender: str = "") -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
 
 
-def _roster(store: Store, roster=None):
+def _roster(store: Store, roster=None, config: dict | None = None):
+    """The mailboxes list: `roster` when the caller has it, else read from `config`, else
+    from config.toml on disk (the source the stamp is made from)."""
     if roster is not None:
         return roster
     from . import mailboxes
-    return mailboxes.load(load_config(store.root))
+    return mailboxes.load(config if config is not None else load_config(store.root))
 
 
 def approval_sender(store: Store, item, roster=None) -> str:
@@ -462,10 +464,12 @@ def approval_matches(store: Store, item, roster=None) -> bool:
 
 def box_gone(store: Store, item, roster=None) -> str:
     """With a mailboxes list: why a sequence's email whose mailbox is not in the
-    list (removed by hand, or left out for a problem in its entry) cannot go, the
-    reason the send path holds it with (`mailboxes.gone`); else "". Said before
-    "changed after approval", and approve and approve again refuse while it holds,
-    so a new stamp never quietly loses the From address. "" without a list."""
+    list cannot go; else "". Removed by hand: the reason the send path holds it with
+    (`mailboxes.gone`, "move it to another mailbox or add that one back"). While the
+    list has a problem (a box left out for a mistake in its entry): the problem
+    itself, since fixing the entry, not a move, is what helps. Said before "changed
+    after approval", and approve and approve again refuse while it holds, so a new
+    stamp never quietly loses the From address. "" without a list."""
     if not item.enrolment or item.channel != "email":
         return ""
     from . import mailboxes
@@ -475,6 +479,8 @@ def box_gone(store: Store, item, roster=None) -> str:
     smap = {} if str(item.mailbox or "").strip() else mailboxes.sent_map(store)
     if mailboxes.item_box(roster, item, smap, store) is not None:
         return ""
+    if roster.problems:
+        return mailboxes.problem_line(roster)
     return mailboxes.gone(item, smap, store)
 
 
@@ -1317,19 +1323,21 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
             return why
         if not item.send_hash:
             return NEVER_APPROVED
+        # The mailboxes list, read once for this item's checks below.
+        roster = _roster(store, config=config)
         # A mailbox that is gone has no From address to compare: the mail cannot go
         # (`box_check` holds it, or waits on the list's problem, before every send, and
         # this runs again once the box is back), so the stamp is not taken for changed.
-        gone = box_gone(store, item)
-        if not gone and not approval_matches(store, item):
+        gone = box_gone(store, item, roster)
+        if not gone and not approval_matches(store, item, roster):
             return CHANGED_AFTER_APPROVAL
     else:
-        gone = ""
+        roster, gone = None, ""
     if scheduled and not item.send_hash:
         # The app always stamps the hash when it schedules; an empty one means a hand- or
         # AI-edited file that nobody approved in the app.
         return "it was never scheduled in the app (no approval fingerprint)"
-    if scheduled and not gone and not approval_matches(store, item):
+    if scheduled and not gone and not approval_matches(store, item, roster):
         return "the text changed after it was scheduled"
     for att in item.attachments:
         path = store.attachment_path(item.company, att.file)
@@ -1743,10 +1751,11 @@ def pin_box(store: Store, item, box_id: str) -> None:
     match (changed after approval) stays unapproved. Outside a sequence the mailbox is
     not in the fingerprint. A stamp from before the From address counted that matched
     is stamped again with it."""
-    matched = bool(item.enrolment) and approval_matches(store, item)
+    roster = _roster(store) if item.enrolment else None
+    matched = bool(item.enrolment) and approval_matches(store, item, roster)
     item.mailbox = box_id
     if matched:
-        item.send_hash = approval_hash(store, item)
+        item.send_hash = approval_hash(store, item, roster)
 
 
 def _held(store: Store, item, reason: str, now: datetime, scheduled: bool, *,

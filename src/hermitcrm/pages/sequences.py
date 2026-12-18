@@ -35,6 +35,7 @@ from starlette.datastructures import QueryParams
 
 from .. import enrolments, messaging, outreach, seqrun, seqtoday, sequences, suppress  # noqa: F401  (seqtoday registers)
 from .. import mailboxes, seqedit
+from ..store import load_config
 from ._ctx import ctx
 
 router = APIRouter()
@@ -356,6 +357,12 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
     dates = seqrun.earliest_dates(e, c.store.today(), days)
     no_text = seqrun._no_text_yet(e) if e.state == "review" else ""
     review_pool = (e.pool or mailboxes.DEFAULT_POOL) if e.state == "review" else None
+    try:
+        # config.toml as on disk, the source an approval stamps the From address from:
+        # the app keeps its earlier settings while the file has a blocking problem.
+        on_disk = load_config(c.root)
+    except Exception:              # a file that does not parse: the banner says so
+        on_disk = {}
 
     def mail_from(item) -> str:
         """Where an email not sent yet goes from (`mailboxes.from_line`); "" without
@@ -363,7 +370,7 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
         if item is None or item.state not in seqrun.UNSENT:
             return ""
         try:
-            return mailboxes.from_line(c.config, item, review_pool=review_pool)
+            return mailboxes.from_line(on_disk, item, review_pool=review_pool)
         except Exception:          # a broken list: the card says so elsewhere
             return ""
 

@@ -776,8 +776,10 @@ def _settle(store: Store, item: outreach.Item, matched: bool, found: list[str]) 
 def _matches(store: Store, item: outreach.Item) -> bool:
     """Was the item approved as it is now? Not while its mailbox is gone: a new stamp
     then would lose the box's From address, so an edit leaves it to approve again."""
+    from . import mailboxes
     from .send import approval_matches, box_gone
-    return approval_matches(store, item) and not box_gone(store, item)
+    roster = mailboxes.load(load_config(store.root))
+    return approval_matches(store, item, roster) and not box_gone(store, item, roster)
 
 
 def _rewrite_re(store: Store, e: Enrolment, old: str, new: str,
@@ -1185,12 +1187,12 @@ def changed_items(store: Store, enrolment_id: str) -> list[outreach.Item]:
             and not box_gone(store, i, roster)]
 
 
-def _gone_refusal(store: Store, items) -> str:
+def _gone_refusal(store: Store, items, roster=None) -> str:
     """"not approved: <why>" when an email of these has a mailbox that is gone from the
     list (`send.box_gone`): a stamp then would lose its From address. "" else."""
     from . import mailboxes
     from .send import box_gone
-    roster = mailboxes.load(load_config(store.root))
+    roster = roster if roster is not None else mailboxes.load(load_config(store.root))
     for item in items:
         why = box_gone(store, item, roster)
         if why:
@@ -1221,6 +1223,7 @@ def approve(store: Store, enrolment_id: str, *, now: datetime | None = None,
     Nothing is released here: the next run does that (`run(only=...)`).
     `shown`: the `review_code` of the texts the person read (the page passes
     it; the command line does not), refused when they changed since."""
+    from . import mailboxes
     from .send import approval_hash
     now = now or store.now()
     config = load_config(store.root)
@@ -1261,12 +1264,13 @@ def approve(store: Store, enrolment_id: str, *, now: datetime | None = None,
             for item in items:
                 if item.channel == "email":
                     item.mailbox = box
-        why = _gone_refusal(store, items)
+        roster = mailboxes.load(config)
+        why = _gone_refusal(store, items, roster)
         if why:
             raise sequences.SequenceError(why)
         for item in items:
             item.state, item.ready, item.checks = "planned", now, []
-            item.send_hash = approval_hash(store, item)
+            item.send_hash = approval_hash(store, item, roster)
         e.state, e.approved = "active", now
         _commit(store, f"sequence: {e.id} approved", e, items)
     return e
@@ -1294,8 +1298,10 @@ def shown_code(store: Store, changed: list[outreach.Item]) -> str:
     person reads them, then confirms with this code, so a text changed again in
     between is never approved unseen."""
     import hashlib
+    from . import mailboxes
     from .send import approval_hash
-    parts = sorted(f"{i.id}\n{approval_hash(store, i)}" for i in changed)
+    roster = mailboxes.load(load_config(store.root))
+    parts = sorted(f"{i.id}\n{approval_hash(store, i, roster)}" for i in changed)
     return hashlib.sha256("\n\n".join(parts).encode("utf-8")).hexdigest()[:8]
 
 
@@ -1311,17 +1317,22 @@ def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None,
     nothing else stands in the way (`_crm_refusal`, which then becomes its note);
     the due step then restarts as for Resume. Paused for anything else (by the
     person, `pause --all`, an out-of-office) it stays paused with its note."""
+    from . import mailboxes
     from .send import CHANGED_AFTER_APPROVAL, NEVER_APPROVED, approval_hash
     now = now or store.now()
     with store.lock:
         e = _get(store, enrolment_id)
         _need(e, "paused", "active", doing="approved again")
-        why = _gone_refusal(store, [i for i in _items(store, e) if i.state in UNSENT])
-        if why:
-            raise sequences.SequenceError(why)
         changed = changed_items(store, e.id)
         if not changed:
             return e
+        # Only the texts it stamps: an email elsewhere in the enrolment whose mailbox is
+        # gone does not block a changed LinkedIn or WhatsApp text (`changed_items`
+        # leaves gone emails out, so this is a guard, not a filter).
+        roster = mailboxes.load(load_config(store.root))
+        why = _gone_refusal(store, changed, roster)
+        if why:
+            raise sequences.SequenceError(why)
         if shown is not None and changed and shown_code(store, changed) != shown:
             raise sequences.SequenceError(
                 "the texts changed again since you read them: run hermitcrm sequence "
@@ -1330,7 +1341,7 @@ def reapprove(store: Store, enrolment_id: str, *, now: datetime | None = None,
         if problems:
             raise sequences.SequenceError("not approved, a check fails:\n" + "\n".join(problems))
         for item in changed:
-            item.send_hash = approval_hash(store, item)
+            item.send_hash = approval_hash(store, item, roster)
             item.checks, item.send_error, item.send_note = [], "", ""
         if e.state == "paused" and (e.stop_note in (NEVER_APPROVED, CHANGED_AFTER_APPROVAL)
                                     or _moved_note(e.stop_note)):
@@ -1698,14 +1709,16 @@ def hand_over_check(store: Store, item: outreach.Item, now: datetime) -> str:
     the LinkedIn session or your mail program), else why not. The checks a send
     makes: the fingerprint (text and address as approved) and `send_check` on
     fresh facts. Never raises: a check that cannot be done is a reason."""
+    from . import mailboxes
     from .send import CHANGED_AFTER_APPROVAL, _sequence_check, approval_matches, box_gone
     try:
-        gone = box_gone(store, item)
+        roster = mailboxes.load(load_config(store.root))
+        gone = box_gone(store, item, roster)
     except Exception as exc:
         return f"its mailbox could not be checked ({exc})"
     if gone:
         return gone
-    if not approval_matches(store, item):
+    if not approval_matches(store, item, roster):
         return CHANGED_AFTER_APPROVAL
     why = _sequence_check(store, item, now)
     if why:
