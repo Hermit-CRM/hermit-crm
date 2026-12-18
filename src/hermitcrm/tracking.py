@@ -446,3 +446,21 @@ def pull(store, config: dict | None, now: datetime, *, opener=None, state=None, 
                      f"email{'s' if len(changed) != 1 else ''}")
     state.set_tracking(pulled=stamp, cursors=cursors, skew="; ".join(skews))
     return lines
+
+
+# ---------------------------------------------------------------- showing it
+
+
+def opens_line(items, today) -> str:
+    """"Opened 3 times, last today 10:12" over the given items ("Opened once, ...");
+    '' without opens, so nothing is shown."""
+    from . import dateformat
+    items = [i for i in items if i is not None and i.opens > 0 and i.open_last is not None]
+    total = sum(i.opens for i in items)
+    if not total:
+        return ""
+    last = max(i.open_last for i in items)
+    days = (today - last.date()).days
+    day = "today" if days == 0 else "yesterday" if days == 1 else dateformat.fmt(last)
+    when = f"{day} {last:%H:%M}"
+    return f"Opened once, {when}" if total == 1 else f"Opened {total} times, last {when}"
