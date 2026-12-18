@@ -281,7 +281,7 @@ def test_the_form_saves_and_never_echoes_the_secret(tmp_path):
         "hosts": "mail.example.com = https://t.example.com", "countries": "DE",
         "secret": "a-fictional-relay-secret"})
     assert saved.status_code == 303, saved.text
-    assert saved.headers["location"].endswith("#tracking")
+    assert saved.headers["location"].endswith("#send")      # the Sending tab
     assert tracking.from_config(load_config(root)).on
     page = client.get("/settings")
     assert "Open tracking: on" in page.text
