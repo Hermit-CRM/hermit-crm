@@ -6,6 +6,33 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
+## Unreleased
+
+- **A sequence's email is approved with its From address.** With a mailboxes
+  list, the approval of a sequence's email covers the From address of its
+  mailbox: when someone edits that mailbox's `from` in `config.toml` by hand
+  after you approved, the email is held and shows under *Needs you* as **Read
+  and approve again**. Mail you approved before this version stays approved
+  and goes out as before, without this check until it is approved or edited
+  again. A folder without a mailboxes list, and LinkedIn and WhatsApp
+  steps, work exactly as before. While an email's mailbox is gone from the
+  list, its enrolment says so first, and approving it again is refused until
+  it is back or moved.
+- **See which mailbox an email goes from.** With a mailboxes list, "From
+  kim@example.com (mailbox b)" shows on the Outreach card of a queued or ready
+  email with a mailbox, on the enrolment's page and in `hermitcrm sequence
+  reapprove`. An enrolment in review says "From: chosen when you approve
+  (pool main)". Without a list the pages are as they were.
+- **Agents move an enrolment only when asked.** The agent rules in
+  `CLAUDE.md` and `AGENTS.md` add `sequence move` to what an agent does only
+  when you ask, and an agent never runs `sequence move --checked`: only you
+  know you looked in Sent (format 32). Only the exact old lines are replaced;
+  a file you edited is left alone.
+- **Small text fixes.** The Learning page says "1 reviewed draft" and "1
+  reply", not "1 reviewed drafts" and "1 replies". On a contact page's call
+  settings the *Use* buttons are gone where the choice already applies when
+  you pick it (they stay when JavaScript is off).
+
 ## 1.6.0 (2026-12-09)
 
 - **Three sequences ship with Hermit.** *Cold email: four emails*, *Cold,
