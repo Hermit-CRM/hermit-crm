@@ -1,0 +1,88 @@
+# Dependabot auto-merge
+#
+# What this does, in plain English:
+# When Dependabot opens or updates a pull request that only moves a dependency
+# up a minor or patch version (1.2.3 -> 1.3.0 or 1.2.4), this waits until every
+# other check on the pull request has passed and then squash-merges it.
+# A major version bump (1.x -> 2.0), a failing or cancelled check, or a check
+# that does not finish within 60 minutes leaves the pull request open for a
+# person to look at.
+#
+# Why it waits itself instead of using GitHub's "auto-merge" button:
+# The ruleset on main only requires pr-safety-check, which is skipped for
+# Dependabot's branches, so GitHub's auto-merge would merge before pytest ran.
+#
+# How it stays safe:
+# - It only runs for pull requests that Dependabot itself opened, from a branch
+#   in this repository (never a fork), and checks the author again in the job.
+# - It never checks out or runs the pull request's code; it only reads the
+#   update type and the check results, then asks GitHub to merge.
+# - Merging into main does not publish anything: releases only happen when a
+#   v* tag is pushed (release.yml).
+name: dependabot-automerge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  automerge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Read what Dependabot is updating
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Leave major updates for a person
+        if: steps.meta.outputs.update-type == 'version-update:semver-major'
+        run: echo "Major update (${{ steps.meta.outputs.dependency-names }}); not merging automatically."
+
+      - name: Wait for the other checks, then merge
+        if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SELF: ${{ github.job }}
+        run: |
+          set -euo pipefail
+          # Give the other workflows a moment to register their checks.
+          sleep 60
+          deadline=$(( $(date +%s) + 3600 ))
+          while :; do
+            # Every check run on the head commit except this job itself.
+            runs=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+              --jq "[.check_runs[] | select(.name != \"$SELF\")]")
+            total=$(jq 'length' <<<"$runs")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            bad=$(jq -r '[.[] | select(.status == "completed" and
+                     (.conclusion | IN("success","skipped","neutral") | not)) | .name] | join(", ")' <<<"$runs")
+            if [ -n "$bad" ]; then
+              echo "Not merging: these checks did not pass: $bad"
+              exit 1
+            fi
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "Not merging: checks still running after 60 minutes."
+              exit 1
+            fi
+            echo "Waiting for $pending of $total checks..."
+            sleep 30
+          done
+          # --match-head-commit: refuse if Dependabot pushed again meanwhile.
+          gh pr merge "$PR" --squash --delete-branch --match-head-commit "$HEAD_SHA"

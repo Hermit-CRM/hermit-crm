@@ -1,6 +1,11 @@
 # Dependabot checks once a week whether the tools and libraries Hermit CRM
 # depends on have newer versions, and opens a pull request when one does.
 # Security fixes arrive as soon as they are published, whatever the schedule.
+#
+# Minor and patch updates are grouped into one pull request per ecosystem, so
+# they no longer conflict with each other in uv.lock. Those are merged by
+# .github/workflows/dependabot-automerge.yml once every check passes; major
+# updates still come one per pull request and wait for a person.
 version: 2
 updates:
   # Python packages: pyproject.toml and uv.lock
@@ -8,15 +13,24 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
 
   # The actions used by the workflows in .github/workflows
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
 
   # The website's container image (website/Dockerfile)
   - package-ecosystem: "docker"
     directory: "/website"
     schedule:
       interval: "weekly"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
