@@ -74,10 +74,13 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
     skip = today.Action("Skip", f"{base}/skip", "post", (("step", str(step.n)),),
                         secondary=True)
     record = f"/companies/{company.slug}/contacts/{contact.slug}"
-    title, actions, extra = "", [], ""
+    title, actions, extra, rank = "", [], "", 0
     if step.type == "call":
         title = step.title or "Call"
         actions = [today.Action("Call", f"{record}?call=1"), skip]
+        opened = _opened(store, e, today_)
+        if opened:                  # open tracking: shown, and first among the calls
+            extra, rank = f"; {opened} (unreliable)", -1
     elif step.type == "task":
         title = step.title or "Task"
         actions = [today.Action("Done", f"{base}/done", "post", (("step", str(step.n)),)), skip]
@@ -128,7 +131,16 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
         reason += f", due since {fmt_date(due)}"
     return today.Item(kind=SEQ_STEP, company=company, contact=contact, title=title,
                       reason=reason + extra, due=due, href=record, actions=tuple(actions),
-                      key=f"sequence-{e.id}")
+                      key=f"sequence-{e.id}", rank=rank)
+
+
+def _opened(store, e: enrolments.Enrolment, today_: date) -> str:
+    """"Opened 3 times, last today 10:12" over the enrolment's emails ('' without
+    opens: open tracking off, or nothing opened). Shown only; it changes nothing."""
+    from . import tracking
+    mails = [outreach.get_item(store.root, s.item) for s in e.steps
+             if s.type == "email" and s.item]
+    return tracking.opens_line(mails, today_)
 
 
 def waiting(store, config: dict, active: list) -> dict[str, str]:

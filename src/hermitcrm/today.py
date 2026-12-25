@@ -104,6 +104,7 @@ class Item:
     count: int = 1               # how many things this row stands for
     urgency: int = -1            # the group's place in ORDER; build() sets it
     key: str = ""                # unique on the page; the row's anchor
+    rank: int = 0                # within its group, lower first (a call whose mail was opened)
 
     @property
     def who(self) -> str:
@@ -202,7 +203,7 @@ def _name(provider) -> str:
 
 
 def _sort_key(item: Item):
-    return (item.urgency, item.due or date.max, item.title.lower(), item.key)
+    return (item.urgency, item.rank, item.due or date.max, item.title.lower(), item.key)
 
 
 def _once_per_company(items: list[Item]) -> list[Item]:

@@ -48,6 +48,7 @@
       {% if s.run.brief and not s.item %}<p class="small">{{ s.run.brief }}</p>{% endif %}
       {% for p in s.problems %}<p class="small error">{{ p }}</p>{% endfor %}
       {% for f in s.flags %}<p class="small sequence-flag">{{ f }}</p>{% endfor %}
+      {% if s.opens %}<p class="small sequence-opens">{{ s.opens }} <a href="/help/sending#open-tracking">(unreliable)</a></p>{% endif %}
       {% if s.item %}{% set item = s.item %}{% if s['from'] %}<p class="small mail-from">{{ s['from'] }}</p>{% endif %}
         {% if s.editable %}{% set n = s.run.n %}{% set f = 'card-' ~ e.id %}
         <div class="sequence-edit">
