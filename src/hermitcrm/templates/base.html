@@ -1,7 +1,7 @@
 {% from "icons.html" import icon %}
 {% from "macros.html" import handoff as handoff_box, upgrade_form %}
 <!doctype html>
-<html lang="en" data-theme="{{ theme or 'light' }}" data-date-style="{{ date_style() }}" data-boot="{{ boot_id() }}" data-version="{{ hermitcrm_version }}" data-sidebar="{{ sidebar or 'expanded' }}">
+<html lang="{{ current_language or 'en' }}" data-theme="{{ theme or 'light' }}" data-date-style="{{ date_style() }}" data-boot="{{ boot_id() }}" data-version="{{ hermitcrm_version }}" data-sidebar="{{ sidebar or 'expanded' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

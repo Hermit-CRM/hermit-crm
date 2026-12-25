@@ -64,7 +64,7 @@ from . import layout, pages
 from . import jobs as background
 from . import playbook, textsource
 from . import enrolments as seq_enrolments
-from . import dateformat, schedule, scrape, secrets, task_types, usertheme, vcard
+from . import dateformat, i18n, schedule, scrape, secrets, task_types, usertheme, vcard
 from . import stage_ops
 from . import stages as stages_mod
 from . import (exemplars, learning, linkedin, mailboxes, notes, outreach, routines, send,
@@ -1324,6 +1324,18 @@ def create_app(root: Path, config: dict | None = None,
             app.state.index_head = head
 
     @app.middleware("http")
+    async def page_language(request: Request, call_next):
+        # Which language this request renders in (i18n.py): the setting when it
+        # names a language with a catalog, else the browser's Accept-Language,
+        # else English. Set before any page renders and reset afterwards.
+        token = i18n.set_language(i18n.resolve(config.get("language"),
+                                               request.headers.get("accept-language")))
+        try:
+            return await call_next(request)
+        finally:
+            i18n.reset_language(token)
+
+    @app.middleware("http")
     async def requalify_sweep(request: Request, call_next):
         # Parked companies whose "requalify on" date has arrived go back to
         # prospect the next time any page is opened (idempotent, one commit).
@@ -1511,6 +1523,9 @@ def create_app(root: Path, config: dict | None = None,
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     # Compiled once per process, not once per app (templatecache.py).
     templates.env.bytecode_cache = templatecache.SHARED
+    # {% trans %} blocks and _() in the templates (i18n.py). The language is per
+    # request; a string with no catalog entry stays the English it is written in.
+    i18n.install_jinja(templates.env)
     app.state.templates = templates  # modules that add page globals (yours_pins) reach it here
     templates.env.globals.update(
         upgrade_banner=upgrade_banner,
@@ -1669,6 +1684,8 @@ def create_app(root: Path, config: dict | None = None,
             "disclaimer_points": disclaimer.POINTS,
             "help_topic": helpdocs.topic_for(request.url.path),
             "theme": str(config.get("theme") or "light"),
+            "language": i18n.normalise_setting(config.get("language")),
+            "current_language": i18n.current(),
             "sidebar": sidebar_start(config),
             "user_theme": usertheme.path(root) is not None,
             "ask_page": safe_page(adjust.page_path(request.url.path, request.url.query)),
@@ -4101,6 +4118,7 @@ def create_app(root: Path, config: dict | None = None,
             "themes": setup_steps.THEMES,
             "date_formats": setup_steps.DATE_FORMATS,
             "date_format": dateformat.style(),
+            "language_choices": i18n.choices(),
             "sidebar_states": setup_steps.SIDEBAR_STATES,
             "theme_file": usertheme.status(root),
             "theme_example": usertheme.EXAMPLE,
@@ -4707,6 +4725,15 @@ def create_app(root: Path, config: dict | None = None,
                          sidebar: str = Form("")):
         check_csrf(csrf_token)
         result = setup_steps.save_sidebar(root, sidebar)
+        if not result.ok:
+            return setup_invalid(request, result, "appearance")
+        return setup_done(result, "appearance")
+
+    @app.post("/settings/language")
+    def settings_language(request: Request, csrf_token: str = Form(""),
+                          language: str = Form("")):
+        check_csrf(csrf_token)
+        result = setup_steps.save_language(root, language)
         if not result.ok:
             return setup_invalid(request, result, "appearance")
         return setup_done(result, "appearance")
