@@ -1160,9 +1160,9 @@ def _get(store: Store, enrolment_id: str) -> Enrolment:
 def _need(e: Enrolment, *states: str, doing: str) -> None:
     if e.state not in states:
         raise sequences.SequenceError(
-            _("%(id)s is %(state)s; %(doing)s is only possible for an enrolment that is "
-              "%(states)s") % {"id": e.id, "state": e.state, "states": " or ".join(states),
-                               "doing": doing})
+            _("%(id)s is %(state)s; only an enrolment that is %(states)s can be "
+              "%(doing)s") % {"id": e.id, "state": e.state, "states": " or ".join(states),
+                              "doing": doing})
 
 
 def _items(store: Store, e: Enrolment) -> list[outreach.Item]:

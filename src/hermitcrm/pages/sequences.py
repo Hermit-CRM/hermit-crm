@@ -922,7 +922,7 @@ def _edited(result) -> str:
     if rewritten:
         steps = ", ".join(str(n) for n in rewritten)
         text += ngettext(" The subject of step %(steps)s follows it.",
-                         " The subjects of steps %(steps)s follows it.",
+                         " The subjects of steps %(steps)s follow it.",
                          len(rewritten)) % {"steps": steps}
     return text
 
@@ -934,7 +934,7 @@ def _saved(result) -> str:
     text = _("Saved step %(steps)s.") % {"steps": ", ".join(str(n) for n in saved)}
     if followed:
         text += ngettext(" The subject of step %(steps)s follows it.",
-                         " The subjects of steps %(steps)s follows it.",
+                         " The subjects of steps %(steps)s follow it.",
                          len(followed)) % {"steps": ", ".join(str(n) for n in followed)}
     return text
 
