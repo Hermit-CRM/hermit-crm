@@ -32,6 +32,7 @@ from hermitcrm.setup import set_config_values
 WRITE_TOOLS = ("update_company", "update_contact", "move_stage", "add_task",
                "complete_task", "reopen_task", "edit_outreach_draft", "skip_outreach")
 ITEM = "2026-09-10T0900-email-acme-jane-roe"
+FIXED_NOW = datetime(2026, 9, 10, 9, 0)   # the clock these tests run on
 
 
 def git(root, *args):
@@ -55,6 +56,10 @@ def folder(tmp_path):
 @pytest.fixture
 def tools(folder):
     store = cli.build_store(folder)
+    # The files carry `updated` to the minute. On the wall clock an undo,
+    # compared byte for byte, goes red whenever the minute turns between the
+    # write and the undo (seen on a slow macOS runner).
+    store.clock = lambda: FIXED_NOW
     found = {t.name: t for t in mcp.build_tools(folder, store)}
     call(found, "add_company", name="Acme BV", country="NL")
     call(found, "add_contact", company="acme", name="Jane Roe", title="CTO")
@@ -317,7 +322,7 @@ def draft(tools, folder):
         id=ITEM, state="drafted", company="acme", contact="jane-roe",
         subject="Quick idea", body="Hi Jane,\n\nA quick idea.\n",
         ai_subject="Quick idea", ai_body="Hi Jane,\n\nA quick idea.\n",
-        created=datetime(2026, 9, 10, 9, 0)))
+        created=FIXED_NOW))
     commit_all(folder, "a draft")
     return folder / "outreach" / f"{ITEM}.md"
 
