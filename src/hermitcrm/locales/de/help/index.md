@@ -7,7 +7,14 @@ Hermit CRM ist ein CRM, das ein Ordner aus Markdown-Dateien in Git ist. Die Web-
 ## Themen {#topics}
 
 - **[Erste Schritte](/welcome)**: dreizehn Schritte, jeder abgehakt, sobald er tatsächlich passiert ist, und ein Rundgang, der auf jeden Teil des Bildschirms zeigt.
-- **[Mach es zu deinem](/help/adjust)**: beschreibe eine Änderung und dein eigener KI-Agent baut sie in deinem Datenordner: Felder, das Aussehen, Dashboards, Seitenlayouts, Routinen, Massenänderungen. Jede Änderung lässt sich mit einem Klick rückgängig machen. Die Rezepte, denen dein Agent folgt: [Felder](/help/adjust-fields), [Dashboards](/help/adjust-dashboards), [Seitenlayout](/help/adjust-layout), [Massenänderungen](/help/adjust-bulk), [Abschlussstufen](/help/adjust-stages), [Routinen](/help/adjust-routines), [Nachrichten](/help/adjust-messages), [das Aussehen](/help/adjust-look), [Daten hereinbringen](/help/adjust-connect), [etwas, das Hermit noch nicht kann](/help/adjust-feature).
+- **[Mach es zu deinem](/help/adjust)**: beschreibe eine Änderung und dein eigener KI-Agent baut sie
+  in deinem Datenordner: Felder, das Aussehen, Dashboards, Seitenlayouts, Routinen, Massenänderungen.
+  Jede Änderung lässt sich mit einem Klick rückgängig machen. Die Rezepte, denen dein Agent folgt:
+  [Felder](/help/adjust-fields), [Dashboards](/help/adjust-dashboards),
+  [Seitenlayout](/help/adjust-layout), [Massenänderungen](/help/adjust-bulk),
+  [Abschlussstufen](/help/adjust-stages), [Routinen](/help/adjust-routines),
+  [Nachrichten](/help/adjust-messages), [das Aussehen](/help/adjust-look), [Daten
+  hereinbringen](/help/adjust-connect), [etwas, das Hermit noch nicht kann](/help/adjust-feature).
 - **Die Startseite** (`/`, das Logo): Erste Schritte, bis jeder Schritt abgehakt ist oder du auf *Beim Start nicht öffnen* klickst. Danach: [Was jetzt zu tun ist](#today), eine Liste dessen, was auf dich wartet, dann Ablegen und die Zahlen des letzten Monats.
 - [Pipeline](/help/pipeline): das Board, Stufen, Filter und die geschlossenen Listen.
 - [Kalender](/help/calendar): das Monatsraster, Meetings dieser Woche, Firmen ohne Kontakt.
@@ -50,7 +57,13 @@ Die Gruppen, in dieser Reihenfolge:
 2. **Überfällige Aufgaben**: offene Aufgaben, deren Datum vorbei ist.
 3. **Heute**: die Meetings von heute aus dem Kalender-Import und das Briefing von heute aus einer [Briefing-Routine](/help/adjust-routines).
 4. **Fällige Sequenzschritte**: die Schritte einer [Sequenz](/help/sequences#steps-that-are-yours), die heute von dir zu tun sind (ein Anruf, eine Aufgabe, eine WhatsApp-Nachricht, ein LinkedIn-Schritt, eine manuelle E-Mail), die Personen, die auf deine Prüfung warten, und die Sequenzen, die pausiert sind und dich brauchen.
-5. **Für dich vorbereitet**: Entwürfe, die deine Routinen und [Autopilot](/help/settings#autopilot) geschrieben haben (nichts wird gesendet: *Entwurf prüfen*, ihn selbst senden, dann *Ich habe das gesendet* klicken), und die Vorschläge von Autopilot für den nächsten Schritt (*Freigeben* fügt die Aufgabe hinzu, *Bearbeiten* lässt dich sie zuerst ändern, *Verwerfen* verwirft sie), und die [Vorschläge nach jedem Kontakt](/help/settings#after-contact-suggestions), gemacht aus dem, was du gerade erfasst hast (ein nächster Schritt, ein Stufenwechsel, eine Tatsache oder eine Notiz; die Firmenseite zeigt dieselben). Konnte Autopilot nicht laufen, sagt eine Zeile hier, warum.
+5. **Für dich vorbereitet**: Entwürfe, die deine Routinen und [Autopilot](/help/settings#autopilot)
+  geschrieben haben (nichts wird gesendet: *Entwurf prüfen*, ihn selbst senden, dann *Ich habe das
+  gesendet* klicken), und die Vorschläge von Autopilot für den nächsten Schritt (*Freigeben* fügt die
+  Aufgabe hinzu, *Bearbeiten* lässt dich sie zuerst ändern, *Verwerfen* verwirft sie), und die
+  [Vorschläge nach jedem Kontakt](/help/settings#after-contact-suggestions), gemacht aus dem, was du
+  gerade erfasst hast (ein nächster Schritt, ein Stufenwechsel, eine Tatsache oder eine Notiz; die
+  Firmenseite zeigt dieselben). Konnte Autopilot nicht laufen, sagt eine Zeile hier, warum.
 6. **Heute fällig**: offene Aufgaben, die heute fällig sind.
 7. **Warten auf sie**: Nachrichten von dir, die niemand beantwortet hat (die Nachfassetipps des Radars).
 8. **Kontakt halten**: Personen außerhalb eines offenen Abschlusses, mit denen du seit `keep_in_touch_days` Tagen nicht gesprochen hast (Standard 180).
