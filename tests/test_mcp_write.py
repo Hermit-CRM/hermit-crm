@@ -55,6 +55,10 @@ def folder(tmp_path):
 @pytest.fixture
 def tools(folder):
     store = cli.build_store(folder)
+    # A fixed clock: records carry an `updated` stamp to the minute, and a test
+    # that compares a file before and after a round trip fails when a slow run
+    # crosses a minute boundary in between.
+    store.clock = lambda: datetime(2026, 12, 1, 9, 30)
     found = {t.name: t for t in mcp.build_tools(folder, store)}
     call(found, "add_company", name="Acme BV", country="NL")
     call(found, "add_contact", company="acme", name="Jane Roe", title="CTO")
