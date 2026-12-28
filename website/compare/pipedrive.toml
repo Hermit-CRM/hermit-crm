@@ -85,9 +85,10 @@ and approve every text of it first, and nothing goes out before that. Once you
 turn sending on, its automatic emails go out from your own mailbox, in your
 working hours and under a daily cap. Calls, tasks and the LinkedIn and WhatsApp
 messages are yours to do; Hermit does not send on LinkedIn. A reply, a bounce, an
-opt-out or a closed deal stops the sequence. There is no open tracking, since
-the mail is plain text with no tracking pixel, and nothing for a team: Hermit
-CRM is built for one person.
+opt-out or a closed deal stops the sequence. Open tracking is off by default:
+the mail is plain text with no tracking pixel unless you switch it on and host
+the relay yourself. There is nothing for a team: Hermit CRM is built for one
+person.
 """
 
 [[sources]]
