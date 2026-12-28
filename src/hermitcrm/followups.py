@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from .i18n import gettext as _
 from .models import Contact, Direction, Interaction, do_not_contact
 from .store import Store
 
@@ -101,15 +102,15 @@ class Followup:
     def speaker(self) -> str:
         """Whose words `preview` are: "you" for a message you sent, otherwise the
         person's name ("they" when the interaction names nobody)."""
-        return "you" if self.kind == NUDGE else (self.who or "they")
+        return _("you") if self.kind == NUDGE else (self.who or _("they"))
 
     @property
     def reason(self) -> str:
         """Why this is on the list. The day count is a column of its own, so it
         is deliberately not repeated here."""
         if self.kind == REPLY:
-            return f"{self.who or 'they'} wrote, no reply from you"
-        return f"you wrote {self.who or 'them'}, nothing back"
+            return _("%(who)s wrote, no reply from you") % {"who": self.who or _("they")}
+        return _("you wrote %(who)s, nothing back") % {"who": self.who or _("them")}
 
 
 def _is_greeting(line: str) -> bool:

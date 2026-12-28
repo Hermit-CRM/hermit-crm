@@ -29,6 +29,7 @@ import html
 import re
 from pathlib import Path
 
+
 HERE = Path(__file__).resolve().parent
 
 # Fixed order: the index first, then the nav order, then the reference pages.
@@ -54,15 +55,52 @@ def path_for(topic: str) -> Path | None:
     return HERE / f"{known}.md" if known else None
 
 
+def _locale_module():
+    """hermitcrm.i18n, or None when this file is read on its own (website build
+    loads the help package without the app around it)."""
+    try:
+        from .. import i18n
+    except ImportError:
+        return None
+    return i18n
+
+
+def translated_path(topic: str) -> Path | None:
+    """The file for a topic in the page's language, when there is one.
+
+    A translated page lives beside the catalogs: `locales/<language>/help/
+    <topic>.md`. English is the source, so it never has a copy here.
+    """
+    known = next((t for t in TOPICS if t == topic), None)
+    i18n = _locale_module()
+    if known is None or i18n is None or i18n.current() == i18n.DEFAULT:
+        return None
+    path = i18n.LOCALES / i18n.current() / "help" / f"{known}.md"
+    return path if path.is_file() else None
+
+
 def read(topic: str) -> str | None:
-    """The Markdown of a topic, or None when there is no such topic."""
+    """The Markdown of a topic, or None when there is no such topic.
+
+    In a translated language the page's translation wins; without one the
+    English page is read, and `translated` says so (the page prints a note).
+    """
     path = path_for(topic)
     if path is None:
         return None
+    path = translated_path(topic) or path
     try:
         return path.read_text(encoding="utf-8")
     except OSError:
         return None
+
+
+def translated(topic: str) -> bool:
+    """Whether this topic exists in the page's language (English always does)."""
+    i18n = _locale_module()
+    if i18n is None or i18n.current() == i18n.DEFAULT:
+        return True
+    return translated_path(topic) is not None
 
 
 def title_of(text: str) -> str:
@@ -146,6 +184,7 @@ def topic_for(path: str) -> str:
 
 _FENCE = re.compile(r"^```")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+_ANCHOR_PIN = re.compile(r"\s*\{#([A-Za-z0-9_-]+)\}\s*$")
 _UL = re.compile(r"^[-*]\s+(.*)$")
 _OL = re.compile(r"^\d+\.\s+(.*)$")
 _TABLE_SEP = re.compile(r"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
@@ -254,12 +293,15 @@ def render(text: str) -> str:
             flush_list()
             level = len(m.group(1))
             title = m.group(2).strip()
+            pin = _ANCHOR_PIN.search(title)
+            if pin:   # "## Titel {#anchor}": the anchor a translation keeps
+                title = title[:pin.start()]
             if level == 1:
                 out.append(f"<h1>{inline(title)}</h1>")
             else:
                 # Sub-headings get an id, so a page can link straight to its
                 # topic: Settings' "How it works" goes to /help/settings#bcc-capture.
-                anchor = heading_anchor(title)
+                anchor = pin.group(1) if pin else heading_anchor(title)
                 while anchor in anchors:
                     anchor += "-"
                 anchors.add(anchor)

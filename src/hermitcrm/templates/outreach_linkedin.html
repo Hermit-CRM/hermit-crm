@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {# The LinkedIn session (spec part 08, hermitcrm/linkedin.py). Nothing on this page talks
    to LinkedIn: it copies the text and opens the profile; you send it yourself. #}
-{% block title %}LinkedIn session{% endblock %}
+{% block title %}{{ _('LinkedIn session') }}{% endblock %}
 {% block content %}
-<h1>LinkedIn session</h1>
-<p class="small">You send every message yourself on linkedin.com, so the account stays yours. Hermit shows one approved touch at a time, keeps the caps and a pause between cards, and logs exactly what you sent. <a href="/help/sending#linkedin">Why it works this way</a> &middot; <a href="/outreach">Back to Outreach</a></p>
+<h1>{{ _('LinkedIn session') }}</h1>
+<p class="small">{% trans url='/help/sending#linkedin', back='/outreach' %}You send every message yourself on linkedin.com, so the account stays yours. Hermit shows one approved touch at a time, keeps the caps and a pause between cards, and logs exactly what you sent. <a href="{{ url }}">Why it works this way</a> &middot; <a href="{{ back }}">Back to Outreach</a>{% endtrans %}</p>
 
-<section class="linkedin-counters" aria-label="Today">
-  <p>Invites today <strong>{{ have.invites_today }}/{{ cfg.invites_per_day }}</strong> &middot; last 7 days <strong>{{ have.invites_week }}/{{ cfg.invites_per_week }}</strong> &middot; messages today <strong>{{ have.messages_today }}/{{ cfg.messages_per_day }}</strong> &middot; this session <strong>{{ session.count if session.active else 0 }}/{{ cfg.session_size }}</strong>{% if have.blocked %} &middot; <span class="warning">invites paused: LinkedIn's weekly limit was hit</span>{% endif %}</p>
+<section class="linkedin-counters" aria-label="{{ _('Today') }}">
+  <p>{{ _('Invites today') }} <strong>{{ have.invites_today }}/{{ cfg.invites_per_day }}</strong> &middot; {{ _('last 7 days') }} <strong>{{ have.invites_week }}/{{ cfg.invites_per_week }}</strong> &middot; {{ _('messages today') }} <strong>{{ have.messages_today }}/{{ cfg.messages_per_day }}</strong> &middot; {{ _('this session') }} <strong>{{ session.count if session.active else 0 }}/{{ cfg.session_size }}</strong>{% if have.blocked %} &middot; <span class="warning">{{ _("invites paused: LinkedIn's weekly limit was hit") }}</span>{% endif %}</p>
 </section>
 
 {% if session.active %}
@@ -21,45 +21,45 @@
     </p>
     <p class="small">{% if company %}<a href="/companies/{{ i.company }}">{{ company.name }}</a> &middot; {{ company.stage }}{% endif %}</p>
     <pre class="outreach-text" id="li-text">{{ card.text }}</pre>
-    <p class="small{% if card.length > card.limit %} warning{% endif %}">{{ card.length }} / {{ card.limit }} characters</p>
+    <p class="small{% if card.length > card.limit %} warning{% endif %}">{% trans length=card.length, limit=card.limit %}{{ length }} / {{ limit }} characters{% endtrans %}</p>
     <p class="small" id="li-wait" aria-live="polite"></p>
     <div class="draft-actions">
       {% if contact and contact.linkedin %}
-      <button type="button" id="li-open" data-url="{{ contact.linkedin | href }}" data-copy-target="li-text"{% if wait %} disabled{% endif %}>Open profile &amp; copy</button>
+      <button type="button" id="li-open" data-url="{{ contact.linkedin | href }}" data-copy-target="li-text"{% if wait %} disabled{% endif %}>{{ _('Open profile &amp; copy') }}</button>
       {% else %}
-      <button type="button" disabled title="This contact has no LinkedIn address">Open profile &amp; copy</button>
-      <a class="button secondary" href="/companies/{{ i.company }}/contacts/{{ i.contact }}">Add their LinkedIn address</a>
+      <button type="button" disabled title="{{ _('This contact has no LinkedIn address') }}">{{ _('Open profile &amp; copy') }}</button>
+      <a class="button secondary" href="/companies/{{ i.company }}/contacts/{{ i.contact }}">{{ _('Add their LinkedIn address') }}</a>
       {% endif %}
       <form method="post" action="/outreach/linkedin/{{ i.id }}/sent" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" title="I sent it on LinkedIn: log it exactly as it is shown here">Sent</button>
+        <button type="submit" title="{{ _('I sent it on LinkedIn: log it exactly as it is shown here') }}">{{ _('Sent') }}</button>
       </form>
       {% if card.kind == 'note' and i.pitch %}
       <form method="post" action="/outreach/linkedin/{{ i.id }}/already" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="secondary" title="We are connected already: the card becomes the message after the note">Already connected</button>
+        <button type="submit" class="secondary" title="{{ _('We are connected already: the card becomes the message after the note') }}">{{ _('Already connected') }}</button>
       </form>
       {% elif card.kind == 'note' and i.enrolment %}
       <form method="post" action="/outreach/linkedin/{{ i.id }}/already" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="secondary" title="We are connected already: no invite is needed, and the sequence moves on">Already connected (skips this step)</button>
+        <button type="submit" class="secondary" title="{{ _('We are connected already: no invite is needed, and the sequence moves on') }}">{{ _('Already connected (skips this step)') }}</button>
       </form>
       {% elif card.kind == 'message' and i.enrolment %}
       <form method="post" action="/outreach/linkedin/{{ i.id }}/not-connected" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="secondary" title="We are not connected, so LinkedIn will not let me message them: skip this step">Not connected</button>
+        <button type="submit" class="secondary" title="{{ _('We are not connected, so LinkedIn will not let me message them: skip this step') }}">{{ _('Not connected') }}</button>
       </form>
       {% endif %}
-      <button type="button" class="secondary" data-skip-toggle="{{ i.id }}" aria-controls="failed-{{ i.id }}" aria-expanded="false">Couldn't send</button>
+      <button type="button" class="secondary" data-skip-toggle="{{ i.id }}" aria-controls="failed-{{ i.id }}" aria-expanded="false">{{ _("Couldn't send") }}</button>
     </div>
     <form method="post" action="/outreach/linkedin/{{ i.id }}/failed" class="outreach-skip" id="failed-{{ i.id }}" hidden>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <span class="small">What happened?</span>
-      <input name="note" placeholder="note (optional, type it first)" size="26" aria-label="Note">
+      <span class="small">{{ _('What happened?') }}</span>
+      <input name="note" placeholder="{{ _('note (optional, type it first)') }}" size="26" aria-label="{{ _('Note') }}">
       <span class="outreach-skip-reasons">
-        <button type="submit" name="reason" value="profile-gone" class="secondary">Profile is gone</button>
-        <button type="submit" name="reason" value="weekly-limit" class="secondary" title="LinkedIn said the weekly invite limit is reached">Weekly limit message</button>
-        <button type="submit" name="reason" value="other" class="secondary">Something else</button>
+        <button type="submit" name="reason" value="profile-gone" class="secondary">{{ _('Profile is gone') }}</button>
+        <button type="submit" name="reason" value="weekly-limit" class="secondary" title="{{ _('LinkedIn said the weekly invite limit is reached') }}">{{ _('Weekly limit message') }}</button>
+        <button type="submit" name="reason" value="other" class="secondary">{{ _('Something else') }}</button>
       </span>
     </form>
   </article>
@@ -68,14 +68,14 @@
   {% endif %}
   <form method="post" action="/outreach/linkedin/end" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit" class="secondary">End the session</button>
+    <button type="submit" class="secondary">{{ _('End the session') }}</button>
   </form>
 {% else %}
   {% if can_start %}
   <form method="post" action="/outreach/linkedin/start" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit">Start session</button>
-    <span class="small">Up to {{ cfg.session_size }} touches, about {{ cfg.gap[0] }}-{{ cfg.gap[1] }} seconds between cards: roughly {{ (cfg.session_size * 50 / 60) | round | int }} minutes.</span>
+    <button type="submit">{{ _('Start session') }}</button>
+    <span class="small">{% trans size=cfg.session_size, low=cfg.gap[0], high=cfg.gap[1], minutes=(cfg.session_size * 50 / 60) | round | int %}Up to {{ size }} touches, about {{ low }}-{{ high }} seconds between cards: roughly {{ minutes }} minutes.{% endtrans %}</span>
   </form>
   {% else %}
   <p class="small">{{ why_not }}.</p>
@@ -83,29 +83,29 @@
 {% endif %}
 
 <section class="linkedin-waiting">
-  <h2>Waiting to accept ({{ waiting | length }})</h2>
+  <h2>{% trans count=waiting | length %}Waiting to accept ({{ count }}){% endtrans %}</h2>
   {% if waiting %}
   <ul class="outreach-reply-list">
   {% for row in waiting %}{% set i = row.item %}
     <li class="outreach-reply">
       <p>{% if row.contact %}<a href="/companies/{{ i.company }}/contacts/{{ i.contact }}">{{ row.contact.name }}</a>{% else %}{{ i.contact }}{% endif %}
-        <span class="small">invited {{ fmt_date(i.invite_sent) }}, {{ row.days }} day{{ 's' if row.days != 1 }} ago</span></p>
-      {% if row.remind %}<p class="small warning">Pending for {{ row.days }} days: withdraw it on LinkedIn? Many pending invites count against the account.</p>{% endif %}
+        <span class="small">{% trans date=fmt_date(i.invite_sent) %}invited {{ date }},{% endtrans %} {% trans count=row.days %}{{ count }} day ago{% pluralize %}{{ count }} days ago{% endtrans %}</span></p>
+      {% if row.remind %}<p class="small warning">{% trans count=row.days %}Pending for {{ count }} days: withdraw it on LinkedIn? Many pending invites count against the account.{% endtrans %}</p>{% endif %}
       <div class="draft-actions">
         <form method="post" action="/outreach/linkedin/{{ i.id }}/accepted" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit"{% if not i.pitch and not i.enrolment %} disabled title="This item has no message to send after they accept"{% endif %}>Accepted</button>
+          <button type="submit"{% if not i.pitch and not i.enrolment %} disabled title="{{ _('This item has no message to send after they accept') }}"{% endif %}>{{ _('Accepted') }}</button>
         </form>
         <form method="post" action="/outreach/linkedin/{{ i.id }}/withdrawn" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="secondary" title="I withdrew the invite on LinkedIn">Withdrawn</button>
+          <button type="submit" class="secondary" title="{{ _('I withdrew the invite on LinkedIn') }}">{{ _('Withdrawn') }}</button>
         </form>
       </div>
     </li>
   {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">No invites are waiting. After you send a connection note it waits here until you mark it accepted.</p>
+  <p class="empty">{{ _('No invites are waiting. After you send a connection note it waits here until you mark it accepted.') }}</p>
   {% endif %}
 </section>
 
@@ -120,7 +120,7 @@
   function tick() {
     if (!label) return;
     if (left > 0) {
-      label.textContent = "Next card unlocks in " + left + " s. Take a breath.";
+      label.textContent = {{ _('Next card unlocks in %(seconds)s s. Take a breath.', seconds='__N__') | tojson }}.replace('__N__', left);
       left -= 1;
       window.setTimeout(tick, 1000);
     } else {
@@ -132,7 +132,7 @@
   if (open) open.addEventListener("click", function () {
     var text = document.getElementById(open.dataset.copyTarget).textContent;
     function go(ok) {
-      open.textContent = ok ? "Copied: paste it on LinkedIn" : "Copy failed: select the text above";
+      open.textContent = ok ? {{ _('Copied: paste it on LinkedIn') | tojson }} : {{ _('Copy failed: select the text above') | tojson }};
       window.open(open.dataset.url, "_blank", "noopener");
     }
     if (navigator.clipboard && window.isSecureContext) {

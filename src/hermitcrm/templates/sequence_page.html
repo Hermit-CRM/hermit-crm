@@ -5,7 +5,7 @@
 {% block title %}{{ c.contact.name if c.contact else c.e.record }}: {{ c.e.name or c.e.sequence }}{% endblock %}
 {% block content %}
 <script src="/static/sequences.js?v={{ asset_version }}" defer></script>
-<p class="small"><a href="/sequences">&larr; Sequences</a></p>
+<p class="small"><a href="/sequences">&larr; {{ _('Sequences') }}</a></p>
 <h1>{{ c.e.name or c.e.sequence }}</h1>
 {% if c.changed %}{{ reapprove_card(c, '/sequences/' ~ c.e.id) }}{% endif %}
 {{ card(c, '/sequences/' ~ c.e.id) }}

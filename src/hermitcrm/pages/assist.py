@@ -21,6 +21,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from .. import assist, autopilot
+from ..i18n import gettext as _
 from ..models import ValidationError
 from ._ctx import ctx
 
@@ -42,14 +43,14 @@ def settings_autopilot(request: Request, csrf_token: str = Form(""),
     c.check_csrf(csrf_token)
     errors = autopilot.save_settings(c.root, on, daily_cap)
     if errors:
-        return _flashed("/settings", "Not saved: " + " ".join(errors.values()),
+        return _flashed("/settings", _("Not saved: %(why)s") % {"why": " ".join(errors.values())},
                         anchor="autopilot")
     from ..setup import commit_config
 
     commit_config(c.root, c.store.notify)   # the next page reads config.toml again
     chosen = [autopilot.LABELS[s][0].lower() for s in autopilot.SWITCHES if s in on]
-    message = ("Autopilot saved: " + ", ".join(chosen) + " after each daily sync"
-               if chosen else "Autopilot saved: everything off")
+    message = (_("Autopilot saved: %(what)s after each daily sync") % {"what": ", ".join(chosen)}
+               if chosen else _("Autopilot saved: everything off"))
     return _flashed("/settings", message, anchor="autopilot")
 
 
@@ -97,8 +98,8 @@ def proposal_approve(request: Request, proposal_id: str, csrf_token: str = Form(
         due = (due if due is not None else proposal.due).strip()
         if not text or len(text) > autopilot.NEXT_STEP_TEXT_LIMIT:
             return _flashed(f"/autopilot/proposals/{proposal_id}",
-                            f"Not approved: write what to do, in at most "
-                            f"{autopilot.NEXT_STEP_TEXT_LIMIT} characters.")
+                            _("Not approved: write what to do, in at most "
+                              "%(limit)s characters.") % {"limit": autopilot.NEXT_STEP_TEXT_LIMIT})
         autopilot.update_proposal(c.store, proposal_id, text, due)
     try:
         message = autopilot.approve_proposal(c.store, proposal_id)
@@ -106,7 +107,7 @@ def proposal_approve(request: Request, proposal_id: str, csrf_token: str = Form(
         raise HTTPException(status_code=404, detail="That proposal is gone.") from None
     except ValidationError as exc:
         return _flashed(f"/autopilot/proposals/{proposal_id}",
-                        "Not approved: " + "; ".join(exc.errors.values()))
+                        _("Not approved: %(why)s") % {"why": "; ".join(exc.errors.values())})
     return _flashed(back, message)
 
 
@@ -117,7 +118,8 @@ def proposal_discard(request: Request, proposal_id: str, csrf_token: str = Form(
     c.check_csrf(csrf_token)
     proposal, kind, company = _proposal_or_404(c, proposal_id)
     autopilot.remove_proposal(c.store, proposal_id, discarded=True)
-    return _flashed(_back(back), f"{kind.label} for {company.name} discarded")
+    return _flashed(_back(back), _("%(kind)s for %(company)s discarded")
+                    % {"kind": kind.label, "company": company.name})
 
 
 # ------------------------------------------------------- after-contact
@@ -137,8 +139,8 @@ def settings_after_contact(request: Request, csrf_token: str = Form(""),
     from ..setup import commit_config
 
     commit_config(c.root, c.store.notify)   # the next page reads config.toml again
-    message = ("After-contact suggestions on: from the next interaction you log"
-               if on else "After-contact suggestions off: logging makes no AI call")
+    message = (_("After-contact suggestions on: from the next interaction you log")
+               if on else _("After-contact suggestions off: logging makes no AI call"))
     return _flashed("/settings", message, anchor="after-contact")
 
 
@@ -151,10 +153,10 @@ def assist_accept(request: Request, proposal_id: str, csrf_token: str = Form("")
     try:
         message = autopilot.approve_proposal(c.store, proposal_id)
     except KeyError:
-        return _flashed(back, "That suggestion is gone: accepted or dismissed already",
+        return _flashed(back, _("That suggestion is gone: accepted or dismissed already"),
                         anchor="suggestions")
     except ValidationError as exc:
-        return _flashed(back, "Not accepted: " + "; ".join(exc.errors.values()),
+        return _flashed(back, _("Not accepted: %(why)s") % {"why": "; ".join(exc.errors.values())},
                         anchor="suggestions")
     return _flashed(back, message, anchor="suggestions")
 
@@ -166,6 +168,6 @@ def assist_dismiss(request: Request, proposal_id: str, csrf_token: str = Form(""
     c.check_csrf(csrf_token)
     back = _back(back)
     gone = autopilot.remove_proposal(c.store, proposal_id, discarded=True)
-    message = "Suggestion dismissed" if gone is not None else \
-        "That suggestion is gone: accepted or dismissed already"
+    message = _("Suggestion dismissed") if gone is not None else \
+        _("That suggestion is gone: accepted or dismissed already")
     return _flashed(back, message, anchor="suggestions")

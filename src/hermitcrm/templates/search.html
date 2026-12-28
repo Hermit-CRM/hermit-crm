@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if q %}Search: {{ q }}{% else %}Search{% endif %}{% endblock %}
+{% block title %}{% if q %}{% trans query=q %}Search: {{ query }}{% endtrans %}{% else %}{{ _('Search') }}{% endif %}{% endblock %}
 {% block content %}
 {#- Every group search.py finds, eight rows each; "Show all" opens one group on
     its own (?only=). Works without JavaScript: it is what the top bar's search
@@ -7,18 +7,18 @@
 {% macro snippet(parts) -%}
 {%- for text, hit in parts %}{% if hit %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor -%}
 {%- endmacro %}
-<h1>Search{% if q %}: &ldquo;{{ q }}&rdquo;{% endif %}</h1>
+<h1>{{ _('Search') }}{% if q %}{% trans query=q %}: &ldquo;{{ query }}&rdquo;{% endtrans %}{% endif %}</h1>
 <form class="search-page-form" action="/search" method="get" role="search">
-  <input name="q" value="{{ q }}" aria-label="Search everything" placeholder="Companies, people, message text, tasks, help">
+  <input name="q" value="{{ q }}" aria-label="{{ _('Search everything') }}" placeholder="{{ _('Companies, people, message text, tasks, help') }}">
   {% if only %}<input type="hidden" name="only" value="{{ only }}">{% endif %}
-  <button type="submit">Search</button>
+  <button type="submit">{{ _('Search') }}</button>
 </form>
 {% if not q %}
-<p class="small search-keys">Search finds companies, contacts, the subject and text of every logged message, tasks, help pages and the app's pages. Every word you type must appear. Press <kbd>Ctrl</kbd>&nbsp;<kbd>K</kbd> (<kbd>&#8984;</kbd>&nbsp;<kbd>K</kbd> on a Mac) or <kbd>/</kbd> on any page to search without leaving it. <a href="/help/search">More about search and the keyboard</a>.</p>
+<p class="small search-keys">{% trans url='/help/search' %}Search finds companies, contacts, the subject and text of every logged message, tasks, help pages and the app's pages. Every word you type must appear. Press <kbd>Ctrl</kbd>&nbsp;<kbd>K</kbd> (<kbd>&#8984;</kbd>&nbsp;<kbd>K</kbd> on a Mac) or <kbd>/</kbd> on any page to search without leaving it. <a href="{{ url }}">More about search and the keyboard</a>.{% endtrans %}</p>
 {% elif not results.total %}
-<p>Nothing matches &ldquo;{{ q }}&rdquo;. Every word must appear somewhere in the same record; try fewer words, or part of a word.</p>
+<p>{% trans query=q %}Nothing matches &ldquo;{{ query }}&rdquo;. Every word must appear somewhere in the same record; try fewer words, or part of a word.{% endtrans %}</p>
 {% else %}
-<p class="small">{{ results.total }} {{ 'match' if results.total == 1 else 'matches' }}{% if only %} in {{ results.groups[0].label | lower }}. <a href="/search?q={{ q | urlencode }}">All groups</a>{% endif %}.</p>
+<p class="small">{% trans count=results.total %}{{ count }} match{% pluralize %}{{ count }} matches{% endtrans %}{% if only %} {% trans label=results.groups[0].label | lower %}in {{ label }}{% endtrans %}. <a href="/search?q={{ q | urlencode }}">{{ _('All groups') }}</a>{% endif %}.</p>
 {% for g in results.groups if g.hits %}
 <section class="search-group" id="search-{{ g.kind }}" aria-labelledby="search-{{ g.kind }}-h">
   <h2 id="search-{{ g.kind }}-h">{{ g.label }} <span class="small faint">({{ g.total }})</span></h2>
@@ -30,7 +30,7 @@
     </li>
     {% endfor %}
   </ul>
-  {% if g.more %}<p class="small"><a href="/search?q={{ q | urlencode }}&amp;only={{ g.kind }}">Show all {{ g.total }} {{ g.label | lower }}</a></p>{% endif %}
+  {% if g.more %}<p class="small"><a href="/search?q={{ q | urlencode }}&amp;only={{ g.kind }}">{% trans total=g.total, label=g.label | lower %}Show all {{ total }} {{ label }}{% endtrans %}</a></p>{% endif %}
 </section>
 {% endfor %}
 {% endif %}

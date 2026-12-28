@@ -50,6 +50,7 @@ from . import filters, followups, messaging, task_types
 from . import stages as stages_mod
 from . import fields as fields_mod
 from .enrich import EnrichError
+from .i18n import english, gettext as _, ngettext
 from .models import (
     ValidationError, fmt_date, fmt_datetime, parse_datetime, slugify, unique_slug,
 )
@@ -78,9 +79,13 @@ SUBJECT_LIMIT = 200
 # What the AI sees of the record, the playbook and the templates, in characters.
 RECORD_LIMIT, PLAYBOOK_LIMIT, TEMPLATES_LIMIT = 12_000, 8_000, 4_000
 BRIEF_ITEMS = 10  # per section; the rest is a count
+# A brief from an older run stored the section titles in English, without a key.
+_BRIEF_KEYS = {"Meetings today": "meetings", "Tasks due": "tasks",
+               "Replies you owe": "owed"}
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
-# Why a selected record gets no draft this time.
+# Why a selected record gets no draft this time, in English: select() puts the
+# text in the page's language on the pick; these are what it says in English.
 NO_CONTACT = "no contact to write to"
 WAITING = "a draft is waiting on Home"
 HANDLED = "already drafted for this thread"
@@ -391,29 +396,37 @@ def problems_for(loaded: Loaded, name: str) -> list[str]:
 def describe(routine: Routine, config: dict | None = None) -> str:
     """What a routine does, in one or two plain sentences."""
     if routine.action == "brief":
-        return ("Writes a short morning summary on Home: meetings today, tasks due and "
-                "replies you owe. No AI.")
+        return _("Writes a short morning summary on Home: meetings today, tasks due and "
+                 "replies you owe. No AI.")
     config = config or {}
-    on = f" on {routine.channel}" if routine.channel else ""
+    on = _(" on %(channel)s") % {"channel": routine.channel} if routine.channel else ""
     if routine.select == "quiet_threads":
         days = routine.days if routine.days is not None else int(
             config.get("followup_nudge_days", 5))
-        who = (f"Picks people you messaged{on} at least {days} "
-               f"day{'s' if days != 1 else ''} ago who have not replied")
+        who = _("Picks people you messaged%(on)s %(when)s who have not replied") % {
+            "on": on,
+            "when": ngettext("at least %(days)s day ago", "at least %(days)s days ago",
+                             days) % {"days": days}}
     elif routine.select == "replies_owed":
         days = routine.days if routine.days is not None else int(
             config.get("followup_reply_days", 1))
-        who = (f"Picks people who wrote to you{on} at least {days} "
-               f"day{'s' if days != 1 else ''} ago and have no answer from you yet")
+        who = _("Picks people who wrote to you%(on)s %(when)s and have no answer from you "
+                "yet") % {
+            "on": on,
+            "when": ngettext("at least %(days)s day ago", "at least %(days)s days ago",
+                             days) % {"days": days}}
     else:
-        who = f"Picks {routine.scope}" if routine.filters else \
-            f"Picks every one of your {routine.scope}"
+        scope = {"companies": _("companies"), "contacts": _("contacts")}.get(
+            routine.scope, routine.scope)
+        who = (_("Picks %(scope)s") if routine.filters
+               else _("Picks every one of your %(scope)s")) % {"scope": scope}
     if routine.filters:
-        shown = ", ".join(f"{k} {' or '.join(v) if isinstance(v, list) else v}"
+        shown = ", ".join(f"{k} {_(' or ').join(v) if isinstance(v, list) else v}"
                           for k, v in routine.filters.items())
-        who += f" where {shown}"
-    return (f"{who}. Your AI CLI drafts one message for each, at most {routine.limit} "
-            "per run. Drafts wait on Home; nothing is sent.")
+        who += _(" where %(filters)s") % {"filters": shown}
+    return _("%(who)s. Your AI CLI drafts one message for each, at most %(limit)s per "
+             "run. Drafts wait on Home; nothing is sent.") % {
+        "who": who, "limit": routine.limit}
 
 
 # --------------------------------------------------------------- turning on/off
@@ -571,13 +584,14 @@ def _channel(routine: Routine, contact, thread: str = "") -> str:
 
 
 def _ago(days: int) -> str:
-    return "today" if days == 0 else ("1 day ago" if days == 1 else f"{days} days ago")
+    return _("today") if days == 0 else (
+        ngettext("%(count)s day ago", "%(count)s days ago", days) % {"count": days})
 
 
 def _touch_reason(latest, today: date) -> str:
     if latest is None or latest.date is None:
-        return "never contacted"
-    return f"last touch {_ago((today - latest.date.date()).days)}"
+        return _("never contacted")
+    return _("last touch %(ago)s") % {"ago": _ago((today - latest.date.date()).days)}
 
 
 def select(store: Store, routine: Routine, config: dict | None = None,
@@ -609,7 +623,8 @@ def select(store: Store, routine: Routine, config: dict | None = None,
         for r in rows:
             contact = _person(r.company, r.interaction.contact)
             picks.append(Pick(r.company, contact, r.company.slug, r.interaction.id,
-                              f"{r.reason}, {_ago(r.days)}",
+                              _("%(reason)s, %(ago)s") % {"reason": r.reason,
+                                                          "ago": _ago(r.days)},
                               _channel(routine, contact, r.interaction.channel)))
     elif routine.select == "records" and routine.scope == "contacts":
         from .web import ContactRow  # the Contacts page's rows: same filter values
@@ -644,13 +659,13 @@ def select(store: Store, routine: Routine, config: dict | None = None,
     fresh = 0
     for p in picks:
         if p.contact is None:
-            p.status = NO_CONTACT
+            p.status = _("no contact to write to")
         elif (routine.name, p.record) in waiting:
-            p.status = WAITING
+            p.status = _("a draft is waiting on Home")
         elif (routine.name, p.record, p.basis) in done:
-            p.status = HANDLED
+            p.status = _("already drafted for this thread")
         elif fresh >= routine.limit:
-            p.status = f"over this run's limit of {routine.limit}"
+            p.status = _("over this run's limit of %(limit)s") % {"limit": routine.limit}
         else:
             fresh += 1
     return picks
@@ -944,11 +959,13 @@ def record_run(root: Path | str, name: str, at: datetime, ok: bool, summary: str
 
 def last_run_text(entry: dict | None) -> str:
     if not entry:
-        return "never run"
+        return _("never run")
     at = str(entry.get("at", "")).replace("T", " ")
     if not entry.get("ok"):
-        return f"last run {at} failed: {entry.get('error', '')}"
-    return f"last run {at}: {entry.get('summary', '')}"
+        return _("last run %(at)s failed: %(error)s") % {
+            "at": at, "error": entry.get("error", "")}
+    return _("last run %(at)s: %(summary)s") % {"at": at,
+                                                "summary": entry.get("summary", "")}
 
 
 @dataclass
@@ -967,6 +984,7 @@ class RunResult:
         return text + (f", {self.skipped} skipped" if self.skipped else "")
 
 
+@english()
 def run(store: Store, routine: Routine, apply: bool = False, enricher=None,
         config: dict | None = None, now: datetime | None = None) -> RunResult:
     """One routine. Without apply: who it would pick, with no AI and no writes.
@@ -1048,6 +1066,7 @@ def try_first(store: Store, routine: Routine, enricher=None, config: dict | None
     return pick, ask_ai(store, routine, pick, enricher, config)
 
 
+@english()
 def run_all(store: Store, config: dict | None = None, apply: bool = False, enricher=None,
             names: list[str] | None = None) -> list[str]:
     """Every routine that is on (or the ones named), each on its own: one that fails
@@ -1132,8 +1151,8 @@ def make_brief(store: Store, config: dict, now: datetime) -> dict:
             continue
         slugs = [str(e.get("slug", "")) for e in row.get("companies") or []]
         known = [store.companies[s] for s in slugs if s in store.companies]
-        title = str(row.get("title") or "(no title)")
-        when = "all day" if row.get("all_day") else f"{row['start']:%H:%M}"
+        title = str(row.get("title") or _("(no title)"))
+        when = _("all day") if row.get("all_day") else f"{row['start']:%H:%M}"
         names = f" ({', '.join(c.name for c in known)})" if known else ""
         meetings.append({"text": f"{when} {title}{names}",
                          "url": f"/companies/{known[0].slug}" if known else "/calendar"})
@@ -1144,33 +1163,38 @@ def make_brief(store: Store, config: dict, now: datetime) -> dict:
         for todo in company.open_todos():
             if todo.due and todo.due <= today:
                 who = todo.contact.name if todo.contact else company.name
-                late = "overdue: " if todo.due < today else ""
+                late = _("overdue: ") if todo.due < today else ""
                 url = (f"/companies/{company.slug}/contacts/{todo.contact.slug}"
                        if todo.contact else f"/companies/{company.slug}")
-                tasks.append({"text": f"{late}{todo.text or '(no text)'} ({who})",
+                tasks.append({"text": f"{late}{todo.text or _('(no text)')} ({who})",
                               "url": url, "due": fmt_date(todo.due)})
     tasks.sort(key=lambda t: t.pop("due"))
-    owed = [{"text": f"{r.who or r.name} at {r.name} wrote {_ago(r.days)}: {r.summary}",
+    owed = [{"text": _("%(who)s at %(company)s wrote %(ago)s: %(summary)s") % {
+        "who": r.who or r.name, "company": r.name, "ago": _ago(r.days),
+        "summary": r.summary},
              "url": f"/companies/{r.slug}"}
             for r in followups.radar(store, today,
                                      reply_after=int(config.get("followup_reply_days", 1)),
                                      nudge_after=int(config.get("followup_nudge_days", 5)))
             if r.kind == followups.REPLY]
     sections = []
-    for title, items in (("Meetings today", meetings), ("Tasks due", tasks),
-                         ("Replies you owe", owed)):
-        sections.append({"title": title, "items": items[:BRIEF_ITEMS],
+    for key, title, items in (("meetings", _("Meetings today"), meetings),
+                              ("tasks", _("Tasks due"), tasks),
+                              ("owed", _("Replies you owe"), owed)):
+        sections.append({"key": key, "title": title, "items": items[:BRIEF_ITEMS],
                          "more": max(0, len(items) - BRIEF_ITEMS), "count": len(items)})
     return {"date": fmt_date(today), "at": fmt_datetime(now), "sections": sections}
 
 
 def brief_summary(brief: dict) -> str:
-    counts = {s["title"]: s.get("count", 0) for s in brief.get("sections", [])}
-    meetings, tasks, owed = (counts.get(t, 0) for t in
-                             ("Meetings today", "Tasks due", "Replies you owe"))
-    return (f"{meetings} meeting{'' if meetings == 1 else 's'}, "
-            f"{tasks} task{'' if tasks == 1 else 's'} due, "
-            f"{owed} repl{'y' if owed == 1 else 'ies'} owed")
+    counts = {(s.get("key") or _BRIEF_KEYS.get(s.get("title"), "")): s.get("count", 0)
+              for s in brief.get("sections", [])}
+    meetings, tasks, owed = (counts.get(k, 0) for k in ("meetings", "tasks", "owed"))
+    return ", ".join([
+        ngettext("%(count)s meeting", "%(count)s meetings", meetings) % {"count": meetings},
+        ngettext("%(count)s task due", "%(count)s tasks due", tasks) % {"count": tasks},
+        ngettext("%(count)s reply owed", "%(count)s replies owed", owed) % {"count": owed},
+    ])
 
 
 def render_brief(brief: dict) -> str:
@@ -1232,14 +1256,14 @@ def built_items(root: Path | str) -> list[dict]:
     for name in loaded.names:
         routine = valid.get(name)
         if routine is None:
-            detail = "has a problem: run hermitcrm check"
+            detail = _("has a problem: run hermitcrm check")
             title = name
         else:
             title = routine.title
             detail = f"{routine.state} · {last_run_text(state.get(name))}"
         items.append({"kind": "routine", "title": title, "url": f"/yours/routines/{name}",
                       "detail": detail,
-                      "adjust": f"Change the routine {title} ({name}) in routines.toml: "
-                                "[what to change]. Keep it paused until I have seen the "
-                                "preview."})
+                      "adjust": _("Change the routine %(title)s (%(name)s) in routines.toml: "
+                                  "[what to change]. Keep it paused until I have seen the "
+                                  "preview.") % {"title": title, "name": name}})
     return items

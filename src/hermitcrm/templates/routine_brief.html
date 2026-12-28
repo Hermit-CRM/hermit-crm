@@ -1,15 +1,15 @@
 {# Today's brief from a brief routine (hermitcrm/routines.py), at the top of Home. #}
 {% for b in routine_briefs %}
 <section class="card routine-brief" id="brief-{{ b.name }}">
-  <h2>{{ b.title }} <span class="small">as of {{ ui_datetime(b.at) }}</span></h2>
+  <h2>{{ b.title }} <span class="small">{% trans at=ui_datetime(b.at) %}as of {{ at }}{% endtrans %}</span></h2>
   {% set ns = namespace(any=false) %}
   {% for section in b.sections if section['items'] %}{% set ns.any = true %}
   <h3>{{ section.title }} ({{ section.count }})</h3>
   <ul>
     {% for item in section['items'] %}<li><a href="{{ item.url }}">{{ item.text }}</a></li>{% endfor %}
-    {% if section.more %}<li class="small">and {{ section.more }} more</li>{% endif %}
+    {% if section.more %}<li class="small">{% trans more=section.more %}and {{ more }} more{% endtrans %}</li>{% endif %}
   </ul>
   {% endfor %}
-  {% if not ns.any %}<p class="small">No meetings today, nothing due and no replies owed.</p>{% endif %}
+  {% if not ns.any %}<p class="small">{{ _('No meetings today, nothing due and no replies owed.') }}</p>{% endif %}
 </section>
 {% endfor %}

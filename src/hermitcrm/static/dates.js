@@ -60,8 +60,8 @@
     var button = document.createElement("button");
     button.type = "button";
     button.className = "date-pick";
-    button.title = "Pick from a calendar";
-    button.setAttribute("aria-label", "Pick from a calendar");
+    button.title = t("Pick from a calendar");
+    button.setAttribute("aria-label", t("Pick from a calendar"));
     button.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 7h12M5 1.5v3M11 1.5v3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
     var wrap = document.createElement("span");
     wrap.className = "date-wrap";

@@ -24,6 +24,8 @@
 // the page by parsing it, never by assigning markup to an element.
 (function () {
   'use strict';
+  // i18n.js gives the page t(); the node tests run this file without it.
+  var t = window.t || function (text) { return text; };
   var LINKEDIN = 'https://www.linkedin.com';
   var WAIT_MS = 6000;
   var root = document.getElementById('conversation');
@@ -34,10 +36,10 @@
   var IMPORT = root.dataset.import;
   var CSRF = root.dataset.csrf;
 
-  var NOTHING = 'Hermit did not receive the conversation. Go back to the LinkedIn tab with the ' +
+  var NOTHING = t('Hermit did not receive the conversation. Go back to the LinkedIn tab with the ' +
     'conversation open and click the “Hermit: conversation” bookmark again. ' +
     'This page only works when that bookmark opens it. If you have not taken the bookmark ' +
-    'yet, or it stopped working, take it again from the Extension page.';
+    'yet, or it stopped working, take it again from the Extension page.');
 
   var state = null;       // the conversation and the person's answers so far
   var received = false;
@@ -82,13 +84,13 @@
       if (mine !== latest) { return; }
       if (!answer.ok) {
         say(answer.status === 413
-          ? 'This conversation is too big for Hermit to take in at once.'
-          : 'Hermit could not show this conversation: ' + reason(answer.text));
+          ? t('This conversation is too big for Hermit to take in at once.')
+          : t('Hermit could not show this conversation: ') + reason(answer.text));
         return;
       }
       show(answer.text);
     }).catch(function () {
-      say('Hermit could not be reached. Is it still running?');
+      say(t('Hermit could not be reached. Is it still running?'));
     });
   }
 
@@ -109,7 +111,7 @@
     var button = review.querySelector('[data-action="import"]');
     if (!button) { return; }
     var n = boxes().filter(function (box) { return box.checked && !box.disabled; }).length;
-    button.textContent = 'Import ' + n + (n === 1 ? ' message' : ' messages');
+    button.textContent = t('Import ') + n + (n === 1 ? t(' message') : t(' messages'));
     button.disabled = n === 0;
   }
 
@@ -121,7 +123,7 @@
     body.csrf_token = CSRF;
     delete body.ticks;
     button.disabled = true;
-    say('Importing…');
+    say(t('Importing…'));
     post(IMPORT, body).then(function (response) {
       if (response.ok && response.redirected &&
           response.url.indexOf(window.location.origin + '/') === 0) {
@@ -129,11 +131,11 @@
         return null;
       }
       return response.text().then(function (text) {
-        say('Nothing was imported: ' + reason(text));
+        say(t('Nothing was imported: ') + reason(text));
         button.disabled = false;
       });
     }).catch(function () {
-      say('Hermit could not be reached. Is it still running?');
+      say(t('Hermit could not be reached. Is it still running?'));
       button.disabled = false;
     });
   }
@@ -178,7 +180,7 @@
     window.clearTimeout(timer);
     try { window.opener = null; } catch (e) { /* the tab stays reachable: harmless */ }
     state = { payload: data, contact: '', dates: {}, directions: {}, ticks: {} };
-    say('Reading the conversation…');
+    say(t('Reading the conversation…'));
     refresh();
   });
 

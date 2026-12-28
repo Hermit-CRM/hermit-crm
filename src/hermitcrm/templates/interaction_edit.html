@@ -1,20 +1,20 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}Edit interaction{% endblock %}
+{% block title %}{{ _('Edit interaction') }}{% endblock %}
 {% block content %}
-<h1>Edit interaction</h1>
+<h1>{{ _('Edit interaction') }}</h1>
 <p class="small"><a href="/companies/{{ company.slug }}">{{ company.name }}</a> &middot; {{ id }}</p>
-{{ m.interaction_form('/companies/' ~ company.slug ~ '/interactions/' ~ id ~ '/edit', company, interaction, errors, 'Save interaction') }}
+{{ m.interaction_form('/companies/' ~ company.slug ~ '/interactions/' ~ id ~ '/edit', company, interaction, errors, _('Save interaction')) }}
 {% if attachments %}
-<h2>Files ({{ attachments | length }})</h2>
+<h2>{% trans count=attachments | length %}Files ({{ count }}){% endtrans %}</h2>
 {{ m.attachment_chips(company, attachments) }}
 {% for a in attachments %}
 <form method="post" action="/companies/{{ company.slug }}/interactions/{{ id }}/attachments/{{ a.file | urlencode }}/delete" class="inline">
-  <button type="submit" onclick="return confirm({{ ('Remove ' ~ a.name ~ ' from this interaction? It is deleted from the folder when nothing else uses it; git keeps its history.') | tojson | forceescape }})">Remove {{ a.name }}</button>
+  <button type="submit" onclick="return confirm({{ _('Remove %(name)s from this interaction? It is deleted from the folder when nothing else uses it; git keeps its history.', name=a.name) | plain | tojson | forceescape }})">{% trans name=a.name %}Remove {{ name }}{% endtrans %}</button>
 </form>
 {% endfor %}
 {% endif %}
 <form method="post" action="/companies/{{ company.slug }}/interactions/{{ id }}/delete" class="danger">
-  <button type="submit" onclick="return confirm('Delete this interaction? The file is removed; git keeps its history.')">Delete interaction</button>
+  <button type="submit" onclick="return confirm({{ _('Delete this interaction? The file is removed; git keeps its history.') | tojson | forceescape }})">{{ _('Delete interaction') }}</button>
 </form>
 {% endblock %}

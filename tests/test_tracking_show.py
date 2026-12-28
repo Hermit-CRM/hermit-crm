@@ -163,3 +163,19 @@ def test_the_report_has_an_opened_column_only_once_a_mail_was_tracked(three):
     section = page.split('<section id="sequences">', 1)[1].split("</section>")[0]
     assert 'opened <a href="/help/sending#open-tracking">(unreliable)</a>' in section
     assert "opened (unreliable)" in reports.render_text(report, md=True)
+
+
+def test_open_tracking_speaks_german(three):
+    """The interface has a German catalog: the settings block (with the consent
+    warning) and the opens under a step are in it. The HTTP header picks the language."""
+    root, store, made = three
+    opened(root, made["mara-keller"], 3, LATER - timedelta(minutes=5))
+    client = client_for(root)
+    german = {"Accept-Language": "de"}
+    page = client.get(f"/sequences/{made["mara-keller"].id}", headers=german).text
+    assert "3-mal geöffnet, zuletzt heute" in page and "(unzuverlässig)" in page
+    page = client.get("/settings", headers=german).text
+    block = page[page.index('id="tracking"'):page.index('id="calendar"')]
+    assert "Öffnungsmessung: aus" in block and "CNIL, April 2026" in block
+    assert "keine Rechtsberatung" in block
+    assert "Open tracking" not in block and "consent" not in block

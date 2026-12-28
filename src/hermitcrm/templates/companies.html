@@ -3,16 +3,16 @@
 {% from "icons.html" import icon %}
 {# filter_columns are the columns shown, in order: the defaults, or
    layout.toml's [companies] columns (help: adjust-layout). #}
-{% block title %}Companies{% endblock %}
+{% block title %}{{ _('Companies') }}{% endblock %}
 {% block content %}
-<h1>Companies ({{ companies | length }}){% if q %} matching &ldquo;{{ q }}&rdquo;{% endif %}</h1>
-<p class="page-actions"><span class="btn-group"><a class="button" href="/companies/new">{{ icon('plus') }}New company</a><a class="button" href="/import?mode=companies">Import</a></span></p>
+<h1>{% trans count=companies | length %}Companies ({{ count }}){% endtrans %}{% if q %} {% trans query=q %}matching &ldquo;{{ query }}&rdquo;{% endtrans %}{% endif %}</h1>
+<p class="page-actions"><span class="btn-group"><a class="button" href="/companies/new">{{ icon('plus') }}{{ _('New company') }}</a><a class="button" href="/import?mode=companies">{{ _('Import') }}</a></span></p>
 {{ m.filter_form('company-filters', '/companies', active, q, sort, dir) }}
-{% if parked_label %}<a class="toggle-parked" href="{{ toggle_url }}">{% if show_parked %}Hide {{ parked_label }}{% else %}Show {{ parked_label }} ({{ hidden_parked }}){% endif %}</a>{% endif %}
+{% if parked_label %}<a class="toggle-parked" href="{{ toggle_url }}">{% if show_parked %}{% trans label=parked_label %}Hide {{ label }}{% endtrans %}{% else %}{% trans label=parked_label, count=hidden_parked %}Show {{ label }} ({{ count }}){% endtrans %}{% endif %}</a>{% endif %}
 {% if show_parked %}<input type="hidden" name="parked" value="1" form="company-filters">{% endif %}
 <div class="table-scroll"><table class="filterable">
   <thead>
-  <tr>{% for col in filter_columns %}{% if col.key == 'links' %}<th>links</th>{% else %}<th{{ m.head_attrs(col) }}>{{ col.label }} {{ m.sort_links(col, sort, dir, sort_url) }}</th>{% endif %}{% endfor %}</tr>
+  <tr>{% for col in filter_columns %}{% if col.key == 'links' %}<th>{{ _('links') }}</th>{% else %}<th{{ m.head_attrs(col) }}>{{ col.label }} {{ m.sort_links(col, sort, dir, sort_url) }}</th>{% endif %}{% endfor %}</tr>
   <tr class="filters">{% for col in filter_columns %}<th>{% if col.key != 'links' %}{{ m.filter_control(col, active, 'company-filters') }}{% endif %}</th>{% endfor %}</tr>
   </thead>
   {%- set custom = custom_fields_for('company') %}
@@ -26,7 +26,7 @@
     {%- elif col.key == 'country' %}
     <td{{ m.cell_attrs(col) }}>{{ c.country }}</td>
     {%- elif col.key == 'stage' %}
-    <td{{ m.cell_attrs(col, 'off-board' if not c.stages.is_known(c.stage)) }}>{{ m.stage_pill(c) }}{% if c.requalify_on %} <span class="small">until {{ fmt_date(c.requalify_on) }}</span>{% endif %}</td>
+    <td{{ m.cell_attrs(col, 'off-board' if not c.stages.is_known(c.stage)) }}>{{ m.stage_pill(c) }}{% if c.requalify_on %} <span class="small">{% trans date=fmt_date(c.requalify_on) %}until {{ date }}{% endtrans %}</span>{% endif %}</td>
     {%- elif col.key == 'source' %}
     <td{{ m.cell_attrs(col) }}>{{ c.source }}</td>
     {%- elif col.key == 'tags' %}
@@ -35,15 +35,15 @@
     {%- set touch = c.touch_summary(fmt_date) %}
     <td{{ m.cell_attrs(col, 'muted' if touch == 'none') }}>{{ touch }}</td>
     {%- elif col.key == 'next_step' %}
-    <td{{ m.cell_attrs(col, 'done' if nxt and nxt.done) }}>{{ nxt.text if nxt else '' }}{% if nxt and nxt.done %} (done){% endif %}</td>
+    <td{{ m.cell_attrs(col, 'done' if nxt and nxt.done) }}>{{ nxt.text if nxt else '' }}{% if nxt and nxt.done %} {{ _('(done)') }}{% endif %}</td>
     {%- elif col.key == 'next_type' %}
     <td{{ m.cell_attrs(col) }}>{{ m.type_chip(nxt.type if nxt and not nxt.done else '') }}</td>
     {%- elif col.key == 'next_step_due' %}
     <td{{ m.cell_attrs(col, 'overdue' if c.next_overdue(today)) }}>{{ fmt_date(c.next_due) }}</td>
     {%- elif col.key == 'links' %}
     <td class="links">
-      {% if c.website %}<a href="{{ c.website | href }}" target="_blank" rel="noopener">web</a>{% endif %}
-      {% if c.linkedin %}<a href="{{ c.linkedin | href }}" target="_blank" rel="noopener">li</a>{% endif %}
+      {% if c.website %}<a href="{{ c.website | href }}" target="_blank" rel="noopener">{{ _('web') }}</a>{% endif %}
+      {% if c.linkedin %}<a href="{{ c.linkedin | href }}" target="_blank" rel="noopener">{{ _('li') }}</a>{% endif %}
     </td>
     {%- else %}
     <td{{ m.cell_attrs(col) }}>{% for f in custom if f.key == col.key %}{{ f.display(c.extra.get(f.key)) }}{% endfor %}</td>
@@ -51,7 +51,7 @@
     {%- endfor %}
   </tr>
   {% else %}
-  <tr><td colspan="12" class="empty">No companies.</td></tr>
+  <tr><td colspan="12" class="empty">{{ _('No companies.') }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

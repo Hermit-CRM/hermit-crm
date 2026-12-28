@@ -42,10 +42,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
 from pathlib import Path
 from typing import Callable, NamedTuple
 
 from . import __version__
+from .i18n import gettext as _
 
 PYPI_URL = "https://pypi.org/pypi/hermitcrm/json"
 TIMEOUT = 3.0
@@ -113,16 +115,18 @@ class Result(NamedTuple):
     def sentence(self, current: str = __version__) -> str:
         """One honest line for `doctor` and the Settings About table."""
         if self.state == PENDING:
-            return f"v{current}; update check has not run yet"
+            return _("v%(version)s; update check has not run yet") % {"version": current}
         if self.state == OFF:
-            return f"v{current}; update check is off"
+            return _("v%(version)s; update check is off") % {"version": current}
         if self.state == NEWER:
-            return f"v{self.newer} available: {self.hint}"
+            return _("v%(version)s available: %(hint)s") % {"version": self.newer, "hint": self.hint}
         if self.state == CURRENT:
-            return f"v{current} is the latest"
+            return _("v%(version)s is the latest") % {"version": current}
         if self.state == ABSENT:
-            return f"v{current}; no release published at {host_of(self.url)} yet"
-        return f"v{current}; could not reach {host_of(self.url)} to check"
+            return _("v%(version)s; no release published at %(host)s yet") % {
+                "version": current, "host": host_of(self.url)}
+        return _("v%(version)s; could not reach %(host)s to check") % {
+            "version": current, "host": host_of(self.url)}
 
 
 def host_of(url: str) -> str:
@@ -310,14 +314,14 @@ def note(result: Result) -> str:
     if result.state == NEWER:
         return ""
     if result.state == PENDING:
-        return "update check has not run yet"
+        return _("update check has not run yet")
     if result.state == OFF:
-        return "update check is off"
+        return _("update check is off")
     if result.state == CURRENT:
-        return "the latest, checked at most a day ago"
+        return _("the latest, checked at most a day ago")
     if result.state == ABSENT:
-        return f"no release published at {host_of(result.url)} yet"
-    return f"could not reach {host_of(result.url)} to check"
+        return _("no release published at %(host)s yet") % {"host": host_of(result.url)}
+    return _("could not reach %(host)s to check") % {"host": host_of(result.url)}
 
 
 class UpdateNotice:

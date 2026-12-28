@@ -26,6 +26,7 @@ import urllib.parse
 from datetime import date
 
 from . import calling, enrolments, outreach, send, today
+from .i18n import gettext as _
 from .models import fmt_date
 
 SEQ_STEP = "sequence-step"
@@ -80,7 +81,7 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
         actions = [today.Action("Call", f"{record}?call=1"), skip]
         opened = _opened(store, e, today_)
         if opened:                  # open tracking: shown, and first among the calls
-            extra, rank = f"; {opened} (unreliable)", -1
+            extra, rank = f"; {opened} ({_('unreliable')})", -1
     elif step.type == "task":
         title = step.title or "Task"
         actions = [today.Action("Done", f"{base}/done", "post", (("step", str(step.n)),)), skip]

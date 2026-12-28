@@ -4,19 +4,19 @@
    (help: adjust-layout); their names, in the default order: next (the Today
    list, today.html), to-file, going. The empty-folder start and Getting
    started do not move. #}
-{% block title %}Home{% endblock %}
+{% block title %}{{ _('Home') }}{% endblock %}
 {% block content %}
 <h1>Hermit CRM</h1>
 
 {% if no_companies %}
-<p class="small">Nothing in the folder yet. Start with one of these{% if intro %}, or read what each part does below{% endif %}.</p>
+<p class="small">{% if intro %}{% trans %}Nothing in the folder yet. Start with one of these, or read what each part does below.{% endtrans %}{% else %}{% trans %}Nothing in the folder yet. Start with one of these.{% endtrans %}{% endif %}</p>
 <div class="start-cards">
-  <a class="card start-card" href="/companies/new"><h3>Add a company</h3><div class="small">One account by hand, to see the shape of things.</div></a>
-  <a class="card start-card" href="/import"><h3>Import a spreadsheet</h3><div class="small">CSV, TSV or an Excel paste of companies or contacts.</div></a>
-  <a class="card start-card" href="/settings#bcc"><h3>Set up BCC capture</h3><div class="small">Log the mail you send without typing it twice.</div></a>
+  <a class="card start-card" href="/companies/new"><h3>{{ _('Add a company') }}</h3><div class="small">{{ _('One account by hand, to see the shape of things.') }}</div></a>
+  <a class="card start-card" href="/import"><h3>{{ _('Import a spreadsheet') }}</h3><div class="small">{{ _('CSV, TSV or an Excel paste of companies or contacts.') }}</div></a>
+  <a class="card start-card" href="/settings#bcc"><h3>{{ _('Set up BCC capture') }}</h3><div class="small">{{ _('Log the mail you send without typing it twice.') }}</div></a>
   <form class="card start-card sample-card" method="post" action="/sample">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit"><h3>Look at a sample account</h3><div class="small">One made-up company with a full history, a dashboard and a paused routine. Remove it in one click when you are done.</div></button>
+    <button type="submit"><h3>{{ _('Look at a sample account') }}</h3><div class="small">{{ _('One made-up company with a full history, a dashboard and a paused routine. Remove it in one click when you are done.') }}</div></button>
   </form>
 </div>
 {% if items %}{% include "to_file.html" %}{% endif %}
@@ -30,22 +30,22 @@
 {% if items %}{% include "to_file.html" %}{% endif %}
 {% if routine_drafts %}{% include "routine_drafts.html" %}{% endif %}
 {% elif section == 'going' %}
-<h2 id="going">How it is going <span class="small">last 30 days</span></h2>
+<h2 id="going">{{ _('How it is going') }} <span class="small">{{ _('last 30 days') }}</span></h2>
 <div class="start-cards numbers">
-  <a class="card start-card" href="/reports"><h3>{{ totals.interactions }}</h3><div class="small">interactions <span class="delta">{{ delta(totals.interactions, previous.interactions) }}</span></div></a>
-  <a class="card start-card" href="/reports"><h3>{{ totals.companies_touched }}</h3><div class="small">companies touched <span class="delta">{{ delta(totals.companies_touched, previous.companies_touched) }}</span></div></a>
-  <a class="card start-card" href="/reports"><h3>{{ totals.new_companies }}</h3><div class="small">new companies <span class="delta">{{ delta(totals.new_companies, previous.new_companies) }}</span></div></a>
-  <a class="card start-card" href="/pipeline"><h3>{{ counts.companies }}</h3><div class="small">companies in the folder</div></a>
+  <a class="card start-card" href="/reports"><h3>{{ totals.interactions }}</h3><div class="small">{{ _('interactions') }} <span class="delta">{{ delta(totals.interactions, previous.interactions) }}</span></div></a>
+  <a class="card start-card" href="/reports"><h3>{{ totals.companies_touched }}</h3><div class="small">{{ _('companies touched') }} <span class="delta">{{ delta(totals.companies_touched, previous.companies_touched) }}</span></div></a>
+  <a class="card start-card" href="/reports"><h3>{{ totals.new_companies }}</h3><div class="small">{{ _('new companies') }} <span class="delta">{{ delta(totals.new_companies, previous.new_companies) }}</span></div></a>
+  <a class="card start-card" href="/pipeline"><h3>{{ counts.companies }}</h3><div class="small">{{ _('companies in the folder') }}</div></a>
 </div>
 {% endif %}{% endfor %}
 {# One question now and then (feedback.should_ask): in the page, never a pop-up. #}
 {% if feedback_ask %}
-<section class="card feedback-ask" aria-label="A question about Hermit CRM">
-  <p>One question from the person who built Hermit CRM: what is the one thing that would make it better for you?</p>
+<section class="card feedback-ask" aria-label="{{ _('A question about Hermit CRM') }}">
+  <p>{{ _('One question from the person who built Hermit CRM: what is the one thing that would make it better for you?') }}</p>
   <form method="post" action="/feedback/later" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <a class="button primary" href="/help/feedback">Tell me</a>
-    <button type="submit" class="ghost">Ask me later</button>
+    <a class="button primary" href="/help/feedback">{{ _('Tell me') }}</a>
+    <button type="submit" class="ghost">{{ _('Ask me later') }}</button>
   </form>
 </section>
 {% endif %}
@@ -55,19 +55,19 @@
 {% if intro %}
 <div class="getting-started">
   {% if not no_companies %}
-  <h2 id="started">Getting started</h2>
-  <p class="progress-line"><strong>{{ steps_done }} of {{ steps_total }}</strong> done.
-    <a href="/welcome">Open the walkthrough</a> &mdash; each step ticks itself when the thing it describes has happened.</p>
+  <h2 id="started">{{ _('Getting started') }}</h2>
+  <p class="progress-line"><strong>{% trans done=steps_done, total=steps_total %}{{ done }} of {{ total }}{% endtrans %}</strong> {{ _('done.') }}
+    <a href="/welcome">{{ _('Open the walkthrough') }}</a> &mdash; {{ _('each step ticks itself when the thing it describes has happened.') }}</p>
   <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ steps_total }}" aria-valuenow="{{ steps_done }}"><span style="width: {{ (100 * steps_done / steps_total) | round | int }}%"></span></div>
   {% if not samples %}
   <form method="post" action="/sample" class="inline sample-offer">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit">Load a sample account</button> <span class="small">One made-up company with its people, messages, a deal and tasks, plus a dashboard and a paused routine to show what you can build. You remove it in one click.</span>
+    <button type="submit">{{ _('Load a sample account') }}</button> <span class="small">{{ _('One made-up company with its people, messages, a deal and tasks, plus a dashboard and a paused routine to show what you can build. You remove it in one click.') }}</span>
   </form>
   {% endif %}
   {% endif %}
 
-  <h2 id="areas">What this thing does</h2>
+  <h2 id="areas">{{ _('What this thing does') }}</h2>
   <div class="start-cards areas">
     {% for href, label, icon_name, line in areas %}
     <a class="card start-card" href="{{ href }}"><h3>{{ icon(icon_name) }} {{ label }}</h3><div class="small">{{ line }}</div></a>
@@ -76,9 +76,9 @@
   <form method="post" action="/welcome/dismiss" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="dismissed" value="1">
-    <button type="submit">Hide the tutorial</button> <span class="small">Takes <em>Getting started</em> and <em>What this thing does</em> off this page. Both stay under <a href="/help">Help</a>.</span>
+    <button type="submit">{{ _('Hide the tutorial') }}</button> <span class="small">{% trans %}Takes <em>Getting started</em> and <em>What this thing does</em> off this page. Both stay under <a href="/help">Help</a>.{% endtrans %}</span>
   </form>
-  <p class="small">Everything lives in plain files in your data folder, and every change is a git commit. <a href="/help">Help</a> explains each part in more detail.</p>
+  <p class="small">{% trans %}Everything lives in plain files in your data folder, and every change is a git commit. <a href="/help">Help</a> explains each part in more detail.{% endtrans %}</p>
 </div>
 {% endif %}
 {% endblock %}

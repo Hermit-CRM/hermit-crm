@@ -83,6 +83,19 @@ def test_summary_has_a_column_for_every_day_including_quiet_ones(tmp_path):
     assert all(len(v) == len(s["days"]) for v in s["downloads_per_day"].values())
 
 
+def test_installs_per_week_count_real_installs_in_monday_weeks_with_quiet_weeks_as_zero(tmp_path):
+    dl.merge_csv(tmp_path / "pypi-downloads.csv", dl.PYPI_FIELDS, dl.PYPI_FIELDS[:-1], [
+        pypi_row("pip", 3, "2026-11-30"), pypi_row("uv", 2, "2026-12-06", country="NL"),
+        pypi_row("uv", 5, "2026-12-01", ci="true"), pypi_row("Browser", 40, "2026-12-01"),
+        pypi_row("pip", 4, "2026-12-15")])
+    s = db.summarize(tmp_path, today="2026-12-16")
+    assert s["weeks"] == ["2026-11-30", "2026-12-07", "2026-12-14"]
+    assert s["installs_per_week"]["PyPI installs"] == [5, 0, 4]
+    page = db.render(s, live=False)
+    assert "Real installs per week" in page and "data-week-chart" in page
+    assert '"weeks": ["2026-11-30", "2026-12-07", "2026-12-14"]' in page
+
+
 def test_summary_of_an_empty_folder_is_all_zeros_and_renders(tmp_path):
     s = db.summarize(tmp_path, today="2026-10-05")
     assert s["tiles"]["best"] == 0 and s["days"] == ["2026-10-05"]

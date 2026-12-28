@@ -36,8 +36,11 @@ from __future__ import annotations
 import difflib
 import re
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .i18n import gettext as _, ngettext
 
 FILENAME = "layout.toml"
 
@@ -113,8 +116,33 @@ KEYS = {
     "contacts": ("columns",),
 }
 
-PAGE_NAMES = {"company": "company page", "contact": "contact page", "home": "Home",
-              "companies": "Companies list", "contacts": "Contacts list"}
+
+def _page_name(page: str) -> str:
+    """A page's name as the hub prints it ("company page", "Home")."""
+    return {"company": _("company page"), "contact": _("contact page"),
+            "home": _("Home"), "companies": _("Companies list"),
+            "contacts": _("Contacts list")}[page]
+
+
+_PAGES = ("company", "contact", "home", "companies", "contacts")
+
+
+class _PageNames(Mapping):
+    """PAGE_NAMES that reads in the page's language when it is printed."""
+
+    def __getitem__(self, page: str) -> str:
+        if page not in _PAGES:
+            raise KeyError(page)
+        return _page_name(page)
+
+    def __iter__(self):
+        return iter(_PAGES)
+
+    def __len__(self) -> int:
+        return len(_PAGES)
+
+
+PAGE_NAMES = _PageNames()
 
 
 @dataclass(frozen=True)
@@ -343,23 +371,31 @@ def _reorder_bit(layout: Layout, page: str, shown: list, default: list) -> str:
     """"timeline first" when one column (or, on Home, the page) starts with
     another section than it does by default; else "sections reordered"."""
     if page not in SIDE:
-        return (f"{shown[0]} first" if shown and shown[0] != default[0]
-                else "sections reordered")
+        return (_("%(section)s first") % {"section": shown[0]}
+                if shown and shown[0] != default[0] else _("sections reordered"))
     for side in SIDES:
         mine = layout.side(page, side)
         theirs = [s for s in default if SIDE[page].get(s) == side]
         if mine and theirs and mine[0] != theirs[0]:
-            return f"{mine[0]} first"
-    return "sections reordered"
+            return _("%(section)s first") % {"section": mine[0]}
+    return _("sections reordered")
+
+
+def _hidden_bits(names, kind: str) -> str:
+    """One name, or a count with its word: "timeline hidden", "2 fields hidden"."""
+    names = sorted(names)
+    if len(names) == 1:
+        return _("%(name)s hidden") % {"name": names[0]}
+    if kind == "section":
+        return ngettext("%(count)s section hidden", "%(count)s sections hidden",
+                        len(names)) % {"count": len(names)}
+    return ngettext("%(count)s field hidden", "%(count)s fields hidden",
+                    len(names)) % {"count": len(names)}
 
 
 def describe(layout: Layout) -> str:
     """One line on what the layout changes, e.g. "company page: timeline first,
     merge hidden, 2 fields hidden"."""
-    def some(names, noun: str) -> str:
-        names = sorted(names)
-        return names[0] if len(names) == 1 else f"{len(names)} {noun}s"
-
     parts = []
     for page in ("company", "contact", "home"):
         bits = []
@@ -369,14 +405,18 @@ def describe(layout: Layout) -> str:
         if shown != default:
             bits.append(_reorder_bit(layout, page, shown, default))
         if hidden:
-            bits.append(some(hidden, "section") + " hidden")
+            bits.append(_hidden_bits(hidden, "section"))
         if layout.hidden_fields.get(page):
-            bits.append(some(layout.hidden_fields[page], "field") + " hidden")
+            bits.append(_hidden_bits(layout.hidden_fields[page], "field"))
         if bits:
-            parts.append(f"{PAGE_NAMES[page]}: {', '.join(bits)}")
+            parts.append(_("%(page)s: %(what)s") % {"page": PAGE_NAMES[page],
+                                                    "what": ", ".join(bits)})
     for view in ("companies", "contacts"):
         if layout.columns.get(view):
-            parts.append(f"{PAGE_NAMES[view]}: {len(layout.columns[view])} columns chosen")
+            chosen = ngettext("%(count)s column chosen", "%(count)s columns chosen",
+                              len(layout.columns[view])) % {"count": len(layout.columns[view])}
+            parts.append(_("%(page)s: %(what)s") % {"page": PAGE_NAMES[view],
+                                                    "what": chosen})
     return "; ".join(parts)
 
 
@@ -386,9 +426,9 @@ def built_items(root: Path | str) -> list[dict]:
         return []
     return [{
         "kind": "layout",
-        "title": "Page layout",
+        "title": _("Page layout"),
         "url": "",
-        "detail": describe(load(root)) or "layout.toml changes nothing yet",
-        "adjust": ("Change my page layout (layout.toml): on the [company] page, show "
-                   "[the timeline] first and hide [the Merge section]."),
+        "detail": describe(load(root)) or _("layout.toml changes nothing yet"),
+        "adjust": _("Change my page layout (layout.toml): on the [company] page, show "
+                    "[the timeline] first and hide [the Merge section]."),
     }]

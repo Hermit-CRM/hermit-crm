@@ -7,5 +7,5 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="sha" value="{{ undo_write.sha }}">
   <input type="hidden" name="back" value="{{ undo_write.back }}">
-  <button type="submit" class="undo-button" title="Take back: {{ undo_write.message }}">Undo</button>
+  <button type="submit" class="undo-button" title="{% trans message=undo_write.message %}Take back: {{ message }}{% endtrans %}">{{ _('Undo') }}</button>
 </form>

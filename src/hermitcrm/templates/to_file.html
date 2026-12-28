@@ -1,9 +1,9 @@
 {% import "macros.html" as m %}
 {# Mail and meetings the imports could not place: shown on Home only while there are any. #}
 <section class="to-file" id="to-file">
-<h2>To file ({{ items|length }})</h2>
-<p class="small">Mail and meetings the imports could not place. Pick the company (a new name creates it), or discard.
-  Import status and <em>Import now</em>: <a href="/settings#bcc">Settings &rarr; BCC capture</a> and <a href="/settings#calendar">Calendar</a>.</p>
+<h2>{% trans count=items | length %}To file ({{ count }}){% endtrans %}</h2>
+<p class="small">{{ _('Mail and meetings the imports could not place. Pick the company (a new name creates it), or discard.') }}
+  {% trans bcc='/settings#bcc', cal='/settings#calendar' %}Import status and <em>Import now</em>: <a href="{{ bcc }}">Settings &rarr; BCC capture</a> and <a href="{{ cal }}">Calendar</a>.{% endtrans %}</p>
 {{ m.errors_box(errors) }}
 <datalist id="company-slugs">
   {% for c in companies %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
@@ -13,20 +13,20 @@
   <p>
     <strong>{{ ui_datetime(it.date) }}</strong>
     <span class="tag">{{ it.kind }}</span>
-    {% if it.kind == 'meeting' %}meeting {{ it.direction }} with{% else %}email {{ it.direction }} {{ 'to' if it.direction == 'out' else 'from' }}{% endif %}
+    {% if it.kind == 'meeting' %}{% trans direction=it.direction %}meeting {{ direction }} with{% endtrans %}{% elif it.direction == 'out' %}{% trans direction=it.direction %}email {{ direction }} to{% endtrans %}{% else %}{% trans direction=it.direction %}email {{ direction }} from{% endtrans %}{% endif %}
     {{ it.name }} &lt;{{ it.address }}&gt;{% if it.subject %}: {{ it.subject }}{% endif %}
   </p>
   <p class="small">{{ it.reason }}</p>
-  {% if it.attachments %}<p class="small">Files: {{ it.attachments | map(attribute='name') | join(', ') }} (kept with the interaction when you log it)</p>{% endif %}
-  <details><summary>{{ 'notes' if it.kind == 'meeting' else 'message' }}</summary><pre class="body">{{ it.body }}</pre></details>
+  {% if it.attachments %}<p class="small">{{ _('Files:') }} {{ it.attachments | map(attribute='name') | join(', ') }} {{ _('(kept with the interaction when you log it)') }}</p>{% endif %}
+  <details><summary>{{ _('notes') if it.kind == 'meeting' else _('message') }}</summary><pre class="body">{{ it.body }}</pre></details>
   <form method="post" action="/inbox/{{ it.id }}/assign" class="inbox-assign">
-    <label>company <input name="company" list="company-slugs" placeholder="company name or slug; a new name creates it" required></label>
-    <label>first name <input name="first_name" value="{{ it.first_name }}"></label>
-    <label>last name <input name="last_name" value="{{ it.last_name }}"></label>
-    <button type="submit">Log at company</button>
+    <label>{{ _('company') }} <input name="company" list="company-slugs" placeholder="{{ _('company name or slug; a new name creates it') }}" required></label>
+    <label>{{ _('first name') }} <input name="first_name" value="{{ it.first_name }}"></label>
+    <label>{{ _('last name') }} <input name="last_name" value="{{ it.last_name }}"></label>
+    <button type="submit">{{ _('Log at company') }}</button>
   </form>
   <form method="post" action="/inbox/{{ it.id }}/discard" class="inline">
-    <button type="submit">Discard</button>
+    <button type="submit">{{ _('Discard') }}</button>
   </form>
 </section>
 {% endfor %}

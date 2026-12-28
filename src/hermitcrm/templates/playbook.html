@@ -16,164 +16,164 @@
 {%- endmacro %}
 {% block content %}
 <h1>Playbook</h1>
-<p class="summary">What you sell, to whom, and how you write: drafts, routines and the outreach bot read it from <code>MESSAGING.md</code>.
-  {%- call m.hint('approaches-help', 'When to add an approach') %} Selling more than one thing, or to more than one audience? Give each its own approach; the bot picks the approach a company fits.{% endcall %}
-  <a class="how" href="/help/playbook">How it works</a> · <a href="/settings#playbook">Back to Settings</a></p>
+<p class="summary">{{ _('What you sell, to whom, and how you write: drafts, routines and the outreach bot read it from <code>MESSAGING.md</code>.') }}
+  {%- call m.hint('approaches-help', _('When to add an approach')) %} {{ _('Selling more than one thing, or to more than one audience? Give each its own approach; the bot picks the approach a company fits.') }}{% endcall %}
+  <a class="how" href="/help/playbook">{{ _('How it works') }}</a> · <a href="/settings#playbook">{{ _('Back to Settings') }}</a></p>
 
 {% if pb_error %}
-<div class="errors"><p>The front matter of <code>MESSAGING.md</code> cannot be read: {{ pb_error }}. Fix it in the file (or ask your agent to); this page would overwrite it.</p></div>
+<div class="errors"><p>{% trans error=pb_error %}The front matter of <code>MESSAGING.md</code> cannot be read: {{ error }}. Fix it in the file (or ask your agent to); this page would overwrite it.{% endtrans %}</p></div>
 {% elif foreign %}
-<div class="errors"><p><code>MESSAGING.md</code> starts with a front matter of its own (no <code>approaches:</code>), so this page leaves it alone. See <a href="/help/playbook">How it works</a> for the format.</p></div>
+<div class="errors"><p>{% trans url='/help/playbook' %}<code>MESSAGING.md</code> starts with a front matter of its own (no <code>approaches:</code>), so this page leaves it alone. See <a href="{{ url }}">How it works</a> for the format.{% endtrans %}</p></div>
 {% else %}
 
 {% if not set_up and exists %}
 <div class="card">
-  <p>Your <code>MESSAGING.md</code> is from before the playbook had approaches. Saving the form below sets it up and keeps every line you wrote. To add only the empty parts first:</p>
+  <p>{{ _('Your <code>MESSAGING.md</code> is from before the playbook had approaches.') }} {{ _('Saving the form below sets it up and keeps every line you wrote.') }} {{ _('To add only the empty parts first:') }}</p>
   <form method="post" action="/settings/playbook/upgrade" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit">Set up MESSAGING.md</button>
+    <button type="submit">{{ _('Set up MESSAGING.md') }}</button>
   </form>
 </div>
 {% endif %}
 
-<nav class="approach-tabs" aria-label="Approaches">
+<nav class="approach-tabs" aria-label="{{ _('Approaches') }}">
   {% for o in approaches %}
-  <a href="/settings/playbook?approach={{ loop.index0 }}"{% if loop.index0 == current %} aria-current="page"{% endif %}>{{ o.name }} <span class="approach-state {{ 'ready' if not approach_gaps[loop.index0] else 'pending' }}" title="{{ 'Ready for the outreach bot' if not approach_gaps[loop.index0] else 'Not ready yet' }}">{{ '✓' if not approach_gaps[loop.index0] else '·' }}</span></a>
+  <a href="/settings/playbook?approach={{ loop.index0 }}"{% if loop.index0 == current %} aria-current="page"{% endif %}>{{ o.name }} <span class="approach-state {{ 'ready' if not approach_gaps[loop.index0] else 'pending' }}" title="{{ _('Ready for the outreach bot') if not approach_gaps[loop.index0] else _('Not ready yet') }}">{{ '✓' if not approach_gaps[loop.index0] else '·' }}</span></a>
   {% endfor %}
   <details class="new-approach">
-    <summary class="button">+ New approach</summary>
+    <summary class="button">+ {{ _('New approach') }}</summary>
     <form method="post" action="/settings/playbook/new" class="record-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label>Name<input name="name" required placeholder="For example: Team build-out"></label>
-      <label>Start from
+      <label>{{ _('Name') }}<input name="name" required placeholder="{{ _('For example: Team build-out') }}"></label>
+      <label>{{ _('Start from') }}
         <select name="copy_from">
-          <option value="">an empty approach</option>
-          {% for o in approaches %}<option value="{{ o.name }}"{% if loop.index0 == current %} selected{% endif %}>a copy of {{ o.name }}</option>{% endfor %}
+          <option value="">{{ _('an empty approach') }}</option>
+          {% for o in approaches %}<option value="{{ o.name }}"{% if loop.index0 == current %} selected{% endif %}>{% trans name=o.name %}a copy of {{ name }}{% endtrans %}</option>{% endfor %}
         </select>
       </label>
-      <button type="submit">Create</button>
+      <button type="submit">{{ _('Create') }}</button>
     </form>
   </details>
 </nav>
 
 <div class="card playbook-meter">
-  <label class="approach-name">Name of this approach
+  <label class="approach-name">{{ _('Name of this approach') }}
     <input name="name" form="playbook-form" value="{{ values.get('name', '') }}" required{% if rename %} autofocus data-select{% endif %}>
     {%- if errors.get('name') %}<span class="small error">{{ errors.get('name') }}</span>{% endif %}
-    <span class="small">Only for you; change it here and Save.</span></label>
-  <p><strong>{{ filled }} of {{ parts | length }} parts filled</strong>
-    <meter min="0" max="{{ parts | length }}" value="{{ filled }}" aria-label="approach filled">{{ filled }} of {{ parts | length }}</meter></p>
+    <span class="small">{{ _('Only for you; change it here and Save.') }}</span></label>
+  <p><strong>{% trans filled=filled, total=parts | length %}{{ filled }} of {{ total }} parts filled{% endtrans %}</strong>
+    <meter min="0" max="{{ parts | length }}" value="{{ filled }}" aria-label="{{ _('approach filled') }}">{% trans filled=filled, total=parts | length %}{{ filled }} of {{ total }}{% endtrans %}</meter></p>
   <ul class="small">{% for label, ok in parts %}<li>{{ '✓' if ok else '·' }} {{ label }}</li>{% endfor %}</ul>
-  {% if gaps %}<p class="small">The outreach bot will not use this approach yet. Missing: {{ gaps | join('; ') }}.</p>
-  {% else %}<p class="small">Ready for the outreach bot.</p>{% endif %}
+  {% if gaps %}<p class="small">{% trans missing=gaps | join('; ') %}The outreach bot will not use this approach yet. Missing: {{ missing }}.{% endtrans %}</p>
+  {% else %}<p class="small">{{ _('Ready for the outreach bot.') }}</p>{% endif %}
   <div class="approach-actions">
     <form method="post" action="/settings/playbook/duplicate" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="approach" value="{{ approach.name }}">
-      <button type="submit" title="A new approach with everything of this one, to change what differs">Duplicate this approach</button>
+      <button type="submit" title="{{ _('A new approach with everything of this one, to change what differs') }}">{{ _('Duplicate this approach') }}</button>
     </form>
-    {% if approaches | length > 1 %}
-    <form method="post" action="/settings/playbook/delete" class="inline" onsubmit="return confirm({{ ('Delete the approach ' ~ approach.name ~ ' and everything in it? It stays in the git history.') | tojson | forceescape }})">
+    {% if approaches | length > 1 %}{% set delete_confirm %}{% trans name=approach.name %}Delete the approach {{ name }} and everything in it? It stays in the git history.{% endtrans %}{% endset %}
+    <form method="post" action="/settings/playbook/delete" class="inline" onsubmit="return confirm({{ delete_confirm | plain | tojson | forceescape }})">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="approach" value="{{ approach.name }}">
-      <button type="submit" class="danger">Delete this approach</button>
+      <button type="submit" class="danger">{{ _('Delete this approach') }}</button>
     </form>
     {% endif %}
   </div>
 </div>
 
 {% if notice %}<div class="flash">{{ notice }}</div>{% endif %}
-{% if errors %}<div class="errors"><p>Not saved: fix the boxes marked below.</p></div>{% endif %}
+{% if errors %}<div class="errors"><p>{{ _('Not saved: fix the boxes marked below.') }}</p></div>{% endif %}
 
 <form method="post" action="/settings/playbook" class="record-form" id="playbook-form" enctype="multipart/form-data" data-dirty="{{ '1' if dirty else '0' }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="approach" value="{{ approach.name }}">
 
   <details class="card no-dirty" id="draft"{% if draft_open %} open{% endif %}>
-    <summary><strong>Draft it from my website or a document</strong></summary>
-    <p class="small">Your AI CLI proposes each part of this approach from the source alone; the boxes below fill in, and nothing is saved until you click Save.
-      {%- call m.hint('draft-help', 'How the draft is made') %} Hermit CRM reads your website, deck or document, and your AI CLI (Settings &gt; AI) runs without tools. It never makes up a customer result.{% endcall %}</p>
-    {% if not ai.available %}<p class="small">No AI CLI is set up: {{ ai.reason }}. <a href="/settings#enrichment">Settings &gt; AI</a></p>{% endif %}
+    <summary><strong>{{ _('Draft it from my website or a document') }}</strong></summary>
+    <p class="small">{{ _('Your AI CLI proposes each part of this approach from the source alone; the boxes below fill in, and nothing is saved until you click Save.') }}
+      {%- call m.hint('draft-help', _('How the draft is made')) %} {{ _('Hermit CRM reads your website, deck or document, and your AI CLI (Settings &gt; AI) runs without tools. It never makes up a customer result.') }}{% endcall %}</p>
+    {% if not ai.available %}<p class="small">{% trans reason=ai.reason %}No AI CLI is set up: {{ reason }}.{% endtrans %} <a href="/settings#enrichment">{{ _('Settings &gt; AI') }}</a></p>{% endif %}
     {% if draft_error %}<div class="errors"><p>{{ draft_error }}</p></div>{% endif %}
     <div class="form-grid">
-      <label class="span-6">Website<input name="source_url" value="{{ source_url }}" placeholder="example.com"><span class="small">The home page and up to four pages like About, Services and Pricing.</span></label>
-      <label class="span-6">Or a file<input type="file" name="source_file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain"><span class="small">PDF, Word (.docx) or .txt, up to 15 MB.</span></label>
-      <label class="span-12">Or text<textarea name="source_text" rows="4">{{ source_text }}</textarea></label>
+      <label class="span-6">{{ _('Website') }}<input name="source_url" value="{{ source_url }}" placeholder="example.com"><span class="small">{{ _('The home page and up to four pages like About, Services and Pricing.') }}</span></label>
+      <label class="span-6">{{ _('Or a file') }}<input type="file" name="source_file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain"><span class="small">{{ _('PDF, Word (.docx) or .txt, up to 15 MB.') }}</span></label>
+      <label class="span-12">{{ _('Or text') }}<textarea name="source_text" rows="4">{{ source_text }}</textarea></label>
     </div>
-    <button type="submit" formaction="/settings/playbook/draft" data-busy="Drafting… reading your source"{% if not ai.available %} disabled{% endif %}>Draft it</button>
+    <button type="submit" formaction="/settings/playbook/draft" data-busy="{{ _('Drafting… reading your source') }}"{% if not ai.available %} disabled{% endif %}>{{ _('Draft it') }}</button>
   </details>
 
-  <fieldset class="form-group"><legend>Offer</legend><div class="form-grid">
-    {{ field('offer_line', 'Offer line: what you sell, in one sentence',
-             'For example "We build booking software for clinics." or "I run your bookkeeping so you never miss a filing."') }}
-    {{ field('first_step_offer', 'First step offer (optional): what a reply to interest offers first',
-             'For example "The first call is free and all about you, without a sales pitch." Leave it empty when you do not offer one.') }}
-    {{ field('section_offer', 'More about the offer: the outcome, how it works, what you do not do',
-             'For example: the result a customer gets, the price model, how long it takes, who does what, and what you leave to others.', rows=4) }}
+  <fieldset class="form-group"><legend>{{ _('Offer') }}</legend><div class="form-grid">
+    {{ field('offer_line', _('Offer line: what you sell, in one sentence'),
+             _('For example &#34;We build booking software for clinics.&#34; or &#34;I run your bookkeeping so you never miss a filing.&#34;')) }}
+    {{ field('first_step_offer', _('First step offer (optional): what a reply to interest offers first'),
+             _('For example &#34;The first call is free and all about you, without a sales pitch.&#34; Leave it empty when you do not offer one.')) }}
+    {{ field('section_offer', _('More about the offer: the outcome, how it works, what you do not do'),
+             _('For example: the result a customer gets, the price model, how long it takes, who does what, and what you leave to others.'), rows=4) }}
   </div></fieldset>
 
-  <fieldset class="form-group"><legend>Ideal customer</legend><div class="form-grid">
-    {{ field('icp_industries', 'Industries', 'Short words, comma-separated: healthcare, b2b-saas, logistics. A company tagged with one counts as a match.', span=6) }}
-    {{ field('icp_countries', 'Countries', 'Two-letter codes: NL, DE, GB', span=6) }}
+  <fieldset class="form-group"><legend>{{ _('Ideal customer') }}</legend><div class="form-grid">
+    {{ field('icp_industries', _('Industries'), _('Short words, comma-separated: healthcare, b2b-saas, logistics. A company tagged with one counts as a match.'), span=6) }}
+    {{ field('icp_countries', _('Countries'), _('Two-letter codes: NL, DE, GB'), span=6) }}
     {%- set known = range_fields | map(attribute=0) | list %}
     {%- for i in range_rows %}
     {%- set chosen = values.get('range_%d_field' % i, '') %}
-    <label class="span-6">{% if loop.first %}A range on one of your fields{% else %}And on{% endif %}
+    <label class="span-6">{{ _('A range on one of your fields') if loop.first else _('And on') }}
       <select name="range_{{ i }}_field">
-        <option value="">{{ 'pick a field' if range_fields or chosen else 'no company fields yet' }}</option>
+        <option value="">{{ _('pick a field') if range_fields or chosen else _('no company fields yet') }}</option>
         {%- for key, label in range_fields %}<option value="{{ key }}"{% if key == chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        {%- if chosen and chosen not in known %}<option value="{{ chosen }}" selected>{{ chosen }} (not in your fields)</option>{% endif %}
+        {%- if chosen and chosen not in known %}<option value="{{ chosen }}" selected>{{ chosen }} {{ _('(not in your fields)') }}</option>{% endif %}
       </select></label>
-    {{ field('range_%d_min' % i, 'from', span=3, kind='number', error_key='ranges') }}
-    {{ field('range_%d_max' % i, 'to', span=3, kind='number', error_key='ranges') }}
+    {{ field('range_%d_min' % i, _('from'), span=3, kind='number', error_key='ranges') }}
+    {{ field('range_%d_max' % i, _('to'), span=3, kind='number', error_key='ranges') }}
     {%- endfor %}
-    <p class="small span-12">Any number your companies record, such as headcount or revenue. {% if range_fields %}Fill the empty row and Save to add another.{% else %}Add a field under <a href="/settings#fields">Settings &gt; Fields</a> first.{% endif %}
-      {%- call m.hint('range-help', 'How a text field counts') %} A text field counts by its first number, so "~13" is 13.{% endcall %}</p>
-    {{ field('icp_funding', 'Funding stage', 'bootstrapped, seed, series-a, private-equity', span=6) }}
-    {{ field('icp_signals', 'Positive signals', 'What makes now a good moment: hiring-sales, new-location, new-ceo, just-raised', span=6) }}
+    <p class="small span-12">{{ _('Any number your companies record, such as headcount or revenue.') }} {% if range_fields %}{{ _('Fill the empty row and Save to add another.') }}{% else %}{% trans url='/settings#fields' %}Add a field under <a href="{{ url }}">Settings &gt; Fields</a> first.{% endtrans %}{% endif %}
+      {%- call m.hint('range-help', _('How a text field counts')) %} {{ _('A text field counts by its first number, so "~13" is 13.') }}{% endcall %}</p>
+    {{ field('icp_funding', _('Funding stage'), 'bootstrapped, seed, series-a, private-equity', span=6) }}
+    {{ field('icp_signals', _('Positive signals'), _('What makes now a good moment: hiring-sales, new-location, new-ceo, just-raised'), span=6) }}
   </div>
-  <p class="small">A company outside a range or country here does not get this approach. An empty field cannot decide: the bot asks you.</p></fieldset>
+  <p class="small">{{ _('A company outside a range or country here does not get this approach.') }} {{ _('An empty field cannot decide: the bot asks you.') }}</p></fieldset>
 
-  <fieldset class="form-group"><legend>Not a prospect</legend><div class="form-grid">
-    {{ field('section_disqualifiers', 'Reasons a company is not a prospect, one per line',
-             'For example "- They already have a Head of Sales", "- They work with an agency" or "- Public sector". The AI weighs these against what it finds and tells you why; you decide.', rows=3) }}
-    {{ field('dq_tag_present', 'Always leave out companies tagged', 'customer, competitor, do-not-contact. Checked by the app itself, no AI.', span=6) }}
+  <fieldset class="form-group"><legend>{{ _('Not a prospect') }}</legend><div class="form-grid">
+    {{ field('section_disqualifiers', _('Reasons a company is not a prospect, one per line'),
+             _('For example &#34;- They already have a Head of Sales&#34;, &#34;- They work with an agency&#34; or &#34;- Public sector&#34;. The AI weighs these against what it finds and tells you why; you decide.'), rows=3) }}
+    {{ field('dq_tag_present', _('Always leave out companies tagged'), _('customer, competitor, do-not-contact. Checked by the app itself, no AI.'), span=6) }}
   </div></fieldset>
 
-  <fieldset class="form-group"><legend>Personas: who buys</legend><div class="form-grid">
-    {{ field('personas', 'One per line, name: job titles',
-             'For example "owner: Owner, Managing Director, Founder" and "ops: Operations Manager, COO". A contact\'s title picks the persona.', rows=3) }}
-    {{ field('section_personas', 'Per persona: their top problems, what they care about and ignore',
-             'For example "owner: no time for admin; cares about cost, ignores technical detail."', rows=4) }}
+  <fieldset class="form-group"><legend>{{ _('Personas: who buys') }}</legend><div class="form-grid">
+    {{ field('personas', _('One per line, name: job titles'),
+             _('For example &#34;owner: Owner, Managing Director, Founder&#34; and &#34;ops: Operations Manager, COO&#34;. A contact&#39;s title picks the persona.'), rows=3) }}
+    {{ field('section_personas', _('Per persona: their top problems, what they care about and ignore'),
+             _('For example &#34;owner: no time for admin; cares about cost, ignores technical detail.&#34;'), rows=4) }}
   </div></fieldset>
 
-  <fieldset class="form-group"><legend>Proof</legend><div class="form-grid">
-    {{ field('section_proof', 'Customer results, one per line starting with "- "',
-             'For example "- A 40-person clinic cut no-shows by a third in three months." Drafts may cite only what is written here.', rows=4) }}
+  <fieldset class="form-group"><legend>{{ _('Proof') }}</legend><div class="form-grid">
+    {{ field('section_proof', _('Customer results, one per line starting with &#34;- &#34;'),
+             _('For example &#34;- A 40-person clinic cut no-shows by a third in three months.&#34; Drafts may cite only what is written here.'), rows=4) }}
   </div></fieldset>
 
-  <fieldset class="form-group"><legend>How you sell</legend><div class="form-grid">
-    {{ field('section_why', 'Why you', 'Why a customer picks you over doing it themselves, hiring someone, another provider or doing nothing.', rows=3) }}
-    <label class="span-12">Voice
+  <fieldset class="form-group"><legend>{{ _('How you sell') }}</legend><div class="form-grid">
+    {{ field('section_why', _('Why you'), _('Why a customer picks you over doing it themselves, hiring someone, another provider or doing nothing.'), rows=3) }}
+    <label class="span-12">{{ _('Voice') }}
       <textarea name="section_voice" rows="4">{{ values.get('section_voice', '') }}</textarea>
-      <span class="small">For example "Plain and friendly, first names, informal address, no jargon. Sign off with my first name."
-        {% if sent_count %}Or let your AI describe it from your {{ sent_count }} most recent sent emails in the CRM.{% endif %}</span>
+      <span class="small">{{ _('For example "Plain and friendly, first names, informal address, no jargon. Sign off with my first name."') }}
+        {% if sent_count %}{% trans count=sent_count %}Or let your AI describe it from your {{ count }} most recent sent emails in the CRM.{% endtrans %}{% endif %}</span>
     </label>
-    {% if sent_count %}<div class="form-row"><button type="submit" class="ai-action" formaction="/settings/playbook/voice" data-busy="Learning your voice…"{% if not ai.available %} disabled title="Set up an AI CLI first"{% endif %}>✦ Learn my voice from my sent emails</button></div>{% endif %}
+    {% if sent_count %}<div class="form-row"><button type="submit" class="ai-action" formaction="/settings/playbook/voice" data-busy="{{ _('Learning your voice…') }}"{% if not ai.available %} disabled title="{{ _('Set up an AI CLI first') }}"{% endif %}>✦ {{ _('Learn my voice from my sent emails') }}</button></div>{% endif %}
     {% if voice_error %}<div class="errors span-12"><p>{{ voice_error }}</p></div>{% endif %}
-    {{ field('section_channels', 'Channels', 'For example "- email: one short paragraph and one question" and "- LinkedIn: two sentences, no link".', rows=3) }}
-    {{ field('section_donts', "Don'ts", 'For example "- No invented familiarity. - No claims without proof. - Never name competitors."', rows=3) }}
+    {{ field('section_channels', _('Channels'), _('For example &#34;- email: one short paragraph and one question&#34; and &#34;- LinkedIn: two sentences, no link&#34;.'), rows=3) }}
+    {{ field('section_donts', _('Don&#39;ts'), _('For example &#34;- No invented familiarity. - No claims without proof. - Never name competitors.&#34;'), rows=3) }}
   </div></fieldset>
 
-  <fieldset class="form-group"><legend>Lessons: what you tried</legend><div class="form-grid">
-    {{ field('lessons_worked', 'Worked', 'For example "- A question about how they hire got replies; a meeting ask did not."', span=4, rows=4) }}
-    {{ field('lessons_failed', "Didn't work", 'For example "- Mentioning price in the first message."', span=4, rows=4) }}
-    {{ field('lessons_open', 'Still testing', 'For example "- Whether email or LinkedIn works better in Germany."', span=4, rows=4) }}
+  <fieldset class="form-group"><legend>{{ _('Lessons: what you tried') }}</legend><div class="form-grid">
+    {{ field('lessons_worked', _('Worked'), _('For example &#34;- A question about how they hire got replies; a meeting ask did not.&#34;'), span=4, rows=4) }}
+    {{ field('lessons_failed', _('Didn&#39;t work'), _('For example &#34;- Mentioning price in the first message.&#34;'), span=4, rows=4) }}
+    {{ field('lessons_open', _('Still testing'), _('For example &#34;- Whether email or LinkedIn works better in Germany.&#34;'), span=4, rows=4) }}
   </div>
-  <p class="small">Drafts follow what worked and avoid what did not.</p></fieldset>
+  <p class="small">{{ _('Drafts follow what worked and avoid what did not.') }}</p></fieldset>
 
   <div class="save-bar">
-    <button type="submit"{% if pb_error %} disabled{% endif %}>Save {{ approach.name }}</button>
+    <button type="submit"{% if pb_error %} disabled{% endif %}>{% trans name=approach.name %}Save {{ name }}{% endtrans %}</button>
     <span id="save-state" class="small" aria-live="polite"></span>
-    <span class="small">One commit to <code>MESSAGING.md</code>; your other approaches and notes are kept.</span>
+    <span class="small">{{ _('One commit to <code>MESSAGING.md</code>; your other approaches and notes are kept.') }}</span>
   </div>
 </form>
 <script>
@@ -183,7 +183,7 @@
   var state = document.getElementById('save-state');
   var dirty = form.dataset.dirty === '1';
   function show() {
-    state.textContent = dirty ? 'Unsaved changes' : 'No unsaved changes';
+    state.textContent = dirty ? {{ _('Unsaved changes') | tojson }} : {{ _('No unsaved changes') | tojson }};
     state.classList.toggle('dirty', dirty);
   }
   form.addEventListener('input', function (e) {

@@ -156,7 +156,7 @@ def test_a_deleted_interaction_comes_back_byte_for_byte(client, folder):
 
 def test_the_delete_confirm_says_it_can_be_undone():
     macros = (ROOT / "src/hermitcrm/templates/macros.html").read_text(encoding="utf-8")
-    assert "confirm('Delete this interaction? You can take it back with Undo right after.')" \
+    assert "confirm('{{ _('Delete this interaction? You can take it back with Undo right after.') }}')" \
         in macros
 
 

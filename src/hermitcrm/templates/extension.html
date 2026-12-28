@@ -1,67 +1,67 @@
 {% extends "base.html" %}
-{% block title %}Extension{% endblock %}
+{% block title %}{{ _('Extension') }}{% endblock %}
 {% block content %}
-<h1>Extension: save a page to the CRM</h1>
+<h1>{{ _('Extension: save a page to the CRM') }}</h1>
 
-<p>Drag the button to your bookmarks bar, then click it on a company website, a
+<p>{{ _('Drag the button to your bookmarks bar, then click it on a company website, a
 LinkedIn company page or a LinkedIn profile. Hermit CRM reads the page and opens a
-filled-in new-company or new-contact form.</p>
+filled-in new-company or new-contact form.') }}</p>
 
-<p><a class="bookmarklet" href="{{ bookmarklet }}">Add to Hermit CRM</a>
-<span class="small">&larr; drag me</span></p>
+<p><a class="bookmarklet" href="{{ bookmarklet }}">{{ _('Add to Hermit CRM') }}</a>
+<span class="small">&larr; {{ _('drag me') }}</span></p>
 
-<h2 id="conversation">Save a LinkedIn conversation</h2>
+<h2 id="conversation">{{ _('Save a LinkedIn conversation') }}</h2>
 
-<p><a class="bookmarklet" href="{{ conversation_bookmarklet }}">Hermit: conversation</a>
-<span class="small">&larr; drag me too</span></p>
+<p><a class="bookmarklet" href="{{ conversation_bookmarklet }}">{{ _('Hermit: conversation') }}</a>
+<span class="small">&larr; {{ _('drag me too') }}</span></p>
 
-<p>Open the conversation in LinkedIn, either on the Messaging page or in the chat bubble
+<p>{% trans %}Open the conversation in LinkedIn, either on the Messaging page or in the chat bubble
 that opens from a profile&rsquo;s <em>Message</em> button, and click the bookmark. Hermit CRM opens
 with the conversation read, matched to a contact and checked against what you have already
 logged. Review it, then press <em>Import</em>: each new message becomes a LinkedIn
 interaction, in one step. Nothing is fetched and nothing goes to LinkedIn: the bookmark reads
 the conversation in your own tab and hands it to this Hermit CRM, and nothing is written
 until you press <em>Import</em>. It reads only the messages the page has already loaded, so
-scroll up in LinkedIn first if you want older ones.</p>
+scroll up in LinkedIn first if you want older ones.{% endtrans %}</p>
 
-<p class="small"><b>A word on LinkedIn&rsquo;s rules.</b> LinkedIn&rsquo;s User Agreement (8.2)
+<p class="small"><b>{% trans %}A word on LinkedIn&rsquo;s rules.{% endtrans %}</b> {% trans %}LinkedIn&rsquo;s User Agreement (8.2)
 forbids automated access to LinkedIn and software that scrapes or copies its pages, and it
 names browser plug-ins and add-ons in that list. This bookmark is the mildest form of it: it
 runs only when you click it, only on the conversation you have open, it reads only what that
 page already shows (it never scrolls, clicks, opens other conversations or asks LinkedIn for
 anything), and the messages are your own. It is still not something LinkedIn has approved, so
-use it knowing that.</p>
+use it knowing that.{% endtrans %}</p>
 
-<h2>Or paste a URL</h2>
+<h2>{{ _('Or paste a URL') }}</h2>
 <form method="get" action="/extension/new" class="record-form">
-  <label>Company website, LinkedIn company page or profile
+  <label>{{ _('Company website, LinkedIn company page or profile') }}
     <input type="text" name="url" value="" placeholder="acme.example.com" autofocus>
   </label>
-  <button type="submit">Read the page</button>
+  <button type="submit">{{ _('Read the page') }}</button>
 </form>
 
 <details class="more-box">
-  <summary>The bookmark will not drag? Copy the code instead</summary>
-  <p class="small">Dragging always works. If your browser strips the bookmark, copy
-  the code below into a new bookmark by hand.</p>
-  <p class="small">Add to Hermit CRM:</p>
+  <summary>{{ _('The bookmark will not drag? Copy the code instead') }}</summary>
+  <p class="small">{{ _('Dragging always works. If your browser strips the bookmark, copy
+  the code below into a new bookmark by hand.') }}</p>
+  <p class="small">{{ _('Add to Hermit CRM:') }}</p>
   <pre class="bookmarklet-code"><code>{{ bookmarklet }}</code></pre>
-  <p class="small">Hermit: conversation:</p>
+  <p class="small">{{ _('Hermit: conversation:') }}</p>
   <pre class="bookmarklet-code"><code>{{ conversation_bookmarklet }}</code></pre>
 </details>
 
-<h2>What it reads</h2>
+<h2>{{ _('What it reads') }}</h2>
 <ul class="small">
-  <li><b>A company page</b>: the website, its LinkedIn page, the country, an
+  <li>{% trans %}<b>A company page</b>: the website, its LinkedIn page, the country, an
   employee-count hint and a one-line description, from the page's own metadata
-  (your machine fetches it directly).</li>
-  <li><b>A LinkedIn profile</b> you are logged in to: the name, current role,
+  (your machine fetches it directly).{% endtrans %}</li>
+  <li>{% trans %}<b>A LinkedIn profile</b> you are logged in to: the name, current role,
   company, location, and the email when <em>Contact info</em> is open. It is read in
-  your own tab: nothing is fetched and nothing goes to LinkedIn.</li>
+  your own tab: nothing is fetched and nothing goes to LinkedIn.{% endtrans %}</li>
 </ul>
-<p class="small">Nothing is saved until you press <em>Create</em> on the form, and
-nothing is sent anywhere but this Hermit CRM. <a href="/help/extension">More in Help</a></p>
-<p class="small">The bookmarks point at <code>{{ base }}</code>. Take them again if you
+<p class="small">{% trans %}Nothing is saved until you press <em>Create</em> on the form, and
+nothing is sent anywhere but this Hermit CRM.{% endtrans %} <a href="/help/extension">{{ _('More in Help') }}</a></p>
+<p class="small">{% trans url=base %}The bookmarks point at <code>{{ url }}</code>. Take them again if you
 took them before (the old one read profiles logged out) or if you later run
-<code>serve</code> on another host or port.</p>
+<code>serve</code> on another host or port.{% endtrans %}</p>
 {% endblock %}

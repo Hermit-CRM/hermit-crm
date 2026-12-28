@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Remove the sample account{% endblock %}
+{% block title %}{{ _('Remove the sample account') }}{% endblock %}
 {% block content %}
-<h1>Remove the sample account</h1>
+<h1>{{ _('Remove the sample account') }}</h1>
 {% if samples or extras %}
-<p>This deletes the made-up records below in one commit. Anything you added to them goes too. Your own companies are not touched. The sample stays in the git history, and you can load it again from <a href="/welcome">Getting started</a>.</p>
+<p>{% trans url='/welcome' %}This deletes the made-up records below in one commit. Anything you added to them goes too. Your own companies are not touched. The sample stays in the git history, and you can load it again from <a href="{{ url }}">Getting started</a>.{% endtrans %}</p>
 {% for c in samples %}
 <div class="card">
   <h3>{{ c.name }}</h3>
   <ul class="small">
-    <li>People: {{ c.contacts.values() | map(attribute='name') | join(', ') or 'none' }}</li>
-    <li>Interactions: {{ c.interactions | length }}</li>
-    <li>Tasks: {{ c.tasks | length + (c.contacts.values() | sum(attribute='tasks', start=[]) | length) }}</li>
+    <li>{{ _('People:') }} {{ c.contacts.values() | map(attribute='name') | join(', ') or _('none') }}</li>
+    <li>{{ _('Interactions:') }} {{ c.interactions | length }}</li>
+    <li>{{ _('Tasks:') }} {{ c.tasks | length + (c.contacts.values() | sum(attribute='tasks', start=[]) | length) }}</li>
   </ul>
 </div>
 {% endfor %}
 {% if extras %}
 <div class="card">
-  <h3>Made with it</h3>
+  <h3>{{ _('Made with it') }}</h3>
   <ul class="small">
     {% for x in extras %}<li><a href="{{ x.url }}">{{ x.label[:1] | upper }}{{ x.label[1:] }}</a> (<code>{{ x.file }}</code>)</li>
     {% endfor %}
@@ -24,14 +24,14 @@
 </div>
 {% endif %}
 {% if kept %}
-<p class="small">Stays: {{ kept | join(' ') }}</p>
+<p class="small">{% trans names=kept | join(' ') %}Stays: {{ names }}{% endtrans %}</p>
 {% endif %}
 <form method="post" action="/sample/remove" class="inline">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <button type="submit">Remove the sample account</button> <a href="/">Keep it for now</a>
+  <button type="submit">{{ _('Remove the sample account') }}</button> <a href="/">{{ _('Keep it for now') }}</a>
 </form>
 {% else %}
-<p>There is no sample account in this folder. <a href="/">Back to Home</a></p>
+<p>{{ _('There is no sample account in this folder.') }} <a href="/">{{ _('Back to Home') }}</a></p>
 {% if kept %}<p class="small">{{ kept | join(' ') }}</p>{% endif %}
 {% endif %}
 {% endblock %}

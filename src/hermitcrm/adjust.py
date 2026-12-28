@@ -48,6 +48,7 @@ from urllib.parse import quote
 
 from . import fields as custom
 from . import calling, messaging, stages, task_types, usertheme
+from .i18n import gettext as _, ngettext
 
 logger = logging.getLogger("crm.adjust")
 
@@ -57,13 +58,28 @@ logger = logging.getLogger("crm.adjust")
 # opens it with the request typed in; a command agent gets a shell command to
 # paste; "copy" gets only the prompt.
 AGENTS = {
-    "claude": {"label": "Claude Code", "how": "link", "button": "Open in Claude Code"},
-    "cursor": {"label": "Cursor", "how": "link", "button": "Open in Cursor"},
-    "codex": {"label": "Codex", "how": "command", "button": "Copy command"},
-    "gemini": {"label": "Gemini CLI", "how": "command", "button": "Copy command"},
-    "copy": {"label": "", "how": "copy", "button": ""},
+    "claude": {"label": "Claude Code", "how": "link"},
+    "cursor": {"label": "Cursor", "how": "link"},
+    "codex": {"label": "Codex", "how": "command"},
+    "gemini": {"label": "Gemini CLI", "how": "command"},
+    "copy": {"label": "", "how": "copy"},
 }
 AGENT_KEY = "adjust_agent"
+
+
+def _agent_button(agent: str) -> str:
+    """What the handoff button says for an agent, in the language of the page.
+
+    The names above are the tools' own and stay as they are; the words round
+    them are translated here, on the page that shows them (a module-level dict
+    is built once, at import, and the language is chosen per request).
+    """
+    return {
+        "claude": _("Open in Claude Code"),
+        "cursor": _("Open in Cursor"),
+        "codex": _("Copy command"),
+        "gemini": _("Copy command"),
+    }.get(agent, "")
 
 # On macOS a deep link over about 1,024 bytes fails without a word (Claude Code
 # issue 81485), and the link percent-encodes the prompt, so a prompt over this
@@ -172,7 +188,8 @@ def agent_info(config: dict, root: Path, home: Path | None = None) -> dict:
     home = str((home or Path.home()).resolve())
     shown = "~" + folder[len(home):] if folder == home or folder.startswith(home + "/") \
         else folder
-    return {"agent": agent, **AGENTS[agent], "folder": folder, "folder_shown": shown,
+    return {"agent": agent, "label": AGENTS[agent]["label"], "how": AGENTS[agent]["how"],
+            "button": _agent_button(agent), "folder": folder, "folder_shown": shown,
             "chosen": str(config.get(AGENT_KEY) or "").strip().lower(),
             "limit": LINK_LIMIT}
 
@@ -222,10 +239,12 @@ RECIPES = {"Dashboards": "adjust-dashboards", "Fields": "adjust-fields",
            "Pages": "adjust-layout", "Bulk changes": "adjust-bulk",
            "Routines": "adjust-routines", "Messages": "adjust-messages",
            "Look": "adjust-look", "Connect": "adjust-connect", "Feature": "adjust-feature"}
-UNDO = "undo in one click"
-DRY_RUN = "dry run first"
-PAUSED = "starts paused"
-PREVIEW = "preview first"
+# What a card says about how safe a change is. Written in English here;
+# render_starter() puts the words in the language of the page.
+UNDO = _("undo in one click")
+DRY_RUN = _("dry run first")
+PAUSED = _("starts paused")
+PREVIEW = _("preview first")
 
 
 @dataclass(frozen=True)
@@ -246,134 +265,134 @@ class Starter:
 # The eight use cases of the design (section 4) first, then a few per page
 # kind. The panel shows the first four that fit the page, in this order.
 STARTERS = [
-    Starter("dashboard-monday", "Dashboards", "A Monday dashboard",
-            "Make a dashboard called [Monday review] with: prospects with [{score}] above "
-            "[{score_cut}] that I have not contacted yet, my overdue tasks, and the deals "
-            "by stage with their value. Pin it to the sidebar.",
+    Starter("dashboard-monday", "Dashboards", _("A Monday dashboard"),
+            _("Make a dashboard called [Monday review] with: prospects with [{score}] above "
+              "[{score_cut}] that I have not contacted yet, my overdue tasks, and the deals "
+              "by stage with their value. Pin it to the sidebar."),
             "dashboards/monday-review.toml", UNDO, ("home", "pipeline", "other")),
-    Starter("look", "Look", "Change the look",
-            "Make Hermit [cooler and more compact]: a [blue] accent and tighter table rows.",
+    Starter("look", "Look", _("Change the look"),
+            _("Make Hermit [cooler and more compact]: a [blue] accent and tighter table rows."),
             "theme.css", UNDO, ("home", "settings", "calendar", "reports", "other")),
-    Starter("field-new", "Fields", "Track something new",
-            "Add a [date] field [contract renewal] to [companies], shown on the company "
-            "page and in the companies list.",
+    Starter("field-new", "Fields", _("Track something new"),
+            _("Add a [date] field [contract renewal] to [companies], shown on the company "
+              "page and in the companies list."),
             "fields.toml", UNDO, ("company", "settings", "other")),
-    Starter("bulk-tag", "Bulk changes", "Clean up in bulk",
-            "Tag every prospect in [{country}] with more than [50] FTE as [priority]. Show "
-            "me the dry run first.",
-            "company files, one commit", DRY_RUN, ("companies",)),
-    Starter("routine-nudge", "Routines", "Nudge quiet threads",
-            "Every [morning], for people I messaged on [{channel}] [{nudge_days}] days ago "
-            "without a reply, draft a short follow-up for me to check on Home. Never send "
-            "anything.",
-            "routines.toml; drafts wait on Home", PAUSED,
+    Starter("bulk-tag", "Bulk changes", _("Clean up in bulk"),
+            _("Tag every prospect in [{country}] with more than [50] FTE as [priority]. Show "
+              "me the dry run first."),
+            _("company files, one commit"), DRY_RUN, ("companies",)),
+    Starter("routine-nudge", "Routines", _("Nudge quiet threads"),
+            _("Every [morning], for people I messaged on [{channel}] [{nudge_days}] days ago "
+              "without a reply, draft a short follow-up for me to check on Home. Never send "
+              "anything."),
+            _("routines.toml; drafts wait on Home"), PAUSED,
             ("messages", "contact", "contacts", "home")),
-    Starter("layout-company", "Pages", "Rearrange a page",
-            "On company pages, show the [timeline] first and hide the [Merge] section. "
-            "Hide the [value per month] field everywhere.",
+    Starter("layout-company", "Pages", _("Rearrange a page"),
+            _("On company pages, show the [timeline] first and hide the [Merge] section. "
+              "Hide the [value per month] field everywhere."),
             "layout.toml", UNDO, ("company",)),
-    Starter("messages-template", "Messages", "Templates in my voice",
-            "Write a [first {channel} message] template for [finance leads at payment "
-            "companies], in [English, Dutch and German]. Use my playbook.",
+    Starter("messages-template", "Messages", _("Templates in my voice"),
+            _("Write a [first {channel} message] template for [finance leads at payment "
+              "companies], in [English, Dutch and German]. Use my playbook."),
             "messages.toml", UNDO, ("messages", "contact", "settings")),
-    Starter("import", "Connect", "Bring data in",
-            "Import [~/Downloads/leads.csv] (an export from [my outreach tool]). Match "
-            "existing companies by website; show me what would be created first.",
-            "new company and contact files, one commit", PREVIEW,
+    Starter("import", "Connect", _("Bring data in"),
+            _("Import [~/Downloads/leads.csv] (an export from [my outreach tool]). Match "
+              "existing companies by website; show me what would be created first."),
+            _("new company and contact files, one commit"), PREVIEW,
             ("companies", "contacts")),
     # ---- more per page kind
-    Starter("bulk-lookalike", "Bulk changes", "Tag lookalikes",
-            "Tag companies like this one ([{company_tag}], [{company_country}]) as "
-            "[lookalike]. Show me the dry run first.",
-            "company files, one commit", DRY_RUN, ("company",)),
-    Starter("pipeline-cards", "Fields", "Show more on the cards",
-            "Show [{score}] and [{field2}] on the pipeline cards.",
+    Starter("bulk-lookalike", "Bulk changes", _("Tag lookalikes"),
+            _("Tag companies like this one ([{company_tag}], [{company_country}]) as "
+              "[lookalike]. Show me the dry run first."),
+            _("company files, one commit"), DRY_RUN, ("company",)),
+    Starter("pipeline-cards", "Fields", _("Show more on the cards"),
+            _("Show [{score}] and [{field2}] on the pipeline cards."),
             "fields.toml", UNDO, ("pipeline", "company")),
-    Starter("dashboard-ranking", "Dashboards", "Rank your prospects",
-            "Make a dashboard that ranks [prospects] by [{score}], highest first, with their "
-            "[country] and [next step]. Pin it to the sidebar.",
+    Starter("dashboard-ranking", "Dashboards", _("Rank your prospects"),
+            _("Make a dashboard that ranks [prospects] by [{score}], highest first, with their "
+              "[country] and [next step]. Pin it to the sidebar."),
             "dashboards/ranking.toml", UNDO, ("companies", "pipeline")),
-    Starter("columns-companies", "Pages", "Choose the columns",
-            "In the companies list, show only [name, stage, {score}, country, next step].",
+    Starter("columns-companies", "Pages", _("Choose the columns"),
+            _("In the companies list, show only [name, stage, {score}, country, next step]."),
             "layout.toml", UNDO, ("companies",)),
-    Starter("field-contact", "Fields", "A field on people",
-            "Add a [select] field [seniority] to [contacts] with the options [junior, "
-            "senior, executive], shown in the contacts list.",
+    Starter("field-contact", "Fields", _("A field on people"),
+            _("Add a [select] field [seniority] to [contacts] with the options [junior, "
+              "senior, executive], shown in the contacts list."),
             "fields.toml", UNDO, ("contact", "contacts")),
-    Starter("layout-contact", "Pages", "Rearrange contact pages",
-            "On contact pages, show the [timeline] first and hide the [merge box].",
+    Starter("layout-contact", "Pages", _("Rearrange contact pages"),
+            _("On contact pages, show the [timeline] first and hide the [merge box]."),
             "layout.toml", UNDO, ("contact",)),
-    Starter("columns-contacts", "Pages", "Choose the columns",
-            "In the contacts list, show only [name, company, title, email].",
+    Starter("columns-contacts", "Pages", _("Choose the columns"),
+            _("In the contacts list, show only [name, company, title, email]."),
             "layout.toml", UNDO, ("contacts",)),
-    Starter("bulk-roles", "Bulk changes", "Set roles in bulk",
-            "Set the role of every contact whose title contains [CEO] to [decision-maker]. "
-            "Show me the dry run first.",
-            "contact files, one commit", DRY_RUN, ("contacts",)),
-    Starter("bulk-quiet", "Bulk changes", "Close what went quiet",
-            "Move every [prospect] I have not touched in [90] days to [lost] with the reason "
-            "[no response]. Show me the dry run first.",
-            "company files, one commit", DRY_RUN, ("pipeline",)),
-    Starter("routine-brief", "Routines", "A morning brief",
-            "Every [morning], show me a short brief on Home: today's meetings, tasks due and "
-            "replies I owe.",
-            "routines.toml; the brief shows on Home", PAUSED,
+    Starter("bulk-roles", "Bulk changes", _("Set roles in bulk"),
+            _("Set the role of every contact whose title contains [CEO] to [decision-maker]. "
+              "Show me the dry run first."),
+            _("contact files, one commit"), DRY_RUN, ("contacts",)),
+    Starter("bulk-quiet", "Bulk changes", _("Close what went quiet"),
+            _("Move every [prospect] I have not touched in [90] days to [lost] with the reason "
+              "[no response]. Show me the dry run first."),
+            _("company files, one commit"), DRY_RUN, ("pipeline",)),
+    Starter("routine-brief", "Routines", _("A morning brief"),
+            _("Every [morning], show me a short brief on Home: today's meetings, tasks due and "
+              "replies I owe."),
+            _("routines.toml; the brief shows on Home"), PAUSED,
             ("home", "calendar", "tasks")),
-    Starter("dashboard-week", "Dashboards", "This week at a glance",
-            "Make a dashboard called [This week] with my [overdue tasks], the tasks due "
-            "[this week] by type, and the companies with no next step.",
+    Starter("dashboard-week", "Dashboards", _("This week at a glance"),
+            _("Make a dashboard called [This week] with my [overdue tasks], the tasks due "
+              "[this week] by type, and the companies with no next step."),
             "dashboards/this-week.toml", UNDO, ("tasks", "calendar")),
-    Starter("bulk-next-step", "Bulk changes", "Give everyone a next step",
-            "Give every [engaged] company without a next step the task [follow up] due "
-            "[next Monday]. Show me the dry run first.",
-            "company files, one commit", DRY_RUN, ("tasks",)),
-    Starter("task-types", "Fields", "Your own task types",
-            "Add the task types [demo] and [proposal], in [blue] and [amber].",
+    Starter("bulk-next-step", "Bulk changes", _("Give everyone a next step"),
+            _("Give every [engaged] company without a next step the task [follow up] due "
+              "[next Monday]. Show me the dry run first."),
+            _("company files, one commit"), DRY_RUN, ("tasks",)),
+    Starter("task-types", "Fields", _("Your own task types"),
+            _("Add the task types [demo] and [proposal], in [blue] and [amber]."),
             "config.toml (task_types)", UNDO, ("tasks", "settings")),
-    Starter("dashboard-messages", "Dashboards", "How your messages land",
-            "Make a dashboard of my [{channel}] messages by outcome, with the ones still "
-            "[unknown] first.",
+    Starter("dashboard-messages", "Dashboards", _("How your messages land"),
+            _("Make a dashboard of my [{channel}] messages by outcome, with the ones still "
+              "[unknown] first."),
             "dashboards/messages.toml", UNDO, ("messages",)),
-    Starter("outcomes", "Fields", "Your own outcomes",
-            "Change my message outcomes to [replied, meeting booked, no reply].",
+    Starter("outcomes", "Fields", _("Your own outcomes"),
+            _("Change my message outcomes to [replied, meeting booked, no reply]."),
             "config.toml (outcomes)", UNDO, ("messages", "settings")),
-    Starter("routine-replies", "Routines", "Reply drafts",
-            "Every morning, for each reply I owe, draft [a short answer] for me to check on "
-            "Home. Use my playbook. Never send anything.",
-            "routines.toml; drafts wait on Home", PAUSED, ("messages", "reports")),
-    Starter("dashboard-report", "Dashboards", "Your own report",
-            "Make a dashboard called [Pipeline health] with the [funnel] for the last [30] "
-            "days, the deals by [stage] and the [overdue next steps]. Pin it to the sidebar.",
+    Starter("routine-replies", "Routines", _("Reply drafts"),
+            _("Every morning, for each reply I owe, draft [a short answer] for me to check on "
+              "Home. Use my playbook. Never send anything."),
+            _("routines.toml; drafts wait on Home"), PAUSED, ("messages", "reports")),
+    Starter("dashboard-report", "Dashboards", _("Your own report"),
+            _("Make a dashboard called [Pipeline health] with the [funnel] for the last [30] "
+              "days, the deals by [stage] and the [overdue next steps]. Pin it to the sidebar."),
             "dashboards/pipeline-health.toml", UNDO, ("reports",)),
     # ---- the dashboard on screen ({dashboard_file} comes from the page)
-    Starter("dashboard-widget", "Dashboards", "Add a widget",
-            "Add to this dashboard ({dashboard_file}): [the deals by stage with their value].",
+    Starter("dashboard-widget", "Dashboards", _("Add a widget"),
+            _("Add to this dashboard ({dashboard_file}): [the deals by stage with their value]."),
             "{dashboard_file}", UNDO, ("dashboard",)),
-    Starter("dashboard-change", "Dashboards", "Change what it shows",
-            "On this dashboard ({dashboard_file}), [only show companies in {country}] and "
-            "[sort the prospects by {score}, highest first].",
+    Starter("dashboard-change", "Dashboards", _("Change what it shows"),
+            _("On this dashboard ({dashboard_file}), [only show companies in {country}] and "
+              "[sort the prospects by {score}, highest first]."),
             "{dashboard_file}", UNDO, ("dashboard",)),
-    Starter("dashboard-pin", "Dashboards", "Pin or rename it",
-            "[Pin this dashboard ({dashboard_file}) to the sidebar] and rename it to "
-            "[Weekly review].",
+    Starter("dashboard-pin", "Dashboards", _("Pin or rename it"),
+            _("[Pin this dashboard ({dashboard_file}) to the sidebar] and rename it to "
+              "[Weekly review]."),
             "{dashboard_file}", UNDO, ("dashboard",)),
-    Starter("dashboard-copy", "Dashboards", "A copy for a variation",
-            "Make a copy of this dashboard ({dashboard_file}) for [partners instead of "
-            "prospects].",
-            "a new file in dashboards/", UNDO, ("dashboard",)),
-    Starter("hide-field", "Pages", "Hide what you never use",
-            "Hide the [{unused_field}] field everywhere; I never use it.",
+    Starter("dashboard-copy", "Dashboards", _("A copy for a variation"),
+            _("Make a copy of this dashboard ({dashboard_file}) for [partners instead of "
+              "prospects]."),
+            _("a new file in dashboards/"), UNDO, ("dashboard",)),
+    Starter("hide-field", "Pages", _("Hide what you never use"),
+            _("Hide the [{unused_field}] field everywhere; I never use it."),
             "layout.toml", UNDO, ()),
-    Starter("field-describe", "Fields", "Describe a field you already have",
-            "Describe [{stray_key}] in fields.toml as a field, so I can see, filter and sort "
-            "it.",
+    Starter("field-describe", "Fields", _("Describe a field you already have"),
+            _("Describe [{stray_key}] in fields.toml as a field, so I can see, filter and sort "
+              "it."),
             "fields.toml", UNDO, ()),
 ]
 # The bucket-c path: not a card, the box at the bottom of the hub.
-FEATURE = Starter("feature", "Feature", "Something Hermit can't do yet",
-                  "I want [a quote generator]. Check first whether a field, page layout, "
-                  "dashboard or routine covers it.",
-                  "nothing in your data folder", "", ())
+FEATURE = Starter("feature", "Feature", _("Something Hermit can't do yet"),
+                  _("I want [a quote generator]. Check first whether a field, page layout, "
+                    "dashboard or routine covers it."),
+                  _("nothing in your data folder"), "", ())
 BY_ID = {s.id: s for s in [*STARTERS, FEATURE]}
 
 # Settings sections and other pages that open the hub on a matching starter.
@@ -491,12 +510,19 @@ def _fill(text: str, values: dict) -> str:
 
 def render_starter(starter: Starter, values: dict) -> dict:
     """A starter as the templates use it: the text (and the file it changes)
-    with its slots filled."""
-    text = _fill(starter.text, values)
-    changes = _fill(starter.changes, values)
+    with its slots filled, in the language of the page.
+
+    The cards themselves are written in English, because a module-level list
+    is built once at import and the language is chosen per request
+    (hermitcrm/i18n.py); the words are translated here and the {slots} are
+    filled afterwards.
+    """
+    text = _fill(_(starter.text), values)
+    changes = _fill(_(starter.changes), values)
     found = _CHANGES_FILE.match(changes)
-    return {"id": starter.id, "family": starter.family, "title": starter.title,
-            "text": text, "changes": changes, "safety": starter.safety,
+    return {"id": starter.id, "family": starter.family, "title": _(starter.title),
+            "text": text, "changes": changes,
+            "safety": _(starter.safety) if starter.safety else "",
             "changes_file": found.group(1) if found else "",
             "changes_note": found.group(2) if found else changes,
             "safety_class": "dry" if starter.safety in (DRY_RUN, PREVIEW) else "",
@@ -538,28 +564,33 @@ def suggestions(store, defs: list, config: dict, values: dict, today, window: in
     if score is not None:
         scored = sum(1 for c in companies if (c.extra or {}).get(score.key) not in (None, ""))
         if scored and not any(score.key in text for text in dashboards):
-            out.append({"text": f"{scored} {'company has' if scored == 1 else 'companies have'}"
-                                f" a **{score.label}** score, but no list ranks them.",
-                        "starter": "dashboard-ranking", "action": "Make a ranking dashboard"})
+            out.append({"text": ngettext(
+                            "%(count)s company has a **%(score)s** score, but no list ranks them.",
+                            "%(count)s companies have a **%(score)s** score, "
+                            "but no list ranks them.", scored)
+                            % {"count": scored, "score": score.label},
+                        "starter": "dashboard-ranking",
+                        "action": _("Make a ranking dashboard")})
     unknown = sum(1 for c in companies for i in c.interactions if i.is_message
                   and c.message_status(i, today, window, outcomes) == "unknown")
     if unknown >= 5:
-        out.append({"text": f"{unknown} messages from the last {window} days still have "
-                            "outcome **unknown**.",
-                    "starter": "dashboard-messages", "action": "Make a dashboard of them"})
+        out.append({"text": _("%(count)s messages from the last %(days)s days still have "
+                              "outcome **unknown**.") % {"count": unknown, "days": window},
+                    "starter": "dashboard-messages", "action": _("Make a dashboard of them")})
     unused = unused_fields(companies)
     if unused:
-        out.append({"text": f"No company uses **{OPTIONAL_FIELDS[unused[0]]}**.",
-                    "starter": "hide-field", "action": "Hide the field"})
+        out.append({"text": _("No company uses **%(field)s**.")
+                            % {"field": OPTIONAL_FIELDS[unused[0]]},
+                    "starter": "hide-field", "action": _("Hide the field")})
     stray = stray_keys(companies, defs)
     if stray:
         key, n = stray[0]
-        out.append({"text": f"{n} companies have **{key}** in their files, but no field "
-                            "describes it.",
-                    "starter": "field-describe", "action": "Describe it as a field"})
+        out.append({"text": _("%(count)s companies have **%(key)s** in their files, "
+                              "but no field describes it.") % {"count": n, "key": key},
+                    "starter": "field-describe", "action": _("Describe it as a field")})
     if not dashboards and score is None:
-        out.append({"text": "You have no dashboards yet.", "starter": "dashboard-monday",
-                    "action": "Make your first dashboard"})
+        out.append({"text": _("You have no dashboards yet."), "starter": "dashboard-monday",
+                    "action": _("Make your first dashboard")})
     return out[:limit]
 
 
@@ -578,35 +609,39 @@ def built_items(root: Path) -> list[dict]:
     except (custom.FieldError, tomllib.TOMLDecodeError, OSError):
         defs = None
     if defs is None:
-        items.append({"kind": "fields", "title": "Your fields", "url": "/settings#fields",
-                      "detail": "fields.toml has a problem; hermitcrm check says which",
-                      "adjust": "Fix fields.toml: hermitcrm check reports a problem."})
+        items.append({"kind": "fields", "title": _("Your fields"), "url": "/settings#fields",
+                      "detail": _("fields.toml has a problem; hermitcrm check says which"),
+                      "adjust": _("Fix fields.toml: hermitcrm check reports a problem.")})
     elif defs:
         per_scope = Counter(d.applies_to for d in defs)
         items.append({"kind": "fields", "title": ", ".join(d.label for d in defs),
                       "url": "/settings#fields",
-                      "detail": ", ".join(f"{n} {scope} field{'s' if n != 1 else ''}"
-                                          for scope, n in per_scope.items()),
-                      "adjust": "Change my fields: [what to change]."})
+                      "detail": ", ".join(
+                          ngettext("%(count)s %(scope)s field", "%(count)s %(scope)s fields", n)
+                          % {"count": n, "scope": _(scope)}
+                          for scope, n in per_scope.items()),
+                      "adjust": _("Change my fields: [what to change].")})
     theme = usertheme.status(root)
     if theme["active"]:
         problems = len(theme["problems"])
-        items.append({"kind": "look", "title": "Your own look", "url": "/settings#appearance",
-                      "detail": "theme.css" + (f", {problems} line{'s' if problems != 1 else ''}"
-                                               " the app blocks" if problems else ""),
-                      "adjust": "Change my look in theme.css: [what to change]."})
+        items.append({"kind": "look", "title": _("Your own look"), "url": "/settings#appearance",
+                      "detail": "theme.css" + (
+                          ngettext(", %(count)s line the app blocks",
+                                   ", %(count)s lines the app blocks", problems)
+                          % {"count": problems} if problems else ""),
+                      "adjust": _("Change my look in theme.css: [what to change].")})
     if (root / messaging.MESSAGES_FILE).is_file():
         try:
             with open(root / messaging.MESSAGES_FILE, "rb") as fh:
                 languages = sorted((tomllib.load(fh).get("languages") or {}).keys())
         except (tomllib.TOMLDecodeError, OSError):
             languages = []
-        items.append({"kind": "messages", "title": "Your own draft wording",
+        items.append({"kind": "messages", "title": _("Your own draft wording"),
                       "url": "/help/messages",
                       "detail": "messages.toml" + (f": {', '.join(languages)}"
                                                    if languages else ""),
-                      "adjust": "Change my draft templates in messages.toml: "
-                                "[what to change]."})
+                      "adjust": _("Change my draft templates in messages.toml: "
+                                  "[what to change].")})
     return items
 
 
@@ -638,7 +673,8 @@ def all_built(root: Path) -> list[dict]:
     marked = sample.untouched_urls(root)
     for item in items:
         if item.get("url") in marked:
-            item["detail"] = f"{item.get('detail') or ''} · sample".lstrip(" ·")
+            item["detail"] = (_("%(detail)s · sample")
+                              % {"detail": item.get("detail") or ""}).lstrip(" ·")
     return items
 
 

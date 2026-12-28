@@ -62,7 +62,7 @@
     var close = document.createElement("button");
     close.type = "button";
     close.className = "toast-close";
-    close.setAttribute("aria-label", "Dismiss");
+    close.setAttribute("aria-label", t("Dismiss"));
     close.textContent = "\u00d7";
     item.appendChild(words);
     if (undo) {                         // sent like any data-live form; a page whose <main>
@@ -546,15 +546,15 @@
     item.className = "toast toast-sync";
     var words = document.createElement("span");
     words.className = "toast-text";
-    words.textContent = "This page changed underneath you.";
+    words.textContent = t("This page changed underneath you.");
     var again = document.createElement("button");
     again.type = "button";
-    again.textContent = "Refresh";
-    again.title = "Show the page as it is now; what you typed here is not kept";
+    again.textContent = t("Refresh");
+    again.title = t("Show the page as it is now; what you typed here is not kept");
     var close = document.createElement("button");
     close.type = "button";
     close.className = "toast-close";
-    close.setAttribute("aria-label", "Dismiss");
+    close.setAttribute("aria-label", t("Dismiss"));
     close.textContent = "×";
     item.appendChild(words);
     item.appendChild(again);

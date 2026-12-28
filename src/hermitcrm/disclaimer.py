@@ -33,21 +33,46 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from .i18n import gettext as _
+
 KEY = "disclaimer_accepted"
 
 # (heading, the sentence under it). Kept short on purpose: three things a
-# person will actually read beat a wall they will click past.
+# person will actually read beat a wall they will click past. The _() marks the
+# msgid here; the language of a page is chosen per request
+# (hermitcrm/i18n.py) and this module is imported once, so _Points does the
+# translation a template reads when it walks the list.
 POINTS = [
-    ("No warranty",
-     "Hermit CRM is free software. It may lose or corrupt your data, "
-     "and nobody is liable if it does."),
-    ("Your backups are yours",
-     "The commit per change and the copy every few minutes are a convenience, "
-     "not a guarantee. Keep your own backups and check that they restore."),
-    ("Integrations are your responsibility",
-     "Mail, calendar, LinkedIn and AI tools use your own keys. Their terms and "
-     "your GDPR obligations are yours, not the author's."),
+    (_("No warranty"),
+     _("Hermit CRM is free software. It may lose or corrupt your data, "
+       "and nobody is liable if it does.")),
+    (_("Your backups are yours"),
+     _("The commit per change and the copy every few minutes are a convenience, "
+       "not a guarantee. Keep your own backups and check that they restore.")),
+    (_("Integrations are your responsibility"),
+     _("Mail, calendar, LinkedIn and AI tools use your own keys. Their terms and "
+       "your GDPR obligations are yours, not the author's.")),
 ]
+
+
+class _Points(list):
+    """The points as a template reads them: (heading, sentence) pairs in the
+    language of the page, translated when the list is walked."""
+
+    def __iter__(self):
+        return iter([(_(heading), _(body))
+                     for heading, body in list.__iter__(self)])
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return [(_(heading), _(body))
+                    for heading, body in list.__getitem__(self, index)]
+        heading, body = list.__getitem__(self, index)
+        return _(heading), _(body)
+
+
+# What a template gets: the pairs above, in the language of the page.
+POINTS = _Points(POINTS)
 
 
 def accepted(config: dict) -> bool:

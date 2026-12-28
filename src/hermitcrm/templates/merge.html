@@ -2,22 +2,22 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
-<p class="small">Pick which value to keep for each field. Empty fields already default to the filled side. {{ note }}</p>
+<p class="small">{{ _('Pick which value to keep for each field. Empty fields already default to the filled side.') }} {{ note }}</p>
 <form method="post" action="{{ action }}" class="record-form merge">
   <input type="hidden" name="drop" value="{{ drop }}">
   <table>
-    <tr><th>field</th><th>{{ keep_label }}</th><th>{{ drop_label }}</th>{% if rows | selectattr('both') | list %}<th>both</th>{% endif %}</tr>
-    <tr class="small"><td>tasks</td><td colspan="3">Both lists are kept. A task is work you still owe; there is no side to pick.</td></tr>
+    <tr><th>{{ _('field') }}</th><th>{{ keep_label }}</th><th>{{ drop_label }}</th>{% if rows | selectattr('both') | list %}<th>{{ _('both') }}</th>{% endif %}</tr>
+    <tr class="small"><td>{{ _('tasks') }}</td><td colspan="3">{{ _('Both lists are kept. A task is work you still owe; there is no side to pick.') }}</td></tr>
     {% for r in rows %}
     <tr class="{% if r.keep == r.drop %}same{% endif %}">
       <td>{{ r.label }}</td>
       <td><label class="choice"><input type="radio" name="choice_{{ r.key }}" value="keep"{% if r.default == 'keep' %} checked{% endif %}> <span class="val">{{ r.keep if r.keep is not none else '' }}</span></label></td>
       <td><label class="choice"><input type="radio" name="choice_{{ r.key }}" value="drop"{% if r.default == 'drop' %} checked{% endif %}> <span class="val">{{ r.drop if r.drop is not none else '' }}</span></label></td>
-      {% if rows | selectattr('both') | list %}<td>{% if r.both %}<label class="choice"><input type="radio" name="choice_{{ r.key }}" value="both"> combine</label>{% endif %}</td>{% endif %}
+      {% if rows | selectattr('both') | list %}<td>{% if r.both %}<label class="choice"><input type="radio" name="choice_{{ r.key }}" value="both"> {{ _('combine') }}</label>{% endif %}</td>{% endif %}
     </tr>
     {% endfor %}
   </table>
-  <button type="submit">Merge</button>
-  <a href="{{ back }}" style="margin-left: 10px">Cancel</a>
+  <button type="submit">{{ _('Merge') }}</button>
+  <a href="{{ back }}" style="margin-left: 10px">{{ _('Cancel') }}</a>
 </form>
 {% endblock %}

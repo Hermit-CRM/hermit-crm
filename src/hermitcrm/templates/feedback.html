@@ -2,47 +2,47 @@
 {% block helpdoc_top %}
 {% if saved %}
 <section class="feedback-saved">
-  <h2>Saved</h2>
+  <h2>{{ _('Saved') }}</h2>
   {% if saved.address %}
-  <p>Nothing has left your computer yet. Send it to <strong>{{ saved.address }}</strong>
-    <button type="button" class="copy-btn" data-copy-text="{{ saved.address }}" title="Copy {{ saved.address }}">copy</button> with:</p>
+  <p>{{ _('Nothing has left your computer yet.') }} {{ _('Send it to') }} <strong>{{ saved.address }}</strong>
+    <button type="button" class="copy-btn" data-copy-text="{{ saved.address }}" title="{% trans address=saved.address %}Copy {{ address }}{% endtrans %}">{{ _('copy') }}</button> {{ _('with:') }}</p>
   <p class="feedback-send">
-    {% if saved.mailto %}<a class="button primary" href="{{ saved.mailto }}">Mail app</a>{% endif %}
+    {% if saved.mailto %}<a class="button primary" href="{{ saved.mailto }}">{{ _('Mail app') }}</a>{% endif %}
     {% if saved.gmail %}<a class="button" href="{{ saved.gmail }}" target="_blank" rel="noopener noreferrer">Gmail</a>{% endif %}
-    <button type="button" data-copy-text="{{ saved.text }}">Copy text</button>
+    <button type="button" data-copy-text="{{ saved.text }}">{{ _('Copy text') }}</button>
   </p>
-  {% if saved.shortened %}<p class="small">This one is long, so the Mail app and Gmail buttons carry the first part of what you wrote. Copy text carries all of it.</p>{% endif %}
-  <p class="small">The mail goes out from your own address, so a reply can reach you.</p>
+  {% if saved.shortened %}<p class="small">{{ _('This one is long, so the Mail app and Gmail buttons carry the first part of what you wrote. Copy text carries all of it.') }}</p>{% endif %}
+  <p class="small">{{ _('The mail goes out from your own address, so a reply can reach you.') }}</p>
   {% else %}
-  <p>Nothing has left your computer yet. Your <code>config.toml</code> sets <code>feedback_email</code> to nothing, so there is no address to send to: copy the text and send it however you like.</p>
-  <p class="feedback-send"><button type="button" data-copy-text="{{ saved.text }}">Copy text</button></p>
+  <p>{{ _('Nothing has left your computer yet.') }} {% trans %}Your <code>config.toml</code> sets <code>feedback_email</code> to nothing, so there is no address to send to: copy the text and send it however you like.{% endtrans %}</p>
+  <p class="feedback-send"><button type="button" data-copy-text="{{ saved.text }}">{{ _('Copy text') }}</button></p>
   {% endif %}
-  <label>The report
+  <label>{{ _('The report') }}
     <textarea rows="16" readonly onclick="this.select()">{{ saved.text }}</textarea>
   </label>
-  <p class="small">Also written to <code>{{ saved.path }}</code> in your data folder and committed. <a href="/help/feedback">Write another</a>.</p>
+  <p class="small">{% trans path=saved.path %}Also written to <code>{{ path }}</code> in your data folder and committed.{% endtrans %} <a href="/help/feedback">{{ _('Write another') }}</a>.</p>
 </section>
 {% else %}
 <form method="post" action="/help/feedback" class="record-form feedback-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if errors %}<div class="errors"><ul>{% for msg in errors.values() %}<li>{{ msg }}</li>{% endfor %}</ul></div>{% endif %}
-  <label>What would make Hermit CRM better for you?
-    <textarea name="detail" rows="8" required autofocus placeholder="An idea, a wish, something that got in your way or something that worked. A sentence is plenty.">{{ form.detail }}</textarea>
+  <label>{{ _('What would make Hermit CRM better for you?') }}
+    <textarea name="detail" rows="8" required autofocus placeholder="{{ _('An idea, a wish, something that got in your way or something that worked. A sentence is plenty.') }}">{{ form.detail }}</textarea>
   </label>
-  <label>What is it, roughly (optional)
+  <label>{{ _('What is it, roughly (optional)') }}
     <select name="kind">
       {% for value, label in kinds %}<option value="{{ value }}"{% if value == form.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </label>
-  <label>From (optional, but the only way anyone can reply)
+  <label>{{ _('From (optional, but the only way anyone can reply)') }}
     <input name="reporter" value="{{ form.reporter }}"></label>
-  <button type="submit" class="primary">Save this report</button>
-  <p class="small">Saving writes a file in your data folder and sends nothing. The next page offers your mail app, Gmail or a copy of the text.</p>
+  <button type="submit" class="primary">{{ _('Save this report') }}</button>
+  <p class="small">{{ _('Saving writes a file in your data folder and sends nothing. The next page offers your mail app, Gmail or a copy of the text.') }}</p>
 </form>
 <details class="feedback-facts">
-  <summary>The facts that will be attached ({{ facts|length }} lines)</summary>
+  <summary>{% trans count=facts|length %}The facts that will be attached ({{ count }} lines){% endtrans %}</summary>
   <ul>{% for line in facts %}<li>{{ line }}</li>{% endfor %}</ul>
-  <p class="small">No names, no company names, no mail addresses from your CRM, and no file paths.</p>
+  <p class="small">{{ _('No names, no company names, no mail addresses from your CRM, and no file paths.') }}</p>
 </details>
 {% endif %}
 {% endblock %}

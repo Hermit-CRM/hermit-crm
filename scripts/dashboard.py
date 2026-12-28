@@ -52,6 +52,12 @@ def day_range(first: str, last: str) -> list[str]:
     return [(a + timedelta(days=n)).isoformat() for n in range((b - a).days + 1)]
 
 
+def week_of(day: str) -> str:
+    """The Monday that starts the week a day is in."""
+    d = date.fromisoformat(day)
+    return (d - timedelta(days=d.weekday())).isoformat()
+
+
 def page_name(path: str) -> str:
     """/index.html is how nginx logs the home page and every folder's page."""
     return path.removesuffix("index.html") or "/"
@@ -181,6 +187,9 @@ def summarize(data_dir: Path, today: str | None = None, now: datetime | None = N
     first = min(known, default=today)
     days = day_range(first, max(today, *known)) if known else [today]
 
+    weeks = list(dict.fromkeys(week_of(d) for d in days))
+    pypi_per_week = count_by(installs, lambda r: week_of(r["day"]), lambda r: int(r["downloads"]))
+
     def versions(r: dict) -> str:
         return r["version"]
 
@@ -203,6 +212,8 @@ def summarize(data_dir: Path, today: str | None = None, now: datetime | None = N
         "days": days,
         "downloads_per_day": {"PyPI installs": [pypi_per_day.get(d, 0) for d in days],
                               "Website downloads": [site_per_day.get(d, 0) for d in days]},
+        "weeks": weeks,
+        "installs_per_week": {"PyPI installs": [pypi_per_week.get(w, 0) for w in weeks]},
         "github": None if repo is None else {
             "stars": int(repo["stars"]), "forks": int(repo["forks"]), "watchers": int(repo["watchers"]),
             "as_of": repo["day"], "referrers": referrers, "paths": gh_paths},
@@ -310,6 +321,7 @@ const COLOR = {'PyPI installs': 'var(--s1)', 'Website downloads': 'var(--s2)',
   'Unique visitors': 'var(--s1)', 'Unique cloners': 'var(--s2)',
   'Arrivals': 'var(--s1)', 'Other page views': 'var(--s2)', 'New stars': 'var(--s1)', 'AI crawlers and assistants': 'var(--s3)'};
 let range = 30;
+const WEEK = {axis: d => fmtDay(d), full: d => 'Week of ' + fmtDay(d)};
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
@@ -381,6 +393,8 @@ function draw() {
     columns(host, days, slice(src, n), sel);
   });
   document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.range === range)));
+  const weekly = document.querySelector('[data-week-chart]');
+  if (weekly) columns(weekly, D.weeks, D.weekly, Object.keys(D.weekly), WEEK);
 }
 document.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => { range = +b.dataset.range; draw(); }));
 draw();
@@ -510,7 +524,8 @@ def render(summary: dict, live: bool, generated: str | None = None) -> str:
     v = s["visits"]
     series = {"downloads": s["downloads_per_day"], "traffic": s["github_traffic"], "stars": s["stars_per_day"],
               **({"visits": v["per_day"], "ai": v["ai_per_day"]} if v else {})}
-    data = json.dumps({"days": s["days"], "series": series, "live": s["live"]}).replace("</", "<\\/")
+    data = json.dumps({"days": s["days"], "series": series, "live": s["live"],
+                       "weeks": s["weeks"], "weekly": s["installs_per_week"]}).replace("</", "<\\/")
     g = s["github"]
     github = ""
     if g:
@@ -615,6 +630,9 @@ def render(summary: dict, live: bool, generated: str | None = None) -> str:
 <div class="card"><h3>Real downloads</h3><p class="sub">PyPI installs and website downloads, stacked</p>
   <div class="chart" data-chart="downloads" data-label="Real downloads per day"><div class="tip" hidden></div></div>
   <div class="legend">{legend}</div></div>
+<div class="card"><h3>Real installs per week</h3><p class="sub">PyPI installs by pip and uv, CI, mirrors, browsers and
+  scanners left out. Weeks start on Monday; the last one is still filling. Always every week, whatever Show is set to.</p>
+  <div class="chart" data-week-chart data-label="Real PyPI installs per week"><div class="tip" hidden></div></div></div>
 {traffic}
 
 {github}

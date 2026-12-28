@@ -153,7 +153,7 @@
       if (item.scope === "crm") {
         var tag = document.createElement("span");
         tag.className = "tag";
-        tag.textContent = "whole CRM";
+        tag.textContent = t("whole CRM");
         li.appendChild(tag);
       }
       if (recentRow) {
@@ -163,8 +163,8 @@
         keep.type = "button";
         keep.className = "linklike keep";
         keep.tabIndex = -1;
-        keep.textContent = "Save";
-        keep.title = "Keep this question to ask again with one click";
+        keep.textContent = t("Save");
+        keep.title = t("Keep this question to ask again with one click");
         keep.addEventListener("mousedown", function (e) {
           e.preventDefault();
           e.stopPropagation();   // not a pick
@@ -187,9 +187,9 @@
       options = [];
       active = -1;
       if (!found.saved.length && !found.recent.length) { close(); return; }
-      if (found.saved.length && found.recent.length) heading("Saved");
+      if (found.saved.length && found.recent.length) heading(t("Saved"));
       found.saved.forEach(function (item) { row(item, false); });
-      if (found.recent.length) heading("Recent");
+      if (found.recent.length) heading(t("Recent"));
       found.recent.forEach(function (item) { row(item, true); });
       list.hidden = false;
       active = Math.min(before, options.length - 1);
@@ -246,7 +246,7 @@
       credentials: "same-origin",
       body: body.toString()
     }).then(function (r) {
-      return r.json().catch(function () { return {ok: false, error: "Could not save."}; });
+      return r.json().catch(function () { return {ok: false, error: t("Could not save.")}; });
     });
   }
 
@@ -262,10 +262,10 @@
   function keepRecent(form, item, done) {
     if (!window.fetch || !window.URLSearchParams || !window.FormData) return;
     post(form, item).then(function (result) {
-      if (result.ok) { remember(result.saved); say(form, "Saved ✓"); }
-      else say(form, result.error || "Could not save.");
+      if (result.ok) { remember(result.saved); say(form, t("Saved ✓")); }
+      else say(form, result.error || t("Could not save."));
       done();
-    }, function () { say(form, "Could not save."); done(); });
+    }, function () { say(form, t("Could not save.")); done(); });
   }
 
   document.querySelectorAll("[data-save-question]").forEach(function (button) {
@@ -276,9 +276,9 @@
       e.preventDefault();
       if (!form.reportValidity()) return;
       post(form).then(function (result) {
-        if (result.ok) { remember(result.saved); say(form, "Saved ✓"); }
-        else say(form, result.error || "Could not save.");
-      }, function () { say(form, "Could not save."); });
+        if (result.ok) { remember(result.saved); say(form, t("Saved ✓")); }
+        else say(form, result.error || t("Could not save."));
+      }, function () { say(form, t("Could not save.")); });
     });
   });
 
@@ -292,15 +292,15 @@
         mark.className = "small ask-saved-mark";
         if (result.ok) {
           remember(result.saved);
-          mark.textContent = "Saved ✓";
+          mark.textContent = t("Saved ✓");
         } else {
-          mark.textContent = result.error || "Could not save.";
+          mark.textContent = result.error || t("Could not save.");
         }
         form.replaceWith(mark);
       }, function () {
         var note = document.createElement("span");
         note.className = "small";
-        note.textContent = "Could not save.";
+        note.textContent = t("Could not save.");
         form.appendChild(note);
       });
     });

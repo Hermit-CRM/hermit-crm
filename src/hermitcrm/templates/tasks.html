@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}Tasks{% endblock %}
+{% block title %}{{ _('Tasks') }}{% endblock %}
 {% block content %}
-<h1>Tasks ({{ rows | length }})</h1>
-<p class="small">Tasks for companies and their people.
-  {%- call m.hint('next-step-help', 'What a next step is') %} A company's <b>next step</b> is its open task due first.{% endcall %}</p>
+<h1>{% trans count=rows | length %}Tasks ({{ count }}){% endtrans %}</h1>
+<p class="small">{{ _('Tasks for companies and their people.') }}
+  {%- call m.hint('next-step-help', _('What a next step is')) %} {% trans %}A company's <b>next step</b> is its open task due first.{% endtrans %}{% endcall %}</p>
 
 <p class="chips" id="when">
-  <a class="chip{% if not when %} on{% endif %}" href="{{ all_url }}">All dates</a>
+  <a class="chip{% if not when %} on{% endif %}" href="{{ all_url }}">{{ _('All dates') }}</a>
   {% for c in chips %}<a class="chip{% if c.on %} on{% endif %}{% if c.key == 'overdue' and c.count %} overdue{% endif %}" href="{{ c.url }}"{% if c.on %} aria-current="true"{% endif %}>{{ c.label }} <span class="count">{{ c.count }}</span></a>{% endfor %}
-  <a class="chip{% if nexts %} on{% endif %}" href="{{ next_url }}"{% if nexts %} aria-current="true"{% endif %}>Next steps only <span class="count">{{ next_count }}</span></a>
+  <a class="chip{% if nexts %} on{% endif %}" href="{{ next_url }}"{% if nexts %} aria-current="true"{% endif %}>{{ _('Next steps only') }} <span class="count">{{ next_count }}</span></a>
 </p>
 
 {{ m.filter_form('task-filters', '/tasks', active, None, sort, dir) }}
@@ -20,8 +20,8 @@
   <tr class="filters">{% for col in filter_columns %}<th>{{ m.filter_control(col, active, 'task-filters') }}</th>{% endfor %}<th></th></tr>
   {% for r in rows %}
   <tr class="{% if r.todo.overdue(today) %}overdue{% endif %}{% if r.todo.done %} done{% endif %}">
-    <td class="due{% if r.todo.overdue(today) %} overdue{% endif %}">{{ fmt_date(r.due) if r.due else 'no date' }}</td>
-    <td>{{ r.text or '(no text)' }}{% if r.is_next %} <span class="tag next-step" title="The open task due first for this company">next step</span>{% endif %}</td>
+    <td class="due{% if r.todo.overdue(today) %} overdue{% endif %}">{{ fmt_date(r.due) if r.due else _('no date') }}</td>
+    <td>{{ r.text or _('(no text)') }}{% if r.is_next %} <span class="tag next-step" title="{{ _('The open task due first for this company') }}">{{ _('next step') }}</span>{% endif %}</td>
     {% if filter_columns | selectattr('key', 'equalto', 'type') | list %}<td>{{ m.type_chip(r.type) }}</td>{% endif %}
     <td><a href="{{ r.href }}">{{ r.who }}</a></td>
     <td><a href="/companies/{{ r.company.slug }}#tasks">{{ r.company_name }}</a></td>
@@ -31,24 +31,24 @@
     <td class="actions">{{ m.todo_edit(r.company, r.todo, r.todo.index, r.contact.slug if r.contact else '', back=here) }}{{ m.todo_actions(r.company, r.todo, back=here) }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="{{ filter_columns | length + 1 }}" class="empty">No tasks match.</td></tr>
+  <tr><td colspan="{{ filter_columns | length + 1 }}" class="empty">{{ _('No tasks match.') }}</td></tr>
   {% endfor %}
 </table></div>
 
-<h2 id="task-list">Add a task</h2>
-{% if form_error %}<div class="errors" role="alert">Task not created: {{ form_error }}</div>{% endif %}
+<h2 id="task-list">{{ _('Add a task') }}</h2>
+{% if form_error %}<div class="errors" role="alert">{% trans error=form_error %}Task not created: {{ error }}{% endtrans %}</div>{% endif %}
 <form method="post" action="/tasks" class="record-form" data-live>
   <input type="hidden" name="back" value="{{ here }}">
   <div class="row">
-    <label class="grow">task <input name="text" value="{{ form.text or '' }}" placeholder="e.g. send the pricing page" required></label>
-    <label class="grow">company
-      <input name="company" value="{{ form.company or '' }}" list="task-companies" required placeholder="an existing company">
+    <label class="grow">{{ _('task') }} <input name="text" value="{{ form.text or '' }}" placeholder="{{ _('e.g. send the pricing page') }}" required></label>
+    <label class="grow">{{ _('company') }}
+      <input name="company" value="{{ form.company or '' }}" list="task-companies" required placeholder="{{ _('an existing company') }}">
       <datalist id="task-companies">{% for c in companies %}<option value="{{ c.name }}">{% endfor %}</datalist>
     </label>
-    <label class="grow">person (optional) <input name="contact" value="{{ form.contact or '' }}"{% if form_error %} autofocus{% endif %} placeholder="first name or full name, e.g. Jane"></label>
-    <label>due {{ m.date_input('due', form.due) }}</label>
-    {% if type_names() %}<label>type {{ m.type_select(form.type or '') }}</label>{% endif %}
+    <label class="grow">{{ _('person (optional)') }} <input name="contact" value="{{ form.contact or '' }}"{% if form_error %} autofocus{% endif %} placeholder="{{ _('first name or full name, e.g. Jane') }}"></label>
+    <label>{{ _('due') }} {{ m.date_input('due', form.due) }}</label>
+    {% if type_names() %}<label>{{ _('type') }} {{ m.type_select(form.type or '') }}</label>{% endif %}
   </div>
-  <button type="submit">Create task</button>
+  <button type="submit">{{ _('Create task') }}</button>
 </form>
 {% endblock %}

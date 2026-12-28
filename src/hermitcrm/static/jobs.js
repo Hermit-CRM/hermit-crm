@@ -50,7 +50,7 @@
     getJSON("/jobs/" + encodeURIComponent(hereId) + ".json").then(function (job) {
       if (!job) { window.setTimeout(watchHere, POLL_MS * 3); return; }
       if (!ACTIVE[job.state]) { window.location.reload(); return; }
-      setText("[data-job-state]", job.state === "queued" ? "Waiting to start" : "Working");
+      setText("[data-job-state]", job.state === "queued" ? t("Waiting to start") : t("Working"));
       setText("[data-job-steps]", job.steps || "");
       setText("[data-job-progress]", job.progress || "");
       window.setTimeout(watchHere, POLL_MS);
@@ -71,8 +71,8 @@
     var ready = jobs.filter(function (j) { return !ACTIVE[j.state]; });
     var first = running[0] || ready[ready.length - 1];
     if (!first) { badge.hidden = true; badge.textContent = ""; return false; }
-    var word = ACTIVE[first.state] ? "Working" :
-      first.state === "done" ? "Ready" : first.state === "failed" ? "Failed" : "Interrupted";
+    var word = ACTIVE[first.state] ? t("Working") :
+      first.state === "done" ? t("Ready") : first.state === "failed" ? t("Failed") : t("Interrupted");
     var more = running.length + ready.length - 1;
     var a = badge.querySelector("a") || document.createElement("a");
     a.href = first.url;

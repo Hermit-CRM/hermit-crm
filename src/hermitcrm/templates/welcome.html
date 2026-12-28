@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Welcome{% endblock %}
+{% block title %}{{ _('Welcome') }}{% endblock %}
 {% block content %}
 {# The same switch at the top and at the bottom, so nobody has to scroll past
    thirteen steps to find the way out. #}
@@ -8,20 +8,20 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if dismissed %}
   <input type="hidden" name="dismissed" value="">
-  <button type="submit">Open this at startup again</button>
+  <button type="submit">{{ _('Open this at startup again') }}</button>
   {% else %}
   <input type="hidden" name="dismissed" value="1">
-  <button type="submit">Don't open this at startup</button>{% if hint %} <span class="small">Home becomes the dashboard. This page stays under Help either way.</span>{% endif %}
+  <button type="submit">{{ _("Don't open this at startup") }}</button>{% if hint %} <span class="small">{{ _('Home becomes the dashboard. This page stays under Help either way.') }}</span>{% endif %}
   {% endif %}
 </form>
 {%- endmacro %}
-<h1>Getting started</h1>
-<p class="progress-line"><strong>{{ done }} of {{ total }}</strong> done.
-  {% if done == total %}That is all of it. This page stays under <a href="/help">Help</a>.{% else %}Each step ticks itself when the thing it describes has happened, except the two marked <em>tick it yourself</em>.{% endif %}</p>
+<h1>{{ _('Getting started') }}</h1>
+<p class="progress-line">{% trans done=done, total=total %}<strong>{{ done }} of {{ total }}</strong> done.{% endtrans %}
+  {% if done == total %}{% trans url='/help' %}That is all of it. This page stays under <a href="{{ url }}">Help</a>.{% endtrans %}{% else %}{% trans %}Each step ticks itself when the thing it describes has happened, except the two marked <em>tick it yourself</em>.{% endtrans %}{% endif %}</p>
 <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}"><span style="width: {{ (100 * done / total) | round | int }}%"></span></div>
 
 <div class="welcome-top">
-  <p><a class="button" href="/?tour=1" data-start-tour>Show me around</a> <span class="small">A quick pass over the screen, pointing at each part.</span></p>
+  <p><a class="button" href="/?tour=1" data-start-tour>{{ _('Show me around') }}</a> <span class="small">{{ _('A quick pass over the screen, pointing at each part.') }}</span></p>
   {{ startup_switch(false) }}
 </div>
 
@@ -29,11 +29,11 @@
 {% if items %}{% include "to_file.html" %}{% endif %}
 
 {% if samples %}
-<p class="small">The sample account <a href="/companies/{{ samples[0].slug }}">{{ samples[0].name }}</a> is loaded. It is there to look at: the steps below count only your own records.</p>
+<p class="small">{% trans url='/companies/' ~ samples[0].slug, name=samples[0].name %}The sample account <a href="{{ url }}">{{ name }}</a> is loaded. It is there to look at: the steps below count only your own records.{% endtrans %}</p>
 {% else %}
 <form method="post" action="/sample" class="inline sample-offer">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <button type="submit">Load a sample account</button> <span class="small">Want to see a filled-in account first? One made-up company with its people, messages, a deal and tasks, plus a dashboard and a paused routine to show what you can build. You remove it in one click.</span>
+  <button type="submit">{{ _('Load a sample account') }}</button> <span class="small">{{ _('Want to see a filled-in account first? One made-up company with its people, messages, a deal and tasks, plus a dashboard and a paused routine to show what you can build. You remove it in one click.') }}</span>
 </form>
 {% endif %}
 
@@ -43,7 +43,7 @@
     <div class="step-head">
       <span class="step-mark" aria-hidden="true">{% if s.done %}&#10003;{% else %}{{ loop.index }}{% endif %}</span>
       <h2>{{ s.title }}</h2>
-      {% if s.manual %}<span class="tag">tick it yourself</span>{% endif %}
+      {% if s.manual %}<span class="tag">{{ _('tick it yourself') }}</span>{% endif %}
     </div>
     <p>{{ s.why }}</p>
     <div class="step-actions">
@@ -53,7 +53,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="key" value="{{ s.key }}">
         <input type="hidden" name="done" value="{{ '' if s.done else '1' }}">
-        <button type="submit">{{ 'Untick' if s.done else 'Mark as done' }}</button>
+        <button type="submit">{{ _('Untick') if s.done else _('Mark as done') }}</button>
       </form>
       {% endif %}
     </div>

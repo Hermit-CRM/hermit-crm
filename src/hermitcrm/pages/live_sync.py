@@ -38,6 +38,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from ..i18n import gettext as _, ngettext
 from ._ctx import ctx
 
 router = APIRouter()
@@ -58,7 +59,6 @@ SHOWN = 100      # agent changes listed at most
 RECORDS = 8      # records named per change; the rest are counted
 AGENT = ("ai:", 'Revert "ai:')
 _REVERTS = re.compile(r"This reverts commit ([0-9a-f]{7,40})")
-KINDS = (("adjust:", "Adjusted Hermit: "), ("bulk:", "Bulk change: "))
 NOUNS = {"company": "companies", "contact": "contacts", "interaction": "interactions"}
 VERBS = (("A", "added"), ("M", "changed"), ("D", "removed"))
 
@@ -90,11 +90,12 @@ def plain(subject: str) -> str:
     """The commit subject as a sentence: "ai: bulk: x" is "Bulk change: x",
     'Revert "ai: x"' is "Undid: X"."""
     if subject.startswith('Revert "') and subject.endswith('"'):
-        return "Undid: " + plain(subject[len('Revert "'):-1])
+        return _("Undid: %(what)s") % {"what": plain(subject[len('Revert "'):-1])}
     text = subject[3:].strip() if subject.startswith("ai:") else subject.strip()
-    for prefix, said in KINDS:
-        if text.startswith(prefix):
-            return said + text[len(prefix):].strip()
+    if text.startswith("adjust:"):
+        return _("Adjusted Hermit: %(what)s") % {"what": text[len("adjust:"):].strip()}
+    if text.startswith("bulk:"):
+        return _("Bulk change: %(what)s") % {"what": text[len("bulk:"):].strip()}
     return text[:1].upper() + text[1:]
 
 
@@ -116,6 +117,10 @@ def summary(files: list[tuple[str, str]]) -> str:
     changed fields.toml". A rename counts as changed."""
     counts: dict[tuple[str, str], int] = {}
     named: dict[str, list[str]] = {}
+    verbs = {"added": _("added"), "changed": _("changed"), "removed": _("removed")}
+    kinds = {"company": _("company"), "contact": _("contact"), "interaction": _("interaction")}
+    plurals = {"company": _("companies"), "contact": _("contacts"),
+               "interaction": _("interactions")}
     for status, path in files:
         verb = {"A": "added", "D": "removed"}.get(status[:1], "changed")
         kind = kind_of(path)
@@ -123,14 +128,21 @@ def summary(files: list[tuple[str, str]]) -> str:
             named.setdefault(verb, []).append(path)
         elif kind:
             counts[(verb, kind)] = counts.get((verb, kind), 0) + 1
-    words = [f"{verb} {n} {kind if n == 1 else NOUNS[kind]}"
-             for _, verb in VERBS for kind in NOUNS
-             for n in [counts.get((verb, kind), 0)] if n]
-    for _, verb in VERBS:
+    words = []
+    for _code, verb in VERBS:
+        for kind in NOUNS:
+            n = counts.get((verb, kind), 0)
+            if n:
+                words.append(ngettext("%(verb)s %(n)s %(kind)s",
+                                      "%(verb)s %(n)s %(kinds)s", n)
+                             % {"verb": verbs[verb], "n": n, "kind": kinds[kind],
+                                "kinds": plurals[kind]})
+    for _code, verb in VERBS:
         paths = named.get(verb, [])
         if paths:
-            shown = ", ".join(paths[:3]) + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
-            words.append(f"{verb} {shown}")
+            more = _(" and %(count)s more") % {"count": len(paths) - 3} \
+                if len(paths) > 3 else ""
+            words.append("%s %s%s" % (verbs[verb], ", ".join(paths[:3]), more))
     return ", ".join(words)
 
 
@@ -148,7 +160,7 @@ def agent_changes(root: Path, scan: int = SCAN, limit: int = SHOWN) -> list[Acti
         return []
     changes, undone = [], set()
     for record in proc.stdout.split("\x1e")[1:]:
-        head, _, names = record.partition("\x1d")
+        head, _sep, names = record.partition("\x1d")
         try:
             sha, stamp, parents, subject, body = head.split("\x1f", 4)
         except ValueError:
@@ -173,9 +185,9 @@ def by_day(entries: list[Activity], today: date) -> list[tuple[str, list[Activit
         day = entry.when.date()
         gap = (today - day).days
         if gap == 0:
-            label = "Today"
+            label = _("Today")
         elif gap == 1:
-            label = "Yesterday"
+            label = _("Yesterday")
         else:
             label = f"{day:%A} {day.day} {day:%B}" + ("" if day.year == today.year
                                                       else f" {day.year}")
@@ -190,7 +202,7 @@ def records(store, files: list[tuple[str, str]]) -> list[dict]:
     """The companies and contacts a change touched: [{"label", "url"}], with a
     url while the record still exists (else its folder name, unlinked)."""
     seen, out = set(), []
-    for _, path in files:
+    for _status, path in files:
         parts = path.split("/")
         if not kind_of(path) or kind_of(path) == "file":
             continue

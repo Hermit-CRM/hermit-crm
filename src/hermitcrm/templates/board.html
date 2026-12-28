@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}Pipeline{% endblock %}
+{% block title %}{{ _('Pipeline') }}{% endblock %}
 {% block content %}
 {%- set hide = layout_hidden('company') %}{# layout.toml: fields hidden everywhere #}
-<h1>Pipeline</h1>
+<h1>{{ _('Pipeline') }}</h1>
 {% macro radar_rows(rows) %}
   <ul class="radar-list">
     {% for r in rows %}
@@ -13,14 +13,14 @@
       <span class="radar-days">{{ r.days }}d</span>
       <span class="radar-reason">{{ r.reason }}</span>
       <span class="radar-summary">
-        <a class="radar-touch" href="/companies/{{ r.slug }}/interactions/{{ it.id }}/edit" title="Open this interaction">{{ it.label }} &middot; {{ fmt_date(it.date) }}</a>
+        <a class="radar-touch" href="/companies/{{ r.slug }}/interactions/{{ it.id }}/edit" title="{{ _('Open this interaction') }}">{{ it.label }} &middot; {{ fmt_date(it.date) }}</a>
         {% if r.preview %}<span class="radar-quote">{{ r.speaker }}: &ldquo;{{ r.preview }}&rdquo;</span>{% endif %}
       </span>
       <span class="radar-actions">
-        <a class="radar-act" href="/companies/{{ r.slug }}/interactions/new{% if r.contact %}?contact={{ r.contact.slug }}{% endif %}">Log a reply</a>
+        <a class="radar-act" href="/companies/{{ r.slug }}/interactions/new{% if r.contact %}?contact={{ r.contact.slug }}{% endif %}">{{ _('Log a reply') }}</a>
         <form method="post" action="/companies/{{ r.slug }}/interactions/{{ it.id }}/flip-direction" class="inline radar-flip">
           <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
-          <button type="submit" title="{% if r.kind == 'reply' %}This is not their message: log it as one you sent{% else %}This is not your message: log it as one they sent{% endif %}">{% if r.kind == 'reply' %}I sent this{% else %}They sent this{% endif %}</button>
+          <button type="submit" title="{% if r.kind == 'reply' %}{{ _('This is not their message: log it as one you sent') }}{% else %}{{ _('This is not your message: log it as one they sent') }}{% endif %}">{% if r.kind == 'reply' %}{{ _('I sent this') }}{% else %}{{ _('They sent this') }}{% endif %}</button>
         </form>
       </span>
     </li>
@@ -31,20 +31,20 @@
 {%- set owed = followups | selectattr('kind', 'equalto', 'reply') | list %}
 {%- set waiting = followups | selectattr('kind', 'equalto', 'nudge') | list %}
 <section class="radar" id="followups">
-  <h2>Follow up ({{ followups | length }})</h2>
-  <p class="small radar-order">Replies you owe first, then messages of yours nobody answered; oldest first within each. <a href="/help/pipeline#follow-up-radar">How this list works</a></p>
+  <h2>{% trans count=followups | length %}Follow up ({{ count }}){% endtrans %}</h2>
+  <p class="small radar-order">{{ _('Replies you owe first, then messages of yours nobody answered; oldest first within each.') }} <a href="/help/pipeline#follow-up-radar">{{ _('How this list works') }}</a></p>
   {% if owed %}
-  <h3 class="radar-group">You owe a reply ({{ owed | length }})</h3>
+  <h3 class="radar-group">{% trans count=owed | length %}You owe a reply ({{ count }}){% endtrans %}</h3>
   {{ radar_rows(owed) }}
   {% endif %}
   {% if waiting %}
-  <h3 class="radar-group">Waiting on them ({{ waiting | length }})</h3>
+  <h3 class="radar-group">{% trans count=waiting | length %}Waiting on them ({{ count }}){% endtrans %}</h3>
   {{ radar_rows(waiting) }}
   {% endif %}
 </section>
 {% endif %}
 <details class="filters-fold"{% if active or sort %} open{% endif %}>
-  <summary>Filters{% if active %} ({{ active | length }} on){% endif %}</summary>
+  <summary>{{ _('Filters') }}{% if active %} {% trans count=active | length %}({{ count }} on){% endtrans %}{% endif %}</summary>
   {{ m.filter_form('board-filters', '/pipeline', active, none, sort, dir) }}
   <div class="filter-bar">
     {% for col in filter_columns %}
@@ -53,7 +53,7 @@
   </div>
 </details>
 {% if no_companies %}
-<p class="small">No companies yet. <a href="/">The home page</a> has the ways to start.</p>
+<p class="small">{% trans url='/' %}No companies yet. <a href="{{ url }}">The home page</a> has the ways to start.{% endtrans %}</p>
 {% endif %}
 <div class="board">
   {% for column in columns %}
@@ -62,17 +62,17 @@
     {% for c in column.companies %}
     <article class="card">
       <h3><a href="/companies/{{ c.slug }}">{{ c.name }}</a></h3>
-      <div class="small">{{ c.days_in_stage(today) }}d in stage{% if c.country and 'country' not in hide %} &middot; {{ c.country }}{% endif %}</div>
+      <div class="small">{% trans days=c.days_in_stage(today) %}{{ days }}d in stage{% endtrans %}{% if c.country and 'country' not in hide %} &middot; {{ c.country }}{% endif %}</div>
       <div class="small">{{ c.touch_summary(fmt_date) }}</div>
       {% set fu = radar_rows_by_slug.get(c.slug) %}
-      {% if fu %}<div class="small"><a class="radar-badge radar-badge-{{ fu.kind }}" href="#followups" title="On the follow-up list above: {{ fu.reason }}">{% if fu.kind == 'reply' %}reply owed {{ fu.days }}d{% else %}no answer {{ fu.days }}d{% endif %}</a></div>{% endif %}
+      {% if fu %}<div class="small"><a class="radar-badge radar-badge-{{ fu.kind }}" href="#followups" title="{% trans reason=fu.reason %}On the follow-up list above: {{ reason }}{% endtrans %}">{% if fu.kind == 'reply' %}{% trans days=fu.days %}reply owed {{ days }}d{% endtrans %}{% else %}{% trans days=fu.days %}no answer {{ days }}d{% endtrans %}{% endif %}</a></div>{% endif %}
       {% set nxt = c.next_todo() %}
       {% if nxt %}
       <div class="small{% if nxt.overdue(today) %} overdue{% endif %}{% if nxt.done %} done{% endif %}">
-        next: {{ nxt.text or '(no text)' }}{% if nxt.due %}, due {{ fmt_date(nxt.due) }}{% endif %}{% if nxt.done %} (done){% else %} {{ m.type_chip(nxt.type) }}{% endif %}
+        {{ _('next:') }} {{ nxt.text or _('(no text)') }}{% if nxt.due %}, {% trans date=fmt_date(nxt.due) %}due {{ date }}{% endtrans %}{% endif %}{% if nxt.done %} {{ _('(done)') }}{% else %} {{ m.type_chip(nxt.type) }}{% endif %}
       </div>
       {% endif %}
-      {% if c.value_eur_month is not none and 'value_eur_month' not in hide %}<div class="small">{{ c.value_eur_month }} EUR/month</div>{% endif %}
+      {% if c.value_eur_month is not none and 'value_eur_month' not in hide %}<div class="small">{% trans amount=c.value_eur_month %}{{ amount }} EUR/month{% endtrans %}</div>{% endif %}
       <form method="post" action="/companies/{{ c.slug }}/stage" class="stage-form" data-live=".board" data-live-change>
         <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
         <select name="stage" onchange="this.form.submit()">
@@ -81,7 +81,7 @@
       </form>
     </article>
     {% else %}
-    <p class="empty">empty</p>
+    <p class="empty">{{ _('empty') }}</p>
     {% endfor %}
   </section>
   {% endfor %}
@@ -92,9 +92,9 @@
   <summary>{{ stage }} ({{ closed[stage] | length }})</summary>
   <ul>
     {% for c in closed[stage] %}
-    <li><a href="/companies/{{ c.slug }}">{{ c.name }}</a>{% if c.lost_reason %} &mdash; {{ c.lost_reason }}{% endif %}{% if c.requalify_on %} (until {{ fmt_date(c.requalify_on) }}){% endif %}</li>
+    <li><a href="/companies/{{ c.slug }}">{{ c.name }}</a>{% if c.lost_reason %} &mdash; {{ c.lost_reason }}{% endif %}{% if c.requalify_on %} {% trans date=fmt_date(c.requalify_on) %}(until {{ date }}){% endtrans %}{% endif %}</li>
     {% else %}
-    <li class="empty">none</li>
+    <li class="empty">{{ _('none') }}</li>
     {% endfor %}
   </ul>
 </details>

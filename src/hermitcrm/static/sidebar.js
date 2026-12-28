@@ -44,8 +44,8 @@
   function show() {
     var shut = collapsed();
     button.setAttribute("aria-expanded", shut ? "false" : "true");
-    if (label) label.textContent = shut ? "Expand menu" : "Collapse menu";
-    button.title = (shut ? "Expand" : "Collapse") + " the menu ([)";
+    if (label) label.textContent = shut ? t("Expand menu") : t("Collapse menu");
+    button.title = (shut ? t("Expand") : t("Collapse")) + t(" the menu ([)");
   }
 
   function toggle() {

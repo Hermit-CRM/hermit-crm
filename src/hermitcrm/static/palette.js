@@ -80,26 +80,26 @@
     dialog = el("div", { "class": "palette", role: "dialog", "aria-modal": "true",
                          "aria-labelledby": "palette-title" });
     dialog.appendChild(el("h2", { id: "palette-title", "class": "visually-hidden" },
-                          "Search and commands"));
+                          t("Search and commands")));
     var head = el("div", { "class": "palette-head" });
     input = el("input", {
       id: "palette-input", type: "text", role: "combobox", "aria-expanded": "true",
       "aria-controls": "palette-list", "aria-autocomplete": "list",
       "aria-describedby": "palette-help", autocomplete: "off", spellcheck: "false",
-      placeholder: "Search, or type what you want to do"
+      placeholder: t("Search, or type what you want to do")
     });
     var shut = el("button", { type: "button", "class": "palette-close",
-                              "aria-label": "Close search" }, "Esc");
+                              "aria-label": t("Close search") }, "Esc");
     shut.addEventListener("click", close);
     head.appendChild(input);
     head.appendChild(shut);
-    list = el("ul", { id: "palette-list", role: "listbox", "aria-label": "Results" });
+    list = el("ul", { id: "palette-list", role: "listbox", "aria-label": t("Results") });
     status = el("p", { "class": "palette-status small", role: "status",
                        "aria-live": "polite" });
     var foot = el("p", { id: "palette-help", "class": "palette-foot small" });
     foot.appendChild(document.createTextNode(
-      "↑ ↓ choose · Enter opens · " + MOD + " Enter: all results · Esc closes · "));
-    var keys = el("a", { href: "/help/search#keyboard" }, "Keys");
+      t("↑ ↓ choose · Enter opens · ") + MOD + t(" Enter: all results · Esc closes · ")));
+    var keys = el("a", { href: "/help/search#keyboard" }, t("Keys"));
     keys.addEventListener("click", function (e) { e.preventDefault(); showKeys(); });
     foot.appendChild(keys);
     dialog.appendChild(head);
@@ -196,7 +196,7 @@
       lastQuery = null;
       showEntries([], q);
       shown = null;
-      status.textContent = "Search did not answer. Press Enter for the full results page.";
+      status.textContent = t("Search did not answer. Press Enter for the full results page.");
     });
   }
 
@@ -213,20 +213,20 @@
       });
     });
     (data.actions || []).forEach(function (action, i) {
-      flat.push({ group: q ? "Actions" : "Go to or start", first: i === 0,
+      flat.push({ group: q ? t("Actions") : t("Go to or start"), first: i === 0,
                   title: action.label, url: action.url, kind: action.kind,
                   question: action.question });
     });
     if (q) {
       flat.push({ group: "", first: true, kind: "all", url: allUrl(q),
-                  title: "All results for “" + q + "”", detail: "the full page" });
+                  title: t("All results for “") + q + t("”"), detail: t("the full page") });
     }
     showEntries(flat, q);
     shown = q;
     var hits = (data.groups || []).reduce(function (n, g) { return n + g.hits.length; }, 0);
-    status.textContent = !q ? "Type to search. " + flat.length + " commands."
-      : hits ? hits + (hits === 1 ? " result" : " results") + " for " + q + "."
-      : "Nothing found for " + q + ". " + (flat.length - 1) + " actions.";
+    status.textContent = !q ? t("Type to search. ") + flat.length + t(" commands.")
+      : hits ? hits + (hits === 1 ? t(" result") : t(" results")) + t(" for ") + q + "."
+      : t("Nothing found for ") + q + ". " + (flat.length - 1) + t(" actions.");
   }
 
   function showKeys() {
@@ -234,12 +234,12 @@
     input.value = "";
     input.focus();
     var flat = KEYS.map(function (k, i) {
-      return { group: "Keyboard", first: i === 0, title: k[1], keys: k[0], url: k[2],
+      return { group: t("Keyboard"), first: i === 0, title: t(k[1]), keys: k[0], url: k[2],
                kind: k[2] ? "go" : "stay" };
     });
     showEntries(flat, "");
     shown = "";
-    status.textContent = "Keyboard keys: " + KEYS.length + ".";
+    status.textContent = t("Keyboard keys: ") + KEYS.length + ".";
   }
 
   function showEntries(flat, q) {
@@ -268,7 +268,7 @@
         entry.keys.split(" ").forEach(function (key) { keys.appendChild(el("kbd", {}, key)); });
         line.insertBefore(keys, line.firstChild);
         // "g p" is two keys in turn; "Ctrl K" is two at once.
-        var spoken = /^g /.test(entry.keys) ? entry.keys.replace(" ", " then ") : entry.keys;
+        var spoken = /^g /.test(entry.keys) ? entry.keys.replace(" ", t(" then ")) : entry.keys;
         li.setAttribute("aria-label", spoken + ": " + entry.title);
       }
       if (entry.detail) line.appendChild(el("span", { "class": "palette-detail" }, entry.detail));
@@ -284,7 +284,7 @@
     });
     if (!flat.length && q) {
       list.appendChild(el("li", { role: "none", "class": "palette-empty" },
-                          "Press Enter for the full results page."));
+                          t("Press Enter for the full results page.")));
     }
     active = -1;
     select(flat.length ? 0 : -1, false);

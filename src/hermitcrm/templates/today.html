@@ -6,13 +6,13 @@
    and work as plain posts without it. #}
 {% set groups = queue.groups(limit=today_limit) %}
 <section class="today" id="next" aria-labelledby="next-title">
-<h2 id="next-title">What to do now{% if queue.total %} <span class="today-total">({{ queue.total }})</span>{% endif %}</h2>
-{% if queue.failed %}<p class="small today-failed">Part of this list could not be read ({{ queue.failed | join(', ') }}); the rest is below. <code>hermitcrm check</code> says more.</p>{% endif %}
+<h2 id="next-title">{{ _('What to do now') }}{% if queue.total %} <span class="today-total">({{ queue.total }})</span>{% endif %}</h2>
+{% if queue.failed %}<p class="small today-failed">{% trans problems=queue.failed | join(', ') %}Part of this list could not be read ({{ problems }}); the rest is below.{% endtrans %} <code>hermitcrm check</code> {{ _('says more.') }}</p>{% endif %}
 {% if not queue.items %}
 <div class="today-empty">
-  <p><strong>Nothing is waiting.</strong>
-  {% if queue.next_up %}Next up: <a href="{{ queue.next_up.href }}">{{ queue.next_up.title }}</a> for {{ queue.next_up.who }}, due {{ fmt_date(queue.next_up.due) }}.
-  {% else %}Nothing else is dated either. <a href="/tasks">Add a task</a> or <a href="/pipeline">look at the pipeline</a>.{% endif %}</p>
+  <p><strong>{{ _('Nothing is waiting.') }}</strong>
+  {% if queue.next_up %}{% trans url=queue.next_up.href, title=queue.next_up.title, who=queue.next_up.who, due=fmt_date(queue.next_up.due) %}Next up: <a href="{{ url }}">{{ title }}</a> for {{ who }}, due {{ due }}.{% endtrans %}
+  {% else %}{% trans t='/tasks', p='/pipeline' %}Nothing else is dated either. <a href="{{ t }}">Add a task</a> or <a href="{{ p }}">look at the pipeline</a>.{% endtrans %}{% endif %}</p>
 </div>
 {% else %}
 {% for g in groups %}
@@ -20,7 +20,7 @@
 <ol class="today-list">
   {% for i in g.items %}
   <li class="today-row today-{{ i.kind }}" id="{{ i.key }}">
-    <span class="today-who">{% if i.company %}<a href="{{ i.href }}">{{ i.who }}</a>{% if i.contact %} <span class="small">{{ i.company.name }}</span>{% endif %}{% else %}<a href="{{ i.href }}">{{ i.title }}</a>{% endif %}{% if i.count > 1 %} <span class="today-badge" title="This row stands for {{ i.count }}">&times;{{ i.count }}</span>{% endif %}</span>
+    <span class="today-who">{% if i.company %}<a href="{{ i.href }}">{{ i.who }}</a>{% if i.contact %} <span class="small">{{ i.company.name }}</span>{% endif %}{% else %}<a href="{{ i.href }}">{{ i.title }}</a>{% endif %}{% if i.count > 1 %} <span class="today-badge" title="{% trans count=i.count %}This row stands for {{ count }}{% endtrans %}">&times;{{ i.count }}</span>{% endif %}</span>
     {% if i.company %}<span class="today-what">{{ i.title }}</span>{% endif %}
     <span class="today-why">{{ i.reason }}</span>
     <span class="today-actions">
@@ -40,8 +40,8 @@
 </ol>
 {% endfor %}
 {% if today_limit and queue.more(today_limit) %}
-<p class="today-more"><a href="{{ today_all_url }}">Show all {{ queue.items | length }} rows</a> <span class="small">{{ queue.more(today_limit) }} more not shown here</span></p>
+<p class="today-more"><a href="{{ today_all_url }}">{% trans count=queue.items | length %}Show all {{ count }} rows{% endtrans %}</a> <span class="small">{% trans count=queue.more(today_limit) %}{{ count }} more not shown here{% endtrans %}</span></p>
 {% endif %}
 {% endif %}
-<p class="small today-links"><a href="/tasks">All tasks</a> &middot; <a href="/calendar">the calendar</a> &middot; <a href="/pipeline#followups">the follow-up radar</a> &middot; <a href="/help#today">how this list works</a></p>
+<p class="small today-links"><a href="/tasks">{{ _('All tasks') }}</a> &middot; <a href="/calendar">{{ _('the calendar') }}</a> &middot; <a href="/pipeline#followups">{{ _('the follow-up radar') }}</a> &middot; <a href="/help#today">{{ _('how this list works') }}</a></p>
 </section>
