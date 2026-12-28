@@ -138,7 +138,7 @@
       }
       if (tooLong) tooLong.hidden = !current.too_long;
       if (hint) hint.hidden = current.too_long;
-      if (sentAs) sentAs.textContent = empty ? "(type a request first)" : current.prompt;
+      if (sentAs) sentAs.textContent = empty ? t("(type a request first)") : current.prompt;
       if (status) status.textContent = "";
     }
 
@@ -151,7 +151,7 @@
       open.addEventListener("click", function (e) {
         if (!oneLine(area.value)) {
           e.preventDefault();
-          say("Type a request first.");
+          say(t("Type a request first."));
           area.focus();
         }
       });
@@ -159,14 +159,14 @@
     box.querySelectorAll("[data-copy]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (!oneLine(area.value)) {
-          say("Type a request first.");
+          say(t("Type a request first."));
           area.focus();
           return;
         }
         var text = button.dataset.copy === "command" ? current.command : current.prompt;
         copyText(text, function (ok) {
-          say(ok ? (button.dataset.copy === "command" ? "Command copied." : "Prompt copied.")
-                 : "Could not copy: select the text under What your agent receives.");
+          say(ok ? (button.dataset.copy === "command" ? t("Command copied.") : t("Prompt copied."))
+                 : t("Could not copy: select the text under What your agent receives."));
         });
       });
     });

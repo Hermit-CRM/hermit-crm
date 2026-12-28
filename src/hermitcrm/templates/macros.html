@@ -19,7 +19,7 @@
 {% macro errors_box(errors) %}
   {%- if errors %}
   <div class="errors">
-    <strong>Could not save:</strong>
+    <strong>{{ _('Could not save:') }}</strong>
     <ul>{% for field, message in errors.items() %}<li>{{ field }}: {{ message }}</li>{% endfor %}</ul>
   </div>
   {%- endif %}
@@ -27,17 +27,17 @@
 
 {% macro filter_control(col, active, form_id) %}
   {%- if col.kind == 'enum' -%}
-  <select name="f_{{ col.key }}" form="{{ form_id }}" multiple size="{{ [col.options | length, 4] | min }}" class="filter" title="select one or more (cmd-click)">
+  <select name="f_{{ col.key }}" form="{{ form_id }}" multiple size="{{ [col.options | length, 4] | min }}" class="filter" title="{{ _('select one or more (cmd-click)') }}">
     {% for o in col.options %}<option value="{{ o }}"{% if o in active.get(col.key, []) %} selected{% endif %}>{{ o }}</option>{% endfor %}
   </select>
   {%- else -%}
-  <input name="f_{{ col.key }}" form="{{ form_id }}" value="{{ active.get(col.key, '') }}" class="filter" placeholder="{{ ('>' ~ date_hint() ~ ', <…, -, *') if col.kind == 'date' else ('>5, <5, =5, -, *' if col.kind == 'number' else 'text, !text, =text, -, *') }}">
+  <input name="f_{{ col.key }}" form="{{ form_id }}" value="{{ active.get(col.key, '') }}" class="filter" placeholder="{{ _('>%(hint)s, <…, -, *', hint=date_hint()) if col.kind == 'date' else (_('>5, <5, =5, -, *') if col.kind == 'number' else _('text, !text, =text, -, *')) }}">
   {%- endif -%}
 {% endmacro %}
 
 {% macro sort_links(col, sort, dir, sort_url) %}
   <span class="sort">
-    <a href="{{ sort_url(col.key, 'asc') }}" class="{% if sort == col.key and dir == 'asc' %}on{% endif %}" title="sort A to Z (small to large, old to new)" aria-label="sort {{ col.label }} ascending">{{ icon('sort-up') }}</a><a href="{{ sort_url(col.key, 'desc') }}" class="{% if sort == col.key and dir == 'desc' %}on{% endif %}" title="sort Z to A (large to small, new to old)" aria-label="sort {{ col.label }} descending">{{ icon('sort-down') }}</a>
+    <a href="{{ sort_url(col.key, 'asc') }}" class="{% if sort == col.key and dir == 'asc' %}on{% endif %}" title="{{ _('sort A to Z (small to large, old to new)') }}" aria-label="{% trans label=col.label %}sort {{ label }} ascending{% endtrans %}">{{ icon('sort-up') }}</a><a href="{{ sort_url(col.key, 'desc') }}" class="{% if sort == col.key and dir == 'desc' %}on{% endif %}" title="{{ _('sort Z to A (large to small, new to old)') }}" aria-label="{% trans label=col.label %}sort {{ label }} descending{% endtrans %}">{{ icon('sort-down') }}</a>
   </span>
 {%- endmacro %}
 
@@ -50,7 +50,7 @@
     the field (calling.py). -#}
 {% macro call_cell(phone, company_slug, contact_slug) -%}
 {%- for l in call_links(phone, company_slug, contact_slug) -%}
-<a class="call-link" href="{{ l.href }}" title="{{ 'Call ' ~ l.number.raw if l.dials else 'Open the Call menu to scan the code for ' ~ l.number.raw }}">{{ l.number.raw }}</a>{% if l.number.label %} <span class="small quiet">{{ l.number.label }}</span>{% endif %}{% if not loop.last %}, {% endif %}
+<a class="call-link" href="{{ l.href }}" title="{% if l.dials %}{% trans number=l.number.raw %}Call {{ number }}{% endtrans %}{% else %}{% trans number=l.number.raw %}Open the Call menu to scan the code for {{ number }}{% endtrans %}{% endif %}">{{ l.number.raw }}</a>{% if l.number.label %} <span class="small quiet">{{ l.number.label }}</span>{% endif %}{% if not loop.last %}, {% endif %}
 {%- else -%}{{ phone or '' }}
 {%- endfor -%}
 {%- endmacro %}
@@ -69,23 +69,23 @@
 {% macro stage_pill(company) -%}
 {%- set role = company.stages.role_of(company.stage) -%}
 {%- set colour = {'won': 'green', 'lost': 'red', 'parked': 'amber', 'closed': 'grey'}.get(role, 'blue') -%}
-<span class="type-chip stage-pill type-{{ colour if role else 'grey' }}{% if not role %} unknown{% endif %}"{% if not role %} title="not in Settings"{% endif %}>{{ company.stage }}</span>
+<span class="type-chip stage-pill type-{{ colour if role else 'grey' }}{% if not role %} unknown{% endif %}"{% if not role %} title="{{ _('not in Settings') }}"{% endif %}>{{ company.stage }}</span>
 {%- endmacro %}
 
 {% macro filter_help() %}
-<span class="help" tabindex="0" role="button" aria-label="how filters and sorting work"><span class="help-dot">?</span><span class="help-label">what does !text mean?</span>
+<span class="help" tabindex="0" role="button" aria-label="{{ _('how filters and sorting work') }}"><span class="help-dot">?</span><span class="help-label">{{ _('what does !text mean?') }}</span>
   <span class="tip">
-    <strong>Filters</strong> (one box per column, combined with AND)
+    {% trans %}<strong>Filters</strong> (one box per column, combined with AND){% endtrans %}
     <table>
-      <tr><td><code>text</code></td><td>contains</td></tr>
-      <tr><td><code>!text</code></td><td>does not contain</td></tr>
-      <tr><td><code>=text</code></td><td>equals</td></tr>
-      <tr><td><code>&gt;5</code> <code>&lt;5</code></td><td>larger / smaller (numbers, dates as <code>{{ date_hint() }}</code>, otherwise text order)</td></tr>
-      <tr><td><code>-</code></td><td>empty</td></tr>
-      <tr><td><code>*</code></td><td>not empty</td></tr>
+      <tr><td><code>text</code></td><td>{{ _('contains') }}</td></tr>
+      <tr><td><code>!text</code></td><td>{{ _('does not contain') }}</td></tr>
+      <tr><td><code>=text</code></td><td>{{ _('equals') }}</td></tr>
+      <tr><td><code>&gt;5</code> <code>&lt;5</code></td><td>{% trans hint=date_hint() %}larger / smaller (numbers, dates as <code>{{ hint }}</code>, otherwise text order){% endtrans %}</td></tr>
+      <tr><td><code>-</code></td><td>{{ _('empty') }}</td></tr>
+      <tr><td><code>*</code></td><td>{{ _('not empty') }}</td></tr>
     </table>
-    Lists: cmd-click (ctrl-click) to select several.
-    <strong>Sorting</strong>: &#9650; A to Z, &#9660; Z to A next to each heading; empty values sort last. Filters, sorting and search stay in the URL, so a view can be bookmarked.
+    {{ _('Lists: cmd-click (ctrl-click) to select several.') }}
+    {% trans %}<strong>Sorting</strong>: &#9650; A to Z, &#9660; Z to A next to each heading; empty values sort last. Filters, sorting and search stay in the URL, so a view can be bookmarked.{% endtrans %}
   </span>
 </span>
 {%- endmacro %}
@@ -95,7 +95,7 @@
    by it); `label` names the "?" for a screen reader. The text is the call block:
    {% call hint('some-id', 'What this means') %}Text, links and <b>bold</b>.{% endcall %}
    Keep it out of a .table-scroll, which would clip the tip. #}
-{% macro hint(id, label='More detail') %}
+{% macro hint(id, label=_('More detail')) %}
 <span class="help hint" tabindex="0" role="button" aria-label="{{ label }}" aria-describedby="{{ id }}"><span class="help-dot" aria-hidden="true">?</span><span class="tip" role="tooltip" id="{{ id }}">{{ caller() }}</span></span>
 {%- endmacro %}
 
@@ -103,9 +103,9 @@
 <form method="get" action="{{ action }}" id="{{ form_id }}" class="filter-form">
   {% if q is not none %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
   {% if sort %}<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}">{% endif %}
-  <button type="submit">Filter</button>
+  <button type="submit">{{ _('Filter') }}</button>
   {{ filter_help() }}
-  {% if active or sort %}<a href="{{ action }}{% if q %}?q={{ q | urlencode }}{% endif %}">clear filters and sorting</a>{% endif %}
+  {% if active or sort %}<a href="{{ action }}{% if q %}?q={{ q | urlencode }}{% endif %}">{{ _('clear filters and sorting') }}</a>{% endif %}
 </form>
 {% endmacro %}
 
@@ -113,7 +113,7 @@
    the person is fixed; elsewhere you pick one. A note has no direction and may
    be about the whole company instead (contact left empty). #}
 {#- `back`: the page to return to once it is logged (the company page sends it). -#}
-{% macro interaction_form(action, company, values, errors=None, submit='Log interaction', contact=None, back='') %}
+{% macro interaction_form(action, company, values, errors=None, submit=_('Log interaction'), contact=None, back='') %}
 {#- `is-call-out` shows the call outcome and call type: channel call, direction
     out (or none picked yet, out being the default). Both handlers recompute it. -#}
 {% set call_out_js = "var f = this.form, d = f.querySelector('input[name=direction]:checked'); f.classList.toggle('is-call-out', f.elements.channel.value === 'call' && (!d || d.value === 'out'))" %}
@@ -121,8 +121,8 @@
   {{ errors_box(errors) }}
   {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
   <div class="row">
-    <label>channel
-      <select name="channel" onchange="this.form.classList.toggle('is-note', this.value === 'note'); var c = this.form.elements.contact; if (c && c.options && c.options[0].value === '') c.options[0].text = this.value === 'note' ? 'whole company (no one in particular)' : 'pick a contact'; {{ call_out_js }}">
+    <label>{{ _('channel') }}
+      <select name="channel" onchange="this.form.classList.toggle('is-note', this.value === 'note'); var c = this.form.elements.contact; if (c && c.options && c.options[0].value === '') c.options[0].text = this.value === 'note' ? '{{ _('whole company (no one in particular)') }}' : '{{ _('pick a contact') }}'; {{ call_out_js }}">
         {% for ch in channels %}
         <option value="{{ ch }}"{% if values.channel == ch %} selected{% endif %}>{{ ch }}</option>
         {% endfor %}
@@ -136,9 +136,9 @@
     {% if contact %}
     <input type="hidden" name="contact" value="{{ contact.slug }}">
     {% else %}
-    <label>contact
+    <label>{{ _('contact') }}
       <select name="contact">
-        <option value=""{% if not values.contact %} selected{% endif %}>{{ 'whole company (no one in particular)' if values.channel == 'note' else 'pick a contact' }}</option>
+        <option value=""{% if not values.contact %} selected{% endif %}>{{ _('whole company (no one in particular)') if values.channel == 'note' else _('pick a contact') }}</option>
         {% for slug, person in company.contacts.items() %}
         <option value="{{ slug }}"{% if values.contact == slug %} selected{% endif %}>{{ person.name }}</option>
         {% endfor %}
@@ -146,13 +146,13 @@
       {{ err(errors, 'contact') }}
     </label>
     {% endif %}
-    <label>date {{ datetime_input('date', values.date) }}</label>
+    <label>{{ _('date') }} {{ datetime_input('date', values.date) }}</label>
   </div>
   <div class="row">
-    <label class="grow">subject <input name="subject" value="{{ values.subject }}"></label>
-    <label class="outcome-field">outcome
+    <label class="grow">{{ _('subject') }} <input name="subject" value="{{ values.subject }}"></label>
+    <label class="outcome-field">{{ _('outcome') }}
       <select name="outcome">
-        <option value=""{% if not values.outcome %} selected{% endif %}>not yet known</option>
+        <option value=""{% if not values.outcome %} selected{% endif %}>{{ _('not yet known') }}</option>
         {% for o in outcomes %}<option value="{{ o }}"{% if values.outcome == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
         {# A value outside the list (older data, or config changed) stays selectable so saving does not lose it. #}
         {% if values.outcome and values.outcome not in outcomes %}<option value="{{ values.outcome }}" selected>{{ values.outcome }}</option>{% endif %}
@@ -161,17 +161,17 @@
   </div>
   {# Outbound calls only (is-call-out); a name no longer in Settings stays selectable. #}
   <div class="row call-fields">
-    <label>call outcome
+    <label>{{ _('call outcome') }}
       <select name="call_outcome">
-        <option value=""{% if not values.call_outcome %} selected{% endif %}>not set</option>
+        <option value=""{% if not values.call_outcome %} selected{% endif %}>{{ _('not set') }}</option>
         {% for o in call_outcomes %}<option value="{{ o }}"{% if values.call_outcome == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
         {% if values.call_outcome and values.call_outcome not in call_outcomes %}<option value="{{ values.call_outcome }}" selected>{{ values.call_outcome }}</option>{% endif %}
       </select>
       {{ err(errors, 'call_outcome') }}
     </label>
-    <label>call type
+    <label>{{ _('call type') }}
       <select name="call_type">
-        <option value=""{% if not values.call_type %} selected{% endif %}>not set</option>
+        <option value=""{% if not values.call_type %} selected{% endif %}>{{ _('not set') }}</option>
         {% for t in call_types %}<option value="{{ t }}"{% if values.call_type == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
         {% if values.call_type and values.call_type not in call_types %}<option value="{{ values.call_type }}" selected>{{ values.call_type }}</option>{% endif %}
       </select>
@@ -180,7 +180,7 @@
   </div>
   {{ custom_fields(custom_fields_for('interaction'), values, errors) }}
   {# The body is the record. Custom fields sit beside it and never touch it. #}
-  <label>body <textarea name="body" rows="6">{{ values.body }}</textarea></label>
+  <label>{{ _('body') }} <textarea name="body" rows="6">{{ values.body }}</textarea></label>
   {{ attach_box(errors) }}
   <button type="submit">{{ submit }}</button>
 </form>
@@ -190,8 +190,8 @@
    adds drop, paste and the list of what is chosen. #}
 {% macro attach_box(errors=None, help='') %}
 <div class="attach-box" data-max-mb="{{ attach_max_mb() }}">
-  <label class="attach-pick">{{ icon('paperclip') }} files <input type="file" name="files" multiple></label>
-  <span class="small faint">{{ help or ('Pick, drop or paste files here (up to ' ~ attach_max_mb() ~ ' MB each). They are kept in this folder and in git.') }}</span>
+  <label class="attach-pick">{{ icon('paperclip') }} {{ _('files') }} <input type="file" name="files" multiple></label>
+  <span class="small faint">{% if help %}{{ help }}{% else %}{% trans max=attach_max_mb() %}Pick, drop or paste files here (up to {{ max }} MB each). They are kept in this folder and in git.{% endtrans %}{% endif %}</span>
   {{ err(errors, 'files') }}
   <ul class="attach-list" aria-live="polite"></ul>
   <p class="small attach-note" role="status"></p>
@@ -207,13 +207,13 @@
 {% macro folder_section(company, folder, back) %}
 {% set base = '/companies/' ~ company.slug ~ '/folder/' %}
 <div class="client-folder" id="client-folder">
-  <h3>Client folder</h3>
+  <h3>{{ _('Client folder') }}</h3>
   {% if not folder.root_exists %}
-  <p class="small">The folder that holds the client folders, <code>{{ folder.root }}</code>, does not exist. Make it in Finder, or change it in <a href="/settings#client-folders">Settings</a>.</p>
+  <p class="small">{% trans root=folder.root, url='/settings#client-folders' %}The folder that holds the client folders, <code>{{ root }}</code>, does not exist. Make it in Finder, or change it in <a href="{{ url }}">Settings</a>.{% endtrans %}</p>
   {% else %}
-  <p class="small folder-path"><code>{{ folder.path }}</code> <button type="button" class="copy-btn" data-copy-text="{{ folder.path }}" title="Copy the folder's path">copy</button>
+  <p class="small folder-path"><code>{{ folder.path }}</code> <button type="button" class="copy-btn" data-copy-text="{{ folder.path }}" title="{{ _("Copy the folder's path") }}">{{ _('copy') }}</button>
     {%- if folder.exists and folder.local %}
-    <form method="post" action="{{ base }}reveal" class="folder-reveal"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="copy-btn">Show in Finder</button></form>
+    <form method="post" action="{{ base }}reveal" class="folder-reveal"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="copy-btn">{{ _('Show in Finder') }}</button></form>
     {%- endif %}</p>
   {% if folder.exists %}
   {% if folder.files %}
@@ -221,7 +221,7 @@
   <ul class="file-rows folder-rows">
     {% for f in folder.files %}
     <li>
-      {% if folder.local %}<button type="submit" name="path" value="{{ f.rel }}" class="linklike" title="{{ 'Show in Finder' if f.is_dir else 'Open in its app' }}">{{ f.rel }}{% if f.is_dir %}/{% endif %}</button>
+      {% if folder.local %}<button type="submit" name="path" value="{{ f.rel }}" class="linklike" title="{{ _('Show in Finder') if f.is_dir else _('Open in its app') }}">{{ f.rel }}{% if f.is_dir %}/{% endif %}</button>
       {%- elif f.is_dir %}<span>{{ f.rel }}/</span>
       {%- else %}<a href="{{ base }}file?path={{ f.rel | urlencode }}">{{ f.rel }}</a>{% endif %}
       <span class="small faint">{% if not f.is_dir %}{{ f.size | filesize }} &middot; {% endif %}{{ fmt_date(f.modified) }}</span>
@@ -229,13 +229,13 @@
     {% endfor %}
   </ul>
   {% if folder.local %}</form>{% endif %}
-  {% if folder.truncated %}<p class="small">Showing the newest {{ folder.files | length }} of {{ folder.total }}; Show in Finder for the rest.</p>{% endif %}
+  {% if folder.truncated %}<p class="small">{% trans shown=folder.files | length, total=folder.total %}Showing the newest {{ shown }} of {{ total }}; Show in Finder for the rest.{% endtrans %}</p>{% endif %}
   {% else %}
-  <p class="small">The folder is empty. Put files in it in Finder; they show here.</p>
+  <p class="small">{{ _('The folder is empty. Put files in it in Finder; they show here.') }}</p>
   {% endif %}
   {% else %}
-  <p class="small">No folder yet for {{ company.name }}.</p>
-  <form method="post" action="{{ base }}create" class="folder-create"><input type="hidden" name="back" value="{{ back }}"><button type="submit">Create folder</button></form>
+  <p class="small">{% trans name=company.name %}No folder yet for {{ name }}.{% endtrans %}</p>
+  <form method="post" action="{{ base }}create" class="folder-create"><input type="hidden" name="back" value="{{ back }}"><button type="submit">{{ _('Create folder') }}</button></form>
   {% endif %}
   {% endif %}
 </div>
@@ -244,11 +244,11 @@
 {% macro files_section(company, files, contact='', folder=None) %}
 <section id="files" data-page-drop="/companies/{{ company.slug }}/attachments"{% if contact %} data-page-contact="{{ contact }}"{% endif %}>
   {% if folder %}
-  <h2>Files</h2>
+  <h2>{{ _('Files') }}</h2>
   {{ folder_section(company, folder, '/companies/' ~ company.slug ~ ('/contacts/' ~ contact if contact else '')) }}
-  <h3 class="attached-head">Attached to notes ({{ files | length }})</h3>
+  <h3 class="attached-head">{% trans count=files | length %}Attached to notes ({{ count }}){% endtrans %}</h3>
   {% else %}
-  <h2>Files ({{ files | length }})</h2>
+  <h2>{% trans count=files | length %}Files ({{ count }}){% endtrans %}</h2>
   {% endif %}
   {% if files %}
   <ul class="file-rows">
@@ -262,13 +262,13 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="small">No files yet. Drop one anywhere on this page, or attach it to a note.</p>
+  <p class="small">{{ _('No files yet. Drop one anywhere on this page, or attach it to a note.') }}</p>
   {% endif %}
   <form method="post" action="/companies/{{ company.slug }}/attachments" enctype="multipart/form-data" class="inline-row">
     {% if contact %}<input type="hidden" name="contact" value="{{ contact }}">{% endif %}
     <input type="hidden" name="back" value="{{ '/companies/' ~ company.slug ~ ('/contacts/' ~ contact if contact else '') ~ '#files' }}">
-    <label class="attach-pick">{{ icon('paperclip') }} add files <input type="file" name="files" multiple required></label>
-    <button type="submit">Keep in a new note</button>
+    <label class="attach-pick">{{ icon('paperclip') }} {{ _('add files') }} <input type="file" name="files" multiple required></label>
+    <button type="submit">{{ _('Keep in a new note') }}</button>
   </form>
 </section>
 {% endmacro %}
@@ -341,22 +341,22 @@
   <fieldset class="form-group">
     <div class="form-grid">
       {#- The name is not a login: tell password managers to leave it alone. #}
-      <label class="span-6">name <input name="name" value="{{ values.name }}" required autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore="true"> {{ err(errors, 'name') }}</label>
-      {% if 'source' not in hide %}<label class="span-3">source
+      <label class="span-6">{{ _('name') }} <input name="name" value="{{ values.name }}" required autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore="true"> {{ err(errors, 'name') }}</label>
+      {% if 'source' not in hide %}<label class="span-3">{{ _('source') }}
         <select name="source">
           {% for s in sources %}<option value="{{ s }}"{% if values.source == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
         </select>
       </label>{% endif %}
-      <label class="span-3">stage
+      <label class="span-3">{{ _('stage') }}
         <select name="stage" id="stage" data-keeps='{{ keeps_by_stage | tojson }}'>
-          {% if values.stage and values.stage not in stages %}<option value="{{ values.stage }}" selected>{{ values.stage }} (not in Settings)</option>{% endif %}
+          {% if values.stage and values.stage not in stages %}<option value="{{ values.stage }}" selected>{% trans stage=values.stage %}{{ stage }} (not in Settings){% endtrans %}</option>{% endif %}
           {% for s in stages %}<option value="{{ s }}"{% if values.stage == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
         </select>
       </label>
-      {% if 'website' not in hide %}<label class="span-5">website <input name="website" value="{{ values.website }}"></label>{% endif %}
-      {% if 'linkedin' not in hide %}<label class="span-5">linkedin <input name="linkedin" value="{{ values.linkedin }}"></label>{% endif %}
-      {% if 'country' not in hide %}<label class="span-2">country
-        <input name="country" value="{{ values.country }}" list="country-codes" size="4" maxlength="3" placeholder="DE" title="ISO 3166-1 alpha-2 code">
+      {% if 'website' not in hide %}<label class="span-5">{{ _('website') }} <input name="website" value="{{ values.website }}"></label>{% endif %}
+      {% if 'linkedin' not in hide %}<label class="span-5">{{ _('linkedin') }} <input name="linkedin" value="{{ values.linkedin }}"></label>{% endif %}
+      {% if 'country' not in hide %}<label class="span-2">{{ _('country') }}
+        <input name="country" value="{{ values.country }}" list="country-codes" size="4" maxlength="3" placeholder="DE" title="{{ _('ISO 3166-1 alpha-2 code') }}">
         <datalist id="country-codes">{% for c in countries %}<option value="{{ c }}">{% endfor %}</datalist>
       </label>{% endif %}
     </div>
@@ -365,19 +365,19 @@
   {%- set reason_shown = 'lost_reason' not in hide and (keeps or values.lost_reason or errors.lost_reason) %}
   {%- set when_shown = 'requalify_on' not in hide and ('requalify' in keeps or values.requalify_on or errors.requalify_on) %}
   <fieldset class="form-group" id="closing-fields"{% if not (reason_shown or when_shown) %} hidden{% endif %}>
-    <legend>Closing details</legend>
+    <legend>{{ _('Closing details') }}</legend>
     <div class="form-grid">
-      {% if 'lost_reason' not in hide %}<label class="span-6" id="lost_reason-label"{% if not reason_shown %} hidden{% endif %}>reason (lost / disqualified) <input name="lost_reason" id="lost_reason" value="{{ values.lost_reason }}"> {{ err(errors, 'lost_reason') }}</label>{% endif %}
-      {% if 'requalify_on' not in hide %}<label class="span-3" id="requalify_on-label"{% if not when_shown %} hidden{% endif %}>requalify on (temp disqualified) {{ date_input('requalify_on', values.requalify_on, id='requalify_on') }} {{ err(errors, 'requalify_on') }}</label>{% endif %}
+      {% if 'lost_reason' not in hide %}<label class="span-6" id="lost_reason-label"{% if not reason_shown %} hidden{% endif %}>{{ _('reason (lost / disqualified)') }} <input name="lost_reason" id="lost_reason" value="{{ values.lost_reason }}"> {{ err(errors, 'lost_reason') }}</label>{% endif %}
+      {% if 'requalify_on' not in hide %}<label class="span-3" id="requalify_on-label"{% if not when_shown %} hidden{% endif %}>{{ _('requalify on (temp disqualified)') }} {{ date_input('requalify_on', values.requalify_on, id='requalify_on') }} {{ err(errors, 'requalify_on') }}</label>{% endif %}
     </div>
   </fieldset>
   {% endif %}
   {% if 'product_oneliner' not in hide or 'value_eur_month' not in hide or custom %}
   <fieldset class="form-group">
-    <legend>Profile</legend>
+    <legend>{{ _('Profile') }}</legend>
     <div class="form-grid">
-      {% if 'product_oneliner' not in hide %}<label class="span-{{ 12 if 'value_eur_month' in hide else 9 }}">product oneliner <input name="product_oneliner" value="{{ values.product_oneliner }}"></label>{% endif %}
-      {% if 'value_eur_month' not in hide %}<label class="span-{{ 12 if 'product_oneliner' in hide else 3 }}">value EUR/month <input name="value_eur_month" value="{{ values.value_eur_month }}"> {{ err(errors, 'value_eur_month') }}</label>{% endif %}
+      {% if 'product_oneliner' not in hide %}<label class="span-{{ 12 if 'value_eur_month' in hide else 9 }}">{{ _('product oneliner') }} <input name="product_oneliner" value="{{ values.product_oneliner }}"></label>{% endif %}
+      {% if 'value_eur_month' not in hide %}<label class="span-{{ 12 if 'product_oneliner' in hide else 3 }}">{{ _('value EUR/month') }} <input name="value_eur_month" value="{{ values.value_eur_month }}"> {{ err(errors, 'value_eur_month') }}</label>{% endif %}
       {{ custom_labels(custom, values, errors, grid=true) }}
     </div>
   </fieldset>
@@ -386,26 +386,26 @@
       as one more task in Upcoming, and saving the form keeps them. -#}
   {% if first_note and ('next_step' not in hide or 'next_step_due' not in hide or 'next_step_status' not in hide or show_type) %}
   <fieldset class="form-group">
-    <legend>First task</legend>
+    <legend>{{ _('First task') }}</legend>
     <div class="form-grid">
-      {% if 'next_step' not in hide %}<label class="span-12">next step <input name="next_step" value="{{ values.next_step }}"></label>{% endif %}
-      {% if 'next_step_due' not in hide %}<label class="span-4">due {{ date_input('next_step_due', values.next_step_due) }} {{ err(errors, 'next_step_due') }}</label>{% endif %}
-      {% if 'next_step_status' not in hide %}<label class="span-4">status
+      {% if 'next_step' not in hide %}<label class="span-12">{{ _('next step') }} <input name="next_step" value="{{ values.next_step }}"></label>{% endif %}
+      {% if 'next_step_due' not in hide %}<label class="span-4">{{ _('due') }} {{ date_input('next_step_due', values.next_step_due) }} {{ err(errors, 'next_step_due') }}</label>{% endif %}
+      {% if 'next_step_status' not in hide %}<label class="span-4">{{ _('status') }}
         <select name="next_step_status">
           {% for t in task_statuses %}<option value="{{ t }}"{% if values.next_step_status == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
         </select>
       </label>{% endif %}
-      {% if show_type %}<label class="span-4">type {{ type_select(values.next_step_type, name='next_step_type') }}</label>{% endif %}
+      {% if show_type %}<label class="span-4">{{ _('type') }} {{ type_select(values.next_step_type, name='next_step_type') }}</label>{% endif %}
     </div>
   </fieldset>
   {% endif %}
   {% if 'tags' not in hide or first_note %}
   <fieldset class="form-group">
-    <legend>{{ 'Tags and first note' if first_note and 'tags' not in hide else ('First note' if first_note else 'Tags') }}</legend>
+    <legend>{{ _('Tags and first note') if first_note and 'tags' not in hide else (_('First note') if first_note else _('Tags')) }}</legend>
     <div class="form-grid">
-      {% if 'tags' not in hide %}<label class="span-12">tags (comma separated) <input name="tags" value="{{ values.tags }}"></label>{% endif %}
-      {% if first_note %}<label class="span-12">first note <span class="small">(optional; saved as a dated company note)</span> <textarea name="notes" rows="6">{{ values.notes }}</textarea></label>{% endif %}
-      {% if not first_note %}<p class="span-12 small">Free text about the company goes in <a href="?show=note#timeline">notes</a>, dated, in the activity feed.</p>{% endif %}
+      {% if 'tags' not in hide %}<label class="span-12">{{ _('tags (comma separated)') }} <input name="tags" value="{{ values.tags }}"></label>{% endif %}
+      {% if first_note %}<label class="span-12">{{ _('first note') }} <span class="small">{{ _('(optional; saved as a dated company note)') }}</span> <textarea name="notes" rows="6">{{ values.notes }}</textarea></label>{% endif %}
+      {% if not first_note %}<p class="span-12 small">{% trans url='?show=note#timeline' %}Free text about the company goes in <a href="{{ url }}">notes</a>, dated, in the activity feed.{% endtrans %}</p>{% endif %}
     </div>
   </fieldset>
   {% endif %}
@@ -432,29 +432,29 @@
 {% macro contact_fields(values, errors) %}
   {%- set hide = layout_hidden('contact', errors) %}
   <div class="row">
-    <label class="grow">first name <input name="first_name" value="{{ values.first_name }}"> {{ err(errors, 'first_name') }}</label>
-    <label class="grow">last name <input name="last_name" value="{{ values.last_name }}"></label>
-    {% if 'title' not in hide %}<label class="grow">title <input name="title" value="{{ values.title }}"></label>{% endif %}
-    {% if 'role' not in hide %}<label>role
+    <label class="grow">{{ _('first name') }} <input name="first_name" value="{{ values.first_name }}"> {{ err(errors, 'first_name') }}</label>
+    <label class="grow">{{ _('last name') }} <input name="last_name" value="{{ values.last_name }}"></label>
+    {% if 'title' not in hide %}<label class="grow">{{ _('title') }} <input name="title" value="{{ values.title }}"></label>{% endif %}
+    {% if 'role' not in hide %}<label>{{ _('role') }}
       <select name="role">
         <option value=""{% if not values.role %} selected{% endif %}>-</option>
         {% for r in roles %}<option value="{{ r }}"{% if values.role == r %} selected{% endif %}>{{ r }}</option>{% endfor %}
       </select>
     </label>{% endif %}
     {% set lang = (values.language or '') | trim | lower %}
-    {% if 'language' not in hide %}<label>draft language
+    {% if 'language' not in hide %}<label>{{ _('draft language') }}
       <select name="language">
-        <option value=""{% if not lang %} selected{% endif %}>from country</option>
+        <option value=""{% if not lang %} selected{% endif %}>{{ _('from country') }}</option>
         {% for code, name in language_names.items() %}<option value="{{ code }}"{% if lang == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
         {# A hand-typed code without templates stays selected, so saving the form keeps it. #}
-        {% if lang and lang not in language_names %}<option value="{{ lang }}" selected>{{ lang }} (no templates)</option>{% endif %}
+        {% if lang and lang not in language_names %}<option value="{{ lang }}" selected>{% trans code=lang %}{{ code }} (no templates){% endtrans %}</option>{% endif %}
       </select>
     </label>{% endif %}
   </div>
   {% if 'email' not in hide or 'phone' not in hide or 'linkedin' not in hide %}<div class="row">
-    {% if 'email' not in hide %}<label class="grow">email <input name="email" value="{{ values.email }}"> {{ err(errors, 'email') }}</label>{% endif %}
-    {% if 'phone' not in hide %}<label class="grow">phone <input name="phone" value="{{ values.phone }}"></label>{% endif %}
-    {% if 'linkedin' not in hide %}<label class="grow">linkedin <input name="linkedin" value="{{ values.linkedin }}"></label>{% endif %}
+    {% if 'email' not in hide %}<label class="grow">{{ _('email') }} <input name="email" value="{{ values.email }}"> {{ err(errors, 'email') }}</label>{% endif %}
+    {% if 'phone' not in hide %}<label class="grow">{{ _('phone') }} <input name="phone" value="{{ values.phone }}"></label>{% endif %}
+    {% if 'linkedin' not in hide %}<label class="grow">{{ _('linkedin') }} <input name="linkedin" value="{{ values.linkedin }}"></label>{% endif %}
   </div>{% endif %}
   {{ custom_fields(custom_fields_for('contact') | rejectattr('key', 'in', hide) | list, values, errors) }}
 {% endmacro %}
@@ -475,17 +475,17 @@
       {% elif i.direction %}<span class="tag">{{ i.direction }}</span>{% endif %}
       {% if elsewhere %}<span class="who">{% if i.contact and i.contact in company.contacts %}<a href="/companies/{{ company.slug }}/contacts/{{ i.contact }}">{{ contact_label(company, i.contact) }}</a>{% else %}{{ contact_label(company, i.contact) }}{% endif %}</span>
       {% elif not contact_page %}<span class="who">{{ contact_label(company, i.contact) }}</span>{% endif %}
-      <a class="edit" href="/companies/{{ company.slug }}/interactions/{{ i.id }}/edit">edit</a>
+      <a class="edit" href="/companies/{{ company.slug }}/interactions/{{ i.id }}/edit">{{ _('edit') }}</a>
       <form method="post" action="/companies/{{ company.slug }}/interactions/{{ i.id }}/delete" class="inline delete">
-        <button type="submit" onclick="return confirm('Delete this interaction? You can take it back with Undo right after.')">delete</button>
+        <button type="submit" onclick="return confirm('{{ _('Delete this interaction? You can take it back with Undo right after.') }}')">{{ _('delete') }}</button>
       </form>
     </div>
-    {% if i.subject or not (i.is_note or contact_page) %}<div class="subject{% if not i.subject %} empty{% endif %}">{{ i.subject or '(no subject)' }}</div>{% endif %}
-    {% if i.outcome %}<div class="outcome">outcome: {{ i.outcome }}</div>{% endif %}
-    {% if i.call_outcome or i.call_type %}<div class="call-outcome">call: {{ i.call_outcome }}{% if i.call_outcome and i.call_type %} · {% endif %}{{ i.call_type }}</div>{% endif %}
+    {% if i.subject or not (i.is_note or contact_page) %}<div class="subject{% if not i.subject %} empty{% endif %}">{{ i.subject or _('(no subject)') }}</div>{% endif %}
+    {% if i.outcome %}<div class="outcome">{% trans outcome=i.outcome %}outcome: {{ outcome }}{% endtrans %}</div>{% endif %}
+    {% if i.call_outcome or i.call_type %}<div class="call-outcome">{% trans outcome=i.call_outcome %}call: {{ outcome }}{% endtrans %}{% if i.call_outcome and i.call_type %} · {% endif %}{{ i.call_type }}</div>{% endif %}
     {% if i.body and i.is_note %}<pre>{{ i.body }}</pre>
-    {% elif i.body and contact_page %}<details class="body-preview"><summary><span class="first-line">{{ preview(i.body) }}</span> <span class="small">more</span></summary><pre>{{ i.body }}</pre></details>
-    {% elif i.body %}<details><summary>body</summary><pre>{{ i.body }}</pre></details>{% endif %}
+    {% elif i.body and contact_page %}<details class="body-preview"><summary><span class="first-line">{{ preview(i.body) }}</span> <span class="small">{{ _('more') }}</span></summary><pre>{{ i.body }}</pre></details>
+    {% elif i.body %}<details><summary>{{ _('body') }}</summary><pre>{{ i.body }}</pre></details>{% endif %}
     {{ attachment_chips(company, i.attachments) }}
   </li>
 {%- endmacro %}
@@ -494,8 +494,8 @@
 {% macro type_select(current='', autosubmit=false, name='type') -%}
 {%- set options = type_names() -%}
 {%- if options -%}
-<select name="{{ name }}" aria-label="type"{% if autosubmit %} onchange="this.form.submit()"{% endif %}>
-  <option value="">{{ '(no type)' if autosubmit else '' }}</option>
+<select name="{{ name }}" aria-label="{{ _('type') }}"{% if autosubmit %} onchange="this.form.submit()"{% endif %}>
+  <option value="">{{ _('(no type)') if autosubmit else '' }}</option>
   {% for n in options %}<option value="{{ n }}"{% if n == current %} selected{% endif %}>{{ n }}</option>{% endfor %}
 </select>
 {%- endif -%}
@@ -512,7 +512,7 @@
 {% macro type_chip(name) -%}
 {%- if name -%}
 {%- set colour = type_colour(name) -%}
-<span class="type-chip type-{{ colour or 'grey' }}{% if not colour %} unknown{% endif %}"{% if not colour %} title="not in Settings"{% endif %}>{{ name }}</span>
+<span class="type-chip type-{{ colour or 'grey' }}{% if not colour %} unknown{% endif %}"{% if not colour %} title="{{ _('not in Settings') }}"{% endif %}>{{ name }}</span>
 {%- endif -%}
 {%- endmacro %}
 
@@ -520,12 +520,12 @@
 {%- if todo.is_field -%}
 <form method="post" action="/companies/{{ company.slug }}/next-step" class="inline" data-live="#tasks, #timeline, .status-strip">
   {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-  <input type="hidden" name="status" value="{{ 'open' if todo.done else 'done' }}"><button type="submit">{{ 'Reopen' if todo.done else 'Done' }}</button>
+  <input type="hidden" name="status" value="{{ 'open' if todo.done else 'done' }}"><button type="submit">{{ _('Reopen') if todo.done else _('Done') }}</button>
 </form>
 {%- if delete %}
 <form method="post" action="/companies/{{ company.slug }}/next-step/delete" class="inline" data-live="#tasks, #timeline, .status-strip">
   {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-  <button type="submit" title="Remove this task">Delete</button>
+  <button type="submit" title="{{ _('Remove this task') }}">{{ _('Delete') }}</button>
 </form>
 {%- endif %}
 {%- else -%}
@@ -534,14 +534,14 @@
   <input type="hidden" name="contact" value="{{ todo.contact.slug if todo.contact else '' }}">
   <input type="hidden" name="text" value="{{ todo.text }}">
   <input type="hidden" name="done" value="{{ '' if todo.done else '1' }}">
-  <button type="submit">{{ 'Reopen' if todo.done else 'Done' }}</button>
+  <button type="submit">{{ _('Reopen') if todo.done else _('Done') }}</button>
 </form>
 {%- if delete %}
 <form method="post" action="/companies/{{ company.slug }}/tasks/{{ todo.index }}/delete" class="inline" data-live="#tasks, #timeline, .status-strip">
   {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
   <input type="hidden" name="contact" value="{{ todo.contact.slug if todo.contact else '' }}">
   <input type="hidden" name="text" value="{{ todo.text }}">
-  <button type="submit" title="Remove this task">Delete</button>
+  <button type="submit" title="{{ _('Remove this task') }}">{{ _('Delete') }}</button>
 </form>
 {%- endif %}
 {%- endif -%}
@@ -552,15 +552,15 @@
 {% macro todo_edit(company, t, index, contact='', back='') -%}
 {%- if not t.done -%}
 <details class="inline-edit todo-edit">
-  <summary class="button">Edit</summary>
+  <summary class="button">{{ _('Edit') }}</summary>
   <form method="post" action="/companies/{{ company.slug }}/todo-edit" class="inline-form" data-live="#tasks, #timeline, .status-strip">
     {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
     <input type="hidden" name="index" value="{{ '' if index is none else index }}">
     <input type="hidden" name="contact" value="{{ contact }}">
     <input type="hidden" name="text" value="{{ t.text }}">
-    <input name="new_text" value="{{ t.text }}" aria-label="task" required>
-    {{ date_input('due', t.due, label='due') }}
-    <button type="submit">Save</button>
+    <input name="new_text" value="{{ t.text }}" aria-label="{{ _('task') }}" required>
+    {{ date_input('due', t.due, label=_('due')) }}
+    <button type="submit">{{ _('Save') }}</button>
   </form>
 </details>
 {%- endif -%}
@@ -570,23 +570,23 @@
    buttons for the agent config.toml names. static/adjust.js builds the prompt,
    the link and the command from these data attributes as the user types, the
    same way adjust.handoff() does; the hint lines below say what each one does. #}
-{% macro handoff(h, id, page_title='', path='', label='Describe a change', text='', more=false) %}
+{% macro handoff(h, id, page_title='', path='', label=_('Describe a change'), text='', more=false) %}
 <div class="handoff" data-agent="{{ h.agent }}" data-folder="{{ h.folder }}" data-page-title="{{ page_title }}" data-path="{{ path }}" data-limit="{{ h.limit }}">
   <label class="small" for="{{ id }}">{{ label }}</label>
-  <textarea id="{{ id }}" class="request" data-request rows="3" placeholder="e.g. a list of everyone I met in September who has no next step">{{ text }}</textarea>
+  <textarea id="{{ id }}" class="request" data-request rows="3" placeholder="{{ _('e.g. a list of everyone I met in September who has no next step') }}">{{ text }}</textarea>
   <div class="ask-actions wrap">
     {% if h.how == 'link' %}<a class="button primary" data-open href="#" aria-disabled="true">{{ h.button }}</a>{% endif %}
     {% if h.how == 'command' %}<button type="button" class="primary" data-copy="command">{{ h.button }}</button>{% endif %}
-    <button type="button" data-copy="prompt"{% if h.how == 'copy' %} class="primary"{% endif %}>Copy prompt</button>
+    <button type="button" data-copy="prompt"{% if h.how == 'copy' %} class="primary"{% endif %}>{{ _('Copy prompt') }}</button>
     <span class="small" data-copied role="status"></span>
-    {% if more %}<a class="small more-ideas" href="/yours">More ideas</a>{% endif %}
+    {% if more %}<a class="small more-ideas" href="/yours">{{ _('More ideas') }}</a>{% endif %}
   </div>
-  {% if h.how == 'link' %}<p class="small warning" data-too-long hidden>Too long for a link: over {{ h.limit }} bytes, and longer links fail without a word on macOS. Copy the prompt and paste it into {{ h.label }} instead.</p>{% endif %}
-  {% if h.agent == 'claude' %}<p class="small" data-link-hint>Opens a terminal in your data folder with the request typed in. Nothing runs until you press Enter. Nothing opened? Run <code>claude</code> once in a terminal, then try again.</p>
-  {% elif h.agent == 'cursor' %}<p class="small" data-link-hint>Open your data folder (<code>{{ h.folder_shown }}</code>) in Cursor first: the request goes to the Cursor window in front. Nothing runs until you press Enter.</p>
-  {% elif h.how == 'command' %}<p class="small">Paste the command in a terminal and press Enter: {{ h.label }} starts in your data folder with the request.</p>
-  {% else %}<p class="small">Paste the prompt into your AI agent, started in your data folder (<code>{{ h.folder_shown }}</code>). <a href="/settings#enrichment">Name your agent</a> to get a one-click button.</p>{% endif %}
-  <details class="sent-as-box"><summary class="small">What your agent receives</summary><p class="sent-as" data-sent-as></p></details>
+  {% if h.how == 'link' %}<p class="small warning" data-too-long hidden>{% trans limit=h.limit, label=h.label %}Too long for a link: over {{ limit }} bytes, and longer links fail without a word on macOS. Copy the prompt and paste it into {{ label }} instead.{% endtrans %}</p>{% endif %}
+  {% if h.agent == 'claude' %}<p class="small" data-link-hint>{% trans %}Opens a terminal in your data folder with the request typed in. Nothing runs until you press Enter. Nothing opened? Run <code>claude</code> once in a terminal, then try again.{% endtrans %}</p>
+  {% elif h.agent == 'cursor' %}<p class="small" data-link-hint>{% trans folder=h.folder_shown %}Open your data folder (<code>{{ folder }}</code>) in Cursor first: the request goes to the Cursor window in front. Nothing runs until you press Enter.{% endtrans %}</p>
+  {% elif h.how == 'command' %}<p class="small">{% trans label=h.label %}Paste the command in a terminal and press Enter: {{ label }} starts in your data folder with the request.{% endtrans %}</p>
+  {% else %}<p class="small">{% trans folder=h.folder_shown, url='/settings#enrichment' %}Paste the prompt into your AI agent, started in your data folder (<code>{{ folder }}</code>). <a href="{{ url }}">Name your agent</a> to get a one-click button.{% endtrans %}</p>{% endif %}
+  <details class="sent-as-box"><summary class="small">{{ _('What your agent receives') }}</summary><p class="sent-as" data-sent-as></p></details>
 </div>
 {% endmacro %}
 
@@ -594,7 +594,7 @@
     filled in (adjust.js). Hidden until adjust.js has wired it, so it never
     shows as a button that does nothing. -#}
 {% macro fix_with_ai(request) -%}
-<button type="button" class="fix-with-ai" data-fix="{{ request }}" hidden>Explain and fix with AI</button>
+<button type="button" class="fix-with-ai" data-fix="{{ request }}" hidden>{{ _('Explain and fix with AI') }}</button>
 {%- endmacro %}
 
 {#- The one-click upgrade button (upgrade.js follows it; without JavaScript it posts to
@@ -602,10 +602,10 @@
 {% macro upgrade_form(up) -%}
 <form method="post" action="{{ '/upgrade/restart' if up.kind == 'restart' else '/upgrade' }}" class="inline" data-upgrade>
   <input type="hidden" name="csrf_token" value="{{ upgrade_csrf() }}">
-  <button type="submit" class="primary">{{ 'Restart now' if up.kind == 'restart' else 'Upgrade to v' ~ up.version }}</button>
+  <button type="submit" class="primary">{% if up.kind == 'restart' %}{% trans %}Restart now{% endtrans %}{% else %}{% trans version=up.version %}Upgrade to v{{ version }}{% endtrans %}{% endif %}</button>
 </form>
 {%- endmacro %}
 
 {# A closed overflow for the rare actions of a card or row: a plain <details>, so it
    works without a script. Use as {% call more() %}<forms and buttons>{% endcall %}. #}
-{% macro more(label='More') %}<details class="row-more"><summary>{{ label }}</summary><div class="draft-actions">{{ caller() }}</div></details>{% endmacro %}
+{% macro more(label=_('More')) %}<details class="row-more"><summary>{{ label }}</summary><div class="draft-actions">{{ caller() }}</div></details>{% endmacro %}

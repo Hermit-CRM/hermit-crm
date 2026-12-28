@@ -44,7 +44,7 @@
     var idle = button.dataset.idleText || button.textContent;
     button.dataset.idleText = idle;
     copy(button.getAttribute("data-copy-text"), function (ok) {
-      button.textContent = ok ? "copied" : "copy failed";
+      button.textContent = ok ? t("copied") : t("copy failed");
       setTimeout(function () { button.textContent = idle; }, 1500);
     });
   });

@@ -26,6 +26,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .i18n import gettext as _
+
 # Steps you tick yourself, because the app has no way to see them happen.
 MANUAL = ("extension", "find")
 
@@ -66,83 +68,88 @@ def steps(store, config: dict, setup_state: dict, ai_available: bool,
     drafted = _has_draft(store, {co.slug for co in companies})
 
     return [
-        Step("you", "Say who you are",
-             "Your name signs the drafts, and your addresses are how Hermit CRM "
-             "tells mail you sent from mail you received. Settings > Appearance "
-             "has the date format (YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY or "
-             "MM/DD/YYYY); pick it before you type your first date.",
-             "Open Settings", "/settings#you", bool(setup_state.get("you"))),
-        Step("approach", "Say what you sell",
-             "One sentence on what you sell, who buys it and one result a customer "
-             "got. The drafts and the outreach bot read it from your playbook, "
-             "MESSAGING.md; the rest of the playbook can wait.",
-             "Open the playbook", "/settings/playbook", _has_approach(store)),
-        Step("company", "Add your first company",
-             "A company is a folder with a file in it. Everything else hangs off "
-             "one. Its free text is dated notes: the form has one first note box, "
-             "and later notes go under Company notes on the company page.",
-             "Add a company", "/companies/new", bool(companies)),
-        Step("contact", "Add a person at it",
-             "Contacts live inside their company. Drafts address them by first name "
-             "and the timeline says who you spoke to.",
-             "Add a contact", "/contacts/new", bool(contacts)),
-        Step("interaction", "Log what happened",
-             "A call, a mail, a meeting. The first one moves a prospect to engaged "
-             "on its own, and every one of them is what the reports count. Drafts "
-             "read them, with what was said, and your notes on the person and the "
-             "company too.",
-             "Open a company", "/companies", bool(interactions)),
-        Step("move", "Move a deal along",
-             "Your first logged interaction already moved that company to engaged. "
-             "When the deal gets further -- a first real talk about their needs -- "
-             "drag it on to discovery on the pipeline. The history is kept, so the "
-             "reports can say how long deals spend where.",
-             "Open the pipeline", "/pipeline", moved),
-        Step("plan", "Write down what comes next",
-             "Each company has one next step -- the thing that decides where the "
-             "deal stands -- and a list of other tasks beside it. Both show on the "
-             "calendar on their due date.",
-             "Open the calendar", "/calendar", planned),
-        Step("outreach", "Draft your first message",
-             "The outreach bot reads a contact's website, drafts a first message in "
-             "your voice and checks it; you review it, and nothing is sent that you "
-             "did not approve. It needs an approach filled in on your playbook (the "
-             "second step), at least one contact"
-             + ("" if ai_available else " and an AI CLI set up under Settings")
-             + ". Pick who, press Preview to see who would get a draft, then Build queue.",
-             "Open Outreach", "/outreach", drafted),
-        Step("bcc", "Capture your mail without typing it",
-             "Put a tracking address in BCC when you write to a prospect, or forward "
-             "a thread to it. Hermit CRM reads that mailbox, matches each message to "
-             "a company by the other person's address or domain, and logs it. Mail "
-             "it cannot match waits on Home under To file. Pick your mail "
-             "provider there and it fills in the server; you need an app password, "
-             "not your normal one.",
-             "Set up BCC capture", "/settings#bcc", bool(setup_state.get("bcc"))),
-        Step("calendar", "Import your meetings",
-             "Give Hermit CRM your calendar's secret address and meetings with people "
-             "it knows are logged as interactions. Nothing is written to your calendar.",
-             "Connect a calendar", "/settings#calendar",
+        Step("you", _("Say who you are"),
+             _("Your name signs the drafts, and your addresses are how Hermit CRM "
+               "tells mail you sent from mail you received. Settings > Appearance "
+               "has the date format (YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY or "
+               "MM/DD/YYYY); pick it before you type your first date."),
+             _("Open Settings"), "/settings#you", bool(setup_state.get("you"))),
+        Step("approach", _("Say what you sell"),
+             _("One sentence on what you sell, who buys it and one result a customer "
+               "got. The drafts and the outreach bot read it from your playbook, "
+               "MESSAGING.md; the rest of the playbook can wait."),
+             _("Open the playbook"), "/settings/playbook", _has_approach(store)),
+        Step("company", _("Add your first company"),
+             _("A company is a folder with a file in it. Everything else hangs off "
+               "one. Its free text is dated notes: the form has one first note box, "
+               "and later notes go under Company notes on the company page."),
+             _("Add a company"), "/companies/new", bool(companies)),
+        Step("contact", _("Add a person at it"),
+             _("Contacts live inside their company. Drafts address them by first name "
+               "and the timeline says who you spoke to."),
+             _("Add a contact"), "/contacts/new", bool(contacts)),
+        Step("interaction", _("Log what happened"),
+             _("A call, a mail, a meeting. The first one moves a prospect to engaged "
+               "on its own, and every one of them is what the reports count. Drafts "
+               "read them, with what was said, and your notes on the person and the "
+               "company too."),
+             _("Open a company"), "/companies", bool(interactions)),
+        Step("move", _("Move a deal along"),
+             _("Your first logged interaction already moved that company to engaged. "
+               "When the deal gets further -- a first real talk about their needs -- "
+               "drag it on to discovery on the pipeline. The history is kept, so the "
+               "reports can say how long deals spend where."),
+             _("Open the pipeline"), "/pipeline", moved),
+        Step("plan", _("Write down what comes next"),
+             _("Each company has one next step -- the thing that decides where the "
+               "deal stands -- and a list of other tasks beside it. Both show on the "
+               "calendar on their due date."),
+             _("Open the calendar"), "/calendar", planned),
+        Step("outreach", _("Draft your first message"),
+             _("The outreach bot reads a contact's website, drafts a first message in "
+               "your voice and checks it; you review it, and nothing is sent that you "
+               "did not approve. It needs an approach filled in on your playbook (the "
+               "second step), at least one contact and an AI CLI set up under Settings. "
+               "Pick who, press Preview to see who would get a draft, then Build queue.")
+             if not ai_available else
+             _("The outreach bot reads a contact's website, drafts a first message in "
+               "your voice and checks it; you review it, and nothing is sent that you "
+               "did not approve. It needs an approach filled in on your playbook (the "
+               "second step), at least one contact. "
+               "Pick who, press Preview to see who would get a draft, then Build queue."),
+             _("Open Outreach"), "/outreach", drafted),
+        Step("bcc", _("Capture your mail without typing it"),
+             _("Put a tracking address in BCC when you write to a prospect, or forward "
+               "a thread to it. Hermit CRM reads that mailbox, matches each message to "
+               "a company by the other person's address or domain, and logs it. Mail "
+               "it cannot match waits on Home under To file. Pick your mail "
+               "provider there and it fills in the server; you need an app password, "
+               "not your normal one."),
+             _("Set up BCC capture"), "/settings#bcc", bool(setup_state.get("bcc"))),
+        Step("calendar", _("Import your meetings"),
+             _("Give Hermit CRM your calendar's secret address and meetings with people "
+               "it knows are logged as interactions. Nothing is written to your calendar."),
+             _("Connect a calendar"), "/settings#calendar",
              bool(setup_state.get("calendar"))),
-        Step("extension", "Save pages as you browse",
-             "Drag the bookmarklet to your bookmarks bar. On a company's website it "
-             "opens a new company; on someone's LinkedIn profile it opens a new "
-             "contact with their employer filled in.",
-             "Get the bookmarklet", "/extension", "extension" in ticked, manual=True),
-        Step("find", "Find anything again",
-             "The box at the top searches names, tags and people. Every table has a "
-             "filter per column: type text to match it, !text for everything that "
-             "does not contain it, =text for an exact match, >5 or <5 for numbers "
-             "and dates, - for empty and * for not empty. The ? next to Filter has "
-             "the list. And Ask the Hermit answers a question in plain words"
-             + ("" if ai_available else ", once an AI CLI is set up under Settings")
-             + ".",
-             "Try a filter", "/companies", "find" in ticked, manual=True),
-        Step("yours", "Make it yours",
-             "Change one thing about Hermit CRM with your own AI agent: try the look "
-             "first. You describe it, your agent builds it in your data folder, and every "
-             "change is one commit you can undo.",
-             "Try the look", "/yours?starter=look#describe", adjusted),
+        Step("extension", _("Save pages as you browse"),
+             _("Drag the bookmarklet to your bookmarks bar. On a company's website it "
+               "opens a new company; on someone's LinkedIn profile it opens a new "
+               "contact with their employer filled in."),
+             _("Get the bookmarklet"), "/extension", "extension" in ticked, manual=True),
+        Step("find", _("Find anything again"),
+             _("The box at the top searches names, tags and people. Every table has a "
+               "filter per column: type text to match it, !text for everything that "
+               "does not contain it, =text for an exact match, >5 or <5 for numbers "
+               "and dates, - for empty and * for not empty. The ? next to Filter has "
+               "the list. And Ask the Hermit answers a question in plain words"
+               + ("" if ai_available else ", once an AI CLI is set up under Settings")
+               + "."),
+             _("Try a filter"), "/companies", "find" in ticked, manual=True),
+        Step("yours", _("Make it yours"),
+             _("Change one thing about Hermit CRM with your own AI agent: try the look "
+               "first. You describe it, your agent builds it in your data folder, and every "
+               "change is one commit you can undo."),
+             _("Try the look"), "/yours?starter=look#describe", adjusted),
     ]
 
 

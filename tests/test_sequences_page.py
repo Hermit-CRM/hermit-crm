@@ -402,3 +402,45 @@ def test_a_hand_over_runs_the_text_checks_again(four, monkeypatch):
     monkeypatch.setattr(seqrun, "check", lambda store, item: ["a word MESSAGING.md now bans"])
     assert seqrun.hand_over_check(store, item, NOW) == (
         "a check fails now that did not when it was approved: a word MESSAGING.md now bans")
+
+
+# ------------------------------------------------------------ a page in German
+
+
+@pytest.fixture
+def in_german(monkeypatch):
+    from hermitcrm import i18n
+    monkeypatch.setattr(i18n, "resolve", lambda *_args, **_kwargs: "de")
+
+
+def test_a_german_click_saves_english_and_shows_german(four, in_german):
+    """The files keep one language whoever clicks; the page translates the note."""
+    root, store, es = four
+    e = es["mara-keller"]
+    seqrun.approve(store, e.id, now=NOW)
+    client = client_for(root)
+    assert post(client, f"/sequences/{e.id}/pause").status_code == 303
+    assert enrolments.get(root, e.id).stop_note == "paused by you"
+    page = client.get(f"/sequences/{e.id}").text
+    assert "von dir pausiert" in page and "paused by you" not in page
+
+
+def test_enrolling_in_german_saves_the_skip_reason_in_english(tmp_path, in_german):
+    root, store, _ = make_folder(tmp_path)
+    prepare(root, store)
+    write_trial(root)
+    client = client_for(root)
+    post(client, "/sequences/enrol", sequence="trial", contact=[DAAN])
+    [e] = enrolments.every(root)
+    assert [s.note for s in e.steps if s.state == "skipped"] == ["no phone number"]
+
+
+def test_a_closed_company_stops_its_sequence_with_an_english_note(four):
+    from hermitcrm import i18n
+    root, store, es = four
+    token = i18n.set_language("de")
+    try:
+        store.update_company(MARA[0], stage="disqualified", lost_reason="x")
+    finally:
+        i18n.reset_language(token)
+    assert enrolments.get(root, es["mara-keller"].id).stop_note == "the company is disqualified now"

@@ -13,13 +13,13 @@
 {% macro section_activity(report, q) %}{% set a = report.activity %}
 <div class="report-grid">
 <div><table class="report">
-  <tr><th>metric</th><th class="num">period</th><th class="num">previous</th></tr>
-  {% for key, label in [('interactions', 'interactions'), ('companies_touched', 'companies touched'), ('new_companies', 'new companies'), ('new_contacts', 'new contacts')] %}
+  <tr><th>{{ _('metric') }}</th><th class="num">{{ _('period') }}</th><th class="num">{{ _('previous') }}</th></tr>
+  {% for key, label in [('interactions', _('interactions')), ('companies_touched', _('companies touched')), ('new_companies', _('new companies')), ('new_contacts', _('new contacts'))] %}
   <tr><td>{{ label }}</td><td class="num">{{ n(a.totals[key], a.row_keys[key], q) }} {{ d(a.totals[key], a.previous[key]) }}</td><td class="num">{{ n(a.previous[key], a.previous_row_keys[key], q) }}</td></tr>
   {% endfor %}
 </table></div>
 <div><table class="report">
-  <tr><th>week</th>{% for col in a.columns %}<th class="num">{{ col }}</th>{% endfor %}<th class="num">total</th><th></th></tr>
+  <tr><th>{{ _('week') }}</th>{% for col in a.columns %}<th class="num">{{ col }}</th>{% endfor %}<th class="num">{{ _('total') }}</th><th></th></tr>
   {% for r in a.weeks %}
   <tr><td>{{ r.week }}</td>{% for col in a.columns %}<td class="num">{{ n(r[col], r.row_keys[col], q) }}</td>{% endfor %}<td class="num">{{ n(r.total, r.row_keys.total, q) }}</td><td class="bar-cell">{{ bar(r.total, a.max_week) }}</td></tr>
   {% endfor %}
@@ -30,20 +30,20 @@
 {% macro section_funnel(report, q) %}{% set f = report.funnel %}
 <div class="report-grid">
 <div><table class="report">
-  <tr><th>stage</th><th class="num">entered</th><th class="num">previous</th></tr>
+  <tr><th>{{ _('stage') }}</th><th class="num">{{ _('entered') }}</th><th class="num">{{ _('previous') }}</th></tr>
   {% for r in f.entered %}<tr><td>{{ r.stage }}</td><td class="num">{{ n(r.count, r.key, q) }} {{ d(r.count, r.previous) }}</td><td class="num">{{ n(r.previous, r.previous_key, q) }}</td></tr>{% endfor %}
 </table></div>
 <div><table class="report">
-  <tr><th>conversion
-    {%- call ui.hint('funnel-conversion-help', 'How conversion is counted') %} Of the companies that reached a stage (or later) by the period end, the share that also reached the next one.{% endcall %}</th><th class="num">reached from</th><th class="num">reached to</th><th class="num">rate</th><th></th></tr>
+  <tr><th>{{ _('conversion') }}
+    {%- call ui.hint('funnel-conversion-help', _('How conversion is counted')) %} {{ _('Of the companies that reached a stage (or later) by the period end, the share that also reached the next one.') }}{% endcall %}</th><th class="num">{{ _('reached from') }}</th><th class="num">{{ _('reached to') }}</th><th class="num">{{ _('rate') }}</th><th></th></tr>
   {% for r in f.conversion %}<tr><td>{{ r.from }} &rarr; {{ r.to }}</td><td class="num">{{ n(r.base, r.base_key, q) }}</td><td class="num">{{ n(r.reached, r.reached_key, q) }}</td><td class="num">{{ pct(r.rate) }}</td><td class="bar-cell">{{ bar(r.rate or 0, 1) }}</td></tr>{% endfor %}
 </table></div>
 <div><table class="report">
-  <tr><th>stage</th><th class="num">companies</th><th class="num">median days</th></tr>
+  <tr><th>{{ _('stage') }}</th><th class="num">{{ _('companies') }}</th><th class="num">{{ _('median days') }}</th></tr>
   {% for r in f.median_days %}<tr><td>{{ r.stage }}</td><td class="num">{{ n(r.companies, r.key, q) }}</td><td class="num">{{ '%g' % r.median }}</td></tr>{% endfor %}
 </table></div>
 <div><table class="report">
-  <tr><th>pipeline now</th><th class="num">companies</th><th class="num">EUR/month</th><th></th></tr>
+  <tr><th>{{ _('pipeline now') }}</th><th class="num">{{ _('companies') }}</th><th class="num">{{ _('EUR/month') }}</th><th></th></tr>
   {% for r in f.pipeline %}<tr><td>{{ r.stage }}</td><td class="num">{{ n(r.count, r.key, q) }}</td><td class="num">{{ money(r.value, r.key, q) }}</td><td class="bar-cell">{{ bar(r.count, f.max_pipeline) }}</td></tr>{% endfor %}
 </table></div>
 </div>
@@ -52,30 +52,30 @@
 {% macro section_outcomes(report, q) %}{% set o = report.outcomes %}
 <div class="report-grid">
 <div><table class="report">
-  <tr><th>stage</th><th class="num">count</th><th class="num">EUR/month</th><th class="num">previous</th></tr>
+  <tr><th>{{ _('stage') }}</th><th class="num">{{ _('count') }}</th><th class="num">{{ _('EUR/month') }}</th><th class="num">{{ _('previous') }}</th></tr>
   {% for r in o.rows %}<tr><td>{{ r.stage }}</td><td class="num">{{ n(r.count, r.key, q) }} {{ d(r.count, r.previous) }}</td><td class="num">{{ money(r.value, r.key, q) }}</td><td class="num">{{ n(r.previous, r.previous_key, q) }}</td></tr>{% endfor %}
 </table>
-<p class="small">Win rate {{ pct(o.win_rate) }} (previous {{ pct(o.previous_win_rate) }}): won / (won + lost).</p></div>
+<p class="small">{{ _('Win rate') }} {{ pct(o.win_rate) }} ({{ _('previous') }} {{ pct(o.previous_win_rate) }}): {{ _('won / (won + lost).') }}</p></div>
 <div><table class="report">
-  <tr><th>lost reason</th><th class="num">count</th></tr>
-  {% for r in o.lost_reasons %}<tr><td>{{ r.reason }}</td><td class="num">{{ n(r.count, r.key, q) }}</td></tr>{% else %}<tr><td colspan="2" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{{ _('lost reason') }}</th><th class="num">{{ _('count') }}</th></tr>
+  {% for r in o.lost_reasons %}<tr><td>{{ r.reason }}</td><td class="num">{{ n(r.count, r.key, q) }}</td></tr>{% else %}<tr><td colspan="2" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table></div>
 </div>
 {% endmacro %}
 
 {% macro section_messages(report, q) %}{% set msg = report.messages %}
-<p class="small">Sent {{ n(msg.total.sent, msg.total.sent_key, q) }} {{ d(msg.total.sent, msg.previous_sent) }} (previous {{ n(msg.previous_sent, msg.previous_sent_key, q) }}){% for s in msg.statuses %} &middot; {{ s }} {{ n(msg.total.counts[s], msg.total.status_keys[s], q) }}{% endfor %} &middot; {{ msg.outcomes[0] }} rate {{ pct(msg.total.rate) }} (no reply after {{ msg.window }}d counts as {{ msg.outcomes[-1] }})</p>
-{% if msg.total.other %}<p class="small warning">{{ n(msg.total.other, msg.total.status_keys.other, q) }} message{{ '' if msg.total.other == 1 else 's' }} with an outcome outside the configured list ({{ msg.total.other_statuses | join(', ') }}) count in sent only.</p>{% endif %}
+<p class="small">{{ _('Sent') }} {{ n(msg.total.sent, msg.total.sent_key, q) }} {{ d(msg.total.sent, msg.previous_sent) }} ({{ _('previous') }} {{ n(msg.previous_sent, msg.previous_sent_key, q) }}){% for s in msg.statuses %} &middot; {{ s }} {{ n(msg.total.counts[s], msg.total.status_keys[s], q) }}{% endfor %} &middot; {{ msg.outcomes[0] }} {{ _('rate') }} {{ pct(msg.total.rate) }} ({% trans days=msg.window %}no reply after {{ days }}d counts as{% endtrans %} {{ msg.outcomes[-1] }})</p>
+{% if msg.total.other %}<p class="small warning">{{ n(msg.total.other, msg.total.status_keys.other, q) }} {% trans count=msg.total.other, listed=msg.total.other_statuses | join(', ') %}message with an outcome outside the configured list ({{ listed }}) count in sent only.{% pluralize %}messages with an outcome outside the configured list ({{ listed }}) count in sent only.{% endtrans %}</p>{% endif %}
 <div class="report-grid">
-{% for title, rows in [('language', msg.by_language), ('channel', msg.by_channel)] %}
+{% for title, rows in [(_('language'), msg.by_language), (_('channel'), msg.by_channel)] %}
 <div><table class="report">
-  <tr><th>{{ title }}</th><th class="num">sent</th>{% for s in msg.statuses %}<th class="num">{{ s }}</th>{% endfor %}<th class="num">rate</th></tr>
-  {% for r in rows %}<tr><td>{{ r.key }}</td><td class="num">{{ n(r.sent, r.sent_key, q) }}</td>{% for s in msg.statuses %}<td class="num">{{ n(r.counts[s], r.status_keys[s], q) }}</td>{% endfor %}<td class="num">{{ pct(r.rate) }}</td></tr>{% else %}<tr><td colspan="{{ 3 + msg.statuses | length }}" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{{ title }}</th><th class="num">{{ _('sent') }}</th>{% for s in msg.statuses %}<th class="num">{{ s }}</th>{% endfor %}<th class="num">{{ _('rate') }}</th></tr>
+  {% for r in rows %}<tr><td>{{ r.key }}</td><td class="num">{{ n(r.sent, r.sent_key, q) }}</td>{% for s in msg.statuses %}<td class="num">{{ n(r.counts[s], r.status_keys[s], q) }}</td>{% endfor %}<td class="num">{{ pct(r.rate) }}</td></tr>{% else %}<tr><td colspan="{{ 3 + msg.statuses | length }}" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table></div>
 {% endfor %}
 <div><table class="report">
-  <tr><th>reused text</th><th class="num">uses</th><th class="num">rate</th></tr>
-  {% for r in msg.reused %}<tr><td>{{ r.preview }}</td><td class="num">{{ n(r.uses, r.sent_key, q) }}</td><td class="num">{{ pct(r.rate) }}</td></tr>{% else %}<tr><td colspan="3" class="empty">no text used twice</td></tr>{% endfor %}
+  <tr><th>{{ _('reused text') }}</th><th class="num">{{ _('uses') }}</th><th class="num">{{ _('rate') }}</th></tr>
+  {% for r in msg.reused %}<tr><td>{{ r.preview }}</td><td class="num">{{ n(r.uses, r.sent_key, q) }}</td><td class="num">{{ pct(r.rate) }}</td></tr>{% else %}<tr><td colspan="3" class="empty">{{ _('no text used twice') }}</td></tr>{% endfor %}
 </table></div>
 </div>
 {% endmacro %}
@@ -85,19 +85,19 @@
 {% macro section_sequences(report, q) %}{% set sq = report.sequences %}
 <div class="report-grid">
 <div><table class="report">
-  <tr><th>sequence
-    {%- call ui.hint('sequences-cohort-help', 'Which enrolments count') %} The enrolments approved in the period, and everything that happened to them since. A reply counts for the last step done before it.{% endcall %}</th><th class="num">enrolled</th><th class="num">replied</th><th class="num">positive</th><th class="num">bounced</th><th class="num">opted out</th><th class="num">finished, no reply</th></tr>
-  {% for r in sq.sequences %}<tr><td>{{ r.name }}</td>{% for f in ['enrolled', 'replied', 'positive', 'bounced', 'opted_out', 'finished_no_reply'] %}<td class="num">{{ n(r[f], r['keys'][f], q) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="7" class="empty">none approved in the period</td></tr>{% endfor %}
+  <tr><th>{{ _('sequence') }}
+    {%- call ui.hint('sequences-cohort-help', _('Which enrolments count')) %} {{ _('The enrolments approved in the period, and everything that happened to them since. A reply counts for the last step done before it.') }}{% endcall %}</th><th class="num">{{ _('enrolled') }}</th><th class="num">{{ _('replied') }}</th><th class="num">{{ _('positive') }}</th><th class="num">{{ _('bounced') }}</th><th class="num">{{ _('opted out') }}</th><th class="num">{{ _('finished, no reply') }}</th></tr>
+  {% for r in sq.sequences %}<tr><td>{{ r.name }}</td>{% for f in ['enrolled', 'replied', 'positive', 'bounced', 'opted_out', 'finished_no_reply'] %}<td class="num">{{ n(r[f], r['keys'][f], q) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="7" class="empty">{{ _('none approved in the period') }}</td></tr>{% endfor %}
 </table></div>
 {% for r in sq.sequences %}
 <div><table class="report">
-  <tr><th>{{ r.name }}: step</th><th class="num">done</th><th class="num">replied</th><th class="num">positive</th></tr>
-  {% for x in r.steps %}<tr><td>{{ x.label }}</td>{% for f in ['done', 'replied', 'positive'] %}<td class="num">{{ n(x[f], x['keys'][f], q) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="4" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{{ r.name }}: {{ _('step') }}</th><th class="num">{{ _('done') }}</th><th class="num">{{ _('replied') }}</th><th class="num">{{ _('positive') }}</th></tr>
+  {% for x in r.steps %}<tr><td>{{ x.label }}</td>{% for f in ['done', 'replied', 'positive'] %}<td class="num">{{ n(x[f], x['keys'][f], q) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="4" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table></div>
 {% endfor %}
 <div><table class="report">
-  <tr><th>mailbox</th><th class="num">sent</th><th class="num">bounced</th><th class="num">today</th></tr>
-  {% for m in sq.mailboxes %}<tr><td>{{ m.label }}</td><td class="num">{{ n(m.sent, m['keys'].sent, q) }}</td><td class="num">{{ n(m.bounced, m['keys'].bounced, q) }}</td><td class="num">{{ '' if m.cap is none else '%d of %d' % (m.count, m.cap) }}</td></tr>{% else %}<tr><td colspan="4" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{{ _('mailbox') }}</th><th class="num">{{ _('sent') }}</th><th class="num">{{ _('bounced') }}</th><th class="num">{{ _('today') }}</th></tr>
+  {% for m in sq.mailboxes %}<tr><td>{{ m.label }}</td><td class="num">{{ n(m.sent, m['keys'].sent, q) }}</td><td class="num">{{ n(m.bounced, m['keys'].bounced, q) }}</td><td class="num">{% if m.cap is not none %}{% trans used=m.count, cap=m.cap %}{{ used }} of {{ cap }}{% endtrans %}{% endif %}</td></tr>{% else %}<tr><td colspan="4" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table></div>
 </div>
 {% for note in sq.notes %}<p class="small warning">{{ note }}</p>{% endfor %}
@@ -105,24 +105,24 @@
 
 {% macro section_sources(report, q) %}
 <table class="report" style="max-width: 700px">
-  <tr><th>source</th><th class="num">created</th><th class="num">won</th><th></th></tr>
-  {% for r in report.sources.rows %}<tr><td>{{ r.source }}</td><td class="num">{{ n(r.created, r.created_key, q) }}</td><td class="num">{{ n(r.won, r.won_key, q) }}</td><td class="bar-cell">{{ bar(r.created, report.sources.max_created) }}</td></tr>{% else %}<tr><td colspan="4" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{{ _('source') }}</th><th class="num">{{ _('created') }}</th><th class="num">{{ _('won') }}</th><th></th></tr>
+  {% for r in report.sources.rows %}<tr><td>{{ r.source }}</td><td class="num">{{ n(r.created, r.created_key, q) }}</td><td class="num">{{ n(r.won, r.won_key, q) }}</td><td class="bar-cell">{{ bar(r.created, report.sources.max_created) }}</td></tr>{% else %}<tr><td colspan="4" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table>
 {% endmacro %}
 
 {% macro section_hygiene(report, q) %}{% set hy = report.hygiene %}
 <div class="report-grid">
 <div><table class="report">
-  <tr><th>overdue next steps ({{ n(hy.overdue | length, hy.row_keys.overdue, q) }})</th><th>due</th><th>next step</th></tr>
-  {% for r in hy.overdue %}<tr><td><a href="/companies/{{ r.slug }}">{{ r.name }}</a></td><td class="overdue">{{ fmt_date(r.due) }}</td><td>{{ r.next_step }}</td></tr>{% else %}<tr><td colspan="3" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{{ _('overdue next steps') }} ({{ n(hy.overdue | length, hy.row_keys.overdue, q) }})</th><th>{{ _('due') }}</th><th>{{ _('next step') }}</th></tr>
+  {% for r in hy.overdue %}<tr><td><a href="/companies/{{ r.slug }}">{{ r.name }}</a></td><td class="overdue">{{ fmt_date(r.due) }}</td><td>{{ r.next_step }}</td></tr>{% else %}<tr><td colspan="3" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table></div>
 <div><table class="report">
-  <tr><th>silent {{ hy.silent_days }}+ days ({{ n(hy.silent | length, hy.row_keys.silent, q) }})</th><th>stage</th><th class="num">days</th></tr>
-  {% for r in hy.silent %}<tr><td><a href="/companies/{{ r.slug }}">{{ r.name }}</a></td><td>{{ r.stage }}</td><td class="num">{{ r.days }}</td></tr>{% else %}<tr><td colspan="3" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{% trans days=hy.silent_days %}silent {{ days }}+ days{% endtrans %} ({{ n(hy.silent | length, hy.row_keys.silent, q) }})</th><th>{{ _('stage') }}</th><th class="num">{{ _('days') }}</th></tr>
+  {% for r in hy.silent %}<tr><td><a href="/companies/{{ r.slug }}">{{ r.name }}</a></td><td>{{ r.stage }}</td><td class="num">{{ r.days }}</td></tr>{% else %}<tr><td colspan="3" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table></div>
 <div><table class="report">
-  <tr><th>contacts without email ({{ n(hy.no_email | length, hy.row_keys.no_email, q) }})</th><th>company</th></tr>
-  {% for r in hy.no_email %}<tr><td><a href="/companies/{{ r.slug }}/contacts/{{ r.contact }}">{{ r.name }}</a></td><td>{{ r.company }}</td></tr>{% else %}<tr><td colspan="2" class="empty">none</td></tr>{% endfor %}
+  <tr><th>{{ _('contacts without email') }} ({{ n(hy.no_email | length, hy.row_keys.no_email, q) }})</th><th>{{ _('company') }}</th></tr>
+  {% for r in hy.no_email %}<tr><td><a href="/companies/{{ r.slug }}/contacts/{{ r.contact }}">{{ r.name }}</a></td><td>{{ r.company }}</td></tr>{% else %}<tr><td colspan="2" class="empty">{{ _('none') }}</td></tr>{% endfor %}
 </table></div>
 </div>
 {% endmacro %}
@@ -131,24 +131,24 @@
 {% macro section_style(report, q) %}{% set l = report.learning %}
 {% if l.style %}
 <table class="report" style="max-width: 700px">
-  <tr><th>what you keep changing in drafts</th><th class="num">drafts</th><th class="num">of the last</th></tr>
+  <tr><th>{{ _('what you keep changing in drafts') }}</th><th class="num">{{ _('drafts') }}</th><th class="num">{{ _('of the last') }}</th></tr>
   {% for p in l.style %}<tr><td>{{ p.text }}</td><td class="num">{{ n(p.hits, p.key, q) }}</td><td class="num">{{ p.of }}</td></tr>{% endfor %}
 </table>
-{% else %}<p class="small empty">{{ l.reviewed }} reviewed draft{{ '' if l.reviewed == 1 else 's' }}, no repeated edit yet.
-  {%- call ui.hint('style-pattern-help', 'What counts as a pattern') %} A pattern needs 5 of the last 10 drafts over 3 contacts.{% endcall %}</p>{% endif %}
-<p class="small"><a href="/learning">Learning</a>: lessons, proposals and suggestions.</p>
+{% else %}<p class="small empty">{% trans count=l.reviewed %}{{ count }} reviewed draft, no repeated edit yet.{% pluralize %}{{ count }} reviewed drafts, no repeated edit yet.{% endtrans %}
+  {%- call ui.hint('style-pattern-help', _('What counts as a pattern')) %} {{ _('A pattern needs 5 of the last 10 drafts over 3 contacts.') }}{% endcall %}</p>{% endif %}
+<p class="small"><a href="/learning">{{ _('Learning') }}</a>: {{ _('lessons, proposals and suggestions.') }}</p>
 {% endmacro %}
 
 {% macro section_quality(report, q) %}{% set l = report.learning %}
 {% for block in l.quality %}
 <table class="report" style="max-width: 700px">
-  <tr><th>{{ block.dimension }}</th><th class="num">sent</th><th class="num">replied</th><th class="num">positive</th><th class="num">deal</th><th class="num">won</th></tr>
+  <tr><th>{{ block.dimension }}</th><th class="num">{{ _('sent') }}</th><th class="num">{{ _('replied') }}</th><th class="num">{{ _('positive') }}</th><th class="num">{{ _('deal') }}</th><th class="num">{{ _('won') }}</th></tr>
   {% for c in block.cells %}{% set r = c.row %}<tr><td>{{ r.value }}</td><td class="num">{{ n(r.n, c.key, q) }}</td>
-    {% if r.too_few %}<td class="num quiet" colspan="4">too few (under {{ l.too_few }})</td>
-    {% else %}{% for rung in ['replied', 'positive', 'deal', 'won'] %}<td class="num" title="{{ r.counts[rung] }} of {{ r.n }}">{{ pct(r.rates[rung]) }}</td>{% endfor %}{% endif %}</tr>{% endfor %}
+    {% if r.too_few %}<td class="num quiet" colspan="4">{% trans limit=l.too_few %}too few (under {{ limit }}){% endtrans %}</td>
+    {% else %}{% for rung in ['replied', 'positive', 'deal', 'won'] %}<td class="num" title="{% trans count=r.counts[rung], total=r.n %}{{ count }} of {{ total }}{% endtrans %}">{{ pct(r.rates[rung]) }}</td>{% endfor %}{% endif %}</tr>{% endfor %}
 </table>
-{% else %}<p class="small empty">Nothing sent through the outreach bot yet.</p>{% endfor %}
-{% if l.quality %}<p class="small">Rates are pulled toward the folder average.
-  {%- call ui.hint('quality-rates-help', 'Why rates are pulled toward the average') %} So one lucky send does not win.{% endcall %}
-  <a href="/learning">Learning</a></p>{% endif %}
+{% else %}<p class="small empty">{{ _('Nothing sent through the outreach bot yet.') }}</p>{% endfor %}
+{% if l.quality %}<p class="small">{{ _('Rates are pulled toward the folder average.') }}
+  {%- call ui.hint('quality-rates-help', _('Why rates are pulled toward the average')) %} {{ _('So one lucky send does not win.') }}{% endcall %}
+  <a href="/learning">{{ _('Learning') }}</a></p>{% endif %}
 {% endmacro %}

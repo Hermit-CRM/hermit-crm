@@ -2,11 +2,11 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
-<p class="small">Proposed values for empty fields. Untick or edit anything before applying. Nothing has been saved yet.</p>
+<p class="small">{{ _('Proposed values for empty fields. Untick or edit anything before applying. Nothing has been saved yet.') }}</p>
 <form method="post" action="{{ action }}" class="record-form proposal">
   {% if proposal.fields %}
   <table>
-    <tr><th></th><th>field</th><th>proposed value</th></tr>
+    <tr><th></th><th>{{ _('field') }}</th><th>{{ _('proposed value') }}</th></tr>
     {% for key, value in proposal.fields.items() %}
     <tr>
       <td><input type="checkbox" name="apply" value="{{ key }}" checked></td>
@@ -16,22 +16,22 @@
     {% endfor %}
   </table>
   {% else %}
-  <p><strong>Nothing verified to apply.</strong> Check the notes and sources below by hand.</p>
+  <p><strong>{{ _('Nothing verified to apply.') }}</strong> {{ _('Check the notes and sources below by hand.') }}</p>
   {% endif %}
   {% if proposal.notes %}<p class="small">{{ proposal.notes }}</p>{% endif %}
   {% if proposal.sources %}
-  <p class="small">sources:
+  <p class="small">{{ _('sources:') }}
     {% for s in proposal.sources %}<a href="{{ s | href }}" target="_blank" rel="noopener">{{ s }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
   </p>
   {% endif %}
   {% set unfound = proposal.missing | reject('in', proposal.fields) | list %}
-  {% if unfound %}<p class="small">not found: {{ unfound | join(', ') }}</p>{% endif %}
-  {% if proposal.fields %}<button type="submit">Apply selected</button>{% endif %}
-  <a href="{{ back }}" style="margin-left: 10px">Cancel</a>
+  {% if unfound %}<p class="small">{% trans missing=unfound | join(', ') %}not found: {{ missing }}{% endtrans %}</p>{% endif %}
+  {% if proposal.fields %}<button type="submit">{{ _('Apply selected') }}</button>{% endif %}
+  <a href="{{ back }}" style="margin-left: 10px">{{ _('Cancel') }}</a>
 </form>
 {% if retry and ran and ran.tier != 'strong' and ran.strong_model and ran.strong_model != ran.model %}
 <form method="post" action="{{ retry }}?tier=strong" class="inline retry">
-  <p class="small">Proposed by {{ model_label(ran.model) }}. <button type="submit">Retry with {{ model_label(ran.strong_model) }}</button></p>
+  <p class="small">{% trans model=model_label(ran.model) %}Proposed by {{ model }}{% endtrans %}. <button type="submit">{% trans model=model_label(ran.strong_model) %}Retry with {{ model }}{% endtrans %}</button></p>
 </form>
 {% endif %}
 {% endblock %}

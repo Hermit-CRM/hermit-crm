@@ -92,20 +92,20 @@
     target.scrollIntoView({block: "nearest"});
     bubble.innerHTML = "";
     var h = document.createElement("strong");
-    h.textContent = stop[1];
+    h.textContent = t(stop[1]);
     var p = document.createElement("p");
-    p.textContent = stop[2];
+    p.textContent = t(stop[2]);
     var nav = document.createElement("div");
     nav.className = "tour-nav";
     var count = document.createElement("span");
     count.className = "small";
-    count.textContent = (i + 1) + " of " + stops.length;
+    count.textContent = (i + 1) + t(" of ") + stops.length;
     nav.appendChild(count);
-    if (i > 0) nav.appendChild(button("Back", function () { show(i - 1); }));
+    if (i > 0) nav.appendChild(button(t("Back"), function () { show(i - 1); }));
     nav.appendChild(i < stops.length - 1
-      ? button("Next", function () { show(i + 1); })
-      : button("Done", end));
-    nav.appendChild(button("Close", end, "tour-close"));
+      ? button(t("Next"), function () { show(i + 1); })
+      : button(t("Done"), end));
+    nav.appendChild(button(t("Close"), end, "tour-close"));
     bubble.append(h, p, nav);
     place(bubble.style.transform !== "");   // empty only before the first stop: that one lands, the rest glide
     // Focus goes forward (Next, or Done on the last stop), so Enter moves on.

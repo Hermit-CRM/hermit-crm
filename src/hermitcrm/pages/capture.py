@@ -34,6 +34,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 
 from .. import capture_text as ct
+from ..i18n import gettext as _
 from ..models import ValidationError
 from ._ctx import ctx
 
@@ -66,7 +67,8 @@ def _job_view(request: Request, job):
 
 def _label(text: str) -> str:
     flat = " ".join(text.split())
-    return "Capture: " + (flat if len(flat) <= 60 else flat[:57] + "...")
+    return _("Capture: %(text)s") % {
+        "text": flat if len(flat) <= 60 else flat[:57] + "..."}
 
 
 def _form_page(request: Request, text: str = "", error: str = "", status_code: int = 200):
@@ -108,14 +110,14 @@ def capture_start(request: Request, csrf_token: str = Form(""), text: str = Form
     c = ctx(request)
     c.check_csrf(csrf_token)
     if not " ".join(text.split()):
-        return _form_page(request, text, "Type what happened first.", status_code=400)
+        return _form_page(request, text, _("Type what happened first."), status_code=400)
     enricher = c.enricher
     if not enricher.available:
         return _form_page(request, text, enricher.unavailable_reason(), status_code=502)
     store = c.store
 
     def read(report):
-        report("Reading what you wrote")
+        report(_("Reading what you wrote"))
         return {"proposal": ct.parse(store, enricher, text)}
 
     jobs = _jobs(request)
@@ -135,14 +137,14 @@ def capture_preview(request: Request, job_id: str):
     jobs = _jobs(request)
     job = _capture_job(request, job_id)
     if job is None:
-        return _form_page(request, error="That capture is no longer kept (Hermit keeps "
-                          "the last 50 jobs). Type it again.", status_code=404)
+        return _form_page(request, error=_("That capture is no longer kept (Hermit keeps "
+                          "the last 50 jobs). Type it again."), status_code=404)
     if job.active:
         return _goto(f"/jobs/{job.id}")
     jobs.mark_seen(job)
     text = job.params.get("text", "")
     if job.state != "done" or "proposal" not in job.result:
-        return _form_page(request, text, job.error or "The AI returned no answer.",
+        return _form_page(request, text, job.error or _("The AI returned no answer."),
                           status_code=502)
     filed = job.result.get("filed")
     if filed:
@@ -152,7 +154,7 @@ def capture_preview(request: Request, job_id: str):
     try:
         values = ct.initial_values(job.result["proposal"])
     except (KeyError, TypeError):   # a hand-edited or older jobs file
-        return _form_page(request, text, "That preview can no longer be read. Try again.",
+        return _form_page(request, text, _("That preview can no longer be read. Try again."),
                           status_code=502)
     return _preview_page(request, job, values)
 
@@ -186,17 +188,18 @@ async def capture_file(request: Request, job_id: str):
     c.check_csrf(str(form.get("csrf_token") or ""))
     job = _capture_job(request, job_id)
     if job is None or job.state != "done" or "proposal" not in job.result:
-        return _form_page(request, error="That capture is no longer kept. Type it again.",
+        return _form_page(request, error=_("That capture is no longer kept. Type it again."),
                           status_code=404)
     values = values_from_form(form)
     with _filing:
         filed = job.result.get("filed")
         if filed:
-            return _flashed(filed["url"], "Already filed: " + filed["message"])
+            return _flashed(filed["url"], _("Already filed: %(what)s") % {"what": filed["message"]})
         try:
             done = ct.file(c.store, values, job.params.get("text", ""))
         except ValidationError as exc:
             return _preview_page(request, job, values, exc.errors, status_code=400)
         job.result["filed"] = {"url": done.url, "message": done.message}
         request.app.state.jobs._save()   # a reload after a restart still says "filed"
-    return _flashed(done.url, "Filed: " + done.message.removeprefix("capture: "))
+    return _flashed(done.url, _("Filed: %(what)s")
+                    % {"what": done.message.removeprefix("capture: ")})

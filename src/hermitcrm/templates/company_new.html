@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}New company{% endblock %}
+{% block title %}{{ _('New company') }}{% endblock %}
 {% block content %}
-<h1>New company</h1>
+<h1>{{ _('New company') }}</h1>
 {% if capture %}
 <div class="flash capture-note">
-  Read from <a href="{{ capture.url | href }}" rel="noreferrer noopener">{{ capture.url }}</a>.
-  Check the fields before saving.{% if capture.notes %} <span class="small">{{ capture.notes }}</span>{% endif %}
+  {{ _('Read from') }} <a href="{{ capture.url | href }}" rel="noreferrer noopener">{{ capture.url }}</a>.
+  {{ _('Check the fields before saving.') }}{% if capture.notes %} <span class="small">{{ capture.notes }}</span>{% endif %}
 </div>
 {% endif %}
 {{ m.errors_box(errors) }}
 <form method="post" action="/companies" class="record-form">
   {{ m.company_fields(values, errors, first_note=true) }}
-  <button type="submit">Create company</button>
+  <button type="submit">{{ _('Create company') }}</button>
 </form>
 {% endblock %}

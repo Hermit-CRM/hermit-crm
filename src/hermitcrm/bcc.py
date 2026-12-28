@@ -44,6 +44,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from email import message_from_bytes, policy
@@ -55,6 +56,7 @@ from urllib.parse import urlparse
 
 from . import attachments as attachments_mod
 from . import mailtls, secrets
+from .i18n import gettext as _
 from .models import (
     ValidationError, fmt_datetime, normalise_email, normalise_website, slugify,
     split_name, unique_slug, valid_email,
@@ -102,42 +104,69 @@ class NetworkTrouble(BccError):
 # every one of them wants instead of your normal password. `works` is honest
 # about Microsoft: it switched off password sign-in for IMAP on most accounts,
 # and no app password brings it back.
-MAIL_PROVIDERS = {
+
+
+def _provider_note(key: str) -> str:
+    """How to get the app password for one provider, in the page's language."""
+    return {
+        "gmail": _("Turn on 2-step verification first; the app password page is "
+                   "hidden until you do. A Workspace admin can switch IMAP off."),
+        "icloud": _("Sign-In and Security, then App-Specific Passwords. The IMAP user "
+                    "is your iCloud address."),
+        "fastmail": _("Settings, then Privacy & Security, then App passwords; give it "
+                      "IMAP access."),
+        "outlook": _("Microsoft has switched off password sign-in for IMAP on most "
+                     "accounts, so this usually fails however the password is made. "
+                     "What works: forward or BCC to a Gmail or Fastmail address kept "
+                     "for the purpose, and point Hermit CRM at that one."),
+    }[key]
+
+
+_MAIL_PROVIDERS = {
     "gmail": {
         "label": "Gmail / Google Workspace",
         "imap_host": "imap.gmail.com",
         "password_url": "https://myaccount.google.com/apppasswords",
-        "note": "Turn on 2-step verification first; the app password page is "
-                "hidden until you do. A Workspace admin can switch IMAP off.",
         "works": True,
     },
     "icloud": {
         "label": "iCloud Mail",
         "imap_host": "imap.mail.me.com",
         "password_url": "https://account.apple.com",
-        "note": "Sign-In and Security, then App-Specific Passwords. The IMAP user "
-                "is your iCloud address.",
         "works": True,
     },
     "fastmail": {
         "label": "Fastmail",
         "imap_host": "imap.fastmail.com",
         "password_url": "",
-        "note": "Settings, then Privacy & Security, then App passwords; give it "
-                "IMAP access.",
         "works": True,
     },
     "outlook": {
         "label": "Outlook.com / Microsoft 365",
         "imap_host": "outlook.office365.com",
         "password_url": "",
-        "note": "Microsoft has switched off password sign-in for IMAP on most "
-                "accounts, so this usually fails however the password is made. "
-                "What works: forward or BCC to a Gmail or Fastmail address kept "
-                "for the purpose, and point Hermit CRM at that one.",
         "works": False,
     },
 }
+
+
+class _MailProviders(Mapping):
+    """MAIL_PROVIDERS that reads in the page's language when it is printed."""
+
+    def __getitem__(self, key: str) -> dict:
+        provider = dict(_MAIL_PROVIDERS[key])
+        provider["note"] = _provider_note(key)
+        return provider
+
+    def __iter__(self):
+        return iter(_MAIL_PROVIDERS)
+
+    def __len__(self) -> int:
+        return len(_MAIL_PROVIDERS)
+
+
+MAIL_PROVIDERS = _MailProviders()
+
 
 @dataclass
 class Settings:

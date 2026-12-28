@@ -3,12 +3,12 @@
 {% from "icons.html" import icon %}
 {# filter_columns are the columns shown, in order: the defaults, or
    layout.toml's [contacts] columns (help: adjust-layout). #}
-{% block title %}Contacts{% endblock %}
+{% block title %}{{ _('Contacts') }}{% endblock %}
 {% block content %}
-<h1>Contacts ({{ rows | length }}){% if q %} matching &ldquo;{{ q }}&rdquo;{% endif %}</h1>
-<p class="page-actions"><span class="btn-group"><a class="button" href="/contacts/new">{{ icon('plus') }}New contact</a><a class="button" href="/import?mode=contacts">Import</a></span></p>
+<h1>{% trans count=rows | length %}Contacts ({{ count }}){% endtrans %}{% if q %} {% trans query=q %}matching &ldquo;{{ query }}&rdquo;{% endtrans %}{% endif %}</h1>
+<p class="page-actions"><span class="btn-group"><a class="button" href="/contacts/new">{{ icon('plus') }}{{ _('New contact') }}</a><a class="button" href="/import?mode=contacts">{{ _('Import') }}</a></span></p>
 {{ m.filter_form('contact-filters', '/contacts', active, q, sort, dir) }}
-{% if rows %}<p class="small list-actions"><a href="/sequences/enrol?from=contacts{% if request.url.query %}&amp;{{ request.url.query }}{% endif %}" title="Preview enrolling the contacts this table shows (its search and filters) in a sequence">Enrol these in a sequence</a></p>{% endif %}
+{% if rows %}<p class="small list-actions"><a href="/sequences/enrol?from=contacts{% if request.url.query %}&amp;{{ request.url.query }}{% endif %}" title="{{ _('Preview enrolling the contacts this table shows (its search and filters) in a sequence') }}">{{ _('Enrol these in a sequence') }}</a></p>{% endif %}
 <div class="table-scroll"><table class="filterable">
   <thead>
   <tr>{% for col in filter_columns %}<th{{ m.head_attrs(col) }}>{{ col.label }} {{ m.sort_links(col, sort, dir, sort_url) }}</th>{% endfor %}</tr>
@@ -32,7 +32,7 @@
     {%- elif col.key == 'linkedin' %}
     <td{{ m.cell_attrs(col) }}>{% if r.linkedin %}<a href="{{ r.linkedin | href }}" target="_blank" rel="noopener">{{ r.linkedin | replace('https://www.linkedin.com/in/', '') | replace('https://', '') }}</a>{% endif %}</td>
     {%- elif col.key == 'last_touch' %}
-    <td{{ m.cell_attrs(col, '' if r.last_touch else 'muted') }}>{{ fmt_datetime(r.last_touch) if r.last_touch else 'none' }}</td>
+    <td{{ m.cell_attrs(col, '' if r.last_touch else 'muted') }}>{{ fmt_datetime(r.last_touch) if r.last_touch else _('none') }}</td>
     {%- elif col.key == 'interaction_count' %}
     <td{{ m.cell_attrs(col) }}>{{ r.interaction_count }}</td>
     {%- else %}
@@ -41,7 +41,7 @@
     {%- endfor %}
   </tr>
   {% else %}
-  <tr><td colspan="{{ filter_columns | length }}" class="empty">No contacts.</td></tr>
+  <tr><td colspan="{{ filter_columns | length }}" class="empty">{{ _('No contacts.') }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

@@ -49,12 +49,14 @@ import json
 import logging
 import os
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
 from . import routines
 from .enrich import EnrichError
+from .i18n import english, gettext as _
 from .models import fmt_date, fmt_datetime, parse_datetime
 from .send import runtime_dir
 
@@ -73,36 +75,80 @@ NEXT_STEPS = "next_steps"
 SWITCHES = (REPLY_DRAFTS, FOLLOW_UP_DRAFTS, MEETING_BRIEFS, NEXT_STEPS)
 
 # What Settings says next to each switch: what goes to the AI tool, and when.
-LABELS = {
-    REPLY_DRAFTS: (
-        "Reply drafts",
-        "After the daily sync, for each person who wrote to you and is still waiting, "
-        "the company's record (as hermitcrm show prints it) and your playbook go to "
-        "your AI tool, with its tools off. The draft waits on Today; nothing is sent."),
-    FOLLOW_UP_DRAFTS: (
-        "Follow-up drafts",
-        "After the daily sync, for each thread where you wrote last and nothing came "
-        "back within the follow-up days, the same record and playbook go to your AI "
-        "tool. The draft waits on Today; nothing is sent."),
-    MEETING_BRIEFS: (
-        "Morning brief",
-        "After the daily sync, a short brief of today's meetings, tasks due and "
-        "replies owed. Made on this computer: nothing goes to your AI tool."),
-    NEXT_STEPS: (
-        "Next-step proposals",
-        "After the daily sync, for each open company with no next step and a "
-        "conversation in the last 14 days, its record goes to your AI tool on the "
-        "light model, tools off. It proposes a next step and a date for you to "
-        "approve; nothing is written to the record until you do."),
-}
+def _labels(name: str) -> tuple[str, str]:
+    """One switch's name and its text on Settings, in the page's language."""
+    return {
+        REPLY_DRAFTS: (
+            _("Reply drafts"),
+            _("After the daily sync, for each person who wrote to you and is still "
+              "waiting, the company's record (as hermitcrm show prints it) and your "
+              "playbook go to your AI tool, with its tools off. The draft waits on "
+              "Today; nothing is sent.")),
+        FOLLOW_UP_DRAFTS: (
+            _("Follow-up drafts"),
+            _("After the daily sync, for each thread where you wrote last and nothing "
+              "came back within the follow-up days, the same record and playbook go to "
+              "your AI tool. The draft waits on Today; nothing is sent.")),
+        MEETING_BRIEFS: (
+            _("Morning brief"),
+            _("After the daily sync, a short brief of today's meetings, tasks due and "
+              "replies owed. Made on this computer: nothing goes to your AI tool.")),
+        NEXT_STEPS: (
+            _("Next-step proposals"),
+            _("After the daily sync, for each open company with no next step and a "
+              "conversation in the last 14 days, its record goes to your AI tool on the "
+              "light model, tools off. It proposes a next step and a date for you to "
+              "approve; nothing is written to the record until you do.")),
+    }[name]
+
+
+class _Labels(Mapping):
+    """LABELS that reads in the page's language when it is printed."""
+
+    def __getitem__(self, name: str) -> tuple[str, str]:
+        if name not in SWITCHES:
+            raise KeyError(name)
+        return _labels(name)
+
+    def __iter__(self):
+        return iter(SWITCHES)
+
+    def __len__(self) -> int:
+        return len(SWITCHES)
+
+
+LABELS = _Labels()
 
 # The built-in routines. Their names are what the draft files carry.
 REPLY_ROUTINE = "autopilot-replies"
 FOLLOW_UP_ROUTINE = "autopilot-follow-ups"
 BRIEF_ROUTINE = "autopilot-brief"
-TITLES = {REPLY_ROUTINE: "Autopilot: reply drafts",
-          FOLLOW_UP_ROUTINE: "Autopilot: follow-up drafts",
-          BRIEF_ROUTINE: "Autopilot: morning brief"}
+
+
+def _title(name: str) -> str:
+    """A built-in routine's title, in the page's language."""
+    return {REPLY_ROUTINE: _("Autopilot: reply drafts"),
+            FOLLOW_UP_ROUTINE: _("Autopilot: follow-up drafts"),
+            BRIEF_ROUTINE: _("Autopilot: morning brief")}[name]
+
+
+class _Titles(Mapping):
+    """TITLES that reads in the page's language when it is printed."""
+
+    def __getitem__(self, name: str) -> str:
+        if name not in _ROUTINES:
+            raise KeyError(name)
+        return _title(name)
+
+    def __iter__(self):
+        return iter(_ROUTINES)
+
+    def __len__(self) -> int:
+        return len(_ROUTINES)
+
+
+_ROUTINES = (REPLY_ROUTINE, FOLLOW_UP_ROUTINE, BRIEF_ROUTINE)
+TITLES = _Titles()
 REPLY_PROMPT = (
     "Draft a reply that answers their last message point by point. Put anything I "
     "must check or decide myself in [square brackets]. Keep my usual tone.")
@@ -208,7 +254,7 @@ def failure(root: Path | str) -> str:
     last = read_state(root).get("last_run")
     if not isinstance(last, dict) or last.get("ok", True):
         return ""
-    return str(last.get("error") or "unknown reason")
+    return str(last.get("error") or _("unknown reason"))
 
 
 def today_brief(root: Path | str, today: date) -> dict | None:
@@ -295,6 +341,7 @@ def _draft(store, routine: routines.Routine, ai, config: dict, now: datetime,
         raise routines.RoutineError(f"the AI tool failed: {failed[0]}")
 
 
+@english()
 def run(store, config: dict | None = None, apply: bool = False, enricher=None,
         now: datetime | None = None) -> list[str]:
     """Every part that is switched on, after the user's routines. Returns the
@@ -412,10 +459,11 @@ def settings_form(config: dict | None, root: Path | str) -> dict:
     last = read_state(root).get("last_run")
     last = last if isinstance(last, dict) else {}
     if not last:
-        last_text = "Has not run yet." if any(on.values()) else ""
+        last_text = _("Has not run yet.") if any(on.values()) else ""
     elif last.get("ok", True):
-        last_text = (f"Last run {str(last.get('at', '')).replace('T', ' ')}: "
-                     f"{last.get('summary', '')}.")
+        last_text = _("Last run %(at)s: %(summary)s.") % {
+            "at": str(last.get("at", "")).replace("T", " "),
+            "summary": last.get("summary", "")}
     else:
         last_text = ""   # the failure has its own line
     return {"switches": [{"name": name, "label": LABELS[name][0], "text": LABELS[name][1],
@@ -495,6 +543,12 @@ class Proposal:
             return None
 
 
+def _kind_label(label: str) -> str:
+    """A proposal kind's name as the pages print it."""
+    return {"Next step": _("Next step"), "Move to stage": _("Move to stage"),
+            "Fact": _("Fact"), "Note": _("Note")}.get(label, label)
+
+
 @dataclass(frozen=True)
 class Kind:
     """A kind of proposal: what Today calls it, and what Approve does. `approve(store,
@@ -502,9 +556,14 @@ class Kind:
     message to show; it raises ValidationError for a value the store refuses."""
 
     name: str
-    label: str                     # "Next step"
+    given_label: str               # "Next step"
     approve: object
     has_due: bool = True
+
+    @property
+    def label(self) -> str:
+        """What Today calls this kind, in the page's language."""
+        return _kind_label(self.given_label)
 
 
 KINDS: dict[str, Kind] = {}
@@ -599,7 +658,8 @@ def _approve_next_step(store, proposal: Proposal) -> str:
     store.add_task(proposal.company, proposal.text, due=proposal.due or None,
                    contact=contact,
                    message=f"task: {proposal.company} added (autopilot proposal)")
-    return f"Next step added for {company.name if company else proposal.company}"
+    return _("Next step added for %(company)s") % {
+        "company": company.name if company else proposal.company}
 
 
 register_kind(Kind(NEXT_STEP, "Next step", _approve_next_step))
@@ -749,10 +809,10 @@ def prepared_items(store, config: dict, today_: date) -> list:
     if reason:
         out.append(Item(
             kind=PREPARED, company=None, contact=None,
-            title=f"Autopilot could not run: {reason}",
-            reason="It tries again after the next daily sync. Settings has the details.",
+            title=_("Autopilot could not run: %(failure)s") % {"failure": reason},
+            reason=_("It tries again after the next daily sync. Settings has the details."),
             due=today_, href="/settings#autopilot",
-            actions=(Action("Settings", "/settings#autopilot", secondary=True),),
+            actions=(Action(_("Settings"), "/settings#autopilot", secondary=True),),
             key="autopilot-failed"))
     for p in proposals(root):
         company = store.companies.get(p.company)
@@ -760,17 +820,17 @@ def prepared_items(store, config: dict, today_: date) -> list:
         if company is None or kind is None:
             continue
         when = p.due_date
-        bits = [f"for {fmt_date(when)}" if when else "", p.why]
+        bits = [_("for %(date)s") % {"date": fmt_date(when)} if when else "", p.why]
         out.append(Item(
             kind=PREPARED, company=company, contact=company.contacts.get(p.contact)
             if p.contact else None,
             title=f"{kind.label}: {p.text}",
-            reason="Proposed " + "; ".join(b for b in bits if b),
+            reason=_("Proposed %(why)s") % {"why": "; ".join(b for b in bits if b)},
             due=parse_datetime(p.made).date() if parse_datetime(p.made) else today_,
             href=f"/companies/{company.slug}",
-            actions=(Action("Approve", f"/autopilot/proposals/{p.id}/approve", "post"),
-                     Action("Edit", f"/autopilot/proposals/{p.id}"),
-                     Action("Discard", f"/autopilot/proposals/{p.id}/discard", "post",
+            actions=(Action(_("Approve"), f"/autopilot/proposals/{p.id}/approve", "post"),
+                     Action(_("Edit"), f"/autopilot/proposals/{p.id}"),
+                     Action(_("Discard"), f"/autopilot/proposals/{p.id}/discard", "post",
                             secondary=True)),
             key=f"proposal-{p.id}"))
     return out

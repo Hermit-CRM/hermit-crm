@@ -63,8 +63,8 @@
         label.textContent = file.name + " (" + human(file.size) + ") ";
         var remove = document.createElement("button");
         remove.type = "button";
-        remove.textContent = "remove";
-        remove.setAttribute("aria-label", "Remove " + file.name);
+        remove.textContent = t("remove");
+        remove.setAttribute("aria-label", t("Remove ") + file.name);
         remove.addEventListener("click", function () { chosen.splice(i, 1); sync(); });
         item.appendChild(label);
         item.appendChild(remove);
@@ -87,8 +87,8 @@
         chosen.push(named(file));
       });
       note.textContent = skipped.length
-        ? skipped.join(", ") + (skipped.length > 1 ? " are" : " is") + " over " + (max / 1048576) +
-          " MB and was not added."
+        ? skipped.join(", ") + (skipped.length > 1 ? t(" are") : t(" is")) + t(" over ") + (max / 1048576) +
+          t(" MB and was not added.")
         : "";
       sync();
     }
@@ -147,11 +147,11 @@
         .then(function (answer) {
           if (answer.ok) { location.reload(); return; }
           entry.classList.remove("uploading");
-          window.alert(answer.error || "The file could not be attached.");
+          window.alert(answer.error || t("The file could not be attached."));
         })
         .catch(function () {
           entry.classList.remove("uploading");
-          window.alert("The file could not be attached.");
+          window.alert(t("The file could not be attached."));
         });
     });
   }
@@ -161,7 +161,7 @@
   function pageDrop() {
     var hint = document.createElement("div");
     hint.className = "drop-hint";
-    hint.textContent = "Drop to keep the files in a new note";
+    hint.textContent = t("Drop to keep the files in a new note");
     hint.hidden = true;
     document.body.appendChild(hint);
 
@@ -193,9 +193,9 @@
         .then(function (response) { return response.json(); })
         .then(function (answer) {
           if (answer.ok) { location.reload(); return; }
-          window.alert(answer.error || "The files could not be kept.");
+          window.alert(answer.error || t("The files could not be kept."));
         })
-        .catch(function () { window.alert("The files could not be kept."); });
+        .catch(function () { window.alert(t("The files could not be kept.")); });
     });
   }
 

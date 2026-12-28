@@ -85,16 +85,16 @@
 
   function failed(message) {
     clearTimeout(timer);
-    show("The upgrade did not finish", [message || "Something went wrong."],
-         [{ label: "Close", primary: true, run: close }]);
+    show(t("The upgrade did not finish"), [message || t("Something went wrong.")],
+         [{ label: t("Close"), primary: true, run: close }]);
   }
 
   function done(status) {
     clearTimeout(timer);
     var upgraded = status.version && status.version !== version;
-    show(upgraded ? "Upgraded to v" + status.version : "Hermit CRM restarted",
-         ["Reload this page to use it. What you have open was drawn by the old version."],
-         [{ label: "Reload", primary: true, run: reload }]);
+    show(upgraded ? t("Upgraded to v") + status.version : t("Hermit CRM restarted"),
+         [t("Reload this page to use it. What you have open was drawn by the old version.")],
+         [{ label: t("Reload"), primary: true, run: reload }]);
   }
 
   function ask() {
@@ -108,16 +108,16 @@
       silentSince = 0;
       if (status.boot !== boot) return done(status);
       if (status.state === "failed") return failed(status.error);
-      show("Upgrading Hermit CRM", [status.detail || "Working..."], [], true);
+      show(t("Upgrading Hermit CRM"), [status.detail || t("Working...")], [], true);
       timer = setTimeout(follow, 1000);
     }, function () {
       // The server is between processes, which is expected for a few seconds.
       silentSince = silentSince || Date.now();
       if (Date.now() - silentSince > GIVE_UP_AFTER) {
-        return failed("Hermit CRM did not come back. Its log (the serve log, or the " +
-                      "terminal it runs in) says why; then start it again.");
+        return failed(t("Hermit CRM did not come back. Its log (the serve log, or the " +
+                        "terminal it runs in) says why; then start it again."));
       }
-      show("Upgrading Hermit CRM", ["Restarting Hermit CRM..."], [], true);
+      show(t("Upgrading Hermit CRM"), [t("Restarting Hermit CRM...")], [], true);
       timer = setTimeout(follow, 1000);
     });
   }
@@ -126,7 +126,7 @@
     var form = event.target;
     if (!form || !form.hasAttribute || !form.hasAttribute("data-upgrade")) return;
     event.preventDefault();
-    show("Upgrading Hermit CRM", ["Starting..."], [], true);
+    show(t("Upgrading Hermit CRM"), [t("Starting...")], [], true);
     fetch(form.action, {
       method: "POST",
       body: new URLSearchParams(new FormData(form)),
@@ -136,7 +136,7 @@
     }).then(function (result) {
       if (!result.ok) return failed(result.body.error || result.body.detail);
       follow();
-    }, function () { failed("Could not reach Hermit CRM."); });
+    }, function () { failed(t("Could not reach Hermit CRM.")); });
   });
 
   // A tab that was not the one clicked: tell it when the server was replaced, or

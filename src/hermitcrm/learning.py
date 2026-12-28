@@ -43,11 +43,13 @@ import math
 import re
 import statistics
 import tomllib
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
 from . import messaging, outreach, playbook
+from .i18n import gettext as _, ngettext
 from .store import Store, load_config
 
 # ------------------------------------------------------------------ constants
@@ -105,23 +107,73 @@ PHASES = (
     {"number": 4, "name": "Revenue", "optimises": "wins", "when": {"won": 3},
      "weights": {"edits": 10, "replied": 5, "positive": 15, "deal": 30, "won": 40}},
 )
+def _phase_name(row: dict) -> str:
+    """A phase's name: the built-in one in the page's language, a name from
+    config.toml (`learning_phases`) exactly as typed."""
+    default = next((p["name"] for p in PHASES if p["number"] == row["number"]), "")
+    name = str(row.get("name") or "")
+    if name != default:
+        return name
+    return {0: _("Cold start"), 1: _("Style settles"), 2: _("Response"),
+            3: _("Pipeline"), 4: _("Revenue")}.get(row["number"], name)
+
+
+def _phase_optimises(row: dict) -> str:
+    """What a phase optimises for, in the page's language ("Optimising for ...")."""
+    default = next((p["optimises"] for p in PHASES if p["number"] == row["number"]), "")
+    text = str(row.get("optimises") or "")
+    if text != default:
+        return text
+    return {0: _("efficiency: fewer edits"), 1: _("efficiency and first response"),
+            2: _("positive replies"), 3: _("deals"), 4: _("wins")}.get(row["number"], text)
+
+
 # Rule 6, the smooth variant: a weight times n / (n + m).
 SMOOTH_PRIOR = {"edits": 15, "replied": 20, "positive": 10, "deal": 6, "won": 4}
-COUNT_WORDS = {"reviewed": "reviewed drafts", "sent": "sent", "replied": "replies",
-               "positive": "positive", "deal": "deals", "won": "won"}
-# The same for a count of one.
-COUNT_WORD = {"reviewed": "reviewed draft", "sent": "sent", "replied": "reply",
-              "positive": "positive", "deal": "deal", "won": "won"}
-
-
 def counted(n: int, key: str) -> str:
     """A count with its word, singular for one: "1 reply", "2 replies". Every count
     the Learning page shows goes through here."""
-    words = COUNT_WORD if n == 1 else COUNT_WORDS
-    return f"{n} {words.get(key, key)}"
+    if key == "reviewed":
+        word = ngettext("reviewed draft", "reviewed drafts", n)
+    elif key == "replied":
+        word = ngettext("reply", "replies", n)
+    elif key == "deal":
+        word = ngettext("deal", "deals", n)
+    elif key == "won":
+        word = _("won")
+    elif key in ("sent", "positive"):
+        word = _("sent") if key == "sent" else _("positive")
+    else:
+        word = key
+    return f"{n} {word}"
 
-WEIGHT_WORDS = {"edits": "your edits", "replied": "replies", "positive": "positive replies",
-                "deal": "deals", "won": "wins", "other": "skip reasons"}
+
+def _weight_word(key: str) -> str:
+    """What a rung of the phase banner is called, in the page's language."""
+    return {"edits": _("your edits"), "replied": _("replies"),
+            "positive": _("positive replies"), "deal": _("deals"),
+            "won": _("wins"), "other": _("skip reasons")}[key]
+
+
+_WEIGHT_KEYS = ("edits", "replied", "positive", "deal", "won", "other")
+
+
+class _WeightWords(Mapping):
+    """WEIGHT_WORDS that reads in the page's language when it is printed."""
+
+    def __getitem__(self, key: str) -> str:
+        if key not in _WEIGHT_KEYS:
+            raise KeyError(key)
+        return _weight_word(key)
+
+    def __iter__(self):
+        return iter(_WEIGHT_KEYS)
+
+    def __len__(self) -> int:
+        return len(_WEIGHT_KEYS)
+
+
+WEIGHT_WORDS = _WeightWords()
 
 # Honesty and opt-out rules are never removed or weakened by learning.
 _PROTECTED = re.compile(r"opt[- ]?out|unsubscri|abmeld|afmeld|désinscri|desinscri|honest|"
@@ -662,19 +714,21 @@ def phase(counts: dict, config: dict | None = None, approach: str = "") -> Phase
     pin = _pin(config, approach)
     row = next((p for p in table if p["number"] == pin), None) if pin is not None else None
     if row is not None:
-        return Phase(row["number"], row["name"], row["weights"], dict(counts),
-                     "pinned in config.toml (learning_phase_pin)", row["optimises"], True)
+        return Phase(row["number"], _phase_name(row), row["weights"], dict(counts),
+                     _("pinned in config.toml (learning_phase_pin)"),
+                     _phase_optimises(row), True)
     chosen = table[0]
     for p in table:
         if p["when"] and all(counts.get(k, 0) >= v for k, v in p["when"].items()):
             chosen = p
     if chosen["when"]:
-        reason = ", ".join(f"{counted(counts.get(k, 0), k)} (needs {v})"
+        reason = ", ".join(_("%(count)s (needs %(needs)s)")
+                           % {"count": counted(counts.get(k, 0), k), "needs": v}
                            for k, v in chosen["when"].items())
     else:
-        reason = "no threshold reached yet"
-    return Phase(chosen["number"], chosen["name"], chosen["weights"], dict(counts), reason,
-                 chosen["optimises"])
+        reason = _("no threshold reached yet")
+    return Phase(chosen["number"], _phase_name(chosen), chosen["weights"], dict(counts), reason,
+                 _phase_optimises(chosen))
 
 
 def smooth_weights(ph: Phase) -> dict[str, float]:
@@ -689,11 +743,16 @@ def smooth_weights(ph: Phase) -> dict[str, float]:
 def banner(ph: Phase) -> str:
     c = ph.counts
     top = sorted((w for w in ph.weights.items() if w[1] > 0), key=lambda kv: (-kv[1], kv[0]))
-    mainly = " and ".join(WEIGHT_WORDS.get(k, k) for k, _ in top[:2]) or "your edits"
-    return (f"{counted(c.get('reviewed', 0), 'reviewed')}, "
-            f"{counted(c.get('replied', 0), 'replied')}, "
-            f"{counted(c.get('positive', 0), 'positive')}: phase {ph.number} ({ph.name}), "
-            f"learning mainly from {mainly}" + (" (pinned)" if ph.pinned else ""))
+    words = [WEIGHT_WORDS.get(k, k) for k, _ in top[:2]]
+    mainly = (_("%(first)s and %(second)s") % {"first": words[0], "second": words[1]}
+              if len(words) > 1 else (words[0] if words else _("your edits")))
+    line = (_("%(reviewed)s, %(replied)s, %(positive)s: phase %(number)s (%(name)s), "
+              "learning mainly from %(mainly)s")
+            % {"reviewed": counted(c.get("reviewed", 0), "reviewed"),
+               "replied": counted(c.get("replied", 0), "replied"),
+               "positive": counted(c.get("positive", 0), "positive"),
+               "number": ph.number, "name": ph.name, "mainly": mainly})
+    return line + (_(" (pinned)") if ph.pinned else "")
 
 
 # ------------------------------------------------- A: features and patterns
@@ -741,18 +800,53 @@ class Pattern:
 
     @property
     def text(self) -> str:
-        return f"{PATTERN_WORDS[(self.feature, self.direction)]} in {self.hits} of {self.of}"
+        return _("%(pattern)s in %(hits)s of %(of)s") % {
+            "pattern": PATTERN_WORDS[(self.feature, self.direction)],
+            "hits": self.hits, "of": self.of}
 
 
-PATTERN_WORDS = {
-    ("words", "shorter"): "shortened the text", ("words", "longer"): "lengthened the text",
-    ("sentences", "fewer"): "removed sentences", ("sentences", "more"): "added sentences",
-    ("opening", "replaced"): "replaced the opening line",
-    ("questions", "fewer"): "removed a question", ("questions", "more"): "added a question",
-    ("gaps", "filled"): "filled gaps", ("subject", "rewritten"): "rewrote the subject",
-    ("finding", "removed"): "removed a finding", ("signoff", "changed"): "changed the sign-off",
-    ("greeting", "changed"): "changed the greeting",
-}
+def _pattern_word(key: tuple[str, str]) -> str:
+    """A style pattern in words ("shortened the text"), in the page's language."""
+    return {
+        ("words", "shorter"): _("shortened the text"),
+        ("words", "longer"): _("lengthened the text"),
+        ("sentences", "fewer"): _("removed sentences"),
+        ("sentences", "more"): _("added sentences"),
+        ("opening", "replaced"): _("replaced the opening line"),
+        ("questions", "fewer"): _("removed a question"),
+        ("questions", "more"): _("added a question"),
+        ("gaps", "filled"): _("filled gaps"),
+        ("subject", "rewritten"): _("rewrote the subject"),
+        ("finding", "removed"): _("removed a finding"),
+        ("signoff", "changed"): _("changed the sign-off"),
+        ("greeting", "changed"): _("changed the greeting"),
+    }[key]
+
+
+_PATTERN_KEYS = (
+    ("words", "shorter"), ("words", "longer"), ("sentences", "fewer"),
+    ("sentences", "more"), ("opening", "replaced"), ("questions", "fewer"),
+    ("questions", "more"), ("gaps", "filled"), ("subject", "rewritten"),
+    ("finding", "removed"), ("signoff", "changed"), ("greeting", "changed"),
+)
+
+
+class _PatternWords(Mapping):
+    """PATTERN_WORDS that reads in the page's language when it is printed."""
+
+    def __getitem__(self, key: tuple[str, str]) -> str:
+        if key not in _PATTERN_KEYS:
+            raise KeyError(key)
+        return _pattern_word(key)
+
+    def __iter__(self):
+        return iter(_PATTERN_KEYS)
+
+    def __len__(self) -> int:
+        return len(_PATTERN_KEYS)
+
+
+PATTERN_WORDS = _PatternWords()
 
 
 def _directions(f: EditFeatures) -> list[tuple[str, str]]:
@@ -846,11 +940,15 @@ def since_line(stats: list[BatchStat], new_lessons: int = 0) -> str:
     """The Outreach page's "Since last time" line, or "" with too little to say."""
     parts = []
     if new_lessons:
-        parts.append(f"{new_lessons} new lesson{'s' if new_lessons != 1 else ''}")
+        parts.append(ngettext("%(count)s new lesson", "%(count)s new lessons", new_lessons)
+                     % {"count": new_lessons})
     if len(stats) >= 2:
-        parts.append(f"median edit {_num(stats[0].median_edit_words)} → "
-                     f"{_num(stats[-1].median_edit_words)} words over the last {len(stats)} "
-                     "batches")
+        parts.append(ngettext("median edit %(first)s → %(last)s words over the last "
+                              "%(count)s batch",
+                              "median edit %(first)s → %(last)s words over the last "
+                              "%(count)s batches", len(stats))
+                     % {"first": _num(stats[0].median_edit_words),
+                        "last": _num(stats[-1].median_edit_words), "count": len(stats)})
     return ", ".join(parts)
 
 
@@ -914,8 +1012,10 @@ def suggestions(store: Store, sigs: list[Signal], config: dict | None = None,
             if proposed < current:
                 out.append(Suggestion(
                     f"body_max_words-{proposed}", "body_max_words",
-                    f"You shortened {shorter.hits} of {shorter.of} drafts. Lower the word "
-                    f"limit from {current} to {proposed}?", current, proposed,
+                    _("You shortened %(hits)s of %(of)s drafts. Lower the word "
+                      "limit from %(current)s to %(proposed)s?")
+                    % {"hits": shorter.hits, "of": shorter.of,
+                       "current": current, "proposed": proposed}, current, proposed,
                     shorter.item_ids))
     have = [_norm(p) for p in _never_write(config)]
     if len(have) < _never_max():
@@ -934,8 +1034,9 @@ def suggestions(store: Store, sigs: list[Signal], config: dict | None = None,
                 continue
             out.append(Suggestion(
                 "never_write-" + hashlib.sha1(phrase.encode("utf-8")).hexdigest()[:6],
-                "never_write", f"You removed \"{phrase}\" from {len(hits)} drafts. Never "
-                f"write it again?", list(have), phrase, [s.item_id for s in hits]))
+                "never_write", _("You removed \"%(phrase)s\" from %(count)s drafts. Never "
+                                 "write it again?") % {"phrase": phrase, "count": len(hits)},
+                list(have), phrase, [s.item_id for s in hits]))
     return out
 
 
@@ -978,7 +1079,8 @@ def accept_suggestion(store: Store, suggestion_id: str, config: dict | None = No
     sigs = sigs if sigs is not None else signals(store, config=config)
     found = next((s for s in suggestions(store, sigs, config) if s.id == suggestion_id), None)
     if found is None:
-        raise LearningError(f"no suggestion {suggestion_id!r} now (hermitcrm learn suggest)")
+        raise LearningError(_("no suggestion %(id)r now (hermitcrm learn suggest)")
+                            % {"id": suggestion_id})
     root = Path(store.root)
     with store.lock:
         if found.kind == "body_max_words":
@@ -988,16 +1090,17 @@ def accept_suggestion(store: Store, suggestion_id: str, config: dict | None = No
             try:
                 tomllib.loads(new)
             except tomllib.TOMLDecodeError as exc:
-                raise LearningError(f"{messaging.MESSAGES_FILE} could not be changed safely "
-                                    f"({exc}); set body_max_words by hand") from exc
+                raise LearningError(_("%(file)s could not be changed safely "
+                                      "(%(error)s); set body_max_words by hand")
+                                    % {"file": messaging.MESSAGES_FILE, "error": exc}) from exc
             path.write_text(new, encoding="utf-8")
             rel, message = messaging.MESSAGES_FILE, \
                 f"learn: email word limit {found.current} → {found.proposed}"
         else:
             phrases = _never_write(config)
             if len(phrases) >= _never_max():
-                raise LearningError(f"the never-write list is full ({_never_max()}); remove "
-                                    "one in config.toml first")
+                raise LearningError(_("the never-write list is full (%(max)s); remove "
+                                      "one in config.toml first") % {"max": _never_max()})
             set_config_values(root / "config.toml",
                               {"outreach_never_write": [*phrases, found.proposed]})
             rel, message = "config.toml", f"learn: never write \"{found.proposed}\""
@@ -1232,7 +1335,28 @@ PROPOSAL_SCHEMA = {
     "required": ["proposals"],
 }
 
-PART_TITLES = dict(playbook.LESSONS)
+def _part_title(part: str) -> str:
+    """A lesson part's title as the Learning page prints it."""
+    return {"worked": _("Worked"), "failed": _("Didn't work"),
+            "open": _("Still testing")}.get(part, part)
+
+
+class _PartTitles(Mapping):
+    """PART_TITLES that reads in the page's language when it is printed."""
+
+    def __getitem__(self, part: str) -> str:
+        if part not in PARTS:
+            raise KeyError(part)
+        return _part_title(part)
+
+    def __iter__(self):
+        return iter(PARTS)
+
+    def __len__(self) -> int:
+        return len(PARTS)
+
+
+PART_TITLES = _PartTitles()
 
 
 def scope(config: dict | None) -> str:
@@ -1593,8 +1717,9 @@ def run(store: Store, approach: str, enricher=None, config: dict | None = None) 
     cs = cards(store, approach, since, sigs)
     if not cs:
         return RunResult(approach, how, "skipped", message=(
-            "nothing new to learn from" + (f" since {outreach.fmt_datetime(since)}"
-                                           if since else "")))
+            _("nothing new to learn from")
+            + (_(" since %(when)s") % {"when": outreach.fmt_datetime(since)}
+               if since else "")))
     current = lessons(store.root, approach)
     lesson_scope = scope(config)
     prompt = distill_prompt(approach, cs, current, rejected_texts(state), lesson_scope)
@@ -1613,8 +1738,10 @@ def run(store: Store, approach: str, enricher=None, config: dict | None = None) 
             paths = [f"{DIR}/{PACK_FILE}", _write_state(store.root, state)]
             store.notify(f"learn: evidence pack for {approach} ({len(cs)} cards)", paths)
         result.path = f"{DIR}/{PACK_FILE}"
-        result.message = (f"wrote {result.path} ({len(cs)} cards, ~{result.tokens} tokens). "
-                          f"Have your agent answer into {DIR}/{PROPOSALS_FILE}, then import.")
+        result.message = (_("wrote %(path)s (%(cards)s cards, ~%(tokens)s tokens). "
+                            "Have your agent answer into %(answer)s, then import.")
+                          % {"path": result.path, "cards": len(cs), "tokens": result.tokens,
+                             "answer": f"{DIR}/{PROPOSALS_FILE}"})
         return result
     from .enrich import EnrichError
 
@@ -1625,7 +1752,7 @@ def run(store: Store, approach: str, enricher=None, config: dict | None = None) 
     except EnrichError:
         raise
     except Exception as exc:  # a runner that is not the CLI wrapper
-        raise LearningError(f"the AI call failed: {exc}") from exc
+        raise LearningError(_("the AI call failed: %(error)s") % {"error": exc}) from exc
     found, problems = validate_proposals(data, cs, current, rejected_texts(state), approach,
                                          lesson_scope)
     with store.lock:
@@ -1637,7 +1764,9 @@ def run(store: Store, approach: str, enricher=None, config: dict | None = None) 
         store.notify(f"learn: {added} proposal{'s' if added != 1 else ''} for {approach} "
                      f"from {len(cs)} cards", [path])
     result.proposals, result.problems = found, problems
-    result.message = f"{added} new proposal{'s' if added != 1 else ''} from {len(cs)} cards"
+    result.message = ngettext("%(count)s new proposal from %(cards)s cards",
+                              "%(count)s new proposals from %(cards)s cards", added) \
+        % {"count": added, "cards": len(cs)}
     return result
 
 
@@ -1647,18 +1776,20 @@ def import_proposals(store: Store, approach: str) -> RunResult:
     the watermark past the pack. One commit."""
     path = _path(store.root, PROPOSALS_FILE)
     if not path.exists():
-        raise LearningError(f"no {DIR}/{PROPOSALS_FILE} yet: have your agent answer the "
-                            f"evidence pack into it first")
+        raise LearningError(_("no %(path)s yet: have your agent answer the "
+                              "evidence pack into it first")
+                            % {"path": f"{DIR}/{PROPOSALS_FILE}"})
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as exc:
-        raise LearningError(f"{DIR}/{PROPOSALS_FILE} is not JSON ({exc})") from exc
+        raise LearningError(_("%(path)s is not JSON (%(error)s)")
+                            % {"path": f"{DIR}/{PROPOSALS_FILE}", "error": exc}) from exc
     state = load_state(store.root)
     slot = _slot(state, approach)
     pack = slot.get("pack")
     if not isinstance(pack, dict) or not isinstance(pack.get("cards"), dict):
-        raise LearningError(f"no evidence pack for {approach} is waiting; run "
-                            "`hermitcrm learn run` first")
+        raise LearningError(_("no evidence pack for %(approach)s is waiting; run "
+                              "`hermitcrm learn run` first") % {"approach": approach})
     frameworks = pack.get("frameworks") if isinstance(pack.get("frameworks"), dict) else {}
     cs = [Card(id=k, contact=v, framework=str(frameworks.get(k) or ""))
           for k, v in sorted(pack["cards"].items())]
@@ -1676,7 +1807,9 @@ def import_proposals(store: Store, approach: str) -> RunResult:
                      f"{approach}", paths)
     return RunResult(approach, "handoff", "proposed", cards=len(cs), proposals=found,
                      problems=problems,
-                     message=f"{added} new proposal{'s' if added != 1 else ''} imported")
+                     message=ngettext("%(count)s new proposal imported",
+                                      "%(count)s new proposals imported", added)
+                     % {"count": added})
 
 
 # ------------------------------------------------- B: accept, reject, retire
@@ -1696,7 +1829,8 @@ def _write_lessons(store: Store, approach_name: str, change, message: str,
     pb = playbook.parse(text)
     found = pb.approach(approach_name)
     if found is None:
-        raise LearningError(f"no approach called {approach_name!r} in {playbook.FILENAME}")
+        raise LearningError(_("no approach called %(name)r in %(file)s")
+                            % {"name": approach_name, "file": playbook.FILENAME})
     lines = _parts_text(found)
     touched = change(lines)
     new_parts = {k: "\n".join(lines[k]).strip("\n") for k in touched}
@@ -1739,14 +1873,14 @@ def accept(store: Store, proposal_id: str, text: str | None = None) -> Proposal:
     entry = next((p for p in state["proposals"]
                   if isinstance(p, dict) and p.get("id") == proposal_id), None)
     if entry is None or entry.get("status") != "pending":
-        raise LearningError(f"no pending proposal {proposal_id!r}")
+        raise LearningError(_("no pending proposal %(id)r") % {"id": proposal_id})
     p = Proposal.from_dict(entry)
     if text is not None:
         edited = _lesson_text(text)
         if not edited and p.op != "retire":
-            raise LearningError("the lesson needs some text")
+            raise LearningError(_("the lesson needs some text"))
         if _WEAKEN.search(edited):
-            raise LearningError("learning never weakens an honesty or opt-out rule")
+            raise LearningError(_("learning never weakens an honesty or opt-out rule"))
         tag = playbook.lesson_framework(p.text)
         if edited and tag and not playbook.lesson_framework(edited):
             edited = f"[{tag}] {edited}"   # an edited wording keeps its framework
@@ -1781,7 +1915,7 @@ def reject(store: Store, proposal_id: str) -> Proposal:
     entry = next((p for p in state["proposals"]
                   if isinstance(p, dict) and p.get("id") == proposal_id), None)
     if entry is None or entry.get("status") != "pending":
-        raise LearningError(f"no pending proposal {proposal_id!r}")
+        raise LearningError(_("no pending proposal %(id)r") % {"id": proposal_id})
     entry.update(status="rejected", decided=outreach.fmt_datetime(store.now()))
     state["rejected"][entry["id"]] = entry.get("text", "")
     with store.lock:
@@ -1794,7 +1928,8 @@ def retire(store: Store, approach: str, lesson: str) -> Lesson:
     """(writes) Remove one lesson line (by id) from the approach. One commit."""
     found = next((x for x in lessons(store.root, approach) if x.id == lesson), None)
     if found is None:
-        raise LearningError(f"no lesson {lesson!r} in {approach}")
+        raise LearningError(_("no lesson %(lesson)r in %(approach)s")
+                            % {"lesson": lesson, "approach": approach})
 
     def change(lines):
         where = _drop(lines, [found.id])
@@ -1809,10 +1944,11 @@ def move(store: Store, approach: str, lesson: str, part: str) -> Lesson:
     """(writes) Move one lesson to another part (promote to Worked, demote to
     Didn't work): the person's call on a scoreboard hint. One commit."""
     if part not in PARTS:
-        raise LearningError(f"part is one of {', '.join(PARTS)}")
+        raise LearningError(_("part is one of %(parts)s") % {"parts": ", ".join(PARTS)})
     found = next((x for x in lessons(store.root, approach) if x.id == lesson), None)
     if found is None:
-        raise LearningError(f"no lesson {lesson!r} in {approach}")
+        raise LearningError(_("no lesson %(lesson)r in %(approach)s")
+                            % {"lesson": lesson, "approach": approach})
     if found.part == part:
         return found
 
@@ -1822,7 +1958,7 @@ def move(store: Store, approach: str, lesson: str, part: str) -> Lesson:
         return {part, *([where[0]] if where else [])}
 
     _write_lessons(store, approach, change,
-                   f"learn: moved lesson to {PART_TITLES[part]} for {approach}: "
+                   f"learn: moved lesson to {dict(playbook.LESSONS)[part]} for {approach}: "
                    f"{_short(found.text, 60)}")
     return Lesson(found.id, part, found.text)
 
@@ -1882,37 +2018,43 @@ def _hint(score: LessonScore, ph: Phase, done: list[Signal], sent_with, sent_wit
     lesson = score.lesson
     if ph.number >= 2 and score.with_edit_words is not None and score.without_edit_words \
             and score.with_edit_words >= 2 * score.without_edit_words:
-        score.flag = (f"edits doubled with this lesson ({_num(score.with_edit_words)} vs "
-                      f"{_num(score.without_edit_words)} words): check it before promoting")
+        score.flag = (_("edits doubled with this lesson (%(with)s vs "
+                        "%(without)s words): check it before promoting")
+                      % {"with": _num(score.with_edit_words),
+                         "without": _num(score.without_edit_words)})
         return
     if lesson.part == "worked":
         if ph.number >= 2 and len(sent_with) >= TOO_FEW and sent_without:
             rate_w = score.with_rungs["positive"] / len(sent_with)
             rate_wo = score.without_rungs["positive"] / len(sent_without)
             if rate_w * 2 < rate_wo:
-                score.promotion = ("fewer positive replies with it than without: consider "
-                                   "Didn't work")
+                score.promotion = (_("fewer positive replies with it than without: consider "
+                                     "%(part)s") % {"part": _part_title("failed")})
         return
     if lesson.part != "open":
         return
     if ph.number <= 1:
         recent = done[-QUIET_DRAFTS:]
         if len(recent) >= QUIET_DRAFTS and all(s.edit_words <= QUIET_WORDS for s in recent):
-            score.promotion = (f"the last {QUIET_DRAFTS} drafts with it needed (almost) no "
-                               "edits: promote to Worked?")
+            score.promotion = (_("the last %(count)s drafts with it needed (almost) no "
+                                 "edits: promote to %(part)s?")
+                               % {"count": QUIET_DRAFTS, "part": _part_title("worked")})
     elif ph.number == 2:
         pos_w = score.with_rungs["positive"]
         if (pos_w >= SUPPORT_EVENTS and score.with_companies["positive"] >= SUPPORT_COMPANIES
                 and sent_without and pos_w / len(sent_with)
                 > score.without_rungs["positive"] / len(sent_without)):
-            score.promotion = (f"{pos_w} positive replies with it, a higher rate than without: "
-                               "promote to Worked?")
+            score.promotion = (_("%(count)s positive replies with it, a higher rate than "
+                                 "without: promote to %(part)s?")
+                               % {"count": pos_w, "part": _part_title("worked")})
     else:
         for rung in ("won", "deal"):
             if (score.with_rungs[rung] >= SUPPORT_EVENTS
                     and score.with_companies[rung] >= SUPPORT_COMPANIES):
-                score.promotion = (f"{score.with_companies[rung]} companies reached {rung} "
-                                   "with it: promote to Worked?")
+                score.promotion = (_("%(companies)s companies reached %(rung)s "
+                                     "with it: promote to %(part)s?")
+                                   % {"companies": score.with_companies[rung], "rung": rung,
+                                      "part": _part_title("worked")})
                 break
 
 

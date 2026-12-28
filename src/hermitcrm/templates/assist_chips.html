@@ -8,29 +8,29 @@
 {%- set waiting = after_contact.chips(company.slug, cslug) %}
 {%- if waiting %}
 <section id="suggestions" class="today assist-chips" aria-labelledby="suggestions-title">
-  <h3 class="today-group" id="suggestions-title">Suggested from your last contact <span class="today-count">{{ waiting | length }}</span></h3>
+  <h3 class="today-group" id="suggestions-title">{{ _('Suggested from your last contact') }} <span class="today-count">{{ waiting | length }}</span></h3>
   <ol class="today-list">
     {% for p in waiting %}
     <li class="today-row today-prepared" id="suggestion-{{ p.id }}">
       <span class="today-who">{{ p.label }}</span>
-      <span class="today-what">{{ p.text }}{% if p.has_due and p.due %}, due {{ fmt_date(p.due) }}{% endif %}</span>
+      <span class="today-what">{{ p.text }}{% if p.has_due and p.due %}, {% trans date=fmt_date(p.due) %}due {{ date }}{% endtrans %}{% endif %}</span>
       {% if p.why %}<span class="today-why">{{ p.why }}</span>{% endif %}
       <span class="today-actions">
         <form method="post" action="/assist/proposals/{{ p.id }}/accept" class="inline" data-live>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="back" value="{{ request.url.path }}">
-          <button type="submit">Accept</button>
+          <button type="submit">{{ _('Accept') }}</button>
         </form>
-        <a class="today-act" href="/autopilot/proposals/{{ p.id }}?back={{ request.url.path | urlencode }}">Edit</a>
+        <a class="today-act" href="/autopilot/proposals/{{ p.id }}?back={{ request.url.path | urlencode }}">{{ _('Edit') }}</a>
         <form method="post" action="/assist/proposals/{{ p.id }}/dismiss" class="inline" data-live>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="back" value="{{ request.url.path }}">
-          <button type="submit" class="secondary">Dismiss</button>
+          <button type="submit" class="secondary">{{ _('Dismiss') }}</button>
         </form>
       </span>
     </li>
     {% endfor %}
   </ol>
-  <p class="small">Nothing here is saved until you accept it. <a href="/help/settings#after-contact-suggestions">How suggestions are made</a></p>
+  <p class="small">{{ _('Nothing here is saved until you accept it.') }} <a href="/help/settings#after-contact-suggestions">{{ _('How suggestions are made') }}</a></p>
 </section>
 {%- endif %}

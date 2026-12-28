@@ -1,68 +1,68 @@
 {% extends "base.html" %}
-{% block title %}Reports{% endblock %}
+{% block title %}{{ _('Reports') }}{% endblock %}
 {% import "macros.html" as m %}
 {% import "report_sections.html" as rs with context %}
 {% block content %}
 {% set p = report.period %}
-<h1>Reports</h1>
+<h1>{{ _('Reports') }}</h1>
 <p class="periods small">
   {% for name in periods if name != 'custom' %}<a href="/reports?period={{ name }}" class="{{ 'active' if period == name }}">{{ name }}</a>{% endfor %}
 </p>
 <form class="row" method="get" action="/reports">
   <input type="hidden" name="period" value="custom">
-  <label>from {{ m.date_input('from', from_value) }}</label>
-  <label>to {{ m.date_input('to', to_value) }}</label>
-  <button type="submit">Custom period</button>
+  <label>{{ _('from') }} {{ m.date_input('from', from_value) }}</label>
+  <label>{{ _('to') }} {{ m.date_input('to', to_value) }}</label>
+  <button type="submit">{{ _('Custom period') }}</button>
 </form>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
-<p class="small">{{ fmt_date(p.start) }} to {{ fmt_date(p.end) }} ({{ p.days }}d) vs {{ fmt_date(report.previous.start) }} to {{ fmt_date(report.previous.end) }}. Click a number for its rows.</p>
+<p class="small">{% trans start=fmt_date(p.start), end=fmt_date(p.end), days=p.days, pstart=fmt_date(report.previous.start), pend=fmt_date(report.previous.end) %}{{ start }} to {{ end }} ({{ days }}d) vs {{ pstart }} to {{ pend }}. Click a number for its rows.{% endtrans %}</p>
 
 <section id="activity">
-<h2>Activity</h2>
+<h2>{{ _('Activity') }}</h2>
 {{ rs.section_activity(report, rows_query) }}
 </section>
 
 <section id="funnel">
-<h2>Funnel</h2>
+<h2>{{ _('Funnel') }}</h2>
 {{ rs.section_funnel(report, rows_query) }}
 </section>
 
 <section id="outcomes">
-<h2>Outcomes</h2>
+<h2>{{ _('Outcomes') }}</h2>
 {{ rs.section_outcomes(report, rows_query) }}
 </section>
 
 <section id="messages">
-<h2>Messages</h2>
+<h2>{{ _('Messages') }}</h2>
 {{ rs.section_messages(report, rows_query) }}
 </section>
 
 {% if report.sequences is not none %}
 <section id="sequences">
-<h2>Sequences</h2>
+<h2>{{ _('Sequences') }}</h2>
 {{ rs.section_sequences(report, rows_query) }}
 </section>
 {% endif %}
 
 <section id="sources">
-<h2>Sources</h2>
+<h2>{{ _('Sources') }}</h2>
 {{ rs.section_sources(report, rows_query) }}
 </section>
 
 <section id="hygiene">
-<h2>Hygiene</h2>
+<h2>{{ _('Hygiene') }}</h2>
 {{ rs.section_hygiene(report, rows_query) }}
 </section>
 
 <section id="style">
-<h2>Style profile</h2>
+<h2>{{ _('Style profile') }}</h2>
 {{ rs.section_style(report, rows_query) }}
 </section>
 
 <section id="quality">
-<h2>Outreach quality</h2>
+<h2>{{ _('Outreach quality') }}</h2>
 {{ rs.section_quality(report, rows_query) }}
 </section>
 
-<p class="describe-more small">Want a different view? <a href="{{ starter_link(reports_starter) }}">Describe it</a>, and your own AI agent builds it as a dashboard.</p>
+<p class="describe-more small">{% trans url=starter_link(reports_starter) %}Want a different view? <a href="{{ url }}">Describe it</a>, and your own AI agent builds it as a dashboard.{% endtrans %}</p>
 {% endblock %}

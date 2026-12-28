@@ -41,6 +41,7 @@ except ImportError:  # pragma: no cover
 
 from . import attachments as attachments_mod
 from . import dateformat
+from .i18n import gettext as _
 from . import fields as fields_mod
 from .feedback import DEFAULT_ADDRESS as FEEDBACK_ADDRESS
 from . import safewrite
@@ -300,7 +301,7 @@ def split_file(text: str) -> tuple[dict, str]:
     except (yaml.YAMLError, ValueError) as exc:
         # ValueError: PyYAML turns `2026-13-45` into a date and fails on the month.
         # A field of your own (a renewal date) is exactly where that gets typed.
-        raise ValidationError({"file": f"invalid YAML front matter: {exc}"})
+        raise ValidationError({"file": _("invalid YAML front matter: %(error)s") % {"error": exc}})
     return meta or {}, body
 
 
@@ -486,7 +487,8 @@ class Store:
         """Where a stored attachment lives; ValidationError for anything that is not
         a stored name (so never a path out of the folder)."""
         if not attachments_mod.is_stored_name(file):
-            raise ValidationError({"file": f"{file!r} is not an attachment name"})
+            raise ValidationError({"file": _("%(file)r is not an attachment name")
+                                          % {"file": file}})
         folder = contained(self.company_dir(company_slug), "attachments")
         return contained(folder, file)
 
@@ -506,13 +508,14 @@ class Store:
         # Not `_current`: that re-reads the company into the index, and the caller
         # (create_interaction, update_interaction) is holding the object it got.
         if not self.company_dir(company_slug).is_dir():
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         limit = self.attachment_limit()
         for f in incoming:
             if len(f.data) > limit:
                 raise ValidationError({"files": (
-                    f"{attachments_mod.safe_name(f.name)} is larger than "
-                    f"{limit // (1024 * 1024)} MB (attachment_max_mb in config.toml)")})
+                    _("%(name)s is larger than %(limit)s MB (attachment_max_mb in "
+                      "config.toml)") % {"name": attachments_mod.safe_name(f.name),
+                                         "limit": limit // (1024 * 1024)})})
         out: list[Attachment] = []
         for f in incoming:
             att = attachments_mod.make(f.data, f.name)
@@ -757,7 +760,7 @@ class Store:
         value = normalise_email(value)
         if value and not valid_email(value):
             raise ValidationError({
-                "email": "email must contain exactly one @ with text on both sides",
+                "email": _("email must contain exactly one @ with text on both sides"),
             })
         return value
 
@@ -769,7 +772,8 @@ class Store:
             return int(str(value).strip())
         except (TypeError, ValueError):
             raise ValidationError(
-                {field_name: f"{field_name} must be a whole number, got {value!r}"}
+                {field_name: _("%(field)s must be a whole number, got %(value)r")
+                             % {"field": field_name, "value": value}}
             )
 
     @staticmethod
@@ -778,7 +782,9 @@ class Store:
             return parse_date(value)
         except ValidationError:
             raise ValidationError(
-                {field_name: f"{field_name} must be {dateformat.hint()}, got {value!r}"}
+                {field_name: _("%(field)s must be %(hint)s, got %(value)r")
+                             % {"field": field_name, "hint": dateformat.hint(),
+                                "value": value}}
             )
 
     @staticmethod
@@ -787,7 +793,9 @@ class Store:
             return parse_datetime(value)
         except ValidationError:
             raise ValidationError(
-                {field_name: f"{field_name} must be {dateformat.hint_datetime()}, got {value!r}"}
+                {field_name: _("%(field)s must be %(hint)s, got %(value)r")
+                             % {"field": field_name,
+                                "hint": dateformat.hint_datetime(), "value": value}}
             )
 
     @staticmethod
@@ -799,12 +807,14 @@ class Store:
         if not value:
             if allow_empty:
                 return default
-            raise ValidationError({field_name: f"{field_name} is required"})
+            raise ValidationError({field_name: _("%(field)s is required")
+                                                  % {"field": field_name}})
         allowed = [e.value for e in enum]
         if value not in allowed:
             raise ValidationError(
-                {field_name: f"unknown {field_name} {value!r} "
-                             f"(allowed: {', '.join(allowed)})"}
+                {field_name: _("unknown %(field)s %(value)r (allowed: %(allowed)s)")
+                             % {"field": field_name, "value": value,
+                                "allowed": ", ".join(allowed)}}
             )
         return value
 
@@ -817,7 +827,7 @@ class Store:
         value = normalise_framework(value)
         if value and value != normalise_framework(current) and not FRAMEWORK_ID.fullmatch(value):
             raise ValidationError(
-                {"framework": "a framework id: lower case letters, digits and hyphens"})
+                {"framework": _("a framework id: lower case letters, digits and hyphens")})
         return value
 
     @staticmethod
@@ -826,7 +836,7 @@ class Store:
         text = str(value or "").strip().lower()
         if text and text != normalise_rule(current) and not normalise_rule(text):
             raise ValidationError(
-                {"lead_rule": "a rule id: lower case letters, digits and hyphens, like r08"})
+                {"lead_rule": _("a rule id: lower case letters, digits and hyphens, like r08")})
         return text
 
     def _coerce_stage(self, value, current: str = "") -> str:
@@ -837,8 +847,8 @@ class Store:
             return self.stages.entry
         if value != current and value not in self.stages:
             raise ValidationError(
-                {"stage": f"unknown stage {value!r} "
-                          f"(allowed: {', '.join(self.stages.names)})"})
+                {"stage": _("unknown stage %(value)r (allowed: %(allowed)s)")
+                          % {"value": value, "allowed": ", ".join(self.stages.names)}})
         return value
 
     def move_allowed(self, old: str, new: str) -> bool:
@@ -893,7 +903,8 @@ class Store:
         keeps both as they are."""
         if self.stages.requires_reason(stage) and not reason:
             raise ValidationError(
-                {"lost_reason": f"lost_reason is required when stage is {stage}"})
+                {"lost_reason": _("lost_reason is required when stage is %(stage)s")
+                                % {"stage": stage}})
         if self.stages.is_known(stage):
             if not self.stages.keeps_reason(stage):
                 reason = ""
@@ -907,8 +918,8 @@ class Store:
         value = (value or "").strip()
         if value and value != current and value not in self.outcomes:
             raise ValidationError(
-                {"outcome": f"unknown outcome {value!r} "
-                            f"(allowed: {', '.join(self.outcomes)})"}
+                {"outcome": _("unknown outcome %(value)r (allowed: %(allowed)s)")
+                            % {"value": value, "allowed": ", ".join(self.outcomes)}}
             )
         return value
 
@@ -928,11 +939,14 @@ class Store:
             value = match_choice(value, choices)
             if not outbound:
                 if value and value != current:
-                    raise ValidationError({key: f"a {label} is only for an outbound call"})
+                    raise ValidationError({key: _("a %(label)s is only for an outbound call")
+                                                % {"label": label}})
                 value = ""
             elif value and value != current and value not in choices:
                 raise ValidationError(
-                    {key: f"unknown {label} {value!r} (allowed: {', '.join(choices)})"})
+                    {key: _("unknown %(label)s %(value)r (allowed: %(choices)s)")
+                          % {"label": label, "value": value,
+                             "choices": ", ".join(choices)}})
             result.append(value)
         return result[0], result[1]
 
@@ -974,7 +988,8 @@ class Store:
         value = " ".join(str(value or "").split())
         if value and value != current and value not in self.task_types:
             allowed = ", ".join(self.task_types) or "none set up in Settings"
-            raise ValidationError({key: f"unknown task type {value!r} (allowed: {allowed})"})
+            raise ValidationError({key: _("unknown task type %(value)r (allowed: %(allowed)s)")
+                                       % {"value": value, "allowed": allowed}})
         return value
 
     # --- mutations: company
@@ -1002,7 +1017,7 @@ class Store:
     ) -> Company:
         name = (name or "").strip()
         if not name:
-            raise ValidationError({"name": "name is required"})
+            raise ValidationError({"name": _("name is required")})
         country = self._coerce_enum(normalise_country(country), Country, "country", True, "")
         source = self._coerce_enum(source, Source, "source", True, "other")
         stage = self._coerce_stage(stage)
@@ -1072,7 +1087,7 @@ class Store:
         open one, touches no item."""
         company = self._current(slug)
         if company is None:
-            raise ValidationError({"slug": f"unknown company {slug!r}"})
+            raise ValidationError({"slug": _("unknown company %(company)r") % {"company": slug}})
         old_stage = company.stage
         new = Company(**{k: getattr(company, k) for k in COMPANY_COPY_FIELDS})
         new.stages = self.stages
@@ -1085,7 +1100,7 @@ class Store:
         if "name" in fields:
             name = (fields["name"] or "").strip()
             if not name:
-                raise ValidationError({"name": "name is required"})
+                raise ValidationError({"name": _("name is required")})
             new.name = name
         if "website" in fields:
             new.website = normalise_website(fields["website"])
@@ -1215,9 +1230,10 @@ class Store:
         that has none yet. Existing entries are never rewritten."""
         company = self._current(slug)
         if company is None:
-            raise ValidationError({"slug": f"unknown company {slug!r}"})
+            raise ValidationError({"slug": _("unknown company %(company)r") % {"company": slug}})
         if company.stage_history:
-            raise ValidationError({"stage_history": f"{slug} already has a stage history"})
+            raise ValidationError({"stage_history": _("%(slug)s already has a stage history")
+                                                    % {"slug": slug}})
         new = Company(**{k: getattr(company, k) for k in COMPANY_COPY_FIELDS})
         new.stages = self.stages
         new.extra = dict(company.extra)
@@ -1336,8 +1352,8 @@ class Store:
         Returns how many companies moved."""
         if move_to not in self.stages:
             raise ValidationError(
-                {"move_to": f"unknown stage {move_to!r} "
-                            f"(allowed: {', '.join(self.stages.names)})"})
+                {"move_to": _("unknown stage %(value)r (allowed: %(allowed)s)")
+                            % {"value": move_to, "allowed": ", ".join(self.stages.names)}})
         self.load()
         movers = sorted((c for c in self.companies.values() if c.stage == name),
                         key=lambda c: c.slug)
@@ -1345,7 +1361,8 @@ class Store:
         if (movers and self.stages.requires_reason(move_to) and not reason
                 and any(not c.lost_reason for c in movers)):
             raise ValidationError(
-                {"lost_reason": f"a reason is needed to move companies to {move_to}"})
+                {"lost_reason": _("a reason is needed to move companies to %(stage)s")
+                                % {"stage": move_to}})
         if not movers:
             return 0
         n = len(movers)
@@ -1397,13 +1414,13 @@ class Store:
         """(company, record) -- the record is the company or one of its contacts."""
         company = self._current(slug)
         if company is None:
-            raise ValidationError({"slug": f"unknown company {slug!r}"})
+            raise ValidationError({"slug": _("unknown company %(company)r") % {"company": slug}})
         if not contact:
             return company, company
         person = company.contacts.get(contact)
         if person is None:
-            raise ValidationError({"contact": f"unknown contact {contact!r} "
-                                              f"for {slug!r}"})
+            raise ValidationError({"contact": _("unknown contact %(contact)r for %(record)r")
+                                              % {"contact": contact, "record": slug}})
         return company, person
 
     def _write_owner(self, company: Company, record) -> None:
@@ -1419,11 +1436,11 @@ class Store:
         off or delete the wrong line without saying anything.
         """
         if not 0 <= index < len(record.tasks):
-            raise ValidationError({"task": "that task is no longer there; reload the page"})
+            raise ValidationError({"task": _("that task is no longer there; reload the page")})
         task = record.tasks[index]
         if text and " ".join(text.split()) != task.text:
-            raise ValidationError({"task": "that task has changed since the page was "
-                                           "loaded; reload and try again"})
+            raise ValidationError({"task": _("that task has changed since the page was "
+                                           "loaded; reload and try again")})
         return task
 
     @_locked
@@ -1432,7 +1449,7 @@ class Store:
         company, record = self._task_owner(slug, contact)
         text = " ".join((text or "").split())
         if not text:
-            raise ValidationError({"text": "a task needs a line of text"})
+            raise ValidationError({"text": _("a task needs a line of text")})
         task = Task(text=text, due=self._coerce_date(due, "due"),
                     type=self._coerce_type(type))
         record.tasks = [*record.tasks, task]
@@ -1494,19 +1511,19 @@ class Store:
         is written when nothing changes."""
         new_text = " ".join((new_text or "").split())
         if not new_text:
-            raise ValidationError({"text": "a task needs a line of text"})
+            raise ValidationError({"text": _("a task needs a line of text")})
         new_due = self._coerce_date(due, "due")
         if index is None:
             company = self._current(slug)
             if company is None:
-                raise ValidationError({"slug": f"unknown company {slug!r}"})
+                raise ValidationError({"slug": _("unknown company %(company)r") % {"company": slug}})
             if not company.has_next_step:
-                raise ValidationError({"task": "that task is no longer there; reload the page"})
+                raise ValidationError({"task": _("that task is no longer there; reload the page")})
             if text and " ".join(text.split()) != " ".join(company.next_step.split()):
-                raise ValidationError({"task": "that task has changed since the page was "
-                                               "loaded; reload and try again"})
+                raise ValidationError({"task": _("that task has changed since the page was "
+                                               "loaded; reload and try again")})
             if company.next_step_done:
-                raise ValidationError({"task": "reopen the task before editing it"})
+                raise ValidationError({"task": _("reopen the task before editing it")})
             if (new_text, new_due) == (company.next_step, company.next_step_due):
                 return
             self.update_company(slug, next_step=new_text, next_step_due=new_due,
@@ -1515,7 +1532,7 @@ class Store:
         company, record = self._task_owner(slug, contact)
         task = self._task_at(record, index, text)
         if task.done:
-            raise ValidationError({"task": "reopen the task before editing it"})
+            raise ValidationError({"task": _("reopen the task before editing it")})
         if (new_text, new_due) == (task.text, task.due):
             return
         task.text, task.due = new_text, new_due
@@ -1595,11 +1612,11 @@ class Store:
         a = self._current(keep)
         b = self._current(drop) if drop != keep else a
         if a is None:
-            raise ValidationError({"keep": f"unknown company {keep!r}"})
+            raise ValidationError({"keep": _("unknown company %(company)r") % {"company": keep}})
         if b is None:
-            raise ValidationError({"drop": f"unknown company {drop!r}"})
+            raise ValidationError({"drop": _("unknown company %(company)r") % {"company": drop}})
         if keep == drop:
-            raise ValidationError({"drop": "a company cannot be merged into itself"})
+            raise ValidationError({"drop": _("a company cannot be merged into itself")})
         merged = Company(**{k: getattr(a, k) for k in COMPANY_COPY_FIELDS})
         merged.stages = self.stages
         for field_name in COMPANY_MERGE_FIELDS:
@@ -1661,8 +1678,9 @@ class Store:
         disk is refused: there is deliberately no way to delete your own companies."""
         company = self._current(slug)
         if company is None or not company.is_sample:
-            raise ValidationError({"slug": f"{slug!r} is not the sample account; Hermit "
-                                           "CRM does not delete your own companies"})
+            raise ValidationError({"slug": _("%(slug)r is not the sample account; Hermit "
+                                             "CRM does not delete your own companies")
+                                          % {"slug": slug}})
         self._touch(self.company_dir(slug))
         shutil.rmtree(self.company_dir(slug))
         self.companies.pop(slug, None)
@@ -1677,15 +1695,15 @@ class Store:
         choices = choices or {}
         company = self._current(company_slug)
         if company is None:
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         a = company.contacts.get(keep)
         b = company.contacts.get(drop)
         if a is None:
-            raise ValidationError({"keep": f"unknown contact {keep!r}"})
+            raise ValidationError({"keep": _("unknown contact %(contact)r") % {"contact": keep}})
         if b is None:
-            raise ValidationError({"drop": f"unknown contact {drop!r}"})
+            raise ValidationError({"drop": _("unknown contact %(contact)r") % {"contact": drop}})
         if keep == drop:
-            raise ValidationError({"drop": "a contact cannot be merged into itself"})
+            raise ValidationError({"drop": _("a contact cannot be merged into itself")})
         merged = Contact(**{k: getattr(a, k) for k in CONTACT_COPY_FIELDS})
         merged.extra = self._merge_extra(a.extra, b.extra, choices)
         merged.tasks = [*a.tasks, *b.tasks]   # never chosen between; see above
@@ -1694,7 +1712,7 @@ class Store:
                 field_name, getattr(a, field_name), getattr(b, field_name),
                 choices.get(field_name)))
         if not merged.first_name and not merged.last_name:
-            raise ValidationError({"first_name": "first name is required"})
+            raise ValidationError({"first_name": _("first name is required")})
         created = [c for c in (a.created, b.created) if c]
         merged.created = min(created) if created else a.created
         merged.updated = self.now()
@@ -1725,11 +1743,11 @@ class Store:
                        custom=None, language="") -> Contact:
         company = self._current(company_slug)
         if company is None:
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         first_name = " ".join((first_name or "").split())
         last_name = " ".join((last_name or "").split())
         if not first_name and not last_name:
-            raise ValidationError({"first_name": "first name is required"})
+            raise ValidationError({"first_name": _("first name is required")})
         name = f"{first_name} {last_name}".strip()
         now = self.now()
         existing = set(company.contacts)
@@ -1767,10 +1785,10 @@ class Store:
                        **fields) -> Contact:
         company = self._current(company_slug)
         if company is None:
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         contact = company.contacts.get(cslug)
         if contact is None:
-            raise ValidationError({"contact": f"unknown contact {cslug!r}"})
+            raise ValidationError({"contact": _("unknown contact %(contact)r") % {"contact": cslug}})
         new = Contact(**{k: getattr(contact, k) for k in (
             "first_name", "last_name", "slug", "title", "linkedin", "email", "phone",
             "role", "language", "tasks", "created", "updated", "notes")})
@@ -1782,7 +1800,7 @@ class Store:
         if "last_name" in fields:
             new.last_name = " ".join((fields["last_name"] or "").split())
         if not new.first_name and not new.last_name:
-            raise ValidationError({"first_name": "first name is required"})
+            raise ValidationError({"first_name": _("first name is required")})
         if "title" in fields:
             new.title = (fields["title"] or "").strip()
         if "linkedin" in fields:
@@ -1815,10 +1833,10 @@ class Store:
         record of what happened survives. One commit for all of it."""
         company = self._current(company_slug)
         if company is None:
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         contact = company.contacts.get(cslug)
         if contact is None:
-            raise ValidationError({"contact": f"unknown contact {cslug!r}"})
+            raise ValidationError({"contact": _("unknown contact %(contact)r") % {"contact": cslug}})
         linked = [i.id for i in company.interactions if i.contact == cslug]
         message = f"contact: {company_slug}/{cslug} deleted"
         if linked:
@@ -1856,7 +1874,7 @@ class Store:
                            attachments: Sequence[Incoming | Attachment] = ()) -> Interaction:
         company = self._current(company_slug)
         if company is None:
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         subject = (subject or "").strip()
         channel = self._coerce_enum(channel, Channel, "channel", False)
         direction = ("" if channel == Channel.NOTE.value
@@ -1864,7 +1882,7 @@ class Store:
         contact = (contact or "").strip()
         if contact and contact not in company.contacts:
             raise ValidationError(
-                {"contact": f"unknown contact {contact!r} for {company_slug!r}"}
+                {"contact": _("unknown contact %(contact)r for %(record)r") % {"contact": contact, "record": company_slug}}
             )
         when = self._coerce_datetime(date, "date") or self.now()
         call_outcome, call_type = self._coerce_call_fields(channel, direction,
@@ -1891,7 +1909,7 @@ class Store:
         for att in attachments:  # a reference to a file already stored must resolve
             if isinstance(att, Attachment) and not self.attachment_path(
                     company_slug, att.file).exists():
-                raise ValidationError({"files": f"{att.name} is not in this company's files"})
+                raise ValidationError({"files": _("%(name)s is not in this company's files") % {"name": att.name}})
         message = (f"interaction: {company_slug} {it.label} "
                    f"{it.contact_label} {when:%Y-%m-%dT%H:%M}")
         # A logged interaction means contact was made: a prospect becomes
@@ -1935,10 +1953,10 @@ class Store:
                            remove_files: Sequence[str] = (), **fields) -> Interaction:
         company = self._current(company_slug)
         if company is None:
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         old = next((i for i in company.interactions if i.id == id), None)
         if old is None:
-            raise ValidationError({"id": f"unknown interaction {id!r}"})
+            raise ValidationError({"id": _("unknown interaction %(id)r") % {"id": id}})
         new = Interaction(**{k: getattr(old, k) for k in INTERACTION_COPY_FIELDS})
         new.extra = dict(old.extra)
         new.attachments = list(old.attachments)
@@ -1953,7 +1971,7 @@ class Store:
         if "date" in fields:
             when = self._coerce_datetime(fields["date"], "date")
             if when is None:
-                raise ValidationError({"date": "date is required"})
+                raise ValidationError({"date": _("date is required")})
             new.date = when
         if "channel" in fields:
             new.channel = self._coerce_enum(fields["channel"], Channel, "channel", False)
@@ -1963,12 +1981,12 @@ class Store:
             new.direction = self._coerce_enum(fields["direction"], Direction,
                                               "direction", False)
         elif not new.direction:
-            raise ValidationError({"direction": "direction is required"})
+            raise ValidationError({"direction": _("direction is required")})
         if "contact" in fields:
             contact = (fields["contact"] or "").strip()
             if contact and contact not in company.contacts:
                 raise ValidationError(
-                    {"contact": f"unknown contact {contact!r} for {company_slug!r}"}
+                    {"contact": _("unknown contact %(contact)r for %(record)r") % {"contact": contact, "record": company_slug}}
                 )
             new.contact = contact
         if "subject" in fields:
@@ -2023,10 +2041,10 @@ class Store:
         update_interaction does, so pages see it gone at once."""
         company = self._current(company_slug)
         if company is None:
-            raise ValidationError({"company": f"unknown company {company_slug!r}"})
+            raise ValidationError({"company": _("unknown company %(company)r") % {"company": company_slug}})
         it = next((i for i in company.interactions if i.id == id), None)
         if it is None:
-            raise ValidationError({"id": f"unknown interaction {id!r}"})
+            raise ValidationError({"id": _("unknown interaction %(id)r") % {"id": id}})
         gone = self.interaction_file(company_slug, id)
         self._touch(gone)
         gone.unlink(missing_ok=True)

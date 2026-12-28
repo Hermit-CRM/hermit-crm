@@ -30,6 +30,7 @@ from fastapi.responses import HTMLResponse
 
 from .. import mailboxes, secrets, send
 from .. import setup as setup_steps
+from ..i18n import gettext as _
 from ._ctx import ctx
 
 router = APIRouter()
@@ -147,7 +148,7 @@ async def mailbox_test(request: Request, box_id: str, csrf_token: str = Form("")
     c.check_csrf(csrf_token)
     state = request.app.state
     if box_id not in mailboxes.load(c.config).ids:
-        return _flashed(f"There is no mailbox {box_id}.")
+        return _flashed(_("There is no mailbox %(box_id)s.") % {"box_id": box_id})
     result = await run_in_threadpool(
         lambda: send.send_test(c.root, dict(c.config), smtp_factory=state.send_smtp,
                                imap_factory=state.send_imap, box_id=box_id))

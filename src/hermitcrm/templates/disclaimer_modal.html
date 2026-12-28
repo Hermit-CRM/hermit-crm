@@ -4,8 +4,8 @@
 <div class="modal-backdrop" role="dialog" aria-modal="true"
      aria-labelledby="disclaimer-title">
   <div class="modal-card">
-    <h2 id="disclaimer-title">Before you start</h2>
-    <p class="small">Three things to know. They are not going to be asked again.</p>
+    <h2 id="disclaimer-title">{{ _('Before you start') }}</h2>
+    <p class="small">{{ _('Three things to know. They are not going to be asked again.') }}</p>
     <ul class="disclaimer-points">
       {% for heading, body in disclaimer_points %}
       <li><strong>{{ heading }}</strong><br>{{ body }}</li>
@@ -16,15 +16,11 @@
       <input type="hidden" name="back" value="{{ ask_page }}">
       <label class="disclaimer-tick">
         <input type="checkbox" name="accepted" value="1" required>
-        <span>I have read and accept the
-          {# a new tab, or the modal would sit on top of the page it just opened,
-             and leaving this one would lose the tick #}
-          <a href="/help/disclaimer" target="_blank" rel="noopener">disclaimer</a>
-          and the
-          <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache 2.0 licence</a>.</span>
+        <span>{# a new tab, or the modal would sit on top of the page it just opened,
+             and leaving this one would lose the tick #}{% trans d='/help/disclaimer', l='https://www.apache.org/licenses/LICENSE-2.0' %}I have read and accept the <a href="{{ d }}" target="_blank" rel="noopener">disclaimer</a> and the <a href="{{ l }}" target="_blank" rel="noopener">Apache 2.0 licence</a>.{% endtrans %}</span>
       </label>
       <div class="step-actions">
-        <button type="submit">Continue</button>
+        <button type="submit">{{ _('Continue') }}</button>
       </div>
     </form>
   </div>

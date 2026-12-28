@@ -35,6 +35,8 @@ from starlette.datastructures import QueryParams
 
 from .. import enrolments, messaging, outreach, seqrun, seqtoday, sequences, suppress  # noqa: F401  (seqtoday registers)
 from .. import mailboxes, seqedit
+from .. import i18n
+from ..i18n import gettext as _, ngettext
 from ..store import load_config
 from ._ctx import ctx
 
@@ -97,7 +99,7 @@ def _refs(c, params, defs) -> tuple[list[str], int]:
 def _names(store, refs) -> dict[str, tuple[str, str]]:
     out = {}
     for ref in refs:
-        cslug, _, pslug = ref.partition("/")
+        cslug, _sep, pslug = ref.partition("/")
         company = store.get(cslug)
         contact = company.contacts.get(pslug) if company is not None else None
         out[ref] = ((contact.name if contact is not None else pslug),
@@ -123,7 +125,8 @@ def ai_tools(request: Request):
     app = request.app
     enricher = app.state.enricher.with_tier("medium")
     if not enricher.available:
-        return None, f"The AI CLI is not available: {enricher.unavailable_reason()}"
+        return None, _("The AI CLI is not available: %(why)s") % {
+            "why": enricher.unavailable_reason()}
     problem = routines.ai_problem(enricher)
     if problem:
         return None, problem
@@ -154,7 +157,9 @@ def _start_prepare(request: Request, ids: list[str], batch: str):
     researcher, drafter = tools
     n = len(ids)
     job = request.app.state.jobs.start(
-        seqrun.PREPARE_KIND, f"Prepare {n} enrolment{'s' if n != 1 else ''}",
+        seqrun.PREPARE_KIND,
+        ngettext("Prepare %(count)s enrolment", "Prepare %(count)s enrolments", n)
+        % {"count": n},
         lambda report: seqrun.prepare_all(store, ids, researcher, drafter, report),
         back="/sequences?tab=review", params={"ids": list(ids), "batch": batch})
     return job, ""
@@ -199,6 +204,7 @@ async def enrol_post(request: Request, csrf_token: str = Form(""), sequence: str
         + [("anyway", a) for a in anyway]))
     refs = list(dict.fromkeys(contact))[:MAX_ENROL]
 
+    @i18n.english()         # the rows' reasons and warnings are saved with the enrolment
     def work():
         plan = seqrun.preview(c.store, sequence, refs, anyway=anyway, config=c.config)
         return plan, (seqrun.enrol(c.store, plan) if plan.rows else [])
@@ -206,21 +212,24 @@ async def enrol_post(request: Request, csrf_token: str = Form(""), sequence: str
     try:
         plan, made = await run_in_threadpool(work)
     except (sequences.SequenceError, outreach.OutreachError) as exc:
-        return _flashed(again, f"Not enrolled: {exc}")
+        return _flashed(again, _("Not enrolled: %(why)s") % {"why": exc})
     if not made:
         names = _names(c.store, [r.record for r in plan.left_out])
-        why = "; ".join(f"{names[r.record][0]}: {r.reason}" for r in plan.left_out[:5])
-        return _flashed(again, f"Nobody enrolled. {why}".rstrip())
-    done = f"Enrolled {len(made)}"
-    left = f" ({len(plan.left_out)} left out)" if plan.left_out else ""
+        why = "; ".join(f"{names[r.record][0]}: {i18n.stored(r.reason)}" for r in plan.left_out[:5])
+        return _flashed(again, (_("Nobody enrolled. %(why)s") % {"why": why}).rstrip())
+    done = _("Enrolled %(count)s") % {"count": len(made)}
+    left = _(" (%(count)s left out)") % {"count": len(plan.left_out)} if plan.left_out else ""
     preparing = [e.id for e in made if e.state == "preparing"]
     if not preparing:
-        return _flashed("/sequences?tab=review", f"{done}{left}: they wait in Review.")
+        return _flashed("/sequences?tab=review",
+                        _("%(done)s%(left)s: they wait in Review.") % {"done": done, "left": left})
     job, problem = _start_prepare(request, preparing, made[0].batch)
     if job is None:
         return _flashed("/sequences?tab=review",
-                        f"{done}{left}. {len(preparing)} wait to be prepared: {problem}. "
-                        "Prepare them again here when the AI is available.")
+                        _("%(done)s%(left)s. %(count)s wait to be prepared: %(problem)s. "
+                          "Prepare them again here when the AI is available.")
+                        % {"done": done, "left": left, "count": len(preparing),
+                           "problem": problem})
     return _goto(f"/jobs/{job.id}")
 
 
@@ -233,14 +242,15 @@ async def prepare_again(request: Request, eid: str, csrf_token: str = Form("")):
         raise HTTPException(status_code=404, detail=f"unknown enrolment {eid!r}")
     back = "/sequences?tab=review"
     if e.state != "preparing":
-        return _flashed(back, f"Not done: {eid} is {e.state}; only an enrolment that is "
-                              "preparing can be prepared")
+        return _flashed(back, _("Not done: %(eid)s is %(state)s; only an enrolment that is "
+                                "preparing can be prepared")
+                        % {"eid": eid, "state": e.state})
     running = preparing_job(request, eid)
     if running is not None:
         return _goto(f"/jobs/{running.id}")
     job, problem = _start_prepare(request, [eid], e.batch)
     if job is None:
-        return _flashed(back, f"Not done: {problem}")
+        return _flashed(back, _("Not done: %(why)s") % {"why": problem})
     return _goto(f"/jobs/{job.id}")
 
 
@@ -265,7 +275,7 @@ async def _act(request: Request, eid: str, back: str, work, done, *,
     try:
         result = await run_in_threadpool(held_work)
     except ACTION_ERRORS as exc:
-        return _flashed(back, f"Not done: {exc}")
+        return _flashed(back, _("Not done: %(why)s") % {"why": exc})
     await run_in_threadpool(lambda: seqrun.run(c.root, store=c.store, only=eid))
     return _flashed(back, done(result) if callable(done) else done)
 
@@ -277,7 +287,7 @@ async def step_done(request: Request, eid: str, csrf_token: str = Form(""),
     n = _step(step)
     return await _act(request, eid, back,
                       lambda store: seqrun.step_done(store, eid, step=n, note=note),
-                      f"Step {n} done.")
+                      _("Step %(n)s done.") % {"n": n})
 
 
 @router.post("/sequences/{eid}/skip")
@@ -287,7 +297,7 @@ async def step_skip(request: Request, eid: str, csrf_token: str = Form(""),
     n = _step(step)
     return await _act(request, eid, back,
                       lambda store: seqrun.skip_step(store, eid, n, note),
-                      f"Step {n} skipped.")
+                      _("Step %(n)s skipped.") % {"n": n})
 
 
 @router.post("/sequences/{eid}/whatsapp-sent")
@@ -297,7 +307,7 @@ async def whatsapp_sent(request: Request, eid: str, csrf_token: str = Form(""),
     n = _step(step)
     return await _act(request, eid, back,
                       lambda store: seqrun.whatsapp_sent(store, eid, n),
-                      "Logged: the WhatsApp message is on their page exactly as approved.")
+                      _("Logged: the WhatsApp message is on their page exactly as approved."))
 
 
 
@@ -319,11 +329,11 @@ def _preparing_state(request: Request, e: enrolments.Enrolment) -> dict:
     nothing is preparing it (interrupted, or the AI was not available)."""
     job = preparing_job(request, e.id)
     if job is not None:
-        return {"state": "running", "job": job, "text": "being prepared"}
+        return {"state": "running", "job": job, "text": _("being prepared")}
     if e.stop_note:
-        return {"state": "failed", "job": None, "text": e.stop_note}
+        return {"state": "failed", "job": None, "text": i18n.stored(e.stop_note)}
     return {"state": "idle", "job": None,
-            "text": "not prepared (interrupted, or the AI was not available)"}
+            "text": _("not prepared (interrupted, or the AI was not available)")}
 
 
 def _findings(items) -> list:
@@ -384,11 +394,12 @@ def card(request: Request, e: enrolments.Enrolment) -> dict:
                       "ai": bool(item is not None and item.ai_body),
                       "flags": list(item.flags) if item is not None else [],
                       "from": mail_from(item)})
-    blocked = no_text or ("fix the problems first" if problems else "")
+    blocked = no_text or (_("fix the problems first") if problems else "")
     try:
         move = _move(c, e, items)
     except Exception as exc:          # a broken list or file: the card stays up
-        move = {"boxes": [], "checked": False, "wait": f"the mailboxes cannot be read ({exc})"}
+        move = {"boxes": [], "checked": False,
+                "wait": _("the mailboxes cannot be read (%(why)s)") % {"why": exc}}
     return {
         "e": e, "company": company, "contact": contact, "steps": steps,
         "problems": problems, "blocked": blocked,
@@ -433,7 +444,8 @@ def _broken_card(c, e, company, contact, exc) -> dict:
     """The card of an enrolment one of whose files cannot be read: no texts and
     no Approve, the problem named, Pause and Stop still there."""
     return {"e": e, "company": company, "contact": contact, "steps": [], "problems": {},
-            "blocked": f"a file of it cannot be read ({exc}); fix the file", "code": "",
+            "blocked": _("a file of it cannot be read (%(why)s); fix the file") % {"why": exc},
+            "code": "",
             "findings": [], "preparing": None, "changed": [], "changed_code": "",
             "ooo": seqrun._ooo_paused(e), "broken": str(exc), "move": None}
 
@@ -489,7 +501,9 @@ def sequences_page(request: Request, tab: str = "", page: str = "1"):
               "library": len(library.sequences)}
     tab = tab if tab in dict(TABS) else ("review" if counts["review"] else "due")
     n = _page_number(page)
-    out: dict = {"tab": tab, "tabs": [(k, label, counts[k]) for k, label in TABS],
+    names = {"due": _("Due"), "review": _("Review"), "active": _("Active"),
+             "needs": _("Needs you"), "finished": _("Finished"), "library": _("Library")}
+    out: dict = {"tab": tab, "tabs": [(k, names[k], counts[k]) for k, _label in TABS],
                  "page": n, "pages": 1, "total": len(every), "rows": [], "cards": []}
     if tab == "due":
         out["due"] = due
@@ -552,17 +566,18 @@ async def approve_ready_post(request: Request, csrf_token: str = Form(""),
     c.check_csrf(csrf_token)
     wanted = {}
     for value in pick:
-        eid, _, code = value.partition(":")
+        eid, _sep, code = value.partition(":")
         if eid:
             wanted[eid] = code
     try:
         done, not_done = await run_in_threadpool(seqrun.approve_ready, c.store, wanted)
     except ACTION_ERRORS as exc:
-        return _flashed("/sequences?tab=review", f"Not done: {exc}")
-    text = f"Approved {len(done)}."
+        return _flashed("/sequences?tab=review", _("Not done: %(why)s") % {"why": exc})
+    text = _("Approved %(count)s.") % {"count": len(done)}
     if not_done:
-        text += " Not approved: " + "; ".join(not_done[:5])
-        text += f" (and {len(not_done) - 5} more)" if len(not_done) > 5 else ""
+        text += _(" Not approved: %(why)s") % {"why": "; ".join(not_done[:5])}
+        text += _(" (and %(count)s more)") % {"count": len(not_done) - 5} \
+            if len(not_done) > 5 else ""
     return _flashed("/sequences?tab=review", text)
 
 
@@ -577,22 +592,22 @@ async def _all(request: Request, csrf_token: str, work, done: str):
     try:
         ids = await run_in_threadpool(held_work)
     except ACTION_ERRORS as exc:
-        return _flashed("/sequences?tab=active", f"Not done: {exc}")
+        return _flashed("/sequences?tab=active", _("Not done: %(why)s") % {"why": exc})
     for eid in ids:
         await run_in_threadpool(lambda e=eid: seqrun.run(c.root, store=c.store, only=e))
-    return _flashed("/sequences?tab=active", done.format(n=len(ids)))
+    return _flashed("/sequences?tab=active", done % {"count": len(ids)})
 
 
 @router.post("/sequences/pause-all")
 async def pause_all(request: Request, csrf_token: str = Form("")):
     return await _all(request, csrf_token, lambda store: seqrun.pause_all(store),
-                      "Paused {n}. Resume all picks them up again.")
+                      _("Paused %(count)s. Resume all picks them up again."))
 
 
 @router.post("/sequences/resume-all")
 async def resume_all(request: Request, csrf_token: str = Form("")):
     return await _all(request, csrf_token, lambda store: seqrun.resume_all(store),
-                      "Resumed {n}.")
+                      _("Resumed %(count)s."))
 
 
 # ------------------------------------------------------------------ library
@@ -655,7 +670,7 @@ def _editor(request: Request, table: dict, *, old_id: str, base: str,
         framework_ids = list(frameworks.load(c.root).ids)
     except Exception:           # a broken frameworks file is `check`'s to report
         framework_ids = []
-    outcomes, _ = sequences.parse_args(c.root, c.config)
+    outcomes, _ignored = sequences.parse_args(c.root, c.config)
     steps, seen_email = [], False
     for n, step in enumerate(table.get("step", []), start=1):
         if not isinstance(step, dict):
@@ -712,12 +727,13 @@ async def library_save(request: Request, csrf_token: str = Form("")):
     old_id, base = str(form.get("old_id") or ""), str(form.get("base") or "")
     table, problems = sequences.table_from_form(form)
     steps = table["step"]
-    kind, _, arg = action.partition(":")
+    kind, _sep, arg = action.partition(":")
     at = int(arg) if re.fullmatch(r"[0-9]{1,3}", arg) else 0
     if kind != "save":
         if kind == "add":
             if len(steps) >= sequences.MAX_STEPS:
-                problems.append(f"a sequence has at most {sequences.MAX_STEPS} steps")
+                problems.append(_("a sequence has at most %(max)s steps")
+                                % {"max": sequences.MAX_STEPS})
             else:
                 steps.append(dict(NEW_STEP))
         elif kind == "remove" and 1 <= at <= len(steps):
@@ -734,24 +750,29 @@ async def library_save(request: Request, csrf_token: str = Form("")):
         asks = []
         open_ = sum(_of_sequence(c.root, old_id).values())
         if open_:
-            asks.append(f"{open_} open enrolment{'s' if open_ != 1 else ''} of '{old_id}' keep "
-                        "running from their own copy of the steps, under the old id.")
+            asks.append(ngettext(
+                "%(count)s open enrolment of '%(id)s' keep running from their own copy of "
+                "the steps, under the old id.",
+                "%(count)s open enrolments of '%(id)s' keep running from their own copy of "
+                "the steps, under the old id.", open_) % {"count": open_, "id": old_id})
         if sequences.origin(c.root, old_id) == "override":
-            asks.append(f"The shipped {old_id} comes back in the Library under its own id.")
+            asks.append(_("The shipped %(id)s comes back in the Library under its own id.")
+                        % {"id": old_id})
         if asks:
             return _editor(request, table, old_id=old_id, base=base, rename_ask=True,
-                           problems=asks + ["Tick Rename anyway and save again to rename it."])
+                           problems=asks + [_("Tick Rename anyway and save again to rename it.")])
     try:
         message = await run_in_threadpool(sequences.save, c.store, table, old_id=old_id,
                                           base=base)
     except sequences.SequenceProblems as exc:
         return _editor(request, table, old_id=old_id, base=base, problems=exc.problems)
     if not message:
-        return _flashed("/sequences?tab=library", "Nothing changed: the sequence reads the "
-                        "same as before.")
+        return _flashed("/sequences?tab=library", _("Nothing changed: the sequence reads the "
+                        "same as before."))
     # The enrolments waiting in Review carry the id they were enrolled under.
     return _flashed(f"/sequences?tab=library&saved={quote(old_id if renamed else new_id)}",
-                    f"Saved {table['name'] or new_id}. It applies to new enrolments.")
+                    _("Saved %(name)s. It applies to new enrolments.")
+                    % {"name": table["name"] or new_id})
 
 
 @router.post("/sequences/library/{sid}/remove")
@@ -762,18 +783,22 @@ async def library_remove(request: Request, sid: str, csrf_token: str = Form(""),
     open_ = sum(_of_sequence(c.root, sid).values())
     if open_ and remove_ok != "1":
         return _flashed("/sequences?tab=library",
-                        f"Not removed: {open_} open enrolment{'s' if open_ != 1 else ''} of "
-                        f"{sid} keep running from their own copy of the steps. Tick Remove "
-                        "anyway and remove it again.")
+                        ngettext("Not removed: %(count)s open enrolment of %(id)s keep running "
+                                 "from their own copy of the steps. Tick Remove anyway and "
+                                 "remove it again.",
+                                 "Not removed: %(count)s open enrolments of %(id)s keep running "
+                                 "from their own copy of the steps. Tick Remove anyway and "
+                                 "remove it again.", open_) % {"count": open_, "id": sid})
     override = sequences.origin(c.root, sid) == "override"
     try:
         await run_in_threadpool(lambda: sequences.remove(c.store, sid, base=base))
     except sequences.SequenceProblems as exc:
-        return _flashed("/sequences?tab=library", f"Not removed: {exc}")
+        return _flashed("/sequences?tab=library", _("Not removed: %(why)s") % {"why": exc})
     if override:
-        return _flashed("/sequences?tab=library", f"Back to the shipped version of {sid}.")
-    return _flashed("/sequences?tab=library", f"Removed {sid}. Open enrolments of it keep "
-                    "running from their own copy of the steps.")
+        return _flashed("/sequences?tab=library",
+                        _("Back to the shipped version of %(id)s.") % {"id": sid})
+    return _flashed("/sequences?tab=library", _("Removed %(id)s. Open enrolments of it keep "
+                    "running from their own copy of the steps.") % {"id": sid})
 
 
 @router.get("/sequences/{eid}", response_class=HTMLResponse)
@@ -810,10 +835,11 @@ def _typed(form) -> dict[int, dict]:
 
 
 def _approved(result) -> str:
-    _, saved = result
-    text = "Approved: the first step goes out when it is due."
+    _ignored, saved = result
+    text = _("Approved: the first step goes out when it is due.")
     if saved:
-        text += f" Your change to step {', '.join(str(n) for n in saved)} was saved first."
+        text += _(" Your change to step %(steps)s was saved first.") % {
+            "steps": ", ".join(str(n) for n in saved)}
     return text
 
 
@@ -833,7 +859,7 @@ async def reapprove(request: Request, eid: str, csrf_token: str = Form(""),
     ctx(request).check_csrf(csrf_token)
     return await _act(request, eid, back,
                       lambda store: seqrun.reapprove(store, eid, shown=shown or "-"),
-                      "Approved again.", default="/sequences?tab=needs")
+                      _("Approved again."), default="/sequences?tab=needs")
 
 
 @router.post("/sequences/{eid}/decline")
@@ -842,7 +868,7 @@ async def decline(request: Request, eid: str, csrf_token: str = Form(""),
     ctx(request).check_csrf(csrf_token)
     return await _act(request, eid, back,
                       lambda store: seqrun.decline(store, eid, reason, note),
-                      "Declined: nothing of it is sent.", default="/sequences?tab=review")
+                      _("Declined: nothing of it is sent."), default="/sequences?tab=review")
 
 
 @router.post("/sequences/{eid}/pause")
@@ -851,7 +877,7 @@ async def pause(request: Request, eid: str, csrf_token: str = Form(""),
     ctx(request).check_csrf(csrf_token)
     return await _act(request, eid, back,
                       lambda store: seqrun.pause(store, eid, note or "paused by you"),
-                      "Paused.", default=_here(request, eid))
+                      _("Paused."), default=_here(request, eid))
 
 
 @router.post("/sequences/{eid}/resume")
@@ -859,7 +885,7 @@ async def resume(request: Request, eid: str, csrf_token: str = Form(""),
                  back: str = Form("")):
     ctx(request).check_csrf(csrf_token)
     return await _act(request, eid, back, lambda store: seqrun.resume(store, eid),
-                      "Resumed.", default=_here(request, eid))
+                      _("Resumed."), default=_here(request, eid))
 
 
 @router.post("/sequences/{eid}/stop")
@@ -868,7 +894,7 @@ async def stop(request: Request, eid: str, csrf_token: str = Form(""),
     ctx(request).check_csrf(csrf_token)
     return await _act(request, eid, back,
                       lambda store: seqrun.stop(store, eid, "manual", note),
-                      "Stopped: nothing more of it is sent.", default=_here(request, eid))
+                      _("Stopped: nothing more of it is sent."), default=_here(request, eid))
 
 
 @router.post("/sequences/{eid}/move")
@@ -878,7 +904,7 @@ async def move(request: Request, eid: str, csrf_token: str = Form(""),
     ctx(request).check_csrf(csrf_token)
     lines: list[str] = []
 
-    def done(_) -> str:
+    def done(_result) -> str:
         return " ".join(line[:1].upper() + line[1:] + "." for line in lines)
 
     # `shown`: the tries_code of the open tries the card showed; a try that appeared
@@ -891,22 +917,25 @@ async def move(request: Request, eid: str, csrf_token: str = Form(""),
 
 
 def _edited(result) -> str:
-    _, rewritten = result
-    text = "Saved."
+    _ignored, rewritten = result
+    text = _("Saved.")
     if rewritten:
         steps = ", ".join(str(n) for n in rewritten)
-        text += f" The subject of step{'s' if len(rewritten) != 1 else ''} {steps} follows it."
+        text += ngettext(" The subject of step %(steps)s follows it.",
+                         " The subjects of steps %(steps)s follow it.",
+                         len(rewritten)) % {"steps": steps}
     return text
 
 
 def _saved(result) -> str:
     saved, followed = result
     if not saved:
-        return "Nothing changed."
-    text = f"Saved step {', '.join(str(n) for n in saved)}."
+        return _("Nothing changed.")
+    text = _("Saved step %(steps)s.") % {"steps": ", ".join(str(n) for n in saved)}
     if followed:
-        text += (f" The subject of step{'s' if len(followed) != 1 else ''} "
-                 f"{', '.join(str(n) for n in followed)} follows it.")
+        text += ngettext(" The subject of step %(steps)s follows it.",
+                         " The subjects of steps %(steps)s follow it.",
+                         len(followed)) % {"steps": ", ".join(str(n) for n in followed)}
     return text
 
 
@@ -927,7 +956,8 @@ async def edit(request: Request, eid: str, step: int, csrf_token: str = Form("")
                           _saved, default=default, hold=False)
     run_ = e.step_at(step)
     if run_ is None or not run_.item:
-        return _flashed(_back(back, default), f"Not done: step {step} has no text to edit")
+        return _flashed(_back(back, default),
+                        _("Not done: step %(step)s has no text to edit") % {"step": step})
     item_id = run_.item
     return await _act(request, eid, back,
                       lambda store: seqrun.edit_text(store, item_id, subject=subject,
@@ -945,9 +975,10 @@ async def regenerate(request: Request, eid: str, step: int, csrf_token: str = Fo
     default = f"/sequences/{eid}"
     tools, problem = ai_tools(request)
     if tools is None:
-        return _flashed(_back(back, default), f"Not done: {problem}")
+        return _flashed(_back(back, default), _("Not done: %(why)s") % {"why": problem})
     drafter = tools[1]
     return await _act(request, eid, back,
                       lambda store: seqrun.regenerate(store, eid, step, drafter, note),
-                      f"Step {step} regenerated: the old text is under Earlier versions.",
+                      _("Step %(step)s regenerated: the old text is under Earlier versions.")
+                      % {"step": step},
                       default=default, hold=False)

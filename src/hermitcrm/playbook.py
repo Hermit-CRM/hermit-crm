@@ -46,6 +46,8 @@ from pathlib import Path
 
 import yaml
 
+from .i18n import gettext as _
+
 FILENAME = "MESSAGING.md"
 DEFAULT_APPROACH = "My approach"
 APPROACH_PREFIX = "Approach: "
@@ -171,11 +173,12 @@ def parse_front(source: str | None) -> dict:
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f"line {mark.line + 2}: " if mark is not None else ""
-        raise PlaybookError(f"{where}not valid YAML ({getattr(exc, 'problem', '') or exc})")
+        raise PlaybookError(_("%(where)snot valid YAML (%(detail)s)") % {
+            "where": where, "detail": getattr(exc, "problem", "") or exc})
     if data is None:
         return {}
     if not isinstance(data, dict):
-        raise PlaybookError("the front matter is not a list of keys")
+        raise PlaybookError(_("the front matter is not a list of keys"))
     return data
 
 
@@ -707,16 +710,16 @@ def approach_gaps(approach: Approach) -> list[str]:
     """What an approach's readiness minimum still lacks, in words; [] when ready."""
     out = []
     if _validate_approach(approach.front, "approach"):
-        out.append("its front matter has problems (run `hermitcrm check`)")
+        out.append(_("its front matter has problems (run `hermitcrm check`)"))
     if not approach.offer_line or isinstance(approach.front.get("offer_line"), list):
-        out.append("an offer line (what you sell, in one sentence)")
+        out.append(_("an offer line (what you sell, in one sentence)"))
     if not any(approach.icp.get(k) for k in ICP_KEYS):
-        out.append("an ideal customer profile (at least one of industries, countries, "
-                   "a range, funding or positive signals)")
+        out.append(_("an ideal customer profile (at least one of industries, countries, "
+                     "a range, funding or positive signals)"))
     if not any(isinstance(s, dict) and s.get("titles") for s in approach.personas.values()):
-        out.append("one persona with the job titles it matches")
+        out.append(_("one persona with the job titles it matches"))
     if not approach.proof:
-        out.append("one proof line (a customer result)")
+        out.append(_("one proof line (a customer result)"))
     return out
 
 
@@ -724,14 +727,15 @@ def gaps(pb: Playbook) -> dict[str, list[str]]:
     """Per approach name, what it lacks. A file that is not set up, or whose front
     matter cannot be read, is one entry under ""."""
     if pb.error:
-        return {"": [f"the front matter of {FILENAME} cannot be read ({pb.error})"]}
+        return {"": [_("the front matter of %(file)s cannot be read (%(error)s)")
+                      % {"file": FILENAME, "error": pb.error}]}
     if not pb.exists:
-        return {"": [f"there is no {FILENAME}"]}
+        return {"": [_("there is no %(file)s") % {"file": FILENAME}]}
     if not pb.set_up:
-        return {"": [f"{FILENAME} is not set up for the outreach bot yet "
-                     "(`hermitcrm playbook upgrade`)"]}
+        return {"": [_("%(file)s is not set up for the outreach bot yet "
+                       "(`hermitcrm playbook upgrade`)") % {"file": FILENAME}]}
     if not pb.approaches:
-        return {"": ["an approach"]}
+        return {"": [_("an approach")]}
     return {o.name: approach_gaps(o) for o in pb.approaches}
 
 
@@ -744,9 +748,10 @@ def ready_approaches(pb: Playbook) -> list[Approach]:
 def gate_message(gaps_by_approach: dict[str, list[str]]) -> str:
     parts = [(f"{name}: " if name else "") + "; ".join(missing)
              for name, missing in gaps_by_approach.items() if missing]
-    return ("The outreach bot needs a filled playbook first. Missing: "
-            + " | ".join(parts) + ". Fill it in under Settings > Playbook "
-            "(/settings/playbook) or see `hermitcrm help playbook`.")
+    return (_("The outreach bot needs a filled playbook first. Missing: "
+              "%(missing)s. Fill it in under Settings > Playbook "
+              "(/settings/playbook) or see `hermitcrm help playbook`.")
+            % {"missing": " | ".join(parts)})
 
 
 def require_ready(root: Path | str, approach: str = "") -> list[Approach]:
@@ -769,12 +774,18 @@ def require_ready(root: Path | str, approach: str = "") -> list[Approach]:
     return ready
 
 
-COMPLETENESS = [
-    ("offer_line", "Offer line"), ("icp", "Ideal customer"), ("personas", "Personas"),
-    ("proof", "Proof"), ("disqualifiers", "Disqualifiers"), ("why", "Why you"),
-    ("voice", "Voice"), ("channels", "Channels"), ("donts", "Don'ts"),
-    ("lessons", "Lessons"),
-]
+# The parts an approach is complete with, in the order the meter lists them.
+COMPLETENESS = ("offer_line", "icp", "personas", "proof", "disqualifiers", "why", "voice",
+                "channels", "donts", "lessons")
+
+
+def _completeness_label(key: str) -> str:
+    """What a part is called on the meter, in the page's language."""
+    return {"offer_line": _("Offer line"), "icp": _("Ideal customer"),
+            "personas": _("Personas"), "proof": _("Proof"),
+            "disqualifiers": _("Disqualifiers"), "why": _("Why you"),
+            "voice": _("Voice"), "channels": _("Channels"),
+            "donts": _("Don'ts"), "lessons": _("Lessons")}.get(key, key)
 
 
 def completeness(approach: Approach) -> list[tuple[str, bool]]:
@@ -790,7 +801,7 @@ def completeness(approach: Approach) -> list[tuple[str, bool]]:
     }
     for key in ("why", "voice", "channels", "donts"):
         filled[key] = bool(approach.section(key))
-    return [(label, filled[key]) for key, label in COMPLETENESS]
+    return [(_completeness_label(key), filled[key]) for key in COMPLETENESS]
 
 
 # ------------------------------------------------------------- the bot's use
@@ -1111,16 +1122,17 @@ def text_head(text: str, body: str) -> str:
 def _block_span(body: str, name: str) -> tuple[int, int, int]:
     span = _approach_span(body, name)
     if span is None:
-        raise PlaybookError(f"the `# {APPROACH_PREFIX}{name}` heading was not found in {FILENAME}")
+        raise PlaybookError(_("the `# %(prefix)s%(name)s` heading was not found in %(file)s")
+                            % {"prefix": APPROACH_PREFIX, "name": name, "file": FILENAME})
     return span
 
 
 def name_problem(name: str) -> str:
     """Why a name cannot be an approach's, or ""."""
     if not name or ":" in name:
-        return "a name for this approach, one line without a colon"
+        return _("a name for this approach, one line without a colon")
     if re.search(r"\s#+$", name):
-        return "a name that does not end in a separate #"
+        return _("a name that does not end in a separate #")
     return ""
 
 
@@ -1128,7 +1140,7 @@ def _front_and_body(text: str) -> tuple[dict, str]:
     source, body = split(upgrade_text(text))
     front = parse_front(source)
     if not isinstance(front.get("approaches"), list):
-        raise PlaybookError("the front matter has no list of approaches")
+        raise PlaybookError(_("the front matter has no list of approaches"))
     return front, body
 
 
@@ -1136,7 +1148,7 @@ def _index(front: dict, name: str) -> int:
     for i, item in enumerate(front["approaches"]):
         if isinstance(item, dict) and _norm(item.get("name") or "") == _norm(name):
             return i
-    raise PlaybookError(f"no approach called {name!r}")
+    raise PlaybookError(_("no approach called %(name)r") % {"name": name})
 
 
 def _taken(front: dict, name: str) -> bool:
@@ -1153,7 +1165,8 @@ def apply_approach(text: str, name: str, approach_front: dict,
     i = _index(front, name)
     new_name = str(approach_front.get("name") or name).strip()
     if _norm(new_name) != _norm(name) and _taken(front, new_name):
-        raise PlaybookError(f"there is already an approach called {new_name!r}")
+        raise PlaybookError(_("there is already an approach called %(name)r")
+                            % {"name": new_name})
     front["approaches"][i] = {**approach_front, "name": new_name}
     start, content, end = _block_span(body, name)
     block = body[start:end]
@@ -1185,15 +1198,15 @@ def add_approach(text: str, name: str, copy_from: str = "") -> str:
     matter entry and its whole block, under the new name)."""
     name = " ".join((name or "").split())
     if name_problem(name):
-        raise PlaybookError(f"give the approach {name_problem(name)}")
+        raise PlaybookError(_("give the approach %(problem)s") % {"problem": name_problem(name)})
     front, body = _front_and_body(text)
     if _taken(front, name):
-        raise PlaybookError(f"there is already an approach called {name!r}")
+        raise PlaybookError(_("there is already an approach called %(name)r") % {"name": name})
     if copy_from:
         source = copy.deepcopy(front["approaches"][_index(front, copy_from)])
         source["name"] = name
         front["approaches"].append(source)
-        _, content, end = _block_span(body, copy_from)
+        start, content, end = _block_span(body, copy_from)
         block = f"# {APPROACH_PREFIX}{name}\n" + body[content:end].rstrip("\n") + "\n"
     else:
         front["approaches"].append(empty_approach(name))
@@ -1216,9 +1229,9 @@ def delete_approach(text: str, name: str) -> str:
     front, body = _front_and_body(text)
     i = _index(front, name)
     if len(front["approaches"]) == 1:
-        raise PlaybookError("a playbook keeps at least one approach; rename this one instead")
+        raise PlaybookError(_("a playbook keeps at least one approach; rename this one instead"))
     del front["approaches"][i]
-    start, _, end = _block_span(body, name)
+    start, _content, end = _block_span(body, name)
     before, after = body[:start].rstrip("\n"), body[end:]
     body = (before + "\n" if before else "") + ("\n" + after if after.strip() else "")
     return _with_front(front, body)
@@ -1348,18 +1361,18 @@ def from_form(values: dict, old: dict | None = None) -> tuple[dict, dict, dict]:
         fkey, lo, hi = get(f"range_{i}_field"), get(f"range_{i}_min"), get(f"range_{i}_max")
         if not fkey:
             if lo or hi:
-                errors["ranges"] = "pick the field each range is about"
+                errors["ranges"] = _("pick the field each range is about")
             continue
         try:
             lo_n = int(lo) if lo else 0
             hi_n = int(hi) if hi else None
         except ValueError:
-            errors["ranges"] = "whole numbers only"
+            errors["ranges"] = _("whole numbers only")
             continue
         if hi_n is None:
-            errors["ranges"] = "give a maximum as well (a large number for no limit)"
+            errors["ranges"] = _("give a maximum as well (a large number for no limit)")
         elif lo_n < 0 or lo_n > hi_n:
-            errors["ranges"] = "the minimum must be 0 or more and not above the maximum"
+            errors["ranges"] = _("the minimum must be 0 or more and not above the maximum")
         else:
             ranges[fkey] = [lo_n, hi_n]
     icp["ranges"] = ranges
@@ -1386,8 +1399,8 @@ def from_form(values: dict, old: dict | None = None) -> tuple[dict, dict, dict]:
         # cares), otherwise a slug of what was typed.
         pname = raw if raw in old_personas else _slug(raw)
         if not sep or not pname or not _split_csv(rest):
-            errors["personas"] = (f"line {n}: write it as name: Title, Title "
-                                  "(for example buyer: CEO, Founder)")
+            errors["personas"] = _("line %(line)s: write it as name: Title, Title "
+                                   "(for example buyer: CEO, Founder)") % {"line": n}
             continue
         spec = dict(old_personas.get(pname) or {}) if isinstance(
             old_personas.get(pname), dict) else {}
@@ -1424,7 +1437,7 @@ def save_form(text: str, name: str, values: dict) -> tuple[str, dict]:
     """(new text, errors) for one approach's form; the text is unchanged on errors."""
     approach = parse(upgrade_text(text)).approach(name)
     if approach is None:
-        raise PlaybookError(f"no approach called {name!r}")
+        raise PlaybookError(_("no approach called %(name)r") % {"name": name})
     front, sections, errors = from_form(values, approach.front)
     if errors:
         return text, errors
@@ -1646,7 +1659,8 @@ def save_basics(root: Path | str, offer_line: str = "", industries: str = "",
     old = path.read_text(encoding="utf-8") if path.exists() else ""
     pb = parse(upgrade_text(old))
     if pb.error or not pb.set_up or not pb.approaches:
-        raise PlaybookError(pb.error or f"{FILENAME} has a front matter of its own")
+        raise PlaybookError(pb.error or _("%(file)s has a front matter of its own")
+                            % {"file": FILENAME})
     approach = pb.approaches[0]
     values, saved = form_values(approach), []
     if offer_line.strip():

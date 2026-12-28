@@ -2,9 +2,9 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% set p = report.period %}
-{% set labels = {'company': 'company', 'contact': 'contact', 'interaction': 'interaction', 'enrolment': 'enrolment', 'date': 'date', 'channel': 'channel', 'stage': 'stage', 'status': 'status', 'value': 'EUR/month', 'note': 'note'} %}
+{% set labels = {'company': _('company'), 'contact': _('contact'), 'interaction': _('interaction'), 'enrolment': _('enrolment'), 'date': _('date'), 'channel': _('channel'), 'stage': _('stage'), 'status': _('status'), 'value': _('EUR/month'), 'note': _('note')} %}
 <h1>{{ title }}</h1>
-<p class="small"><a href="{{ back }}">&larr; Back to report</a> &middot; {{ fmt_date(p.start) }} to {{ fmt_date(p.end) }} ({{ p.days }}d) &middot; {{ rows | length }} row{{ '' if rows | length == 1 else 's' }} &middot; <code class="report-key">{{ key }}</code></p>
+<p class="small"><a href="{{ back }}">&larr; {{ _('Back to report') }}</a> &middot; {% trans start=fmt_date(p.start), end=fmt_date(p.end), days=p.days %}{{ start }} to {{ end }} ({{ days }}d){% endtrans %} &middot; {% trans count=rows | length %}{{ count }} row{% pluralize %}{{ count }} rows{% endtrans %} &middot; <code class="report-key">{{ key }}</code></p>
 <table class="report report-rows">
   <tr>{% for col in columns %}{% if col == 'value' %}<th class="num">{% else %}<th>{% endif %}{{ labels[col] }}</th>{% endfor %}</tr>
   {% for r in rows %}
@@ -21,7 +21,7 @@
     {% endfor %}
   </tr>
   {% else %}
-  <tr><td colspan="{{ columns | length }}" class="empty">none</td></tr>
+  <tr><td colspan="{{ columns | length }}" class="empty">{{ _('none') }}</td></tr>
   {% endfor %}
 </table>
 {% endblock %}

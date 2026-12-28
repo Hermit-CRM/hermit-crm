@@ -1,16 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Help: {{ title }}{% endblock %}
+{% block title %}{% trans name=title %}Help: {{ name }}{% endtrans %}{% endblock %}
 {% block content %}
 <div class="helpdoc-layout">
   <div class="helpdoc-topics">
-    <h2>Help</h2>
+    <h2>{{ _('Help') }}</h2>
     <ul>
       {% for slug, name in topics %}<li{% if slug == topic %} class="current"{% endif %}><a href="/help/{{ slug }}">{{ name }}</a></li>{% endfor %}
     </ul>
-    <p class="small helpdoc-cli">In a terminal: <code>hermitcrm help {{ '' if topic == 'index' else topic }}</code></p>
+    <p class="small helpdoc-cli">{{ _('In a terminal:') }} <code>hermitcrm help {{ '' if topic == 'index' else topic }}</code></p>
   </div>
   <article class="helpdoc">
 {% block helpdoc_top %}{% endblock %}
+{% if help_untranslated %}<p class="small helpdoc-untranslated">{{ _('This page is not translated yet, so it is shown in English.') }}</p>{% endif %}
 {{ body | safe }}
   </article>
 </div>

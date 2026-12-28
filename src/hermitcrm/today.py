@@ -39,6 +39,7 @@ from datetime import date, datetime
 from typing import Callable
 
 from . import followups, routines
+from .i18n import gettext as _, ngettext
 from .models import fmt_date
 from .store import DEFAULT_CONFIG
 
@@ -174,7 +175,17 @@ def register(provider: Provider, kind: str | None = None, heading: str = "",
 
 
 def heading_of(kind: str) -> str:
-    return next((h for k, h in ORDER if k == kind), OTHER_HEADING)
+    heading = next((h for k, h in ORDER if k == kind), OTHER_HEADING)
+    return {
+        "Replies you owe": _("Replies you owe"),
+        "Overdue tasks": _("Overdue tasks"),
+        "Today": _("Today"),
+        "Prepared for you": _("Prepared for you"),
+        "Due today": _("Due today"),
+        "Waiting on them": _("Waiting on them"),
+        "Keep in touch": _("Keep in touch"),
+        "More": _("More"),
+    }.get(heading, heading)
 
 
 def build(store, config: dict | None = None, today: date | None = None) -> Queue:
@@ -226,18 +237,16 @@ def _once_per_company(items: list[Item]) -> list[Item]:
     for at, titles in hidden.items():
         item = out[at]
         if item.kind in (OVERDUE, DUE):
-            word = "overdue" if item.kind == OVERDUE else "due today"
+            word = _("overdue") if item.kind == OVERDUE else _("due today")
             names = ", ".join(titles[:MORE_NAMED]) + ("…" if len(titles) > MORE_NAMED else "")
-            item.reason += f"; and {item.count - 1} more {word} here: {names}"
+            item.reason += _("; and %(count)s more %(word)s here: %(names)s") % {
+                "count": item.count - 1, "word": word, "names": names}
     return out
 
 
 def _ago(days: int) -> str:
-    return "today" if days == 0 else ("1 day ago" if days == 1 else f"{days} days ago")
-
-
-def _days(n: int) -> str:
-    return "1 day" if n == 1 else f"{n} days"
+    return _("today") if days == 0 else (
+        ngettext("%(count)s day ago", "%(count)s days ago", days) % {"count": days})
 
 
 def _setting(config: dict, key: str) -> int:
@@ -268,17 +277,19 @@ def radar_items(store, config: dict, today: date) -> list[Item]:
     out = []
     for r in rows:
         if r.kind == followups.REPLY:
-            reason = f"{r.who or 'They'} wrote {_ago(r.days)}, no reply from you"
-            label = "Log a reply"
+            reason = _("%(who)s wrote %(ago)s, no reply from you") % {
+                "who": r.who or _("They"), "ago": _ago(r.days)}
+            label = _("Log a reply")
         else:
-            reason = f"You wrote {r.who or 'them'} {_ago(r.days)}, nothing back"
-            label = "Log a follow-up"
+            reason = _("You wrote %(who)s %(ago)s, nothing back") % {
+                "who": r.who or _("them"), "ago": _ago(r.days)}
+            label = _("Log a follow-up")
         out.append(Item(
             kind=REPLY if r.kind == followups.REPLY else NUDGE,
             company=r.company, contact=r.contact, title=r.summary, reason=reason,
             due=r.interaction.date.date(), href=f"/companies/{r.slug}",
             actions=(Action(label, _log_href(r.company, r.contact)),
-                     Action("Open the message",
+                     Action(_("Open the message"),
                             f"/companies/{r.slug}/interactions/{r.interaction.id}/edit",
                             secondary=True)),
             key=f"{r.kind}-{r.slug}"))
@@ -295,21 +306,26 @@ def task_items(store, config: dict, today: date) -> list[Item]:
                 continue
             overdue = todo.due < today
             if todo.is_field:
-                done = Action("Done", f"/companies/{company.slug}/next-step", "post",
+                done = Action(_("Done"), f"/companies/{company.slug}/next-step", "post",
                               (("status", "done"),))
                 ident = "next"
             else:
                 contact = todo.contact.slug if todo.contact else ""
-                done = Action("Done", f"/companies/{company.slug}/tasks/{todo.index}/done",
+                done = Action(_("Done"), f"/companies/{company.slug}/tasks/{todo.index}/done",
                               "post", (("contact", contact), ("text", todo.text),
                                        ("done", "1")))
                 ident = f"{contact or '-'}-{todo.index}"
             late = (today - todo.due).days
+            if overdue:
+                reason = ngettext("%(days)s day overdue (due %(date)s)",
+                                  "%(days)s days overdue (due %(date)s)", late) % {
+                    "days": late, "date": fmt_date(todo.due)}
+            else:
+                reason = _("Due today")
             out.append(Item(
                 kind=OVERDUE if overdue else DUE, company=company, contact=todo.contact,
-                title=todo.text or "(no text)",
-                reason=(f"{_days(late)} overdue (due {fmt_date(todo.due)})" if overdue
-                        else "Due today"),
+                title=todo.text or _("(no text)"),
+                reason=reason,
                 due=todo.due, href=_record_href(company, todo.contact), actions=(done,),
                 key=f"task-{company.slug}-{ident}"))
     return out
@@ -326,15 +342,17 @@ def meeting_items(store, config: dict, today: date) -> list[Item]:
             continue
         slugs = [str(e.get("slug", "")) for e in row.get("companies") or []]
         known = [store.companies[s] for s in slugs if s in store.companies]
-        when = "All day" if row.get("all_day") else f"{row['start']:%H:%M}"
+        when = _("All day") if row.get("all_day") else f"{row['start']:%H:%M}"
         company = known[0] if known else None
         others = ", ".join(c.name for c in known[1:])
+        reason = _("Meeting today") + (
+            _(", also with %(others)s") % {"others": others} if others else "")
         out.append(Item(
             kind=MEETING, company=company, contact=None,
-            title=f"{when} {row.get('title') or '(no title)'}",
-            reason="Meeting today" + (f", also with {others}" if others else ""),
+            title=f"{when} {row.get('title') or _('(no title)')}",
+            reason=reason,
             due=today, href=f"/companies/{company.slug}" if company else "/calendar",
-            actions=(Action("Calendar", "/calendar", secondary=True),),
+            actions=(Action(_("Calendar"), "/calendar", secondary=True),),
             key=f"meeting-{n}"))
     return out
 
@@ -348,21 +366,24 @@ def routine_items(store, config: dict, today: date) -> list[Item]:
         company = store.companies.get(d.company)
         contact = company.contacts.get(d.contact) if company and d.contact else None
         name = row["contact_name"] or row["company_name"]
-        reason = "; ".join(x for x in (d.reason, f"from {row['routine_title']}") if x)
+        reason = "; ".join(x for x in (d.reason,
+                                       _("from %(routine)s") % {"routine": row["routine_title"]})
+                           if x)
         out.append(Item(
             kind=DRAFT, company=company, contact=contact,
-            title=f"{d.channel.capitalize() or 'Message'} draft to {name}",
+            title=_("%(channel)s draft to %(name)s") % {
+                "channel": d.channel.capitalize() or _("Message"), "name": name},
             reason=reason, due=d.made.date() if d.made else today,
             href=f"/#draft-{d.id}",
-            actions=(Action("Review the draft", f"/#draft-{d.id}"),
-                     Action("Discard", f"/yours/routines/{d.routine}/drafts/{d.id}/discard",
+            actions=(Action(_("Review the draft"), f"/#draft-{d.id}"),
+                     Action(_("Discard"), f"/yours/routines/{d.routine}/drafts/{d.id}/discard",
                             "post", secondary=True)),
             key=f"draft-{d.id}"))
     for b in context.get("routine_briefs", []):
         out.append(Item(
             kind=BRIEF, company=None, contact=None, title=b.get("title") or b["name"],
             reason=routines.brief_summary(b), due=today, href=f"/#brief-{b['name']}",
-            actions=(Action("Read the brief", f"/#brief-{b['name']}"),),
+            actions=(Action(_("Read the brief"), f"/#brief-{b['name']}"),),
             key=f"brief-{b['name']}"))
     return out
 
@@ -380,10 +401,11 @@ def keep_in_touch_items(store, config: dict, today: date) -> list[Item]:
         names = ", ".join(p.contact.name for p in people)
         out.append(Item(
             kind=KEEP, company=first.company, contact=first.contact,
-            title=f"Keep in touch with {names}",
-            reason=f"Last spoke {_ago(first.days)} ({first.summary})",
+            title=_("Keep in touch with %(names)s") % {"names": names},
+            reason=_("Last spoke %(ago)s (%(summary)s)") % {
+                "ago": _ago(first.days), "summary": first.summary},
             due=first.interaction.date.date(), href=first.href,
-            actions=(Action("Log a touch", _log_href(first.company, first.contact)),),
+            actions=(Action(_("Log a touch"), _log_href(first.company, first.contact)),),
             count=len(people), key=f"keep-{slug}"))
     return out
 
@@ -399,7 +421,8 @@ def _next_up(store, today: date) -> Item | None:
         return None
     todo, company = best
     return Item(kind=DUE, company=company, contact=todo.contact,
-                title=todo.text or "(no text)", reason=f"Due {fmt_date(todo.due)}",
+                title=todo.text or _("(no text)"),
+                reason=_("Due %(date)s") % {"date": fmt_date(todo.due)},
                 due=todo.due, href=_record_href(company, todo.contact), key="next-up")
 
 

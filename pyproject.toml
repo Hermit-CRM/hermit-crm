@@ -57,7 +57,8 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 hermitcrm = ["templates/*.html", "static/*", "*.toml", "help/*.md", "skills/*.md",
-             "locales/messages.pot", "locales/*/LC_MESSAGES/*.mo"]
+             "locales/messages.pot", "locales/*/LC_MESSAGES/*.mo",
+             "locales/*/help/*.md"]
 "hermitcrm.help" = ["*.md"]
 
 [tool.pytest.ini_options]

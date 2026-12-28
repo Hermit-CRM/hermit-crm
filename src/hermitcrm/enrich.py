@@ -36,6 +36,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .i18n import gettext as _
 from .models import Company, Contact, Country, normalise_country
 
 COMPANY_FIELDS = {
@@ -247,7 +248,7 @@ MODEL_LABELS = {"claude-opus-5": "Opus", "claude-fable-5-1": "Fable",
 
 def model_label(model: str) -> str:
     """A short display name: Opus, Fable, or the model id itself."""
-    return MODEL_LABELS.get(model, model) if model else "the default model"
+    return MODEL_LABELS.get(model, model) if model else _("the default model")
 
 
 # The `tools` value of a run that may use web search and fetch and nothing

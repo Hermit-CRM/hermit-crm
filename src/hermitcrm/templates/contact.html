@@ -10,7 +10,7 @@
    section is in). Merge and delete, the rare and destructive ones, always sit
    in the More box. `hide` is the fields layout.toml hides on this page. #}
 {% macro ago(days) -%}
-{{ 'today' if days == 0 else 'yesterday' if days == 1 else days ~ ' days ago' }}
+{% if days == 0 %}{{ _('today') }}{% elif days == 1 %}{{ _('yesterday') }}{% else %}{% trans days=days %}{{ days }} days ago{% endtrans %}{% endif %}
 {%- endmacro %}
 {#- One number on the Call menu: a link that dials (data-call: call.js readies
     the log form), or for the QR device a code to scan. Its href holds only
@@ -18,11 +18,11 @@
 {% macro call_row(row) -%}
 <div class="call-row">
   {% if row.problem %}<p class="small">{{ row.problem }}</p>{% endif %}
-  {% if row.qr %}<details class="call-qr"><summary>Call {{ row.number.raw }}</summary>{{ row.qr }}<p class="small">Point your phone's camera here, then tap the number.</p></details>
-  {%- else %}<a class="call-link" href="{{ row.href }}" data-call data-subject="{{ row.subject }}">Call {{ row.number.raw }}</a>{% endif %}
+  {% if row.qr %}<details class="call-qr"><summary>{% trans number=row.number.raw %}Call {{ number }}{% endtrans %}</summary>{{ row.qr }}<p class="small">{{ _("Point your phone's camera here, then tap the number.") }}</p></details>
+  {%- else %}<a class="call-link" href="{{ row.href }}" data-call data-subject="{{ row.subject }}">{% trans number=row.number.raw %}Call {{ number }}{% endtrans %}</a>{% endif %}
   {% if row.number.label %}<span class="small">{{ row.number.label }}</span>{% endif %}
-  {% if not row.number.international %}<span class="small warning">no country code: your phone dials it as a local number</span>{% endif %}
-  <a class="small" href="{{ row.log }}">Log this call</a>
+  {% if not row.number.international %}<span class="small warning">{{ _('no country code: your phone dials it as a local number') }}</span>{% endif %}
+  <a class="small" href="{{ row.log }}">{{ _('Log this call') }}</a>
 </div>
 {%- endmacro %}
 {% macro arrow(direction) -%}
@@ -36,60 +36,60 @@
 {%- set more = left | select('in', ['merge', 'delete']) | list %}
 {%- set s = summary %}
 <div class="record record-contact">
-<aside class="record-side record-left" aria-label="Contact details">
+<aside class="record-side record-left" aria-label="{{ _('Contact details') }}">
   <header class="record-head">
     <h1>{{ contact.name }}</h1>
     <p class="contact-line">
-      {% if contact.title and 'title' not in hide %}{{ contact.title }} at {% endif %}<a href="/companies/{{ company.slug }}">{{ company.name }}</a>
+      {% if contact.title and 'title' not in hide %}{% trans title=contact.title %}{{ title }} at{% endtrans %} {% endif %}<a href="/companies/{{ company.slug }}">{{ company.name }}</a>
       <span class="badge">{{ company.stage }}</span>{% if contact.role and 'role' not in hide %} <span class="badge">{{ contact.role }}</span>{% endif %}
     </p>
     <div class="contact-actions">
     {% if 'phone' not in hide %}
     <details class="call-menu"{% if call.open %} open{% endif %}>
-      <summary class="button">{{ icon('call') }}Call</summary>
+      <summary class="button">{{ icon('call') }}{{ _('Call') }}</summary>
       <div class="call-menu-panel">
         <h3>{{ contact.name }}</h3>
-        {% for row in call.contact %}{{ call_row(row) }}{% else %}<p class="small">No phone number yet.</p>{% endfor %}
-        <a class="small" href="?edit=1#details">+ Add phone number</a>
+        {% for row in call.contact %}{{ call_row(row) }}{% else %}<p class="small">{{ _('No phone number yet.') }}</p>{% endfor %}
+        <a class="small" href="?edit=1#details">{{ _('+ Add phone number') }}</a>
         {% if call.company %}<h3>{{ company.name }}</h3>
         {% for row in call.company %}{{ call_row(row) }}{% endfor %}{% endif %}
         <div class="call-settings">
-          {% if not call.own %}<p>Call from: <a href="/settings#calling">register your number</a></p>
-          {% elif call.own | length == 1 %}<p>Call from: {{ call.current.raw }}{% if call.current.label %} {{ call.current.label }}{% endif %}</p>
+          {% if not call.own %}<p>{{ _('Call from') }}: <a href="/settings#calling">{{ _('register your number') }}</a></p>
+          {% elif call.own | length == 1 %}<p>{{ _('Call from') }}: {{ call.current.raw }}{% if call.current.label %} {{ call.current.label }}{% endif %}</p>
           {% else %}<form method="post" action="/settings/calling/choose" class="inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="next" value="{{ call.next }}">
-            <label>Call from <select name="call_from" onchange="this.form.submit()">{% for n in call.own %}<option value="{{ n.dial }}"{% if n == call.current %} selected{% endif %}>{{ n.raw }}{% if n.label %} {{ n.label }}{% endif %}</option>{% endfor %}</select></label>
-            <noscript><button type="submit" class="ghost">Use</button></noscript>
+            <label>{{ _('Call from') }} <select name="call_from" onchange="this.form.submit()">{% for n in call.own %}<option value="{{ n.dial }}"{% if n == call.current %} selected{% endif %}>{{ n.raw }}{% if n.label %} {{ n.label }}{% endif %}</option>{% endfor %}</select></label>
+            <noscript><button type="submit" class="ghost">{{ _('Use') }}</button></noscript>
           </form>{% endif %}
           <form method="post" action="/settings/calling/choose" class="inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="next" value="{{ call.next }}">
-            <label>Device <select name="call_device" onchange="this.form.submit()">{% for key, label in call.devices %}<option value="{{ key }}"{% if key == call.device %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-            <noscript><button type="submit" class="ghost">Use</button></noscript>
+            <label>{{ _('Device') }} <select name="call_device" onchange="this.form.submit()">{% for key, label in call.devices %}<option value="{{ key }}"{% if key == call.device %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <noscript><button type="submit" class="ghost">{{ _('Use') }}</button></noscript>
           </form>
         </div>
-        <p class="call-foot"><a href="{{ call.log_base }}">Log a call without dialling</a> <a class="how" href="/help/contacts#call">How it works</a></p>
+        <p class="call-foot"><a href="{{ call.log_base }}">{{ _('Log a call without dialling') }}</a> <a class="how" href="/help/contacts#call">{{ _('How it works') }}</a></p>
       </div>
     </details>
     {% endif %}
-    <button type="button" popovertarget="phone-card">{{ icon('phone') }}Save to phone</button>
+    <button type="button" popovertarget="phone-card">{{ icon('phone') }}{{ _('Save to phone') }}</button>
     <div id="phone-card" class="phone-card" popover>
       {% if phone_card.svg %}{{ phone_card.svg }}
-      <p>Point your phone's camera here, then tap to add {{ contact.first_name or contact.name }}.</p>
-      <p class="small">The code holds the name, company, title, phone, email and LinkedIn on file, never your notes.</p>
-      {% if not contact.phone %}<p class="small">No phone number yet. <a href="?edit=1#details">Add one</a> to save it too.</p>{% endif %}
+      <p>{% trans name=contact.first_name or contact.name %}Point your phone's camera here, then tap to add {{ name }}.{% endtrans %}</p>
+      <p class="small">{{ _('The code holds the name, company, title, phone, email and LinkedIn on file, never your notes.') }}</p>
+      {% if not contact.phone %}<p class="small">{% trans %}No phone number yet. <a href="?edit=1#details">Add one</a> to save it too.{% endtrans %}</p>{% endif %}
       {% else %}<p>{{ phone_card.problem }}</p>{% endif %}
-      <p><button type="button" popovertarget="phone-card" popovertargetaction="hide">Close</button></p>
+      <p><button type="button" popovertarget="phone-card" popovertargetaction="hide">{{ _('Close') }}</button></p>
     </div>
-    {% if outreach_open %}{% set oi = outreach_open %}<a class="button ai" href="/outreach?tab={{ 'ready' if oi.state == 'ready' else 'scheduled' if oi.state == 'planned' else ('replies' if oi.kind == 'reply-to-interest' else ('follow-ups' if oi.kind == 'follow-up' else 'drafts')) }}#item-{{ oi.id }}" title="A {{ oi.kind | replace('-', ' ') }} by {{ oi.channel }} is {{ oi.state }}">{{ icon('sparkles') }}Open outreach draft</a> <span class="small quiet">{{ oi.state }}</span>
-    {% else %}<a class="button ai" href="/outreach?contact={{ company.slug }}/{{ contact.slug }}#generate" title="{% if outreach_problem %}{{ outreach_problem }}{% else %}Open Outreach with {{ contact.first_name or contact.name }} ready to generate: nothing runs until you press Generate{% endif %}">{{ icon('sparkles') }}Generate outreach</a>{% endif %}
-    {% if not sequence_lines(company.slug, contact.slug) %}<a class="button" href="/sequences/enrol?contact={{ company.slug }}/{{ contact.slug }}" title="Preview who would be enrolled and when each step runs: nothing is written until you press Enrol">{{ icon('sequences') }}Enrol in a sequence</a>{% endif %}
+    {% if outreach_open %}{% set oi = outreach_open %}{% set oi_kind = oi.kind | replace('-', ' ') %}<a class="button ai" href="/outreach?tab={{ 'ready' if oi.state == 'ready' else 'scheduled' if oi.state == 'planned' else ('replies' if oi.kind == 'reply-to-interest' else ('follow-ups' if oi.kind == 'follow-up' else 'drafts')) }}#item-{{ oi.id }}" title="{% trans kind=oi_kind, channel=oi.channel, state=oi.state %}A {{ kind }} by {{ channel }} is {{ state }}{% endtrans %}">{{ icon('sparkles') }}{{ _('Open outreach draft') }}</a> <span class="small quiet">{{ oi.state }}</span>
+    {% else %}<a class="button ai" href="/outreach?contact={{ company.slug }}/{{ contact.slug }}#generate" title="{% if outreach_problem %}{{ outreach_problem }}{% else %}{% trans name=contact.first_name or contact.name %}Open Outreach with {{ name }} ready to generate: nothing runs until you press Generate{% endtrans %}{% endif %}">{{ icon('sparkles') }}{{ _('Generate outreach') }}</a>{% endif %}
+    {% if not sequence_lines(company.slug, contact.slug) %}<a class="button" href="/sequences/enrol?contact={{ company.slug }}/{{ contact.slug }}" title="{{ _('Preview who would be enrolled and when each step runs: nothing is written until you press Enrol') }}">{{ icon('sequences') }}{{ _('Enrol in a sequence') }}</a>{% endif %}
     <span class="quiet">
-      {% if contact.linkedin and 'linkedin' not in hide %}<a href="{{ contact.linkedin | href }}" target="_blank" rel="noopener">linkedin</a>{% endif %}
+      {% if contact.linkedin and 'linkedin' not in hide %}<a href="{{ contact.linkedin | href }}" target="_blank" rel="noopener">{{ _('linkedin') }}</a>{% endif %}
       {% if enricher and enricher.available %}
       <form method="post" action="/companies/{{ company.slug }}/contacts/{{ contact.slug }}/enrich" class="inline enrich">
-        <button type="submit" class="ghost" title="Look up missing fields with web search via the {{ enricher.provider_name }} CLI (uses credits); you confirm before anything is saved">{{ icon('enrich') }}Enrich</button>
+        <button type="submit" class="ghost" title="{% trans provider=enricher.provider_name %}Look up missing fields with web search via the {{ provider }} CLI (uses credits); you confirm before anything is saved{% endtrans %}">{{ icon('enrich') }}{{ _('Enrich') }}</button>
       </form>
       {% endif %}
     </span>
@@ -97,88 +97,88 @@
   </header>
   {%- for section in left %}{% if section == 'details' %}
   <section id="details" class="record-details">
-    {% call r.group('contact.details', 'Details') %}
+    {% call r.group('contact.details', _('Details')) %}
     {{ m.errors_box(errors) }}
     {% set add = '?edit=1#details' %}
     <dl class="fields">
-      {% if 'title' not in hide %}<dt>title</dt><dd>{{ contact.title or '' }}{% if not contact.title %}<a href="{{ add }}">+ title</a>{% endif %}</dd>{% endif %}
-      {% if 'role' not in hide %}<dt>role</dt><dd>{{ contact.role or '' }}{% if not contact.role %}<a href="{{ add }}">+ role</a>{% endif %}</dd>{% endif %}
-      {% if 'email' not in hide %}<dt>email</dt><dd>{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a> <button type="button" class="copy-btn" data-copy-text="{{ contact.email }}" title="Copy {{ contact.email }}">copy</button>{% else %}<a href="{{ add }}">+ email</a>{% endif %}</dd>{% endif %}
-      {% if 'phone' not in hide %}<dt>phone</dt><dd>{% for n in call.details %}<a href="{{ tel_href(n) }}">{{ n.raw }}</a>{% if n.label %} {{ n.label }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ contact.phone or '' }}{% if not contact.phone %}<a href="{{ add }}">+ phone</a>{% endif %}{% endfor %}</dd>{% endif %}
-      {% if 'linkedin' not in hide %}<dt>linkedin</dt><dd>{% if contact.linkedin %}<a href="{{ contact.linkedin | href }}" target="_blank" rel="noopener">open</a>{% else %}<a href="{{ add }}">+ linkedin</a>{% endif %}</dd>{% endif %}
-      {% if 'language' not in hide %}{% set lang = (contact.language or '') | trim | lower %}<dt>draft language</dt><dd>{{ language_names.get(lang, lang) if lang else 'from country' }}</dd>{% endif %}
+      {% if 'title' not in hide %}<dt>{{ _('title') }}</dt><dd>{{ contact.title or '' }}{% if not contact.title %}<a href="{{ add }}">+ {{ _('title') }}</a>{% endif %}</dd>{% endif %}
+      {% if 'role' not in hide %}<dt>{{ _('role') }}</dt><dd>{{ contact.role or '' }}{% if not contact.role %}<a href="{{ add }}">+ {{ _('role') }}</a>{% endif %}</dd>{% endif %}
+      {% if 'email' not in hide %}<dt>{{ _('email') }}</dt><dd>{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a> <button type="button" class="copy-btn" data-copy-text="{{ contact.email }}" title="{% trans email=contact.email %}Copy {{ email }}{% endtrans %}">{{ _('copy') }}</button>{% else %}<a href="{{ add }}">+ {{ _('email') }}</a>{% endif %}</dd>{% endif %}
+      {% if 'phone' not in hide %}<dt>{{ _('phone') }}</dt><dd>{% for n in call.details %}<a href="{{ tel_href(n) }}">{{ n.raw }}</a>{% if n.label %} {{ n.label }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ contact.phone or '' }}{% if not contact.phone %}<a href="{{ add }}">+ {{ _('phone') }}</a>{% endif %}{% endfor %}</dd>{% endif %}
+      {% if 'linkedin' not in hide %}<dt>{{ _('linkedin') }}</dt><dd>{% if contact.linkedin %}<a href="{{ contact.linkedin | href }}" target="_blank" rel="noopener">{{ _('open') }}</a>{% else %}<a href="{{ add }}">+ {{ _('linkedin') }}</a>{% endif %}</dd>{% endif %}
+      {% if 'language' not in hide %}{% set lang = (contact.language or '') | trim | lower %}<dt>{{ _('draft language') }}</dt><dd>{{ language_names.get(lang, lang) if lang else _('from country') }}</dd>{% endif %}
       {% for f in custom_fields_for('contact') if f.key not in hide and contact.extra.get(f.key) not in (none, '') %}
       <dt>{{ f.label }}</dt><dd>{{ f.display(contact.extra.get(f.key)) }}</dd>
       {% endfor %}
     </dl>
     <details class="edit-box"{% if errors or editing %} open{% endif %}>
-      <summary class="button">Edit</summary>
+      <summary class="button">{{ _('Edit') }}</summary>
       <form method="post" action="/companies/{{ company.slug }}/contacts/{{ contact.slug }}" class="record-form">
         <input type="hidden" name="version" value="{{ record_version(company.slug, contact.slug) }}">
         {{ m.contact_fields(values, errors) }}
-        <button type="submit">Save contact</button>
+        <button type="submit">{{ _('Save contact') }}</button>
       </form>
     </details>
     {% endcall %}
   </section>
   {% endif %}{% endfor %}
   <details class="more-box">
-    <summary>More: {% for x in more %}{{ x }}, {% endfor %}{% if contact.email %}opted out, {% endif %}slug and dates</summary>
+    <summary>{{ _('More') }}: {% for x in more %}{{ x }}, {% endfor %}{% if contact.email %}{{ _('opted out') }}, {% endif %}{{ _('slug and dates') }}</summary>
     {% if contact.email %}
     <section id="opt-out">
-      <h2>Opted out</h2>
+      <h2>{{ _('Opted out') }}</h2>
       <form method="post" action="/companies/{{ company.slug }}/contacts/{{ contact.slug }}/opt-out" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="secondary" title="They asked not to be written to: their email address goes on the suppression list and their open outreach items are skipped" onclick="return confirm({{ ("Put " ~ contact.name ~ "'s email address on the suppression list? Nothing more is sent to it, and their open outreach items are skipped.") | tojson | forceescape }})">Opted out</button>
-        <span class="small">They asked not to be written to: their email address goes on the suppression list.</span>
+        <button type="submit" class="secondary" title="{{ _('They asked not to be written to: their email address goes on the suppression list and their open outreach items are skipped') }}" onclick="return confirm({{ _('Put %(name)s\'s email address on the suppression list? Nothing more is sent to it, and their open outreach items are skipped.', name=contact.name) | plain | tojson | forceescape }})">{{ _('Opted out') }}</button>
+        <span class="small">{{ _('They asked not to be written to: their email address goes on the suppression list.') }}</span>
       </form>
     </section>
     {% endif %}
     {% for section in more %}{% if section == 'merge' and company.contacts | length > 1 %}
     <section id="merge">
-      <h2>Merge</h2>
+      <h2>{{ _('Merge') }}</h2>
       <form method="get" action="/companies/{{ company.slug }}/contacts/{{ contact.slug }}/merge" class="inline-row">
-        <label>merge another contact of {{ company.name }} into this one
-          <input name="drop" list="merge-candidates" placeholder="type a name or slug" required>
+        <label>{% trans company=company.name %}merge another contact of {{ company }} into this one{% endtrans %}
+          <input name="drop" list="merge-candidates" placeholder="{{ _('type a name or slug') }}" required>
           <datalist id="merge-candidates">{% for slug, o in company.contacts.items() if slug != contact.slug %}<option value="{{ slug }}">{{ o.name }}</option>{% endfor %}</datalist>
         </label>
-        <button type="submit">Compare</button>
+        <button type="submit">{{ _('Compare') }}</button>
       </form>
     </section>
     {% elif section == 'delete' %}
     <section id="delete">
-      <h2>Delete</h2>
+      <h2>{{ _('Delete') }}</h2>
       {% set open_tasks = contact.tasks | rejectattr('done') | list %}
-      {% set confirm_text = 'Delete ' ~ contact.name ~ '?' ~ ((' Their ' ~ interactions | length ~ ' interaction(s) stay on ' ~ company.name ~ ' without a contact.') if interactions else '') ~ ((' Their ' ~ open_tasks | length ~ ' open task(s) go with them.') if open_tasks else '') %}
+      {% set confirm_text %}{% trans name=contact.name %}Delete {{ name }}?{% endtrans %}{% if interactions %} {% trans count=interactions | length, company=company.name %}Their {{ count }} interaction(s) stay on {{ company }} without a contact.{% endtrans %}{% endif %}{% if open_tasks %} {% trans count=open_tasks | length %}Their {{ count }} open task(s) go with them.{% endtrans %}{% endif %}{% endset %}
       <form method="post" action="/companies/{{ company.slug }}/contacts/{{ contact.slug }}/delete" class="danger">
-        <button type="submit" onclick="return confirm({{ confirm_text | tojson | forceescape }})">Delete contact</button>
-        <span class="small">{% if interactions %}{{ interactions | length }} interaction(s) stay on {{ company.name }}, without a contact.{% else %}No interactions are linked to this contact.{% endif %}</span>
+        <button type="submit" onclick="return confirm({{ confirm_text | plain | tojson | forceescape }})">{{ _('Delete contact') }}</button>
+        <span class="small">{% if interactions %}{% trans count=interactions | length, company=company.name %}{{ count }} interaction(s) stay on {{ company }}, without a contact.{% endtrans %}{% else %}{{ _('No interactions are linked to this contact.') }}{% endif %}</span>
       </form>
     </section>
     {% endif %}{% endfor %}
-    <p class="small">slug {{ contact.slug }} &middot; created {{ fmt_datetime(contact.created) }} &middot; updated {{ fmt_datetime(contact.updated) }} &middot; <a href="/companies/{{ company.slug }}/contacts/{{ contact.slug }}/history">history</a></p>
+    <p class="small">{{ _('slug') }} {{ contact.slug }} &middot; {{ _('created') }} {{ fmt_datetime(contact.created) }} &middot; {{ _('updated') }} {{ fmt_datetime(contact.updated) }} &middot; <a href="/companies/{{ company.slug }}/contacts/{{ contact.slug }}/history">{{ _('history') }}</a></p>
   </details>
 </aside>
 {{ r.groups_boot() }}
-<section class="record-main" aria-label="Activity">
+<section class="record-main" aria-label="{{ _('Activity') }}">
   {% set seq_lines = sequence_lines(company.slug, contact.slug) %}{% set seq_back = '/companies/' ~ company.slug ~ '/contacts/' ~ contact.slug %}{% set show_who = False %}
   {% include "sequence_line.html" %}
   <dl class="status-strip">
     <div>
-      <dt>Last touch</dt>
+      <dt>{{ _('Last touch') }}</dt>
       {% if s.last %}<dd>{{ fmt_date(s.last.date) }}, {{ s.last.channel }} {{ arrow(s.last.direction) }}<br><span class="small">{{ ago(s.last_days) }}</span></dd>
-      {% else %}<dd class="empty">none yet</dd>{% endif %}
+      {% else %}<dd class="empty">{{ _('none yet') }}</dd>{% endif %}
     </div>
     <div>
-      <dt>Waiting on</dt>
-      {% if s.waiting and s.waiting.kind == 'reply' %}<dd class="overdue">you: reply owed<br><span class="small">since {{ fmt_date(s.waiting.interaction.date) }} &middot; {{ s.waiting.summary }}</span></dd>
-      {% elif s.waiting %}<dd>them: no answer<br><span class="small">since {{ fmt_date(s.waiting.interaction.date) }} &middot; {{ s.waiting.summary }}</span></dd>
-      {% else %}<dd class="empty">nobody</dd>{% endif %}
+      <dt>{{ _('Waiting on') }}</dt>
+      {% if s.waiting and s.waiting.kind == 'reply' %}<dd class="overdue">{{ _('you: reply owed') }}<br><span class="small">{{ _('since') }} {{ fmt_date(s.waiting.interaction.date) }} &middot; {{ s.waiting.summary }}</span></dd>
+      {% elif s.waiting %}<dd>{{ _('them: no answer') }}<br><span class="small">{{ _('since') }} {{ fmt_date(s.waiting.interaction.date) }} &middot; {{ s.waiting.summary }}</span></dd>
+      {% else %}<dd class="empty">{{ _('nobody') }}</dd>{% endif %}
     </div>
     <div>
-      <dt>History</dt>
-      {% if s.count %}<dd>{{ s.count }} touch{{ 'es' if s.count != 1 }}, {{ s.count_in }} in / {{ s.count_out }} out<br><span class="small">since {{ fmt_date(s.first.date) }}</span></dd>
-      {% else %}<dd class="empty">no touches yet</dd>{% endif %}
+      <dt>{{ _('History') }}</dt>
+      {% if s.count %}<dd>{% trans count=s.count %}{{ count }} touch{% pluralize %}{{ count }} touches{% endtrans %}, {{ s.count_in }} {{ _('in') }} / {{ s.count_out }} {{ _('out') }}<br><span class="small">{{ _('since') }} {{ fmt_date(s.first.date) }}</span></dd>
+      {% else %}<dd class="empty">{{ _('no touches yet') }}</dd>{% endif %}
     </div>
   </dl>
   {% include "assist_chips.html" %}
@@ -191,7 +191,7 @@
   {{ r.activity(company, feed, show, here, contact=contact, scope=scope) }}
   {% endif %}{% endfor %}
 </section>
-<aside class="record-side record-right" aria-label="Company and deal">
+<aside class="record-side record-right" aria-label="{{ _('Company and deal') }}">
   {%- for section in layout_side('contact', 'right') %}{% if section == 'company' %}
   {{ r.company_card(company) }}
   {% elif section == 'deal' %}

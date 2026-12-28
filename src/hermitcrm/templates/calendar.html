@@ -1,33 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Calendar{% endblock %}
+{% block title %}{{ _('Calendar') }}{% endblock %}
 {% block content %}
-<h1>Calendar</h1>
+<h1>{{ _('Calendar') }}</h1>
 
-<p class="small" id="top-priority"><a href="/tasks">All tasks</a>{% if due_now %}: <a href="/tasks?when=overdue&amp;when=today">{{ due_now }} due today or earlier</a>{% endif %}</p>
+<p class="small" id="top-priority"><a href="/tasks">{{ _('All tasks') }}</a>{% if due_now %}: <a href="/tasks?when=overdue&amp;when=today">{% trans count=due_now %}{{ count }} due today or earlier{% endtrans %}</a>{% endif %}</p>
 
-<h2 id="meetings">Meetings this week ({{ upcoming | length }})</h2>
+<h2 id="meetings">{% trans count=upcoming | length %}Meetings this week ({{ count }}){% endtrans %}</h2>
 <table>
-  <tr><th>when</th><th>meeting</th><th>company</th><th>with</th></tr>
+  <tr><th>{{ _('when') }}</th><th>{{ _('meeting') }}</th><th>{{ _('company') }}</th><th>{{ _('with') }}</th></tr>
   {% for e in upcoming %}
   <tr>
     <td>{{ e.start.strftime('%a') }} {{ fmt_date(e.start) }}{% if not e.all_day %} {{ e.start.strftime('%H:%M') }}&ndash;{{ e.end.strftime('%H:%M') }}{% endif %}</td>
-    <td>{{ e.title or '(no title)' }}{% if e.location %} <span class="small">{{ e.location }}</span>{% endif %}</td>
+    <td>{{ e.title or _('(no title)') }}{% if e.location %} <span class="small">{{ e.location }}</span>{% endif %}</td>
     <td>{% for m in e.companies %}<a href="/companies/{{ m.company.slug }}">{{ m.company.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
     <td>{{ e.attendees | join(', ') }}</td>
   </tr>
   <tr class="brief-row">
     <td colspan="4">
       <details class="brief">
-        <summary>Brief</summary>
+        <summary>{{ _('Brief') }}</summary>
         {% for m in e.companies %}
         <div class="brief-company">
           <div class="brief-head">
             <a href="/companies/{{ m.company.slug }}">{{ m.company.name }}</a>
-            <span class="small">{{ m.company.stage }} &middot; {{ m.company.days_in_stage(today) }}d in stage{% if m.company.value_eur_month is not none and 'value_eur_month' not in layout_hidden('company') %} &middot; {{ m.company.value_eur_month }} EUR/month{% endif %}</span>
+            <span class="small">{{ m.company.stage }} &middot; {% trans days=m.company.days_in_stage(today) %}{{ days }}d in stage{% endtrans %}{% if m.company.value_eur_month is not none and 'value_eur_month' not in layout_hidden('company') %} &middot; {% trans amount=m.company.value_eur_month %}{{ amount }} EUR/month{% endtrans %}{% endif %}</span>
           </div>
           {% if m.company.product_oneliner and 'product_oneliner' not in layout_hidden('company') %}<div class="small">{{ m.company.product_oneliner }}</div>{% endif %}
           {% if m.company.next_step_open %}
-          <div class="small{% if m.company.next_step_overdue(today) %} overdue{% endif %}">next: {{ m.company.next_step or '(no text)' }}{% if m.company.next_step_due %}, due {{ fmt_date(m.company.next_step_due) }}{% endif %}</div>
+          <div class="small{% if m.company.next_step_overdue(today) %} overdue{% endif %}">{{ _('next:') }} {{ m.company.next_step or _('(no text)') }}{% if m.company.next_step_due %}, {% trans date=fmt_date(m.company.next_step_due) %}due {{ date }}{% endtrans %}{% endif %}</div>
           {% endif %}
           {% if m.company.contacts %}
           <div class="small">{% for c in m.company.contacts.values() %}<a href="/companies/{{ m.company.slug }}/contacts/{{ c.slug }}">{{ c.name }}</a>{% if c.title %} ({{ c.title }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</div>
@@ -36,7 +36,7 @@
             {% for it in m.interactions %}
             <li><span class="small">{{ fmt_date(it.date) }} {{ it.channel }} {{ it.direction }} ({{ it.contact_label }})</span>{% if it.subject or it.body %} {{ it.subject or preview(it.body) }}{% endif %}</li>
             {% else %}
-            <li class="small empty">No interactions logged yet.</li>
+            <li class="small empty">{{ _('No interactions logged yet.') }}</li>
             {% endfor %}
           </ul>
         </div>
@@ -45,19 +45,19 @@
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="4" class="empty">No meetings with known companies in the next 7 days{% if not calendar_last_run %} (no meeting import has run yet){% endif %}.</td></tr>
+  <tr><td colspan="4" class="empty">{{ _('No meetings with known companies in the next 7 days') }}{% if not calendar_last_run %} {{ _('(no meeting import has run yet)') }}{% endif %}.</td></tr>
   {% endfor %}
 </table>
-<form method="post" action="/calendar/import" class="inline"><input type="hidden" name="back" value="/calendar"><button type="submit">Import meetings now</button></form>
+<form method="post" action="/calendar/import" class="inline"><input type="hidden" name="back" value="/calendar"><button type="submit">{{ _('Import meetings now') }}</button></form>
 
 <div class="month-nav">
   <a href="/calendar?month={{ prev_month.strftime('%Y-%m') }}">&larr; {{ prev_month.strftime('%b %Y') }}</a>
   <h2>{{ first.strftime('%B %Y') }}</h2>
   <a href="/calendar?month={{ next_month.strftime('%Y-%m') }}">{{ next_month.strftime('%b %Y') }} &rarr;</a>
-  {% if first != today.replace(day=1) %}<a href="/calendar">this month</a>{% endif %}
+  {% if first != today.replace(day=1) %}<a href="/calendar">{{ _('this month') }}</a>{% endif %}
 </div>
 <table class="month">
-  <tr>{% for name in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<th>{{ name }}</th>{% endfor %}</tr>
+  <tr>{% for name in [_('Mon'), _('Tue'), _('Wed'), _('Thu'), _('Fri'), _('Sat'), _('Sun')] %}<th>{{ name }}</th>{% endfor %}</tr>
   {% for week in weeks %}
   <tr>
     {% for cell in week %}
@@ -65,7 +65,7 @@
       <div class="day">{{ cell.date.day }}</div>
       {% for r in cell.rows %}
       <div class="task{% if not r.is_next %} listed{% endif %}{% if cell.date < today %} overdue{% endif %}">
-        <a href="{{ r.href }}">{{ r.who }}</a>: {{ r.text or '(no text)' }}
+        <a href="{{ r.href }}">{{ r.who }}</a>: {{ r.text or _('(no text)') }}
       </div>
       {% endfor %}
     </td>
@@ -74,19 +74,19 @@
   {% endfor %}
 </table>
 
-<h2 id="silent">Silent for {{ silent_threshold }}+ days, not closed ({{ silent | length }})</h2>
+<h2 id="silent">{% trans days=silent_threshold, count=silent | length %}Silent for {{ days }}+ days, not closed ({{ count }}){% endtrans %}</h2>
 <table>
-  <tr><th>company</th><th>stage</th><th>last touch</th><th>silent</th><th></th></tr>
+  <tr><th>{{ _('company') }}</th><th>{{ _('stage') }}</th><th>{{ _('last touch') }}</th><th>{{ _('silent') }}</th><th></th></tr>
   {% for c in silent %}
   <tr>
     <td><a href="/companies/{{ c.slug }}">{{ c.name }}</a></td>
     <td>{{ c.stage }}</td>
     <td>{{ c.touch_summary(fmt_date) }}</td>
     <td>{{ c.silent_days(today) }}d</td>
-    <td><a href="/companies/{{ c.slug }}/interactions/new">log interaction</a></td>
+    <td><a href="/companies/{{ c.slug }}/interactions/new">{{ _('log interaction') }}</a></td>
   </tr>
   {% else %}
-  <tr><td colspan="5" class="empty">Nobody is going quiet.</td></tr>
+  <tr><td colspan="5" class="empty">{{ _('Nobody is going quiet.') }}</td></tr>
   {% endfor %}
 </table>
 {% endblock %}

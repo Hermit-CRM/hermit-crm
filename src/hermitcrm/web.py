@@ -87,6 +87,7 @@ from .importer import (
     plan_import,
 )
 from .gitops import GitOps
+from .i18n import gettext as _, ngettext
 from .paths import contained
 from .models import (
     Channel,
@@ -184,7 +185,8 @@ def stage_exits(stages: StageSet) -> list[dict]:
     pipeline into: every closed (not won or lost) and parked stage, in
     Settings order. `parked` ones also ask until when."""
     return [{"name": s.name, "parked": s.role == "parked",
-             "label": EXIT_VERBS.get(s.name) or s.name.replace("-", " ").capitalize()}
+             "label": _(EXIT_VERBS[s.name]) if s.name in EXIT_VERBS
+             else s.name.replace("-", " ").capitalize()}
             for s in stages if s.role in ("closed", "parked")]
 
 
@@ -217,33 +219,33 @@ def company_columns(defs: list | None = None,
                     type_options: list[str] | None = None,
                     stages: StageSet | None = None) -> list[Column]:
     return [
-        Column("name", "name"),
-        Column("country", "country", "enum", COUNTRIES),
-        Column("stage", "stage", "enum", (stages or DEFAULT_STAGES).names),
-        Column("source", "source", "enum", SOURCES),
+        Column("name", _("name")),
+        Column("country", _("country"), "enum", COUNTRIES),
+        Column("stage", _("stage"), "enum", (stages or DEFAULT_STAGES).names),
+        Column("source", _("source"), "enum", SOURCES),
         *custom_columns(defs or [], "companies"),
-        Column("tags", "tags"),
-        Column("last_touch", "last touch", "date"),
+        Column("tags", _("tags")),
+        Column("last_touch", _("last touch"), "date"),
         # The next step is derived (the open to-do due first); the keys keep
         # their old names so bookmarked filters still work.
-        Column("next_step", "next step", getter=lambda c: c.next_text),
-        *([Column("next_type", "next type", "enum", [*type_options, task_types.NONE],
+        Column("next_step", _("next step"), getter=lambda c: c.next_text),
+        *([Column("next_type", _("next type"), "enum", [*type_options, task_types.NONE],
                   getter=lambda c: _next_type(c) or task_types.NONE)]
           if type_options else []),
-        Column("next_step_due", "due", "date", getter=lambda c: c.next_due),
+        Column("next_step_due", _("due"), "date", getter=lambda c: c.next_due),
     ]
 
 
 def board_columns(defs: list | None = None,
                   stages: StageSet | None = None) -> list[Column]:
     return [
-        Column("stage", "columns", "enum", (stages or DEFAULT_STAGES).board),
-        Column("name", "name"),
-        Column("country", "country", "enum", COUNTRIES),
-        Column("source", "source", "enum", SOURCES),
+        Column("stage", _("columns"), "enum", (stages or DEFAULT_STAGES).board),
+        Column("name", _("name")),
+        Column("country", _("country"), "enum", COUNTRIES),
+        Column("source", _("source"), "enum", SOURCES),
         *custom_columns(defs or [], "board"),
-        Column("tags", "tags"),
-        Column("next_step_due", "due", "date", getter=lambda c: c.next_due),
+        Column("tags", _("tags")),
+        Column("next_step_due", _("due"), "date", getter=lambda c: c.next_due),
     ]
 
 
@@ -293,18 +295,18 @@ def task_columns(type_options: list[str] | None = None,
                  stages: StageSet | None = None) -> list[Column]:
     """The Tasks table; a type column only once there are types to show."""
     cols = [
-        Column("due", "due", "date"),
-        Column("text", "what"),
+        Column("due", _("due"), "date"),
+        Column("text", _("what")),
     ]
     if type_options:
-        cols.append(Column("type", "type", "enum", [*type_options, task_types.NONE],
+        cols.append(Column("type", _("type"), "enum", [*type_options, task_types.NONE],
                            getter=lambda r: r.type or task_types.NONE))
     return cols + [
-        Column("who", "for"),
-        Column("company_name", "company"),
-        Column("stage", "stage", "enum", (stages or DEFAULT_STAGES).names),
-        Column("status", "status", "enum", ["open", "done"]),
-        Column("done_on", "done on", "date"),
+        Column("who", _("for")),
+        Column("company_name", _("company")),
+        Column("stage", _("stage"), "enum", (stages or DEFAULT_STAGES).names),
+        Column("status", _("status"), "enum", ["open", "done"]),
+        Column("done_on", _("done on"), "date"),
     ]
 
 
@@ -333,8 +335,8 @@ async def read_uploads(request: Request, limit: int) -> list[attachments_mod.Inc
             size += len(chunk)
             if size > limit:
                 raise ValidationError({"files": (
-                    f"{attachments_mod.safe_name(name)} is larger than {limit >> 20} MB "
-                    "(attachment_max_mb in config.toml)")})
+                    _("%(name)s is larger than %(limit)s MB (attachment_max_mb in config.toml)")
+                    % {"name": attachments_mod.safe_name(name), "limit": limit >> 20})})
             chunks.append(chunk)
         if size:
             out.append(attachments_mod.Incoming(name, b"".join(chunks)))
@@ -410,14 +412,14 @@ class ContactRow:
 
 def contact_columns(defs: list | None = None) -> list[Column]:
     return [
-        Column("name", "name"),
-        Column("company_name", "company"),
-        Column("title", "title"),
-        Column("email", "email"),
-        Column("phone", "phone"),
-        Column("linkedin", "linkedin"),
-        Column("last_touch", "last touch", "date"),
-        Column("interaction_count", "interactions", "number"),
+        Column("name", _("name")),
+        Column("company_name", _("company")),
+        Column("title", _("title")),
+        Column("email", _("email")),
+        Column("phone", _("phone")),
+        Column("linkedin", _("linkedin")),
+        Column("last_touch", _("last touch"), "date"),
+        Column("interaction_count", _("interactions"), "number"),
         *custom_columns(defs or [], "contacts"),
     ]
 
@@ -451,17 +453,17 @@ class MessageRow:
 def message_columns(statuses: list[str], defs: list | None = None,
                     stages: StageSet | None = None) -> list[Column]:
     return [
-        Column("date", "sent", "date"),
-        Column("company_name", "company"),
-        Column("contact", "contact"),
-        Column("channel", "channel", "enum", CHANNELS),
-        Column("framework", "framework"),
-        Column("country", "country", "enum", COUNTRIES),
-        Column("stage", "stage", "enum", (stages or DEFAULT_STAGES).names),
-        Column("status", "outcome", "enum", statuses),
-        Column("uses", "uses", "number"),
+        Column("date", _("sent"), "date"),
+        Column("company_name", _("company")),
+        Column("contact", _("contact")),
+        Column("channel", _("channel"), "enum", CHANNELS),
+        Column("framework", _("framework")),
+        Column("country", _("country"), "enum", COUNTRIES),
+        Column("stage", _("stage"), "enum", (stages or DEFAULT_STAGES).names),
+        Column("status", _("outcome"), "enum", statuses),
+        Column("uses", _("uses"), "number"),
         *custom_columns(defs or [], "messages"),
-        Column("body", "message"),
+        Column("body", _("message")),
     ]
 
 
@@ -768,7 +770,7 @@ def sidebar_start(config: dict) -> str:
 
 def contact_label(company: Company, slug: str) -> str:
     if not slug:
-        return "company"
+        return _("company")
     contact = company.contacts.get(slug)
     return contact.name if contact else slug
 
@@ -959,10 +961,13 @@ def submitted_only(values: dict, form) -> dict:
 
 
 def stale_form_text(what: str, differ: list[str]) -> str:
-    fields = f" It now differs from what you typed in: {', '.join(differ)}." if differ else ""
-    return (f"Not saved: this {what} changed after you opened the page (another tab, "
-            f"the daily import or a git pull).{fields} The form keeps what you typed; "
-            "check it against the record and save again.")
+    message = _("Not saved: this %(what)s changed after you opened the page (another tab, "
+                "the daily import or a git pull).") % {"what": what}
+    if differ:
+        message += _(" It now differs from what you typed in: %(fields)s.") \
+            % {"fields": ", ".join(differ)}
+    return message + _(" The form keeps what you typed; check it against the record "
+                       "and save again.")
 
 
 def create_app(root: Path, config: dict | None = None,
@@ -1391,7 +1396,7 @@ def create_app(root: Path, config: dict | None = None,
             if request.method == "GET":
                 return plain(upgrading.upgrading_page(app.state.upgrader.status()), 503,
                              **{"Retry-After": "2"})
-            return PlainTextResponse("Hermit CRM is upgrading. Try again in a moment.",
+            return PlainTextResponse(_("Hermit CRM is upgrading. Try again in a moment."),
                                      status_code=503)
         return await call_next(request)
 
@@ -1404,7 +1409,7 @@ def create_app(root: Path, config: dict | None = None,
             why = upgrading.blocked(app.state.config, can_restart())
             return plain(upgrading.stale_page(__version__, on_disk, app.state.csrf_token, why),
                          500)
-        return PlainTextResponse("Internal Server Error", status_code=500)
+        return PlainTextResponse(_("Internal Server Error"), status_code=500)
 
     host_names = allowed_host_names(config)
 
@@ -1414,14 +1419,14 @@ def create_app(root: Path, config: dict | None = None,
         if not host_allowed(host, host_names):
             logger.warning("refused request for unknown host %r", host)
             return PlainTextResponse(
-                f"Hermit CRM does not answer to the host name {host_name(host)!r}. "
-                "If that name is yours, add it to allowed_hosts in config.toml and "
-                "restart.", status_code=400)
+                _("Hermit CRM does not answer to the host name %(host)s. "
+                  "If that name is yours, add it to allowed_hosts in config.toml and "
+                  "restart.") % {"host": repr(host_name(host))}, status_code=400)
         if request.method in UNSAFE_METHODS and cross_site(request):
             logger.warning("refused cross-site %s %s", request.method, request.url.path)
             return PlainTextResponse(
-                "Refused: this change was sent from another website's page. Make it "
-                "from Hermit CRM itself.", status_code=403)
+                _("Refused: this change was sent from another website's page. Make it "
+                  "from Hermit CRM itself."), status_code=403)
         return await call_next(request)
 
     @app.middleware("http")
@@ -1433,8 +1438,8 @@ def create_app(root: Path, config: dict | None = None,
             size = request.headers.get("content-length", "")
             if size.isdigit() and int(size) > store.attachment_limit() * 4 + (1 << 20):
                 return PlainTextResponse(
-                    "Too much at once: attach fewer or smaller files "
-                    "(attachment_max_mb in config.toml sets the limit for each).",
+                    _("Too much at once: attach fewer or smaller files "
+                      "(attachment_max_mb in config.toml sets the limit for each)."),
                     status_code=413)
         return await call_next(request)
 
@@ -1445,7 +1450,8 @@ def create_app(root: Path, config: dict | None = None,
         """<data folder>/theme.css as written: the user's own look (Help > Settings)."""
         found = usertheme.path(root)
         if found is None:
-            raise HTTPException(status_code=404, detail="no theme.css in the data folder")
+            raise HTTPException(status_code=404,
+                                detail=_("no theme.css in the data folder"))
         return Response(found.read_bytes(), media_type="text/css",
                         headers={"Cache-Control": "no-cache"})
 
@@ -1466,7 +1472,7 @@ def create_app(root: Path, config: dict | None = None,
         if scope == "companies":
             cols, shown = list_columns("companies", [
                 *company_columns(app.state.custom_fields, task_type_options(),
-                                 store.stages), LINKS])
+                                 store.stages), Column(LINKS.key, _("links"))])
             found = company_listing(store, params, q=q, cols=cols)
             found.extra["shown"] = shown
             return found
@@ -1727,7 +1733,8 @@ def create_app(root: Path, config: dict | None = None,
     def need_company(slug: str, refresh: bool = False) -> Company:
         company = store.get(slug, refresh=refresh)
         if company is None:
-            raise HTTPException(status_code=404, detail=f"unknown company {slug!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown company %(slug)s") % {"slug": repr(slug)})
         return company
 
     def custom_defs(scope: str) -> list:
@@ -1741,7 +1748,7 @@ def create_app(root: Path, config: dict | None = None,
         extra = [c for c in scope_columns(app.state.custom_fields, layout.LIST_SCOPE[view])
                  if c.key not in known]
         shown = layout.pick_columns(layout.load(root), view, default, extra)
-        usable = [c for c in default if c is not LINKS]
+        usable = [c for c in default if c.key != LINKS.key]
         return usable + [c for c in shown if c.key not in known], shown
 
     def _task_back(request: Request, slug: str, contact: str, back: str = "") -> str:
@@ -1867,7 +1874,7 @@ def create_app(root: Path, config: dict | None = None,
         """Tick (or untick) a step the app cannot see happen."""
         check_csrf(csrf_token)
         if key not in welcome.MANUAL:
-            return flashed("/welcome", "That step ticks itself when it is done")
+            return flashed("/welcome", _("That step ticks itself when it is done"))
         ticked = [k for k in (config.get("welcome_done") or []) if k != key]
         if done:
             ticked.append(key)
@@ -1886,8 +1893,8 @@ def create_app(root: Path, config: dict | None = None,
                                       {"welcome_dismissed": bool(dismissed)})
         config_saved()
         return flashed("/" if dismissed else "/welcome",
-                       "Getting started stays under Help" if dismissed
-                       else "Getting started is the home page again")
+                       _("Getting started stays under Help") if dismissed
+                       else _("Getting started is the home page again"))
 
     # ------------------------------------------------------------ sample account
 
@@ -1898,13 +1905,14 @@ def create_app(root: Path, config: dict | None = None,
             done = sample.add(store)
         except sample.SampleError as exc:
             return flashed("/", str(exc))
-        extras = [sample.LABELS[f] + (", pinned in the sidebar" if f == sample.DASHBOARD
-                                      else ", paused")
+        extras = [sample.LABELS[f] + (_(", pinned in the sidebar") if f == sample.DASHBOARD
+                                      else _(", paused"))
                   for f in done.files]
         return flashed(f"/companies/{done.companies[0].slug}",
-                       "The sample account is loaded"
-                       + (f", with {sample.and_list(extras)}" if extras else "")
-                       + ". Look around; the bar at the top removes it when you are done.")
+                       _("The sample account is loaded")
+                       + (_(", with %(extras)s") % {"extras": sample.and_list(extras)}
+                          if extras else "")
+                       + _(". Look around; the bar at the top removes it when you are done."))
 
     @app.get("/sample/remove", response_class=HTMLResponse)
     def sample_remove_page(request: Request):
@@ -1920,9 +1928,10 @@ def create_app(root: Path, config: dict | None = None,
         check_csrf(csrf_token)
         done = sample.remove(store)
         if not done.what:
-            return flashed("/", "There is no sample account to remove")
-        return flashed("/", f"Removed the sample: {sample.and_list(done.what)}. "
-                       + " ".join(done.kept + ["You can load it again from Getting started."]))
+            return flashed("/", _("There is no sample account to remove"))
+        return flashed("/", _("Removed the sample: %(what)s.") % {"what": sample.and_list(done.what)}
+                       + " "
+                       + " ".join(done.kept + [_("You can load it again from Getting started.")]))
 
     @app.post("/disclaimer/accept")
     def disclaimer_accept(request: Request, csrf_token: str = Form(""),
@@ -1972,7 +1981,8 @@ def create_app(root: Path, config: dict | None = None,
             "previous": report["activity"]["previous"],
             "funnel": report["funnel"],
             "delta": reports.delta,
-            "areas": AREAS,
+            "areas": [(href, _(label), kind, _(line))
+                      for href, label, kind, line in AREAS],
             "intro": intro,
             "steps_done": welcome.progress(all_steps)[0],
             "steps_total": len(all_steps),
@@ -2019,8 +2029,9 @@ def create_app(root: Path, config: dict | None = None,
         """Ask me later: quiet for feedback.LATER_DAYS. A date in .git, so no commit."""
         check_csrf(csrf_token)
         feedback.save_state(root, feedback.later(store.today()))
-        return flashed("/", f"I will ask again in {feedback.LATER_DAYS} days. "
-                            "Feedback is at the foot of every page if something comes up sooner.")
+        return flashed("/", _("I will ask again in %(days)s days. Feedback is at the foot "
+                              "of every page if something comes up sooner.")
+                       % {"days": feedback.LATER_DAYS})
 
     def routines_home() -> dict:
         """Home's routine parts; a broken routines.toml or draft never breaks Home."""
@@ -2128,7 +2139,7 @@ def create_app(root: Path, config: dict | None = None,
             query = urlencode(kept + add)
             return "/tasks" + ("?" + query if query else "")
 
-        chips = [{"key": k, "label": label, "count": counts[k], "on": k in when,
+        chips = [{"key": k, "label": i18n.gettext(label), "count": counts[k], "on": k in when,
                   "url": with_params(("when",), [("when", w) for w in when if w != k]
                                      + ([] if k in when else [("when", k)]))}
                  for k, label, _ in TASK_WHEN]
@@ -2160,7 +2171,7 @@ def create_app(root: Path, config: dict | None = None,
         def refused(message: str):
             # From the Tasks page the message goes next to the form, with what
             # was typed still in it; the old calendar form gets a flash.
-            path, _, query = back.partition("?")
+            path, _sep, query = back.partition("?")
             if path != "/tasks":
                 return flashed(back, message, "task-list")
             form = {"text": text, "company": company, "contact": contact, "due": due,
@@ -2170,7 +2181,7 @@ def create_app(root: Path, config: dict | None = None,
         try:
             slug = bcc.resolve_company(store, company)
         except ValidationError:
-            return refused(f"No company called {company!r}")
+            return refused(_("No company called %(company)s") % {"company": repr(company)})
         contact = " ".join(contact.split())
         people = store.companies[slug].contacts if slug in store.companies else {}
         if contact and contact not in people:
@@ -2179,16 +2190,18 @@ def create_app(root: Path, config: dict | None = None,
             named = [p.slug for p in people.values()
                      if wanted in (p.name.lower(), p.first_name.lower(), p.last_name.lower())]
             if len(named) != 1:
-                known = ", ".join(p.name for p in people.values()) or "nobody yet"
-                why = "more than one person" if named else "nobody"
-                return refused(f"{why} at {store.companies[slug].name} is called "
-                               f"{contact!r}; people there: {known}")
+                known = ", ".join(p.name for p in people.values()) or _("nobody yet")
+                why = _("more than one person") if named else _("nobody")
+                return refused(_("%(why)s at %(company)s is called %(contact)s; "
+                                 "people there: %(people)s")
+                               % {"why": why, "company": store.companies[slug].name,
+                                  "contact": repr(contact), "people": known})
             contact = named[0]
         try:
             store.add_task(slug, text, due=due, contact=contact, type=type)
         except ValidationError as exc:
             return refused("; ".join(exc.errors.values()))
-        return flashed(back, "Task created", "task-list")
+        return flashed(back, _("Task created"), "task-list")
 
     @app.post("/calendar/import")
     def calendar_import(request: Request, back: str = Form("/calendar")):
@@ -2198,8 +2211,9 @@ def create_app(root: Path, config: dict | None = None,
         anchor = "calendar" if back == "/settings" else ""
         url = app.state.calendar_url(refresh=True)
         if not url:
-            return flashed(back, "Calendar import failed: "
-                           + calendar_sync.setup_hint(app.state.calendar_settings), anchor)
+            return flashed(back, _("Calendar import failed: %(reason)s")
+                           % {"reason": calendar_sync.setup_hint(app.state.calendar_settings)},
+                           anchor)
         fetch = app.state.fetch_calendar
         from . import assist  # after-contact suggestions for what it logs (off: nothing)
         watch = assist.Watch(store, config)
@@ -2208,13 +2222,16 @@ def create_app(root: Path, config: dict | None = None,
                                                 lambda: fetch(url))
         except calendar_sync.CalendarError as exc:
             logger.warning("calendar import failed: %s", exc)
-            return flashed(back, f"Calendar import failed: {exc}", anchor)
+            return flashed(back,
+                           _("Calendar import failed: %(reason)s") % {"reason": exc}, anchor)
         except Exception as exc:
             logger.exception("calendar import crashed")
-            return flashed(back, f"Calendar import failed: {type(exc).__name__}: {exc}", anchor)
+            return flashed(back, _("Calendar import failed: %(reason)s")
+                           % {"reason": f"{type(exc).__name__}: {exc}"}, anchor)
         after = watch.queue(jobs=app.state.jobs, enricher=app.state.enricher)
-        return flashed(back, "Calendar import: " + result.summary()
-                       + (f"; {after}" if after else ""), anchor)
+        return flashed(back, _("Calendar import: %(summary)s")
+                       % {"summary": result.summary() + (f"; {after}" if after else "")},
+                       anchor)
 
     # ---------------------------------------------------------------- import
 
@@ -2243,7 +2260,7 @@ def create_app(root: Path, config: dict | None = None,
         """Per-column choices posted as map_<index>; dropped when the mode changed."""
         if form.get("prev_mode") and form.get("prev_mode") != form.get("mode"):
             return None
-        headers, _ = parse_table(text)
+        headers, _unused = parse_table(text)
         mapping = {h: str(form[f"map_{i}"]) for i, h in enumerate(headers)
                    if h and f"map_{i}" in form}
         return mapping or None
@@ -2253,7 +2270,8 @@ def create_app(root: Path, config: dict | None = None,
         """Everything as a zip of CSVs, streamed. Reads only: no write, no commit."""
         from hermitcrm import export
         if profile not in export.PROFILES:
-            return PlainTextResponse(f"unknown profile {profile!r}", status_code=400)
+            return PlainTextResponse(
+                _("unknown profile %(profile)s") % {"profile": repr(profile)}, status_code=400)
         name = export.default_name(store)
         return StreamingResponse(
             export.zip_chunks(store, app.state.custom_fields, profile, excel),
@@ -2289,16 +2307,23 @@ def create_app(root: Path, config: dict | None = None,
             return _import_page(request, text, mode, exc.errors, status_code=400)
         counts = apply_import(store, plan)
         if plan.mode == "contacts":
-            message = (f"Imported: {counts['contacts']} contacts created, "
-                       f"{counts['contacts_updated']} updated, {counts['created']} "
-                       f"companies created, {counts['updated']} updated, "
-                       f"{counts['skipped']} rows skipped")
+            message = _("Imported: %(contacts)s contacts created, %(contacts_updated)s "
+                        "updated, %(companies)s companies created, %(companies_updated)s "
+                        "updated, %(skipped)s rows skipped") % {
+                            "contacts": counts["contacts"],
+                            "contacts_updated": counts["contacts_updated"],
+                            "companies": counts["created"],
+                            "companies_updated": counts["updated"],
+                            "skipped": counts["skipped"]}
         else:
-            message = (f"Imported: {counts['created']} companies created, "
-                       f"{counts['updated']} updated, {counts['contacts']} contacts created, "
-                       f"{counts['skipped']} rows skipped")
+            message = _("Imported: %(companies)s companies created, %(companies_updated)s "
+                        "updated, %(contacts)s contacts created, %(skipped)s rows skipped") % {
+                            "companies": counts["created"],
+                            "companies_updated": counts["updated"],
+                            "contacts": counts["contacts"],
+                            "skipped": counts["skipped"]}
         if counts["failed"]:
-            message += f", {counts['failed']} rows failed"
+            message += _(", %(count)s rows failed") % {"count": counts["failed"]}
         return flashed("/companies", message)
 
     # ---------------------------------------------------------------- enrich
@@ -2324,10 +2349,10 @@ def create_app(root: Path, config: dict | None = None,
         defs = custom_defs('company')
 
         def propose(report):
-            report(f"Looking up {company.name}")
+            report(_("Looking up %(name)s") % {"name": company.name})
             return {"proposal": dataclasses.asdict(enricher.propose_company(company, defs))}
 
-        job = app.state.jobs.start("enrich", f"Enrich {company.name}", propose,
+        job = app.state.jobs.start("enrich", _("Enrich %(name)s") % {"name": company.name}, propose,
                                    back=f"/companies/{slug}",
                                    params={"slug": slug,
                                            "tier": request.query_params.get("tier", "")})
@@ -2342,24 +2367,25 @@ def create_app(root: Path, config: dict | None = None,
         company = store.get(slug)
         app.state.jobs.mark_seen(job)
         if company is None:
-            return flashed("/companies", f"Not enriched: {slug} is no longer in the CRM")
+            return flashed("/companies",
+                           _("Not enriched: %(slug)s is no longer in the CRM") % {"slug": slug})
         if job.state != "done":
             return flashed(back, job.error)    # the EnrichError text, as before
         from .enrich import Proposal
         try:
             proposal = Proposal(**job.result["proposal"])
         except (KeyError, TypeError):
-            return flashed(back, "Enrichment found nothing it could verify")
+            return flashed(back, _("Enrichment found nothing it could verify"))
         if not proposal.missing:
-            return flashed(back, "Nothing to enrich: every field is set")
+            return flashed(back, _("Nothing to enrich: every field is set"))
         if not proposal.fields:
-            return flashed(back, "Enrichment found nothing it could verify" +
+            return flashed(back, _("Enrichment found nothing it could verify") +
                            (f": {proposal.notes}" if proposal.notes else ""))
         tier = job.params.get("tier", "")
         enricher = app.state.enricher.with_tier(tier) if tier else app.state.enricher
         return _proposal_page(request, company, proposal, f"{back}/enrich/apply",
-                              f"Enrich {company.name}", back, retry=f"{back}/enrich",
-                              enricher=enricher)
+                              _("Enrich %(name)s") % {"name": company.name}, back,
+                              retry=f"{back}/enrich", enricher=enricher)
 
     app.state.jobs.views["enrich"] = company_enrich_done
 
@@ -2369,12 +2395,13 @@ def create_app(root: Path, config: dict | None = None,
         form = await request.form()
         chosen = {key: form.get(key, "") for key in form.getlist("apply")}
         if not chosen:
-            return flashed(f"/companies/{slug}", "Nothing applied")
+            return flashed(f"/companies/{slug}", _("Nothing applied"))
         try:
             store.update_company(slug, message=f"ai: company {slug} enriched", **chosen)
         except ValidationError as exc:
             return flashed(f"/companies/{slug}", "; ".join(exc.errors.values()))
-        return flashed(f"/companies/{slug}", "Enriched: " + ", ".join(sorted(chosen)))
+        return flashed(f"/companies/{slug}",
+                       _("Enriched: %(fields)s") % {"fields": ", ".join(sorted(chosen))})
 
     @app.post("/companies/{slug}/fetch", response_class=HTMLResponse)
     def company_fetch(request: Request, slug: str, url: str = Form("")):
@@ -2382,7 +2409,8 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug, refresh=True)
         url = (url or "").strip() or company.website or company.linkedin
         if not url:
-            return flashed(f"/companies/{slug}", "Give a website or LinkedIn URL to fetch")
+            return flashed(f"/companies/{slug}",
+                           _("Give a website or LinkedIn URL to fetch"))
         try:
             proposal = scrape.propose_from_url(
                 company, url, fetcher=app.state.fetcher,
@@ -2390,20 +2418,23 @@ def create_app(root: Path, config: dict | None = None,
         except ScrapeError as exc:
             return flashed(f"/companies/{slug}", str(exc))
         if not proposal.missing:
-            return flashed(f"/companies/{slug}", "Nothing to enrich: every field is set")
+            return flashed(f"/companies/{slug}", _("Nothing to enrich: every field is set"))
         if not proposal.fields:
-            return flashed(f"/companies/{slug}", "The page gave nothing for the empty fields"
+            return flashed(f"/companies/{slug}",
+                           _("The page gave nothing for the empty fields")
                            + (f" ({proposal.notes})" if proposal.notes else ""))
         return _proposal_page(request, company, proposal,
                               f"/companies/{slug}/enrich/apply",
-                              f"Fetched from {url}", f"/companies/{slug}")
+                              _("Fetched from %(url)s") % {"url": url}, f"/companies/{slug}")
 
     @app.post("/companies/{slug}/contacts/{cslug}/enrich", response_class=HTMLResponse)
     def contact_enrich(request: Request, slug: str, cslug: str):
         company = need_company(slug, refresh=True)
         contact = company.contacts.get(cslug)
         if contact is None:
-            raise HTTPException(status_code=404, detail=f"unknown contact {cslug!r}")
+            raise HTTPException(
+                status_code=404,
+                detail=_("unknown contact %(contact)s") % {"contact": repr(cslug)})
         back = f"/companies/{slug}/contacts/{cslug}"
         try:
             enricher = tiered(request)
@@ -2412,32 +2443,33 @@ def create_app(root: Path, config: dict | None = None,
         except EnrichError as exc:
             return flashed(back, str(exc))
         if not proposal.missing:
-            return flashed(back, "Nothing to enrich: every field is set")
+            return flashed(back, _("Nothing to enrich: every field is set"))
         if not proposal.fields and not proposal.sources:
-            return flashed(back, "Enrichment found nothing it could verify" +
+            return flashed(back, _("Enrichment found nothing it could verify") +
                            (f": {proposal.notes}" if proposal.notes else ""))
         # Nothing verified but sources found (say, a profile at another
         # company): show the page, so the notes and links can be checked by hand.
         return _proposal_page(request, company, proposal, f"{back}/enrich/apply",
-                              f"Enrich {contact.name}", back, retry=f"{back}/enrich",
-                              enricher=enricher)
+                              _("Enrich %(name)s") % {"name": contact.name}, back,
+                              retry=f"{back}/enrich", enricher=enricher)
 
     @app.post("/companies/{slug}/contacts/{cslug}/enrich/apply")
     async def contact_enrich_apply(request: Request, slug: str, cslug: str):
         company = need_company(slug)
         back = f"/companies/{slug}/contacts/{cslug}"
         if cslug not in company.contacts:
-            raise HTTPException(status_code=404, detail=f"unknown contact {cslug!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown contact %(contact)s") % {"contact": repr(cslug)})
         form = await request.form()
         chosen = {key: form.get(key, "") for key in form.getlist("apply")}
         if not chosen:
-            return flashed(back, "Nothing applied")
+            return flashed(back, _("Nothing applied"))
         try:
             store.update_contact(slug, cslug,
                                  message=f"ai: contact {slug}/{cslug} enriched", **chosen)
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()))
-        return flashed(back, "Enriched: " + ", ".join(sorted(chosen)))
+        return flashed(back, _("Enriched: %(fields)s") % {"fields": ", ".join(sorted(chosen))})
 
     # -------------------------------------------------------------- companies
 
@@ -2510,12 +2542,13 @@ def create_app(root: Path, config: dict | None = None,
                                name, cslug=s.contact, contact=name, date=s.reviewed_at,
                                stage=company.stage if company else "",
                                status=s.top_rung or s.state,
-                               note=f"{s.edit_words} words changed")
+                               note=_("%(count)s words changed") % {"count": s.edit_words})
 
         by_id = {s.item_id: s for s in sigs}
         style = [{"text": p.text, "hits": p.hits, "of": p.of,
                   "key": rows.put(f"learning.pattern:{p.feature}.{p.direction}",
-                                  f"Drafts where you {learning.PATTERN_WORDS[(p.feature, p.direction)]}",
+                                  _("Drafts where you %(pattern)s") % {
+                                      "pattern": learning.PATTERN_WORDS[(p.feature, p.direction)]},
                                   [row_of(by_id[i]) for i in p.item_ids if i in by_id])}
                  for p in learning.patterns(sigs)]
         quality = []
@@ -2569,7 +2602,8 @@ def create_app(root: Path, config: dict | None = None,
             learning_blocks(report)
         registry = report["rows"]
         if key not in registry:
-            raise HTTPException(status_code=404, detail=f"unknown report key {key!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown report key %(key)s") % {"key": repr(key)})
         rows = registry.get(key)
         return render(request, "report_rows.html", {
             "key": key, "title": registry.label(key), "rows": rows,
@@ -2636,13 +2670,15 @@ def create_app(root: Path, config: dict | None = None,
         (one of the config outcomes, or empty for not yet known)."""
         company = need_company(slug)
         if not any(i.id == id for i in company.interactions):
-            raise HTTPException(status_code=404, detail=f"unknown interaction {id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown interaction %(id)s") % {"id": repr(id)})
         try:
             store.update_interaction(slug, id, outcome=outcome)
         except ValidationError as exc:
             return flashed("/messages", "; ".join(exc.errors.values()))
         back = urlparse(request.headers.get("referer", "")).path or "/messages"
-        return flashed(back, f"Message marked {outcome or 'unknown'}")
+        return flashed(back, _("Message marked %(outcome)s")
+                       % {"outcome": outcome or _("unknown")})
 
     @app.post("/companies/{slug}/interactions/{id}/flip-direction")
     def interaction_flip_direction(request: Request, slug: str, id: str,
@@ -2652,17 +2688,18 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug)
         it = next((i for i in company.interactions if i.id == id), None)
         if it is None:
-            raise HTTPException(status_code=404, detail=f"unknown interaction {id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown interaction %(id)s") % {"id": repr(id)})
         back = safe_back(back, "/pipeline")
         if it.is_note or not it.direction:
-            return flashed(back, "A note has no direction to flip")
+            return flashed(back, _("A note has no direction to flip"))
         now = Direction.IN.value if it.direction == Direction.OUT.value else Direction.OUT.value
         try:
             store.update_interaction(slug, id, direction=now)
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()))
-        return flashed(back, "Logged as one you sent" if now == Direction.OUT.value
-                       else "Logged as one they sent")
+        return flashed(back, _("Logged as one you sent") if now == Direction.OUT.value
+                       else _("Logged as one they sent"))
 
     # --------------------------------------------------------------- extension
 
@@ -2736,7 +2773,8 @@ def create_app(root: Path, config: dict | None = None,
                     store, url, fetcher=app.state.fetcher,
                     custom_keys={d.key for d in custom_defs('company')})
         except ScrapeError as exc:
-            return flashed("/extension", f"Could not read that page: {exc}")
+            return flashed("/extension",
+                           _("Could not read that page: %(reason)s") % {"reason": exc})
         found.old_bookmark = bool(page.get("old")) and not page.get("v")
         if found.kind == "person":
             if found.existing is not None:
@@ -2748,12 +2786,14 @@ def create_app(root: Path, config: dict | None = None,
                         return card
                 where = (f"/companies/{found.existing.slug}/contacts/{cslug}" if cslug
                          else f"/companies/{found.existing.slug}")
-                return flashed(where, f"{found.name or 'That profile'} is already "
-                                      "in the CRM")
+                return flashed(where,
+                               _("%(name)s is already in the CRM")
+                               % {"name": found.name or _("That profile")})
             return _global_contact_page(request, found.contact_values, capture=found)
         if found.existing is not None:
             return flashed(f"/companies/{found.existing.slug}",
-                           f"{found.existing.name} is already in the CRM")
+                           _("%(name)s is already in the CRM")
+                           % {"name": found.existing.name})
         return render(request, "company_new.html",
                       {"values": with_custom(found.values, None, "company"),
                        "capture": found})
@@ -2776,27 +2816,30 @@ def create_app(root: Path, config: dict | None = None,
         """
         declared = request.headers.get("content-length", "")
         if declared.isdigit() and int(declared) > conversation_request_limit:
-            raise HTTPException(status_code=413, detail="this conversation is too big to import")
+            raise HTTPException(status_code=413,
+                                detail=_("this conversation is too big to import"))
         chunks, total = [], 0
         async for chunk in request.stream():
             total += len(chunk)
             if total > conversation_request_limit:
                 raise HTTPException(status_code=413,
-                                    detail="this conversation is too big to import")
+                                    detail=_("this conversation is too big to import"))
             chunks.append(chunk)
         try:
             data = json.loads(b"".join(chunks))
         except (ValueError, RecursionError):
-            raise HTTPException(status_code=400, detail="this is not a conversation Hermit can read")
+            raise HTTPException(status_code=400,
+                                detail=_("this is not a conversation Hermit can read"))
         if not isinstance(data, dict):
-            raise HTTPException(status_code=400, detail="this is not a conversation Hermit can read")
+            raise HTTPException(status_code=400,
+                                detail=_("this is not a conversation Hermit can read"))
         return data
 
     def conversation_contact(value) -> tuple[str, str] | None:
         """`company/contact` as the picker sends it, or None when it is not that."""
         if not isinstance(value, str):
             return None
-        company_slug, _, contact_slug = value.partition("/")
+        company_slug, _sep, contact_slug = value.partition("/")
         if not company_slug or not contact_slug or "/" in contact_slug:
             return None
         return company_slug, contact_slug
@@ -2805,7 +2848,7 @@ def create_app(root: Path, config: dict | None = None,
         """Why a plan or an import was refused, in words for the person. A slug that
         is not a name inside the data folder is a contact that does not exist."""
         if isinstance(exc, ValidationError):
-            return "unknown contact: " + "; ".join(exc.errors.values())
+            return _("unknown contact: %(reason)s") % {"reason": "; ".join(exc.errors.values())}
         return str(exc)
 
     def conversation_answers(thread, raw) -> dict:
@@ -2888,7 +2931,7 @@ def create_app(root: Path, config: dict | None = None,
             return view
         view["plan"] = made
         view["company_name"] = store.get(made.company).name
-        view["stage_change"] = made.stage_change.replace(" -> ", " to ")
+        view["stage_change"] = made.stage_change.replace(" -> ", _(" to "))
         view["outreach_sent"] = made.outreach_sent
         ticks = data.get("ticks") if isinstance(data.get("ticks"), dict) else {}
         by_index = {r.index: r for r in made.rows}
@@ -2906,20 +2949,20 @@ def create_app(root: Path, config: dict | None = None,
                 shown = answer.isoformat() if answer else ""
             view["questions"].append({"index": question_index, "heading": heading,
                                       "moment": first.clock is None, "value": shown})
-        labels = {"logged": "already logged",
-                  "maybe": "may already be logged (same words, same direction, within a day)",
-                  "ask": "who sent this? Pick a direction", "undated": "needs a date"}
+        labels = {"logged": _("already logged"),
+                  "maybe": _("may already be logged (same words, same direction, within a day)"),
+                  "ask": _("who sent this? Pick a direction"), "undated": _("needs a date")}
         today_limit = now + conversation.FUTURE_GRACE
         for row in made.rows:
             message = row.message
             warning = ""
             if row.suspect:
                 if message.date_conflict:
-                    warning = "check the date: the page's own time says another day"
+                    warning = _("check the date: the page's own time says another day")
                 elif message.when and message.when > today_limit:
-                    warning = "check the date: this is in the future"
+                    warning = _("check the date: this is in the future")
                 else:
-                    warning = "check the date: this looks far too old"
+                    warning = _("check the date: this looks far too old")
             text = message.text.strip()
             view["review_rows"].append({
                 "row": row, "label": labels.get(row.status, ""), "warning": warning,
@@ -2953,11 +2996,13 @@ def create_app(root: Path, config: dict | None = None,
         check_csrf(str(data.get("csrf_token") or ""))
         picked = conversation_contact(data.get("contact"))
         if picked is None:
-            raise HTTPException(status_code=400, detail="choose who this conversation is with")
+            raise HTTPException(status_code=400,
+                                detail=_("choose who this conversation is with"))
         ticked = data.get("ticked")
         if not isinstance(ticked, list) or any(
                 type(n) is not int or n < 0 for n in ticked):
-            raise HTTPException(status_code=400, detail="the ticked messages are not a list of numbers")
+            raise HTTPException(status_code=400,
+                                detail=_("the ticked messages are not a list of numbers"))
         try:
             thread = conversation.parse(data.get("payload"), store.now())
             made = conversation.plan(
@@ -2969,10 +3014,10 @@ def create_app(root: Path, config: dict | None = None,
         except (conversation.ConversationError, ValidationError) as exc:
             raise HTTPException(status_code=400, detail=conversation_problem(exc))
         logged = sum(1 for r in made.rows if r.status == "logged")
-        noun = "message" if len(result.ids) == 1 else "messages"
-        message = f"{len(result.ids)} {noun} imported"
+        message = ngettext("%(count)s message imported", "%(count)s messages imported",
+                           len(result.ids)) % {"count": len(result.ids)}
         if logged:
-            message += f", {logged} already logged"
+            message += _(", %(count)s already logged") % {"count": logged}
         from . import assist  # after-contact suggestions: "" and no AI call when off
         after = assist.after_logged(store, config, [(picked[0], i) for i in result.ids],
                                     jobs=app.state.jobs, enricher=app.state.enricher)
@@ -3034,7 +3079,7 @@ def create_app(root: Path, config: dict | None = None,
             return render(request, "company_new.html",
                           {"values": {**values, **shown}, "errors": exc.errors},
                           status_code=400)
-        return flashed(f"/companies/{company.slug}", "Company created")
+        return flashed(f"/companies/{company.slug}", _("Company created"))
 
     def company_notes_context(company: Company, request: Request | None = None) -> dict:
         """The files and note counts company.html shows, for every way it is rendered."""
@@ -3124,7 +3169,7 @@ def create_app(root: Path, config: dict | None = None,
                 request, current,
                 values={**with_custom(company_values(current), current, "company"),
                         **values, **shown},
-                flash=stale_form_text("company",
+                flash=stale_form_text(_("company"),
                                       changed_fields(values, company_values(current))),
                 editing=True,
             ), status_code=409)
@@ -3142,7 +3187,7 @@ def create_app(root: Path, config: dict | None = None,
                 focus="lost_reason" if "lost_reason" in exc.errors else "",
                 focus_stage=values.get("stage", ""),
             ), status_code=400)
-        return flashed(f"/companies/{slug}", "; ".join(["Saved", *store.take_notices()]))
+        return flashed(f"/companies/{slug}", "; ".join([_("Saved"), *store.take_notices()]))
 
     @app.post("/companies/{slug}/next-step")
     def company_next_step_status(request: Request, slug: str,
@@ -3155,8 +3200,8 @@ def create_app(root: Path, config: dict | None = None,
             return flashed(f"/companies/{slug}", "; ".join(exc.errors.values()))
         back = safe_back(back, urlparse(request.headers.get("referer", "")).path
                          or f"/companies/{slug}")
-        word = "done" if status == TaskStatus.DONE.value else "reopened"
-        return flashed(back, f"Task {word}", "tasks" if back.startswith("/companies/") else "")
+        word = _("Task done") if status == TaskStatus.DONE.value else _("Task reopened")
+        return flashed(back, word, "tasks" if back.startswith("/companies/") else "")
 
     @app.post("/companies/{slug}/next-step/delete")
     def company_next_step_delete(request: Request, slug: str, back: str = Form("")):
@@ -3165,7 +3210,8 @@ def create_app(root: Path, config: dict | None = None,
         back = safe_back(back, f"/companies/{slug}")
         store.update_company(slug, next_step="", next_step_due="",
                              message=f"task: {slug} next step deleted")
-        return flashed(back, "Task deleted", "tasks" if back.startswith("/companies/") else "")
+        return flashed(back, _("Task deleted"),
+                       "tasks" if back.startswith("/companies/") else "")
 
     @app.post("/companies/{slug}/task")
     def company_task(request: Request, slug: str, next_step: str = Form(""),
@@ -3179,7 +3225,7 @@ def create_app(root: Path, config: dict | None = None,
             store.add_task(slug, next_step, due=next_step_due)
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()), "tasks")
-        return flashed(back, "Task added", "tasks")
+        return flashed(back, _("Task added"), "tasks")
 
     @app.post("/companies/{slug}/tasks")
     def task_add(request: Request, slug: str, text: str = Form(""),
@@ -3190,7 +3236,7 @@ def create_app(root: Path, config: dict | None = None,
             store.add_task(slug, text, due=due, contact=contact, type=type)
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()), "tasks")
-        return flashed(back, "Task added", "tasks")
+        return flashed(back, _("Task added"), "tasks")
 
     @app.post("/companies/{slug}/todo-type")
     def todo_type(request: Request, slug: str, index: str = Form(""), contact: str = Form(""),
@@ -3204,8 +3250,8 @@ def create_app(root: Path, config: dict | None = None,
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()), "tasks")
         except ValueError:
-            return flashed(back, "that task is no longer there; reload the page", "tasks")
-        return flashed(back, "Type saved", "tasks")
+            return flashed(back, _("that task is no longer there; reload the page"), "tasks")
+        return flashed(back, _("Type saved"), "tasks")
 
     @app.post("/companies/{slug}/todo-edit")
     def todo_edit(request: Request, slug: str, index: str = Form(""), contact: str = Form(""),
@@ -3221,8 +3267,8 @@ def create_app(root: Path, config: dict | None = None,
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()), "tasks")
         except ValueError:
-            return flashed(back, "that task is no longer there; reload the page", "tasks")
-        return flashed(back, "Task saved", "tasks")
+            return flashed(back, _("that task is no longer there; reload the page"), "tasks")
+        return flashed(back, _("Task saved"), "tasks")
 
     @app.post("/companies/{slug}/tasks/{index}/done")
     def task_done(request: Request, slug: str, index: int, done: str = Form(""),
@@ -3232,7 +3278,7 @@ def create_app(root: Path, config: dict | None = None,
             store.set_task_done(slug, index, bool(done), contact=contact, text=text)
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()), "tasks")
-        return flashed(back, "Task done" if done else "Task reopened", "tasks")
+        return flashed(back, _("Task done") if done else _("Task reopened"), "tasks")
 
     @app.post("/companies/{slug}/tasks/{index}/delete")
     def task_delete(request: Request, slug: str, index: int, contact: str = Form(""),
@@ -3242,7 +3288,7 @@ def create_app(root: Path, config: dict | None = None,
             store.delete_task(slug, index, contact=contact, text=text)
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()), "tasks")
-        return flashed(back, "Task deleted", "tasks")
+        return flashed(back, _("Task deleted"), "tasks")
 
     @app.post("/companies/{slug}/disqualify")
     def company_disqualify(request: Request, slug: str, stage: str = Form(""),
@@ -3255,7 +3301,8 @@ def create_app(root: Path, config: dict | None = None,
         need_company(slug)
         stages = store.stages
         if not (stages.role_of(stage) in ("closed", "parked") or stage == stages.entry):
-            return flashed(f"/companies/{slug}", f"unknown stage {stage!r}")
+            return flashed(f"/companies/{slug}",
+                           _("unknown stage %(stage)s") % {"stage": repr(stage)})
         store.take_notices()
         try:
             store.update_company(slug, stage=stage, lost_reason=reason,
@@ -3263,9 +3310,9 @@ def create_app(root: Path, config: dict | None = None,
                                  keep_drafts=bool(asked_drafts) and not skip_drafts)
         except ValidationError as exc:
             return flashed(f"/companies/{slug}", "; ".join(exc.errors.values()))
-        word = "Requalified" if stage == stages.entry else stage.replace("-", " ").capitalize()
+        word = _("Requalified") if stage == stages.entry else stage.replace("-", " ").capitalize()
         if stages.is_parked(stage) and requalify_on:
-            word += f" until {requalify_on}"
+            word = _("%(stage)s until %(date)s") % {"stage": word, "date": requalify_on}
         return flashed(f"/companies/{slug}", "; ".join([word, *store.take_notices()]))
 
     @app.get("/companies/{slug}/merge", response_class=HTMLResponse)
@@ -3279,21 +3326,29 @@ def create_app(root: Path, config: dict | None = None,
             except ValidationError:
                 other = None
         if drop and (other is None or drop == slug):
-            return flashed(f"/companies/{slug}", f"cannot merge {drop!r} into {slug}")
+            return flashed(f"/companies/{slug}",
+                           _("cannot merge %(drop)s into %(keep)s")
+                           % {"drop": repr(drop), "keep": slug})
         if other is None:
-            return flashed(f"/companies/{slug}", "Pick a company to merge in first")
+            return flashed(f"/companies/{slug}", _("Pick a company to merge in first"))
         return render(request, "merge.html", {
-            "title": f"Merge {other.name} into {keep.name}",
+            "title": _("Merge %(other)s into %(keep)s")
+                     % {"other": other.name, "keep": keep.name},
             "action": f"/companies/{slug}/merge",
-            "keep_label": f"{keep.name} ({keep.slug}, kept)",
-            "drop_label": f"{other.name} ({other.slug}, removed)",
+            "keep_label": _("%(name)s (%(slug)s, kept)")
+                          % {"name": keep.name, "slug": keep.slug},
+            "drop_label": _("%(name)s (%(slug)s, removed)")
+                          % {"name": other.name, "slug": other.slug},
             "rows": merge_rows(keep, other, COMPANY_MERGE_FIELDS,
                                defs=custom_defs("company"), legacy=("notes",)),
             "drop": drop,
             "back": f"/companies/{slug}",
-            "note": (f"{len(other.contacts)} contacts and {len(other.interactions)} "
-                     f"interactions of {other.name} move to {keep.name}; the folder "
-                     f"companies/{other.slug} is deleted (history stays in git)."),
+            "note": _("%(contacts)s contacts and %(interactions)s interactions of "
+                      "%(other)s move to %(keep)s; the folder companies/%(folder)s "
+                      "is deleted (history stays in git).") % {
+                          "contacts": len(other.contacts),
+                          "interactions": len(other.interactions),
+                          "other": other.name, "keep": keep.name, "folder": other.slug},
         })
 
     @app.post("/companies/{slug}/merge")
@@ -3306,14 +3361,17 @@ def create_app(root: Path, config: dict | None = None,
             store.merge_companies(slug, drop, choices)
         except ValidationError as exc:
             return flashed(f"/companies/{slug}", "; ".join(exc.errors.values()))
-        return flashed(f"/companies/{slug}", f"Merged {drop} into {slug}")
+        return flashed(f"/companies/{slug}",
+                       _("Merged %(drop)s into %(keep)s") % {"drop": drop, "keep": slug})
 
     @app.get("/companies/{slug}/contacts/{cslug}/merge", response_class=HTMLResponse)
     def contact_merge_form(request: Request, slug: str, cslug: str, drop: str = ""):
         company = need_company(slug, refresh=True)
         keep = company.contacts.get(cslug)
         if keep is None:
-            raise HTTPException(status_code=404, detail=f"unknown contact {cslug!r}")
+            raise HTTPException(
+                status_code=404,
+                detail=_("unknown contact %(contact)s") % {"contact": repr(cslug)})
         back = f"/companies/{slug}/contacts/{cslug}"
         other = company.contacts.get(drop) if drop else None
         if drop and other is None:  # the picker also takes a contact name
@@ -3321,17 +3379,21 @@ def create_app(root: Path, config: dict | None = None,
                           if c.name.lower() == drop.strip().lower()), None)
             drop = other.slug if other else drop
         if other is None or drop == cslug:
-            return flashed(back, "Pick another contact of this company to merge in")
+            return flashed(back, _("Pick another contact of this company to merge in"))
         return render(request, "merge.html", {
-            "title": f"Merge {other.name} into {keep.name}",
+            "title": _("Merge %(other)s into %(keep)s")
+                     % {"other": other.name, "keep": keep.name},
             "action": f"{back}/merge",
-            "keep_label": f"{keep.name} ({keep.slug}, kept)",
-            "drop_label": f"{other.name} ({other.slug}, removed)",
+            "keep_label": _("%(name)s (%(slug)s, kept)")
+                          % {"name": keep.name, "slug": keep.slug},
+            "drop_label": _("%(name)s (%(slug)s, removed)")
+                          % {"name": other.name, "slug": other.slug},
             "rows": merge_rows(keep, other, CONTACT_MERGE_FIELDS,
                                defs=custom_defs("contact")),
             "drop": drop,
             "back": back,
-            "note": f"Interactions logged for {other.name} are re-pointed to {keep.name}.",
+            "note": _("Interactions logged for %(other)s are re-pointed to %(keep)s.")
+                    % {"other": other.name, "keep": keep.name},
         })
 
     @app.post("/companies/{slug}/contacts/{cslug}/merge")
@@ -3345,7 +3407,8 @@ def create_app(root: Path, config: dict | None = None,
             store.merge_contacts(slug, cslug, drop, choices)
         except ValidationError as exc:
             return flashed(back, "; ".join(exc.errors.values()))
-        return flashed(back, f"Merged {drop} into {cslug}")
+        return flashed(back,
+                       _("Merged %(drop)s into %(keep)s") % {"drop": drop, "keep": cslug})
 
     @app.post("/companies/{slug}/stage")
     def company_stage(request: Request, slug: str, stage: str = Form(""),
@@ -3417,9 +3480,9 @@ def create_app(root: Path, config: dict | None = None,
                   "company_linkedin": company_linkedin}
         errors = {}
         if not name.strip():
-            errors["name"] = "name is required"
+            errors["name"] = _("name is required")
         if not company.strip():
-            errors["company"] = "company is required"
+            errors["company"] = _("company is required")
         if errors:
             return _global_contact_page(request, values, errors, status_code=400)
         slug, how = resolve_contact_company(store, company, email)
@@ -3440,9 +3503,10 @@ def create_app(root: Path, config: dict | None = None,
                     f" with company {slug}" if how == "new" else "")
         except ValidationError as exc:
             return _global_contact_page(request, values, exc.errors, status_code=400)
-        note = {"name": "", "domain": " (company matched by email domain)",
-                "new": f" with company {store.get(slug).name}"}[how]
-        return flashed(f"/companies/{slug}/contacts/{contact.slug}", "Contact created" + note)
+        note = {"name": "", "domain": _(" (company matched by email domain)"),
+                "new": _(" with company %(name)s") % {"name": store.get(slug).name}}[how]
+        return flashed(f"/companies/{slug}/contacts/{contact.slug}",
+                       _("Contact created") + note)
 
     @app.get("/companies/{slug}/contacts/new", response_class=HTMLResponse)
     def contact_new(request: Request, slug: str):
@@ -3487,7 +3551,7 @@ def create_app(root: Path, config: dict | None = None,
                           {"company": company, "values": values,
                            "errors": exc.errors}, status_code=400)
         return flashed(f"/companies/{slug}/contacts/{contact.slug}",
-                       "Contact created")
+                       _("Contact created"))
 
     def contact_summary(company: Company, contact, interactions: list, today) -> dict:
         """The three facts on top of a contact page: last touch, who is waiting
@@ -3592,7 +3656,9 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug, refresh=True)
         contact = company.contacts.get(cslug)
         if contact is None:
-            raise HTTPException(status_code=404, detail=f"unknown contact {cslug!r}")
+            raise HTTPException(
+                status_code=404,
+                detail=_("unknown contact %(contact)s") % {"contact": repr(cslug)})
         # "Add note" links here with ?channel=note, so the log form needs no script.
         channel = request.query_params.get("channel", "")
         return render(request, "contact.html", contact_context(
@@ -3619,7 +3685,9 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug)
         contact = company.contacts.get(cslug)
         if contact is None:
-            raise HTTPException(status_code=404, detail=f"unknown contact {cslug!r}")
+            raise HTTPException(
+                status_code=404,
+                detail=_("unknown contact %(contact)s") % {"contact": repr(cslug)})
         values = {"first_name": first_name, "last_name": last_name, "title": title,
                   "linkedin": linkedin, "email": email, "phone": phone, "role": role,
                   "language": language}
@@ -3629,12 +3697,14 @@ def create_app(root: Path, config: dict | None = None,
             current = need_company(slug, refresh=True)
             person = current.contacts.get(cslug)
             if person is None:
-                raise HTTPException(status_code=404, detail=f"unknown contact {cslug!r}")
+                raise HTTPException(
+                    status_code=404,
+                    detail=_("unknown contact %(contact)s") % {"contact": repr(cslug)})
             return render(request, "contact.html", contact_context(
                 request, current, person,
                 values={**with_custom(contact_values(person), person, "contact"),
                         **values, **shown},
-                flash=stale_form_text("contact",
+                flash=stale_form_text(_("contact"),
                                       changed_fields(values, contact_values(person)))),
                 status_code=409)
         try:
@@ -3647,7 +3717,7 @@ def create_app(root: Path, config: dict | None = None,
                 values={**with_custom(contact_values(contact), contact, "contact"),
                         **values, **shown},
                 errors=exc.errors), status_code=400)
-        return flashed(f"/companies/{slug}/contacts/{cslug}", "Saved")
+        return flashed(f"/companies/{slug}/contacts/{cslug}", _("Saved"))
 
     @app.post("/companies/{slug}/contacts/{cslug}/opt-out")
     async def contact_opt_out(slug: str, cslug: str, csrf_token: str = Form(""),
@@ -3660,7 +3730,7 @@ def create_app(root: Path, config: dict | None = None,
         try:
             text = await run_in_threadpool(sendqueue.opt_out, store, slug, cslug)
         except (outreach.OutreachError, suppress.SuppressError) as exc:
-            text = f"Not done: {exc}"
+            text = _("Not done: %(reason)s") % {"reason": exc}
         return flashed(back, text)
 
     @app.post("/companies/{slug}/contacts/{cslug}/delete")
@@ -3670,11 +3740,15 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug)
         contact = company.contacts.get(cslug)
         if contact is None:
-            raise HTTPException(status_code=404, detail=f"unknown contact {cslug!r}")
+            raise HTTPException(
+                status_code=404,
+                detail=_("unknown contact %(contact)s") % {"contact": repr(cslug)})
         kept = sum(1 for i in company.interactions if i.contact == cslug)
         store.delete_contact(slug, cslug)
-        note = f"; {kept} interaction(s) kept on {company.name}" if kept else ""
-        return flashed(f"/companies/{slug}", f"Contact {contact.name} deleted{note}")
+        note = _("; %(count)s interaction(s) kept on %(company)s") % {
+            "count": kept, "company": company.name} if kept else ""
+        return flashed(f"/companies/{slug}",
+                       _("Contact %(name)s deleted") % {"name": contact.name} + note)
 
     # ----------------------------------------------------------- interactions
 
@@ -3700,9 +3774,9 @@ def create_app(root: Path, config: dict | None = None,
         try:
             path = store.attachment_path(slug, file)
         except ValidationError:
-            raise HTTPException(status_code=404, detail="no such file") from None
+            raise HTTPException(status_code=404, detail=_("no such file")) from None
         if file not in store.referenced_files(slug) or not path.is_file():
-            raise HTTPException(status_code=404, detail="no such file")
+            raise HTTPException(status_code=404, detail=_("no such file"))
         name = next((a.name for i in company.interactions for a in i.attachments
                      if a.file == file), file[attachments_mod.HASH_LEN + 1:])
         return file_response(path, name, bool(download))
@@ -3736,7 +3810,8 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug, refresh=True)
         found = clientfiles.find_folder(folder_root(), company)
         if found is None:
-            raise HTTPException(status_code=404, detail="no client folder for this company")
+            raise HTTPException(status_code=404,
+                                detail=_("no client folder for this company"))
         return company, found
 
     def folder_back(slug: str, back: str) -> str:
@@ -3744,7 +3819,7 @@ def create_app(root: Path, config: dict | None = None,
 
     def need_local(request: Request) -> None:
         if not is_loopback(request):
-            raise HTTPException(status_code=403, detail=(
+            raise HTTPException(status_code=403, detail=_(
                 "Files open on the computer Hermit runs on, so this only works there. "
                 "From here, click the file's name to download it."))
 
@@ -3753,17 +3828,17 @@ def create_app(root: Path, config: dict | None = None,
         """Open one file in its own app, as a double-click in Finder would. A
         folder, an app or a script is shown in Finder instead, never run."""
         need_local(request)
-        _, folder = company_folder(slug)
+        _company, folder = company_folder(slug)
         try:
             target = clientfiles.resolve(folder, path)
         except ValueError:
-            raise HTTPException(status_code=404, detail="no such file") from None
+            raise HTTPException(status_code=404, detail=_("no such file")) from None
         if target == folder:
-            raise HTTPException(status_code=404, detail="no such file")
+            raise HTTPException(status_code=404, detail=_("no such file"))
         cmd = clientfiles.open_command(target, app.state.folder_platform)
         clientfiles.run(cmd, runner=app.state.folder_runner)
-        verb = "Shown in Finder" if "-R" in cmd or cmd[0] == "explorer" \
-            or target.is_dir() else "Opened"
+        verb = _("Shown in Finder") if "-R" in cmd or cmd[0] == "explorer" \
+            or target.is_dir() else _("Opened")
         return flashed(folder_back(slug, back), f"{verb}: {target.name}", anchor="files")
 
     @app.post("/companies/{slug}/folder/reveal")
@@ -3771,14 +3846,15 @@ def create_app(root: Path, config: dict | None = None,
                       back: str = Form("")):
         """Show the company's folder (or one file in it) in Finder."""
         need_local(request)
-        _, folder = company_folder(slug)
+        _company, folder = company_folder(slug)
         try:
             target = clientfiles.resolve(folder, path)
         except ValueError:
-            raise HTTPException(status_code=404, detail="no such file") from None
+            raise HTTPException(status_code=404, detail=_("no such file")) from None
         clientfiles.run(clientfiles.reveal_command(target, app.state.folder_platform),
                         runner=app.state.folder_runner)
-        return flashed(folder_back(slug, back), f"Shown in Finder: {target.name}",
+        return flashed(folder_back(slug, back),
+                       _("Shown in Finder: %(name)s") % {"name": target.name},
                        anchor="files")
 
     @app.post("/companies/{slug}/folder/create")
@@ -3788,32 +3864,35 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug, refresh=True)
         back = folder_back(slug, back)
         base = clientfiles.root(config)
-        problem = clientfiles.root_problem(base, root) if base is not None else (
+        problem = clientfiles.root_problem(base, root) if base is not None else _(
             "Client folders are off: set the folder in Settings > Your CRM first.")
         if problem:
             return flashed(back, problem, anchor="files")
         if not base.is_dir():
-            return flashed(back, f"The client folders root {base} does not exist. Make it "
-                           "in Finder (or fix it in Settings), then try again.", anchor="files")
+            return flashed(back, _("The client folders root %(root)s does not exist. "
+                                   "Make it in Finder (or fix it in Settings), then try again.")
+                           % {"root": base}, anchor="files")
         existed = clientfiles.find_folder(base, company) is not None
         try:
             made = clientfiles.create(base, company)
         except (OSError, ValueError) as exc:
-            return flashed(back, f"The folder could not be made: {exc}", anchor="files")
-        return flashed(back, ("Folder already there: " if existed else "Folder created: ")
-                       + str(made), anchor="files")
+            return flashed(back, _("The folder could not be made: %(reason)s") % {"reason": exc},
+                           anchor="files")
+        return flashed(back, (_("Folder already there: %(path)s") if existed
+                              else _("Folder created: %(path)s")) % {"path": made},
+                       anchor="files")
 
     @app.get("/companies/{slug}/folder/file")
     def folder_file(slug: str, path: str = "", download: int = 0):
         """One file from the client folder, for a device that cannot open it in
         an app (a phone): served like an attachment."""
-        _, folder = company_folder(slug)
+        _company, folder = company_folder(slug)
         try:
             target = clientfiles.resolve(folder, path)
         except ValueError:
-            raise HTTPException(status_code=404, detail="no such file") from None
+            raise HTTPException(status_code=404, detail=_("no such file")) from None
         if not target.is_file():
-            raise HTTPException(status_code=404, detail="no such file")
+            raise HTTPException(status_code=404, detail=_("no such file"))
         return file_response(target, target.name, bool(download))
 
     @app.post("/companies/{slug}/interactions")
@@ -3842,8 +3921,8 @@ def create_app(root: Path, config: dict | None = None,
         try:
             errors = dict(custom_errors)
             if not contact.strip() and channel != Channel.NOTE.value:
-                errors["contact"] = ("pick a contact: only a note can be about the "
-                                     "whole company")
+                errors["contact"] = _("pick a contact: only a note can be about the "
+                                      "whole company")
             if errors:
                 raise ValidationError(errors)
             incoming = await read_uploads(request, store.attachment_limit())
@@ -3860,9 +3939,10 @@ def create_app(root: Path, config: dict | None = None,
         # person's page, or the company's for a note about the whole company.
         back = safe_back(back, f"/companies/{slug}/contacts/{created.contact}"
                          if created.contact else f"/companies/{slug}")
-        done = "Note added" if created.is_note else "Interaction logged"
+        done = _("Note added") if created.is_note else _("Interaction logged")
         n = len(created.attachments)
-        done += f" with {n} file{'s' if n != 1 else ''}" if n else ""
+        if n:
+            done += ngettext(" with %(count)s file", " with %(count)s files", n) % {"count": n}
         from . import assist  # after-contact suggestions: "" and no AI call when off
         after = assist.after_logged(store, config, [(slug, created.id)],
                                     jobs=app.state.jobs, enricher=app.state.enricher)
@@ -3873,7 +3953,8 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug, refresh=True)
         it = next((i for i in company.interactions if i.id == id), None)
         if it is None:
-            raise HTTPException(status_code=404, detail=f"unknown interaction {id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown interaction %(id)s") % {"id": repr(id)})
         values = {
             "channel": it.channel, "direction": it.direction, "contact": it.contact,
             "date": fmt_datetime(it.date), "subject": it.subject,
@@ -3902,7 +3983,8 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug)
         current = next((i for i in company.interactions if i.id == id), None)
         if current is None:
-            raise HTTPException(status_code=404, detail=f"unknown interaction {id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown interaction %(id)s") % {"id": repr(id)})
         if not is_outbound_call(channel, direction):
             # Hidden on the form, but a <select> still submits what it had.
             call_outcome = call_type = ""
@@ -3921,7 +4003,7 @@ def create_app(root: Path, config: dict | None = None,
                 "company": company, "id": id, "interaction": values,
                 "attachments": current.attachments, "errors": exc.errors,
             }, status_code=400)
-        return flashed(f"/companies/{slug}", "Interaction updated",
+        return flashed(f"/companies/{slug}", _("Interaction updated"),
                        anchor=f"i-{saved.id}")
 
     def interaction_home(company: Company, it) -> str:
@@ -3941,10 +4023,11 @@ def create_app(root: Path, config: dict | None = None,
             and contact else f"/companies/{slug}"
         try:
             if contact and contact not in company.contacts:
-                raise ValidationError({"contact": f"unknown contact {contact!r}"})
+                raise ValidationError({"contact": _("unknown contact %(contact)s")
+                                       % {"contact": repr(contact)}})
             incoming = await read_uploads(request, store.attachment_limit())
             if not incoming:
-                raise ValidationError({"files": "choose a file to attach"})
+                raise ValidationError({"files": _("choose a file to attach")})
             names = ", ".join(attachments_mod.safe_name(f.name) for f in incoming)
             subject = "Files: " + names
             note = store.create_interaction(
@@ -3959,7 +4042,9 @@ def create_app(root: Path, config: dict | None = None,
             return JSONResponse({"ok": True, "id": note.id, "attachments": [
                 attachment_json(slug, a) for a in note.attachments]})
         n = len(note.attachments)
-        return flashed(safe_back(back, home), f"{n} file{'s' if n != 1 else ''} kept in a new note",
+        return flashed(safe_back(back, home),
+                       ngettext("%(count)s file kept in a new note",
+                                "%(count)s files kept in a new note", n) % {"count": n},
                        anchor=f"i-{note.id}")
 
     @app.post("/companies/{slug}/interactions/{id}/attachments")
@@ -3970,12 +4055,13 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug, refresh=True)
         it = next((i for i in company.interactions if i.id == id), None)
         if it is None:
-            raise HTTPException(status_code=404, detail=f"unknown interaction {id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown interaction %(id)s") % {"id": repr(id)})
         wants_json = "application/json" in request.headers.get("accept", "")
         try:
             incoming = await read_uploads(request, store.attachment_limit())
             if not incoming:
-                raise ValidationError({"files": "choose a file to attach"})
+                raise ValidationError({"files": _("choose a file to attach")})
             saved = store.update_interaction(slug, id, add_files=incoming)
         except ValidationError as exc:
             message = "; ".join(exc.errors.values())
@@ -3985,7 +4071,7 @@ def create_app(root: Path, config: dict | None = None,
         if wants_json:
             return JSONResponse({"ok": True, "attachments": [
                 attachment_json(slug, a) for a in saved.attachments]})
-        return flashed(safe_back(back, interaction_home(company, it)), "File attached",
+        return flashed(safe_back(back, interaction_home(company, it)), _("File attached"),
                        anchor=f"i-{saved.id}")
 
     @app.post("/companies/{slug}/interactions/{id}/attachments/{file}/delete")
@@ -3993,13 +4079,14 @@ def create_app(root: Path, config: dict | None = None,
         company = need_company(slug, refresh=True)
         it = next((i for i in company.interactions if i.id == id), None)
         if it is None:
-            raise HTTPException(status_code=404, detail=f"unknown interaction {id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown interaction %(id)s") % {"id": repr(id)})
         try:
             store.update_interaction(slug, id, remove_files=[file])
         except ValidationError:
-            raise HTTPException(status_code=404, detail="no such file") from None
+            raise HTTPException(status_code=404, detail=_("no such file")) from None
         return flashed(safe_back(back, f"/companies/{slug}/interactions/{id}/edit"),
-                       "File removed")
+                       _("File removed"))
 
     @app.post("/companies/{slug}/interactions/{id}/delete")
     def interaction_delete(request: Request, slug: str, id: str):
@@ -4007,12 +4094,13 @@ def create_app(root: Path, config: dict | None = None,
         the page it was on, unless that page was the interaction itself."""
         company = need_company(slug)
         if not any(i.id == id for i in company.interactions):
-            raise HTTPException(status_code=404, detail=f"unknown interaction {id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown interaction %(id)s") % {"id": repr(id)})
         store.delete_interaction(slug, id)
         back = urlparse(request.headers.get("referer", "")).path
         if not back or back.startswith(f"/companies/{slug}/interactions/"):
             back = f"/companies/{slug}"
-        return flashed(back, "Interaction deleted")
+        return flashed(back, _("Interaction deleted"))
 
     # --------------------------------------------------- settings (+ inbox)
 
@@ -4036,7 +4124,8 @@ def create_app(root: Path, config: dict | None = None,
             state = schedule.status(ctx)
         except Exception as exc:  # launchctl/systemctl missing, unreadable plist, ...
             logger.warning("schedule status failed: %s", exc)
-            state = {"installed": False, "lines": [f"could not check: {exc}"]}
+            state = {"installed": False,
+                     "lines": [_("could not check: %(reason)s") % {"reason": exc}]}
         state["install_command"] = f"hermitcrm --data {root} schedule install --serve"
         return state
 
@@ -4048,7 +4137,8 @@ def create_app(root: Path, config: dict | None = None,
             return backup.status(root, config, home=app.state.schedule_home)
         except Exception as exc:
             logger.warning("backup status failed: %s", exc)
-            return {"level": "warn", "summary": f"could not check: {exc}", "lines": [],
+            return {"level": "warn", "summary": _("could not check: %(reason)s")
+                    % {"reason": exc}, "lines": [],
                     "dest": "", "last_ok": None, "age_minutes": None, "size": ""}
 
     def access_facts() -> dict:
@@ -4172,10 +4262,10 @@ def create_app(root: Path, config: dict | None = None,
                 setup_steps.parse_outcomes(config.get("outcomes") or [])),
             "task_types_form": {"rows": app.state.task_types},
             "stages_form": stages_form_default(),
-            "agent_choices": [("", "the tool above ("
-                               + (adjust.AGENTS[adjust.agent_for({**config, adjust.AGENT_KEY: ""})]
-                                  ["label"] or "copy the prompt") + ")"),
-                              *((k, v["label"] or "none: copy the prompt")
+            "agent_choices": [("", _("the tool above (%(tool)s)") % {"tool": (
+                                   adjust.AGENTS[adjust.agent_for({**config, adjust.AGENT_KEY: ""})]
+                                  ["label"] or _("copy the prompt"))}),
+                              *((k, v["label"] or _("none: copy the prompt"))
                                 for k, v in adjust.AGENTS.items())],
             "schedule": schedule_status(),
             "local_backup": local_backup_status(),
@@ -4229,14 +4319,15 @@ def create_app(root: Path, config: dict | None = None,
 
     def check_csrf(token: str) -> None:
         if not hmac.compare_digest(str(token or ""), app.state.csrf_token):
-            raise HTTPException(status_code=403, detail="invalid or missing CSRF token; "
-                                "reload the settings page and try again")
+            raise HTTPException(status_code=403,
+                                detail=_("invalid or missing CSRF token; "
+                                         "reload the settings page and try again"))
 
     app.state.check_csrf = check_csrf  # pages/_ctx.py
 
     def setup_done(result, anchor: str) -> RedirectResponse:
         config_saved()
-        return flashed("/settings", result.text() or "Saved", anchor=anchor)
+        return flashed("/settings", result.text() or _("Saved"), anchor=anchor)
 
     def setup_invalid(request: Request, result, step: str, **extra):
         return settings_page(request, status_code=400,
@@ -4334,27 +4425,33 @@ def create_app(root: Path, config: dict | None = None,
         if action == "off":
             lines = schedule.remove(ctx, only_send=True)
             current_setup_state(refresh=True)
-            return flashed("/settings", "Scheduled sending is off: " + "; ".join(lines),
+            return flashed("/settings",
+                           _("Scheduled sending is off: %(lines)s") % {"lines": "; ".join(lines)},
                            anchor="send")
         if sched.get("send_elsewhere"):
             return flashed("/settings", (
-                f"Not started: this computer already sends the queue of {sched['send_elsewhere']}, "
-                "and there is one sending job per computer. Run hermitcrm --data "
-                f"{root} schedule install --send to move it here."), anchor="send")
+                _("Not started: this computer already sends the queue of %(folder)s, "
+                  "and there is one sending job per computer. Run hermitcrm --data "
+                  "%(data)s schedule install --send to move it here.")
+                % {"folder": sched["send_elsewhere"], "data": root}), anchor="send")
         try:
             lines = schedule.install(ctx, backup=False, sync=False, send=True)
         except Exception as exc:  # ScheduleError, launchctl missing, ...
             logger.warning("send schedule install failed: %s", exc)
-            return flashed("/settings", f"The job could not be installed: {str(exc)[:300]}",
+            return flashed("/settings",
+                           _("The job could not be installed: %(error)s") % {"error": str(exc)[:300]},
                            anchor="send")
         current_setup_state(refresh=True)
         if app.state.setup_platform.startswith("win"):
-            return flashed("/settings", "To send the queue every few minutes, run this in a "
-                           "terminal: " + " ".join(l for l in lines if l.startswith("schtasks")),
+            return flashed("/settings",
+                           _("To send the queue every few minutes, run this in a "
+                             "terminal: %(command)s")
+                           % {"command": " ".join(l for l in lines if l.startswith("schtasks"))},
                            anchor="send")
-        return flashed("/settings", "Scheduled sending is on: the queue is checked every "
-                       f"{schedule.SEND_EVERY} minutes while this computer is awake.",
-                       anchor="send")
+        return flashed("/settings",
+                       _("Scheduled sending is on: the queue is checked every %(minutes)s "
+                         "minutes while this computer is awake.")
+                       % {"minutes": schedule.SEND_EVERY}, anchor="send")
 
     @app.post("/settings/backup")
     @app.post("/setup/backup")
@@ -4380,15 +4477,17 @@ def create_app(root: Path, config: dict | None = None,
         sched = schedule_status()
         if sched.get("backup_elsewhere"):
             return flashed("/settings", (
-                f"Not started: this computer already backs up {sched['backup_elsewhere']} "
-                "every few minutes, and there is one backup job per computer. Run "
-                f"hermitcrm --data {root} schedule install to move it here; that "
-                "folder is then no longer backed up."),
+                _("Not started: this computer already backs up %(folder)s "
+                  "every few minutes, and there is one backup job per computer. Run "
+                  "hermitcrm --data %(data)s schedule install to move it here; that "
+                  "folder is then no longer backed up.")
+                % {"folder": sched["backup_elsewhere"], "data": root}),
                 anchor="backup")
         outcome = backup.run(root, config, home=app.state.schedule_home, push_remote=False)
         if outcome.code == 2:
-            return flashed("/settings", "The first backup failed: "
-                           + " ".join(outcome.lines)[:300], anchor="backup")
+            return flashed("/settings",
+                           _("The first backup failed: %(error)s")
+                           % {"error": " ".join(outcome.lines)[:300]}, anchor="backup")
         try:
             ctx = schedule.Context(data_dir=root, home=app.state.schedule_home or Path.home(),
                                    platform=app.state.setup_platform,
@@ -4397,15 +4496,18 @@ def create_app(root: Path, config: dict | None = None,
         except Exception as exc:  # ScheduleError, launchctl missing, ...
             logger.warning("backup schedule install failed: %s", exc)
             current_setup_state(refresh=True)
-            return flashed("/settings", "The first backup is made, but the job that repeats "
-                           f"it could not be installed: {str(exc)[:300]}", anchor="backup")
+            return flashed("/settings",
+                           _("The first backup is made, but the job that repeats "
+                             "it could not be installed: %(error)s") % {"error": str(exc)[:300]},
+                           anchor="backup")
         current_setup_state(refresh=True)
         if app.state.setup_platform.startswith("win"):
-            return flashed("/settings", "The first backup is made. To repeat it every 5 "
-                           "minutes, run this in a terminal: "
-                           + " ".join(l for l in lines if l.startswith("schtasks")),
+            return flashed("/settings",
+                           _("The first backup is made. To repeat it every 5 "
+                             "minutes, run this in a terminal: %(command)s")
+                           % {"command": " ".join(l for l in lines if l.startswith("schtasks"))},
                            anchor="backup")
-        return flashed("/settings", "Local backups started: one now, then every 5 minutes.",
+        return flashed("/settings", _("Local backups started: one now, then every 5 minutes."),
                        anchor="backup")
 
     @app.post("/settings/calendar")
@@ -4548,7 +4650,7 @@ def create_app(root: Path, config: dict | None = None,
 
     @app.post("/settings/playbook", response_class=HTMLResponse)
     async def settings_playbook_save(request: Request):
-        values, _ = await playbook_form(request)
+        values, _files = await playbook_form(request)
         name = values.get("approach", "")
         raw = playbook.parse(playbook_text())
         if raw.error or (raw.has_front and not raw.set_up):
@@ -4563,8 +4665,8 @@ def create_app(root: Path, config: dict | None = None,
         new_name = playbook.from_form(values)[0]["name"] or name
         if playbook.write(root, text):
             playbook_commit(f"playbook: {new_name}")
-            return flashed(playbook_url(new_name), f"Saved {new_name}")
-        return flashed(playbook_url(new_name), "Nothing changed")
+            return flashed(playbook_url(new_name), _("Saved %(name)s") % {"name": new_name})
+        return flashed(playbook_url(new_name), _("Nothing changed"))
 
     @app.post("/settings/playbook/draft", response_class=HTMLResponse)
     async def settings_playbook_draft(request: Request):
@@ -4592,18 +4694,19 @@ def create_app(root: Path, config: dict | None = None,
                                  draft_error=str(exc), **keep)
         if not proposal:
             return playbook_page(request, name, values=values, draft_error=(
-                "The AI found nothing it could use in that text."), **keep)
+                _("The AI found nothing it could use in that text.")), **keep)
         # The proposal fills the boxes it has an answer for; the rest keep what
         # is in the form. Nothing is written until Save.
         merged = {**values, **proposal}
         return playbook_page(request, name, values=merged, notice=(
-            f"Proposed by {app.state.enricher.provider_name or 'your AI CLI'}: "
-            f"{len(proposal)} boxes filled from what you gave. Check each one, change "
-            "what is not right, then Save. Nothing is saved yet."), **keep)
+            _("Proposed by %(agent)s: %(count)s boxes filled from what you gave. "
+              "Check each one, change what is not right, then Save. Nothing is saved yet.")
+            % {"agent": app.state.enricher.provider_name or _("your AI CLI"),
+               "count": len(proposal)}), **keep)
 
     @app.post("/settings/playbook/voice", response_class=HTMLResponse)
     async def settings_playbook_voice(request: Request):
-        values, _ = await playbook_form(request)
+        values, _files = await playbook_form(request)
         name = values.get("approach", "")
         try:
             proposal = await run_in_threadpool(
@@ -4612,8 +4715,8 @@ def create_app(root: Path, config: dict | None = None,
             return playbook_page(request, name, values=values, status_code=400,
                                  voice_error=str(exc), dirty=True)
         return playbook_page(request, name, values={**values, **proposal}, dirty=True,
-                             notice="Voice proposed from your sent emails, in the Voice "
-                                    "box. Check it, then Save. Nothing is saved yet.")
+                             notice=_("Voice proposed from your sent emails, in the Voice "
+                                      "box. Check it, then Save. Nothing is saved yet."))
 
     @app.post("/settings/playbook/new")
     def settings_playbook_new(request: Request, csrf_token: str = Form(""),
@@ -4622,12 +4725,12 @@ def create_app(root: Path, config: dict | None = None,
         try:
             text = playbook.add_approach(playbook_text(), name, copy_from=copy_from)
         except playbook.PlaybookError as exc:
-            return flashed("/settings/playbook", f"Not created: {exc}")
+            return flashed("/settings/playbook", _("Not created: %(reason)s") % {"reason": exc})
         name = " ".join(name.split())
         playbook.write(root, text)
         playbook_commit(f"playbook: new approach {name}")
-        return flashed(playbook_url(name), f"Created the approach {name}"
-                       + (f", a copy of {copy_from}" if copy_from else ""))
+        return flashed(playbook_url(name), _("Created the approach %(name)s") % {"name": name}
+                       + (_(", a copy of %(name)s") % {"name": copy_from} if copy_from else ""))
 
     @app.post("/settings/playbook/duplicate")
     def settings_playbook_duplicate(request: Request, csrf_token: str = Form(""),
@@ -4638,11 +4741,12 @@ def create_app(root: Path, config: dict | None = None,
         try:
             text = playbook.add_approach(text, name, copy_from=approach)
         except playbook.PlaybookError as exc:
-            return flashed("/settings/playbook", f"Not copied: {exc}")
+            return flashed("/settings/playbook", _("Not copied: %(reason)s") % {"reason": exc})
         playbook.write(root, text)
         playbook_commit(f"playbook: {name}")
         return flashed(playbook_url(name, rename=True),
-                       f"Created {name}. Give it its own name above and change what differs.")
+                       _("Created %(name)s. Give it its own name above and change what differs.")
+                       % {"name": name})
 
     @app.post("/settings/playbook/delete")
     def settings_playbook_delete(request: Request, csrf_token: str = Form(""),
@@ -4651,11 +4755,13 @@ def create_app(root: Path, config: dict | None = None,
         try:
             text = playbook.delete_approach(playbook_text(), approach)
         except playbook.PlaybookError as exc:
-            return flashed("/settings/playbook", f"Not deleted: {exc}")
+            return flashed("/settings/playbook",
+                           _("Not deleted: %(reason)s") % {"reason": exc})
         playbook.write(root, text)
         playbook_commit(f"playbook: deleted approach {approach}")
-        return flashed("/settings/playbook", f"Deleted the approach {approach}; it stays in "
-                                             "the git history.")
+        return flashed("/settings/playbook",
+                       _("Deleted the approach %(name)s; it stays in the git history.")
+                       % {"name": approach})
 
     @app.post("/settings/playbook/upgrade")
     def settings_playbook_upgrade(request: Request, csrf_token: str = Form("")):
@@ -4680,8 +4786,9 @@ def create_app(root: Path, config: dict | None = None,
                                               "account": account})
         config_saved()
         enricher = app.state.enricher
-        note = (f" In use: {enricher.provider_name}." if enricher.available
-                else f" Unavailable: {enricher.unavailable_reason()}")
+        note = (_(" In use: %(tool)s.") % {"tool": enricher.provider_name}
+                if enricher.available
+                else _(" Unavailable: %(reason)s") % {"reason": enricher.unavailable_reason()})
         return flashed("/settings", result.text() + note, anchor="enrichment")
 
     @app.post("/settings/adjust-agent")
@@ -4692,15 +4799,20 @@ def create_app(root: Path, config: dict | None = None,
         agent = agent.strip().lower()
         if agent and agent not in adjust.AGENTS:
             result = setup_steps.StepResult(ok=False, errors={
-                "agent": "Pick one of " + ", ".join(adjust.AGENTS) + ", or follow the tool."})
+                "agent": _("Pick one of %(agents)s, or follow the tool.")
+                % {"agents": ", ".join(adjust.AGENTS)}})
             return setup_invalid(request, result, "enrichment")
         setup_steps.set_config_values(root / "config.toml", {adjust.AGENT_KEY: agent})
         config_saved()
         info = adjust.agent_info(config, root)
-        return flashed("/settings", "Make it yours now " + (
-            f"opens {info['label']}." if info["how"] == "link" else
-            f"gives you a command for {info['label']}." if info["how"] == "command" else
-            "gives you a prompt to copy."), anchor="enrichment")
+        if info["how"] == "link":
+            what = _("opens %(tool)s.") % {"tool": info["label"]}
+        elif info["how"] == "command":
+            what = _("gives you a command for %(tool)s.") % {"tool": info["label"]}
+        else:
+            what = _("gives you a prompt to copy.")
+        return flashed("/settings", _("Make it yours now %(what)s") % {"what": what},
+                       anchor="enrichment")
 
     @app.post("/settings/appearance")
     def settings_appearance(request: Request, csrf_token: str = Form(""),
@@ -4742,7 +4854,7 @@ def create_app(root: Path, config: dict | None = None,
 
     async def page_html(page: str) -> str:
         """Render a local GET page in-process, exactly as the browser saw it."""
-        path, _, query = page.partition("?")
+        path, _sep, query = page.partition("?")
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
                  "method": "GET", "scheme": "http", "path": path, "raw_path": path.encode(),
                  "query_string": query.encode(), "root_path": "",
@@ -4806,7 +4918,7 @@ def create_app(root: Path, config: dict | None = None,
         ask_state.record(root, question, scope)
         asked = " ".join((question or "").split())
         if not asked or not enricher.available:
-            reason = "Type a question first." if not asked else enricher.unavailable_reason()
+            reason = _("Type a question first.") if not asked else enricher.unavailable_reason()
             return ask_page_view(request, page, question=question, error=reason,
                                  tried=enricher.model, status_code=400 if not asked else 502)
         html = await page_html(page)   # the page as the browser saw it: before the job
@@ -4816,8 +4928,8 @@ def create_app(root: Path, config: dict | None = None,
 
         def answer(report):
             def reporting(prompt, schema, **kwargs):   # ask.py's two steps, as progress
-                report("Looking through the whole CRM" if kwargs.get("tools")
-                       else "Reading this page")
+                report(_("Looking through the whole CRM") if kwargs.get("tools")
+                       else _("Reading this page"))
                 return run(prompt, schema, **kwargs)
 
             enricher.runner = reporting
@@ -4826,7 +4938,8 @@ def create_app(root: Path, config: dict | None = None,
             return {"answer": dataclasses.asdict(found)}
 
         job = app.state.jobs.start(
-            "ask", "Ask: " + (asked if len(asked) <= 60 else asked[:57] + "..."), answer,
+            "ask", _("Ask: %(question)s")
+            % {"question": asked if len(asked) <= 60 else asked[:57] + "..."}, answer,
             back=page, params={"question": question, "page": page, "model": enricher.model})
         return goto(f"/ask?job={job.id}&page={quote(page, safe='')}")
 
@@ -4835,8 +4948,9 @@ def create_app(root: Path, config: dict | None = None,
         answer, or the error it ended with."""
         job = app.state.jobs.get(job_id)
         if job is None or job.kind != "ask":
-            return ask_page_view(request, page, error="That answer is no longer kept "
-                                 "(Hermit keeps the last 50 jobs). Ask again.")
+            return ask_page_view(request, page, error=_("That answer is no longer kept "
+                                                        "(Hermit keeps the last 50 jobs). "
+                                                        "Ask again."))
         question = job.params.get("question", "")
         if job.active:
             return ask_page_view(request, page, question=question, job=job,
@@ -4880,7 +4994,8 @@ def create_app(root: Path, config: dict | None = None,
                                  prefill=True, status_code=400)
         if wants_json(request):
             return JSONResponse({"ok": True, "saved": saved.as_json()})
-        return ask_page_view(request, page, question=saved.text, prefill=True, flash="Saved.")
+        return ask_page_view(request, page, question=saved.text, prefill=True,
+                             flash=_("Saved."))
 
     @app.post("/ask/saved/{ident}/edit")
     def ask_saved_edit(ident: str, csrf_token: str = Form(""), text: str = Form(""),
@@ -4892,7 +5007,7 @@ def create_app(root: Path, config: dict | None = None,
             ask_saved.replace(store, ident, text, scope)
         except ask_saved.AskSavedError as exc:
             return saved_back(page, exc.message)
-        return saved_back(page, "Saved.")
+        return saved_back(page, _("Saved."))
 
     @app.post("/ask/saved/{ident}/delete")
     def ask_saved_delete(ident: str, csrf_token: str = Form(""), page: str = Form("/")):
@@ -4903,7 +5018,7 @@ def create_app(root: Path, config: dict | None = None,
             ask_saved.remove(store, ident)
         except ask_saved.AskSavedError as exc:
             return saved_back(page, exc.message)
-        return saved_back(page, "Removed.")
+        return saved_back(page, _("Removed."))
 
     @app.post("/settings/outcomes")
     def settings_outcomes(request: Request, csrf_token: str = Form(""),
@@ -4952,7 +5067,7 @@ def create_app(root: Path, config: dict | None = None,
         result = setup_steps.choose_calling(root, config, call_from=call_from,
                                             call_device=call_device)
         if not result.ok:
-            return flashed("/settings", "That choice is not on offer.", anchor="calling")
+            return flashed("/settings", _("That choice is not on offer."), anchor="calling")
         config_saved()
         back = safe_back(next, "")
         if not back:
@@ -4971,8 +5086,11 @@ def create_app(root: Path, config: dict | None = None,
             return setup_invalid(request, result, "task-types")
         setup_steps.save_task_types(root, types)
         config_saved()        # store.task_types first, so renamed values validate
-        done = [f"{o} to {n} ({store.rename_task_type(o, n)})" for o, n in renames.items()]
-        message = "Task types saved" + ("; renamed " + ", ".join(done) if done else "")
+        done = [_("%(old)s to %(new)s (%(count)s)") % {"old": o, "new": n,
+                                                       "count": store.rename_task_type(o, n)}
+                for o, n in renames.items()]
+        message = _("Task types saved") + (_("; renamed %(renamed)s")
+                                           % {"renamed": ", ".join(done)} if done else "")
         return flashed("/settings", message, anchor="task-types")
 
     @app.post("/settings/stages")
@@ -4993,7 +5111,7 @@ def create_app(root: Path, config: dict | None = None,
             name, role, valued, old, before, delete, move,
             restrict=restrict if has_rules_form else None, to_boxes=to)
         if has_rules_form and stage_rules not in stages_mod.RULE_MODES:
-            errors = {**errors, "stages": "Stage rules must be off, warn or enforce."}
+            errors = {**errors, "stages": _("Stage rules must be off, warn or enforce.")}
 
         def form_back(error: str = "", confirm: dict | None = None):
             """The form as it was submitted, with an error or the move-to question."""
@@ -5009,7 +5127,7 @@ def create_app(root: Path, config: dict | None = None,
                     "rule_mode": stage_rules or store.stage_rules}
             # The page script scrolls to the error box, so there is always one.
             result = setup_steps.StepResult(
-                ok=False, errors={"stages": error or "Check the stages below."})
+                ok=False, errors={"stages": error or _("Check the stages below.")})
             return setup_invalid(request, result, "stages", stages_form=form)
 
         if errors:
@@ -5032,8 +5150,8 @@ def create_app(root: Path, config: dict | None = None,
                 mode_file.write_bytes(before_bytes)
             config_reloaded()
             raise
-        return flashed("/settings", "Stages saved" + ("; " + "; ".join(parts) if parts else ""),
-                       anchor="stages")
+        return flashed("/settings", _("Stages saved")
+                       + ("; " + "; ".join(parts) if parts else ""), anchor="stages")
 
     # Review queue (the former /inbox, "To file" on Home): BCC and calendar items
     # waiting for a company. Import now lives under Settings > BCC capture.
@@ -5047,39 +5165,47 @@ def create_app(root: Path, config: dict | None = None,
                                  app.state.open_mailbox)
         except bcc.BccError as exc:
             logger.warning("BCC import failed: %s", exc)
-            return flashed("/settings", f"BCC import failed: {exc}", anchor="bcc")
+            return flashed("/settings",
+                           _("BCC import failed: %(reason)s") % {"reason": exc}, anchor="bcc")
         except Exception as exc:
             logger.exception("BCC import crashed")
-            return flashed("/settings", f"BCC import failed: {type(exc).__name__}: {exc}",
-                           anchor="bcc")
+            return flashed("/settings",
+                           _("BCC import failed: %(reason)s")
+                           % {"reason": f"{type(exc).__name__}: {exc}"}, anchor="bcc")
         after = watch.queue(jobs=app.state.jobs, enricher=app.state.enricher)
-        return flashed("/settings", "BCC import: " + result.summary()
-                       + (f"; {after}" if after else ""), anchor="bcc")
+        return flashed("/settings", _("BCC import: %(summary)s")
+                       % {"summary": result.summary() + (f"; {after}" if after else "")},
+                       anchor="bcc")
 
     @app.post("/inbox/{item_id}/assign")
     def inbox_assign(request: Request, item_id: str, company: str = Form(""),
                      first_name: str = Form(""), last_name: str = Form("")):
         if inbox.get(item_id) is None:
-            raise HTTPException(status_code=404, detail=f"unknown inbox item {item_id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown inbox item %(id)s") % {"id": repr(item_id)})
         existed = set(store.companies)
         try:
             slug, it = bcc.assign(store, inbox, item_id, company, first_name, last_name)
         except ValidationError as exc:
             return home_page(request, status_code=400, errors=exc.errors)
-        note = "" if slug in existed else f" (new company {store.get(slug).name})"
+        note = "" if slug in existed else (
+            _(" (new company %(name)s)") % {"name": store.get(slug).name})
         from . import assist  # after-contact suggestions: "" and no AI call when off
         after = assist.after_logged(store, config, [(slug, it.id)], jobs=app.state.jobs,
                                     enricher=app.state.enricher)
         note += f"; {after}" if after else ""
-        return flashed("/", f"Logged at {slug}/{it.contact}{note}", anchor="to-file")
+        return flashed("/", _("Logged at %(where)s") % {"where": f"{slug}/{it.contact}"} + note,
+                       anchor="to-file")
 
     @app.post("/inbox/{item_id}/discard")
     def inbox_discard(request: Request, item_id: str):
         try:
             item = bcc.discard(store, inbox, item_id)
         except ValidationError:
-            raise HTTPException(status_code=404, detail=f"unknown inbox item {item_id!r}")
-        return flashed("/", f"Discarded {item.address}", anchor="to-file")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown inbox item %(id)s") % {"id": repr(item_id)})
+        return flashed("/", _("Discarded %(address)s") % {"address": item.address},
+                       anchor="to-file")
 
     # --------------------------------------------------------------- routines
     # routines.toml (hermitcrm/routines.py): a preview page per routine, on/off,
@@ -5089,7 +5215,8 @@ def create_app(root: Path, config: dict | None = None,
     def need_routine(name: str):
         loaded = routines.load(root, config)
         if name not in loaded.names:
-            raise HTTPException(status_code=404, detail=f"unknown routine {name!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown routine %(name)s") % {"name": repr(name)})
         return loaded, loaded.get(name)
 
     def routine_page(request: Request, name: str, status_code: int = 200, **extra):
@@ -5114,7 +5241,8 @@ def create_app(root: Path, config: dict | None = None,
                     ctx["picks"] = routines.select(store, routine, config)
             except Exception as exc:  # the page still says what the routine is
                 logger.exception("routine preview %s failed", name)
-                ctx["try_error"] = f"Preview failed: {type(exc).__name__}: {exc}"
+                ctx["try_error"] = _("Preview failed: %(reason)s") \
+                    % {"reason": f"{type(exc).__name__}: {exc}"}
         ctx.update(extra)
         return render(request, "routine.html", ctx, status_code=status_code)
 
@@ -5152,10 +5280,10 @@ def create_app(root: Path, config: dict | None = None,
         except routines.RoutineError as exc:
             return routine_page(request, name, status_code=400, try_error=str(exc))
         if switch == "on":
-            text = ("On: it runs every morning after the daily sync. Drafts appear on "
-                    "Home; nothing is sent.") if changed else "Already on."
+            text = _("On: it runs every morning after the daily sync. Drafts appear on "
+                     "Home; nothing is sent.") if changed else _("Already on.")
         else:
-            text = "Paused: it no longer runs." if changed else "Already paused."
+            text = _("Paused: it no longer runs.") if changed else _("Already paused.")
         return flashed(f"/yours/routines/{name}", text)
 
     @app.post("/yours/routines/{name}/try", response_class=HTMLResponse)
@@ -5164,21 +5292,22 @@ def create_app(root: Path, config: dict | None = None,
         loaded, routine = need_routine(name)
         if routine is None or routine.action != "draft":
             return routine_page(request, name, status_code=400,
-                                try_error="Only a routine that drafts, with no problems, "
-                                          "can try the AI.")
+                                try_error=_("Only a routine that drafts, with no problems, "
+                                            "can try the AI."))
         enricher = app.state.enricher.with_tier("medium")
         try:
             pick, answer = await run_in_threadpool(routines.try_first, store, routine,
                                                    enricher, config)
         except routines.RoutineError as exc:  # no AI CLI set up
             return routine_page(request, name, status_code=400,
-                                try_error=f"Cannot try the AI: {exc}")
+                                try_error=_("Cannot try the AI: %(reason)s") % {"reason": exc})
         except (routines.Rejected, EnrichError) as exc:
             return routine_page(request, name, status_code=502,
-                                try_error=f"The AI did not give a usable draft: {exc}")
+                                try_error=_("The AI did not give a usable draft: %(reason)s")
+                                % {"reason": exc})
         if pick is None:
             return routine_page(request, name,
-                                try_error="Nothing to try: nobody would get a draft now.")
+                                try_error=_("Nothing to try: nobody would get a draft now."))
         return routine_page(request, name, tried=answer, tried_pick=pick)
 
     @app.post("/yours/routines/{name}/drafts/{draft_id}/{what}")
@@ -5189,26 +5318,31 @@ def create_app(root: Path, config: dict | None = None,
         drops it. Either way one commit, and the routine will not write it again."""
         check_csrf(csrf_token)
         if what not in ("sent", "discard"):
-            raise HTTPException(status_code=404, detail=f"unknown action {what!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown action %(action)s") % {"action": repr(what)})
         draft = routines.get_draft(root, draft_id)
         if draft is None or draft.routine != name:
-            raise HTTPException(status_code=404, detail=f"unknown draft {draft_id!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown draft %(draft)s") % {"draft": repr(draft_id)})
         back = safe_back(back, "/")
         sent = what == "sent"
         if sent and not body.strip():
-            return flashed(back, "Not logged: the message is empty.", anchor="routine-drafts")
+            return flashed(back, _("Not logged: the message is empty."),
+                           anchor="routine-drafts")
         try:
             routines.close_draft(store, draft_id, sent=sent,
                                  subject=subject if sent else None,
                                  body=body if sent else None)
         except ValidationError as exc:
-            return flashed(back, "Not logged: " + "; ".join(exc.errors.values()),
+            return flashed(back, _("Not logged: %(reason)s")
+                           % {"reason": "; ".join(exc.errors.values())},
                            anchor="routine-drafts")
         company = store.get(draft.company)
         contact = company.contacts.get(draft.contact) if company else None
         who = contact.name if contact else (company.name if company else draft.record)
-        return flashed(back, f"Logged the message to {who} as sent" if sent
-                       else f"Draft for {who} discarded", anchor="routine-drafts")
+        return flashed(back, _("Logged the message to %(name)s as sent") % {"name": who}
+                       if sent else _("Draft for %(name)s discarded") % {"name": who},
+                       anchor="routine-drafts")
 
     # ---------------------------------------------------------------- outreach
     # The Outreach page (spec part 04): build a batch, review each card, mark it
@@ -5346,7 +5480,8 @@ def create_app(root: Path, config: dict | None = None,
     def outreach_ai_problem(tier: str = "medium") -> str:
         enricher = app.state.enricher.with_tier(tier)
         if not enricher.available:
-            return f"The AI CLI is not available: {enricher.unavailable_reason()}"
+            return _("The AI CLI is not available: %(reason)s") \
+                % {"reason": enricher.unavailable_reason()}
         return routines.ai_problem(enricher)
 
     def outreach_level() -> str:
@@ -5401,7 +5536,7 @@ def create_app(root: Path, config: dict | None = None,
         both exist. Nothing here runs the AI or writes. `params`: the page's query;
         with `refused=1` (a build the engine refused, sent back here) the panel
         keeps what was chosen and says what can be overridden."""
-        slug, _, cslug = (value or "").partition("/")
+        slug, _sep, cslug = (value or "").partition("/")
         company = store.get(slug) if slug and cslug and "/" not in cslug else None
         contact = company.contacts.get(cslug) if company is not None else None
         if contact is None:
@@ -5439,10 +5574,11 @@ def create_app(root: Path, config: dict | None = None,
                 "gap_approaches": outreach.gap_approaches(root),
                 "gap_ready": outreach.has_fresh_gap(company, cslug, store.today()),
                 "stage_note": ("" if store.stages.is_open(company.stage) else
-                               f"{company.name} is {company.stage}, so a first touch or "
-                               "follow-up here is drafted on purpose: the card carries a "
-                               "warning, and you decide if it goes out. A reply to someone "
-                               "who wrote to you needs no warning."),
+                               _("%(company)s is %(stage)s, so a first touch or "
+                                 "follow-up here is drafted on purpose: the card carries a "
+                                 "warning, and you decide if it goes out. A reply to someone "
+                                 "who wrote to you needs no warning.")
+                               % {"company": company.name, "stage": company.stage}),
                 "open_item": open_item,
                 "open_tab": outreach_tab(open_item) if open_item else ""}
 
@@ -5505,7 +5641,7 @@ def create_app(root: Path, config: dict | None = None,
                  if i.state in ("drafted", "ready")}   # the cards that show the line
         return render(request, "outreach.html", {
             "approaches": [a.name for a in ready],
-            "tabs": [(t, label, counts[t]) for t, label, _ in OUTREACH_TABS
+            "tabs": [(t, i18n.gettext(label), counts[t]) for t, label, _ in OUTREACH_TABS
                      if t != "scheduled" or send_on or counts[t]],
             "send": send_info, "send_on": send_on, "li": linkedin_strip(),
             "schedule_preview": schedule_preview, "schedule_error": schedule_error,
@@ -5557,8 +5693,9 @@ def create_app(root: Path, config: dict | None = None,
             (j for j in app.state.jobs.active() if j.kind == "outreach-batch" and j.active),
             None)
         if building is not None:   # two batches at once would pick the same people
-            return flashed(f"/jobs/{building.id}", "A batch is already building: here is "
-                           "its progress. Start the next one when it is done.")
+            return flashed(f"/jobs/{building.id}",
+                           _("A batch is already building: here is "
+                             "its progress. Start the next one when it is done."))
         if kind not in outreach.BUILT_KINDS or (kind == outreach.REPLY and not contact):
             kind = outreach.FIRST_TOUCH
         form = outreach_form({"where": where, "channel": channel, "limit": limit,
@@ -5571,20 +5708,20 @@ def create_app(root: Path, config: dict | None = None,
         stop = {**form, "left": 0}
         try:
             level = outreach.research_level(config, form["research"])
-            selection = await run_in_threadpool(
-                outreach.select, store, where=outreach_where(form["where"]),
+            selection = await run_in_threadpool(      # its warnings are saved on the item
+                i18n.english()(outreach.select), store, where=outreach_where(form["where"]),
                 channel=form["channel"], kind=kind, limit=1 if contact else form["left"],
                 approach=form["approach"],
                 contacts=[contact] if contact else None, config=config,
                 include_closed=form["include"], override=override == "1" and bool(contact))
         except outreach.OutreachError as exc:
             return flashed(back if contact else f"/outreach?{outreach_query(stop)}",
-                           f"Not built: {exc}")
+                           _("Not built: %(reason)s") % {"reason": exc})
         if selection.gate:
-            return flashed(back, f"Not built: {selection.gate}")
+            return flashed(back, _("Not built: %(reason)s") % {"reason": selection.gate})
         if not selection.picked and contact and selection.excluded:
             cand = selection.excluded[0]
-            text = f"Not built: {cand.reason}."
+            text = _("Not built: %(reason)s.") % {"reason": i18n.stored(cand.reason)}
             if cand.overridable:   # back to the panel with what was chosen, and the button
                 # `kind` is carried as typed: the page form turns a reply into a first touch.
                 carry = outreach_query(stop, contact=contact, language=language,
@@ -5595,25 +5732,27 @@ def create_app(root: Path, config: dict | None = None,
                 # with the button; a banner above it would be the same warning twice.
                 return goto(f"/outreach?{carry}")
             if cand.never_lifted:
-                text += (" This cannot be overridden: do-not-contact, the suppression list "
-                         "and disqualifier tags are never lifted.")
+                text += _(" This cannot be overridden: do-not-contact, the suppression list "
+                          "and disqualifier tags are never lifted.")
             return flashed(back, text)
         if not selection.picked:
             why = ""
             if selection.stage_left_out and not contact:   # nothing else to draft: say why
                 n = len(selection.stage_left_out)
-                why += (f" ({n} left out because their company is not open; Preview "
-                        "lists them and lets you include them on purpose)")
-            done = "Nothing to build" if not form["batch"] else "Batch done: nobody else to draft"
+                why += (_(" (%(count)s left out because their company is not open; Preview "
+                          "lists them and lets you include them on purpose)") % {"count": n})
+            done = (_("Nothing to build") if not form["batch"]
+                    else _("Batch done: nobody else to draft"))
             return flashed(back if contact else f"/outreach?{outreach_query(stop)}",
                            f"{done}{why}.")
         tier = "strong" if form["strong"] else "medium"
         blocked = outreach_ai_problem(tier)
         if blocked:
-            return flashed(back, f"Not built: {blocked}")
+            return flashed(back, _("Not built: %(reason)s") % {"reason": blocked})
         enricher = app.state.enricher.with_tier(tier)
         if level == "ai-web" and enricher.web_only_problem():
-            return flashed(back, f"Not built: {enricher.web_only_problem()}")
+            return flashed(back,
+                           _("Not built: %(reason)s") % {"reason": enricher.web_only_problem()})
         pick = ""
         if contact:   # the Generate panel: what you checked by hand becomes notes first
             if language in messaging.language_names(app.state.messages):
@@ -5627,7 +5766,7 @@ def create_app(root: Path, config: dict | None = None,
                     await run_in_threadpool(notes.add_note, store, who.company.slug,
                                             who.contact.slug, text)
             except outreach.OutreachError as exc:
-                return flashed(back, f"Not built: {exc}")
+                return flashed(back, _("Not built: %(reason)s") % {"reason": exc})
         researcher = outreach.researcher_for(
             level, enricher, fetcher=getattr(app.state, "outreach_fetcher", None),
             today=store.today(), timeout=float(config.get("fetch_timeout", 10)),
@@ -5641,17 +5780,19 @@ def create_app(root: Path, config: dict | None = None,
             result = await run_in_threadpool(outreach.build, store, selection, researcher,
                                               drafter, config, None, batch_id, critic, pick)
         except outreach.OutreachError as exc:
-            return flashed(back, f"Not built: {exc}")
+            return flashed(back, _("Not built: %(reason)s") % {"reason": exc})
         item = result.items[0]
-        line = (f"{selection.picked[0].who}: "
-                + ("drafted" if item.state == "drafted" else f"skipped ({item.skip_note})"))
+        line = (_("%(who)s: drafted") % {"who": selection.picked[0].who}
+                if item.state == "drafted" else
+                _("%(who)s: skipped (%(reason)s)")
+                % {"who": selection.picked[0].who, "reason": item.skip_note})
         remaining = 0 if contact else max(0, form["left"] - 1)
         # The panel's pick is for this one person: it is not carried into the batch bar.
         query = outreach_query({**form, "left": remaining, "batch": batch_id,
                                 **({"approach": ""} if contact else {})},
                                tab=outreach_tab(item))
         if remaining:
-            line += f". Building the next one ({remaining} left)…"
+            line += _(". Building the next one (%(count)s left)…") % {"count": remaining}
         return flashed(f"/outreach?{query}", line, anchor=f"item-{item.id}")
 
     def outreach_batch_job(selection, researcher, drafter, critic, form: dict,
@@ -5667,32 +5808,39 @@ def create_app(root: Path, config: dict | None = None,
         def build_all(report):
             lines, drafted, tab = [], 0, ""
             for n, cand in enumerate(picked):
-                report(f"Drafting for {cand.who}", done=n, total=total)
+                report(_("Drafting for %(who)s") % {"who": cand.who}, done=n, total=total)
                 try:
                     one = outreach.build(store, dataclasses.replace(selection, picked=[cand]),
                                          researcher, drafter, config, None, batch_id, critic)
                 except Exception as exc:   # this contact only: the batch goes on
                     if not isinstance(exc, (outreach.OutreachError, EnrichError)):
                         logger.exception("batch %s: building %s failed", batch_id, cand.who)
-                    lines.append(f"{cand.who}: not built ({exc})")
+                    lines.append(_("%(who)s: not built (%(reason)s)")
+                                 % {"who": cand.who, "reason": exc})
                     continue
                 item = one.items[0]
                 if item.state == "drafted":
                     drafted += 1
                     tab = tab or outreach_tab(item)
-                lines.append(f"{cand.who}: " + ("drafted" if item.state == "drafted"
-                                                else f"skipped ({item.skip_note})"))
+                lines.append(_("%(who)s: drafted") % {"who": cand.who}
+                             if item.state == "drafted" else
+                             _("%(who)s: skipped (%(reason)s)")
+                             % {"who": cand.who, "reason": item.skip_note})
                 report(f"{cand.who}: {item.state}", done=n + 1, total=total)
             if left_out:
-                lines.append(f"{left_out} left out because their company is not open; "
-                             "Preview lists them and lets you include them on purpose.")
+                lines.append(_("%(count)s left out because their company is not open; "
+                               "Preview lists them and lets you include them on purpose.")
+                             % {"count": left_out})
             query = outreach_query({**form, "left": 0, "batch": batch_id},
                                    tab=tab or "drafts")
             return {"lines": lines, "drafted": drafted, "link": f"/outreach?{query}",
-                    "link_text": "Review the drafts" if drafted else "Open Outreach"}
+                    "link_text": _("Review the drafts") if drafted else _("Open Outreach")}
 
         job = app.state.jobs.start(
-            "outreach-batch", f"Build {total} {form['channel']} draft{'s' if total != 1 else ''}",
+            "outreach-batch",
+            ngettext("Build %(count)s %(channel)s draft",
+                     "Build %(count)s %(channel)s drafts", total)
+            % {"count": total, "channel": form["channel"]},
             build_all, back="/outreach", params={"batch": batch_id})
         return goto(f"/jobs/{job.id}")
 
@@ -5702,13 +5850,13 @@ def create_app(root: Path, config: dict | None = None,
         """A note about a person from the Generate panel: the same note you would add
         on their page, used by the next draft."""
         check_csrf(csrf_token)
-        slug, _, cslug = contact.partition("/")
+        slug, _sep, cslug = contact.partition("/")
         back = safe_back(back, "/outreach")
         try:
             await run_in_threadpool(notes.add_note, store, slug, cslug, note)
         except outreach.OutreachError as exc:
             return flashed(back, str(exc))
-        return flashed(back, "Note saved. It is on their page and the next draft uses it.")
+        return flashed(back, _("Note saved. It is on their page and the next draft uses it."))
 
     @app.post("/outreach/replies/check")
     async def outreach_check_replies(request: Request, csrf_token: str = Form("")):
@@ -5717,16 +5865,19 @@ def create_app(root: Path, config: dict | None = None,
         check_csrf(csrf_token)
         blocked = outreach_ai_problem()
         if blocked:
-            return flashed("/outreach?tab=replies", f"Not checked: {blocked}")
+            return flashed("/outreach?tab=replies",
+                           _("Not checked: %(reason)s") % {"reason": blocked})
         result = await run_in_threadpool(outreach.check_replies, store,
                                          app.state.enricher.with_tier("medium"))
         found = sum(1 for r in result.checked if r.verdict == "interested")
-        text = (f"Checked {len(result.checked)} repl{'y' if len(result.checked) == 1 else 'ies'}"
-                f": {found} look{'s' if found == 1 else ''} interested. Confirm each one."
-                if result.checked else "No new replies to check.")
+        text = (ngettext("Checked %(count)s reply", "Checked %(count)s replies",
+                         len(result.checked)) % {"count": len(result.checked)}
+                + (_(": %(found)s looks interested. Confirm each one.") if found == 1
+                   else _(": %(found)s look interested. Confirm each one.")) % {"found": found}
+                if result.checked else _("No new replies to check."))
         if result.failed:
-            text += (f" {len(result.failed)} could not be checked "
-                     f"({result.failed[0][1]}); try again later.")
+            text += (_(" %(count)s could not be checked (%(reason)s); try again later.")
+                     % {"count": len(result.failed), "reason": result.failed[0][1]})
         return flashed("/outreach?tab=replies", text)
 
     @app.post("/outreach/followups/done")
@@ -5740,8 +5891,9 @@ def create_app(root: Path, config: dict | None = None,
         except outreach.OutreachError as exc:
             return flashed("/outreach?tab=follow-ups", str(exc))
         return flashed("/outreach?tab=follow-ups",
-                       f"{row.contact.name}: marked done. It comes back only after a newer "
-                       "message of yours goes unanswered; undo it under Done.")
+                       _("%(name)s: marked done. It comes back only after a newer "
+                         "message of yours goes unanswered; undo it under Done.")
+                       % {"name": row.contact.name})
 
     @app.post("/outreach/followups/reopen")
     async def outreach_followup_reopen(request: Request, csrf_token: str = Form(""),
@@ -5754,8 +5906,9 @@ def create_app(root: Path, config: dict | None = None,
         except outreach.OutreachError as exc:
             return flashed("/outreach?tab=follow-ups", str(exc))
         if row is None:   # it had moved on already: only the old mark is gone
-            return flashed("/outreach?tab=follow-ups", "Reopened.")
-        return flashed("/outreach?tab=follow-ups", f"{row.contact.name}: back on the list.",
+            return flashed("/outreach?tab=follow-ups", _("Reopened."))
+        return flashed("/outreach?tab=follow-ups",
+                       _("%(name)s: back on the list.") % {"name": row.contact.name},
                        anchor=f"due-{row.interaction.id}")
 
     @app.post("/outreach/replies/confirm")
@@ -5764,14 +5917,15 @@ def create_app(root: Path, config: dict | None = None,
         """You decide about one reply: interested (answer=yes) or not (no)."""
         check_csrf(csrf_token)
         if answer not in ("yes", "no"):
-            raise HTTPException(status_code=400, detail="answer yes or no")
+            raise HTTPException(status_code=400, detail=_("answer yes or no"))
         try:
             found = await run_in_threadpool(outreach.confirm_reply, store, reply,
                                             answer == "yes")
         except outreach.OutreachError as exc:
             return flashed("/outreach?tab=replies", str(exc))
-        text = (f"{found.contact.name}: interested. Draft a reply when you are ready."
-                if found.interested else f"{found.contact.name}: not interested.")
+        text = (_("%(name)s: interested. Draft a reply when you are ready.")
+                % {"name": found.contact.name} if found.interested
+                else _("%(name)s: not interested.") % {"name": found.contact.name})
         return flashed("/outreach?tab=replies", text, anchor=f"reply-{found.interaction.id}")
 
     def send_strip(on: bool) -> dict:
@@ -5784,7 +5938,8 @@ def create_app(root: Path, config: dict | None = None,
             return info
         except Exception as exc:
             logger.exception("could not read the sending status")
-            return {"enabled": True, "line": f"Email: could not read the status ({exc})",
+            return {"enabled": True,
+                    "line": _("Email: could not read the status (%(reason)s)") % {"reason": exc},
                     "paused": False, "paused_by": "", "missing": "", "queued": 0,
                     "sent_today": 0, "cap": 0, "next": None, "overdue": 0}
 
@@ -5794,8 +5949,8 @@ def create_app(root: Path, config: dict | None = None,
         check_csrf(csrf_token)
         sendqueue.pause(store)
         config_reloaded()
-        return flashed("/outreach", "Sending is paused. Nothing goes out from the next tick; "
-                       "Resume lifts it.")
+        return flashed("/outreach", _("Sending is paused. Nothing goes out from the next "
+                                      "tick; Resume lifts it."))
 
     @app.post("/outreach/send/resume")
     def outreach_send_resume(csrf_token: str = Form(""), mailbox: str = Form("")):
@@ -5804,12 +5959,13 @@ def create_app(root: Path, config: dict | None = None,
         try:
             lifted = sendqueue.resume(store, mailbox.strip())
         except outreach.OutreachError as exc:
-            return flashed("/outreach", f"Not resumed: {exc}")
+            return flashed("/outreach", _("Not resumed: %(reason)s") % {"reason": exc})
         config_reloaded()
         if lifted:
-            return flashed("/outreach", "Resumed: " + "; ".join(lifted) + ".")
-        return flashed("/outreach", f"Mailbox {mailbox.strip()} was not paused."
-                       if mailbox.strip() else "Sending was not paused.")
+            return flashed("/outreach", _("Resumed: %(items)s.") % {"items": "; ".join(lifted)})
+        return flashed("/outreach",
+                       _("Mailbox %(mailbox)s was not paused.") % {"mailbox": mailbox.strip()}
+                       if mailbox.strip() else _("Sending was not paused."))
 
     @app.post("/outreach/schedule-all")
     async def outreach_schedule_all(csrf_token: str = Form("")):
@@ -5818,10 +5974,12 @@ def create_app(root: Path, config: dict | None = None,
         try:
             result = await run_in_threadpool(sendqueue.schedule_all_ready, store)
         except (outreach.OutreachError, send.SendError) as exc:
-            return flashed("/outreach?tab=ready", f"Not scheduled: {exc}")
-        text = f"Scheduled {len(result.scheduled)} email{'s' if len(result.scheduled) != 1 else ''}."
+            return flashed("/outreach?tab=ready", _("Not scheduled: %(reason)s") % {"reason": exc})
+        n = len(result.scheduled)
+        text = ngettext("Scheduled %(count)s email.", "Scheduled %(count)s emails.", n) % {"count": n}
         if result.refused:
-            text += f" {len(result.refused)} could not be scheduled (see each card)."
+            text += _(" %(count)s could not be scheduled (see each card).") \
+                % {"count": len(result.refused)}
         return flashed("/outreach?tab=scheduled" if result.scheduled else "/outreach?tab=ready",
                        text)
 
@@ -5873,35 +6031,36 @@ def create_app(root: Path, config: dict | None = None,
             linkedin.start(store, store.now(), linkedin.settings_from_config(config))
         except outreach.OutreachError as exc:
             return flashed("/outreach/linkedin", str(exc))
-        return flashed("/outreach/linkedin", "Session started. One card at a time: send it on "
-                       "LinkedIn yourself, then say what happened.")
+        return flashed("/outreach/linkedin", _("Session started. One card at a time: send it "
+                                               "on LinkedIn yourself, then say what happened."))
 
     @app.post("/outreach/linkedin/end")
     def linkedin_end(csrf_token: str = Form("")):
         check_csrf(csrf_token)
         linkedin.end(store, store.now())
-        return flashed("/outreach/linkedin", "Session ended.")
+        return flashed("/outreach/linkedin", _("Session ended."))
 
     @app.post("/outreach/linkedin/{item_id}/{what}")
     async def linkedin_action(item_id: str, what: str, csrf_token: str = Form(""),
                               reason: str = Form("other"), note: str = Form("")):
         check_csrf(csrf_token)
         if what not in ("sent", "already", "not-connected", "failed", "accepted", "withdrawn"):
-            raise HTTPException(status_code=404, detail=f"unknown action {what!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown action %(action)s") % {"action": repr(what)})
         if outreach.get_item(root, item_id) is None:
-            raise HTTPException(status_code=404, detail=f"unknown outreach item {item_id!r}")
+            raise HTTPException(status_code=404, detail=_("unknown outreach item %(id)s") % {"id": repr(item_id)})
         now, cfg = store.now(), linkedin.settings_from_config(config)
         try:
             if what == "sent":
                 await run_in_threadpool(linkedin.sent, store, item_id, now, cfg)
-                text = ("Logged: the message is on the contact exactly as you sent it."
-                        + ("" if linkedin.Session.load(root).active else " That was the last "
-                           "card of this session."))
+                text = (_("Logged: the message is on the contact exactly as you sent it.")
+                        + ("" if linkedin.Session.load(root).active else _(" That was the last "
+                                                                          "card of this session.")))
             elif what == "already":
                 item = await run_in_threadpool(linkedin.already_connected, store, item_id, now,
                                                cfg)
-                text = ("Already connected: the card is now the message to send." if item.pitch
-                        else "Already connected: this step of the sequence is skipped.")
+                text = (_("Already connected: the card is now the message to send.") if item.pitch
+                        else _("Already connected: this step of the sequence is skipped."))
             elif what == "not-connected":
                 text = await run_in_threadpool(linkedin.not_connected, store, item_id, now, cfg)
             elif what == "failed":
@@ -5909,11 +6068,11 @@ def create_app(root: Path, config: dict | None = None,
                                                note, now, cfg)
             elif what == "accepted":
                 await run_in_threadpool(linkedin.accepted, store, item_id, now)
-                text = ("Accepted: their message is in the queue."
-                        if outreach.get_item(root, item_id).pitch else "Accepted: noted.")
+                text = (_("Accepted: their message is in the queue.")
+                        if outreach.get_item(root, item_id).pitch else _("Accepted: noted."))
             else:
                 await run_in_threadpool(linkedin.withdrawn, store, item_id, now)
-                text = "Withdrawn: it leaves the waiting list."
+                text = _("Withdrawn: it leaves the waiting list.")
         except (outreach.OutreachError, sequences.SequenceError) as exc:
             return flashed("/outreach/linkedin", str(exc))
         enrolment = outreach.get_item(root, item_id).enrolment
@@ -5930,27 +6089,29 @@ def create_app(root: Path, config: dict | None = None,
         check_csrf(csrf_token)
         item = outreach.get_item(root, item_id)
         if item is None:
-            raise HTTPException(status_code=404, detail=f"unknown outreach item {item_id!r}")
+            raise HTTPException(status_code=404, detail=_("unknown outreach item %(id)s") % {"id": repr(item_id)})
         back = f"/outreach?tab={outreach_tab(item)}"
         anchor = f"item-{item.id}"
         company = store.get(item.company)
         contact = company.contacts.get(item.contact) if company is not None else None
         if contact is None or not capture.same_profile(contact.linkedin, url):
-            return flashed(back, "Not added: that page is not this contact's LinkedIn profile.",
+            return flashed(back,
+                           _("Not added: that page is not this contact's LinkedIn profile."),
                            anchor=anchor)
         blocked = outreach_ai_problem()
         if blocked:
-            return flashed(back, f"Not added: {blocked}", anchor=anchor)
+            return flashed(back, _("Not added: %(reason)s") % {"reason": blocked}, anchor=anchor)
         text = capture.page_text({"top": top, "about": about, "act": act})
         try:
             item, added = await run_in_threadpool(
                 outreach.add_page, store, item.id, scrape.profile_url(url), text,
                 app.state.enricher.with_tier("medium"))
         except outreach.OutreachError as exc:
-            return flashed(back, f"Not added: {exc}", anchor=anchor)
-        say = (f"Added {added} note{'s' if added != 1 else ''} from LinkedIn. Regenerate "
-               "to use them." if added else
-               "Nothing usable on that page that the notes do not already have.")
+            return flashed(back, _("Not added: %(reason)s") % {"reason": exc}, anchor=anchor)
+        say = (ngettext("Added %(count)s note from LinkedIn. Regenerate "
+                        "to use them.", "Added %(count)s notes from LinkedIn. Regenerate "
+                        "to use them.", added) % {"count": added} if added else
+               _("Nothing usable on that page that the notes do not already have."))
         return flashed(f"/outreach?tab={outreach_tab(item)}", say, anchor=anchor)
 
     @app.post("/outreach/{item_id}/attach")
@@ -5961,37 +6122,39 @@ def create_app(root: Path, config: dict | None = None,
         check_csrf(str(form.get("csrf_token") or ""))
         item = outreach.get_item(root, item_id)
         if item is None:
-            raise HTTPException(status_code=404, detail=f"unknown outreach item {item_id!r}")
+            raise HTTPException(status_code=404, detail=_("unknown outreach item %(id)s") % {"id": repr(item_id)})
         back, anchor = f"/outreach?tab={outreach_tab(item)}", f"files-{item.id}"
         try:
             incoming = await read_uploads(request, store.attachment_limit())
             reuse = [str(v) for v in form.getlist("reuse") if str(v).strip()]
             if not incoming and not reuse:
-                raise outreach.OutreachError("choose a file to attach")
+                raise outreach.OutreachError(_("choose a file to attach"))
             item = await run_in_threadpool(outreach.set_attachments, store, item.id,
                                            incoming, (), reuse)
         except (outreach.OutreachError, ValidationError) as exc:
             message = "; ".join(exc.errors.values()) if isinstance(exc, ValidationError) \
                 else str(exc)
-            return flashed(back, f"Not attached: {message}", anchor=anchor)
+            return flashed(back, _("Not attached: %(reason)s") % {"reason": message},
+                           anchor=anchor)
         n = len(incoming) + len(reuse)
         return flashed(f"/outreach?tab={outreach_tab(item)}",
-                       f"Attached {n} file{'s' if n != 1 else ''}.", anchor=anchor)
+                       ngettext("Attached %(count)s file.", "Attached %(count)s files.", n)
+                       % {"count": n}, anchor=anchor)
 
     @app.post("/outreach/{item_id}/detach")
     async def outreach_detach(item_id: str, csrf_token: str = Form(""), file: str = Form("")):
         check_csrf(csrf_token)
         item = outreach.get_item(root, item_id)
         if item is None:
-            raise HTTPException(status_code=404, detail=f"unknown outreach item {item_id!r}")
+            raise HTTPException(status_code=404, detail=_("unknown outreach item %(id)s") % {"id": repr(item_id)})
         anchor = f"files-{item.id}"
         try:
             item = await run_in_threadpool(outreach.set_attachments, store, item.id,
                                            (), [file], ())
         except outreach.OutreachError as exc:
-            return flashed(f"/outreach?tab={outreach_tab(item)}", f"Not removed: {exc}",
-                           anchor=anchor)
-        return flashed(f"/outreach?tab={outreach_tab(item)}", "File taken off this email.",
+            return flashed(f"/outreach?tab={outreach_tab(item)}",
+                           _("Not removed: %(reason)s") % {"reason": exc}, anchor=anchor)
+        return flashed(f"/outreach?tab={outreach_tab(item)}", _("File taken off this email."),
                        anchor=anchor)
 
     OUTREACH_ACTIONS = ("check", "ready", "unready", "regenerate", "skip", "sent", "note",
@@ -6007,55 +6170,61 @@ def create_app(root: Path, config: dict | None = None,
                               disqualify: str = Form(""), back: str = Form("")):
         check_csrf(csrf_token)
         if what not in OUTREACH_ACTIONS:
-            raise HTTPException(status_code=404, detail=f"unknown action {what!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown action %(action)s") % {"action": repr(what)})
         item = outreach.get_item(root, item_id)
         if item is None:
-            raise HTTPException(status_code=404, detail=f"unknown outreach item {item_id!r}")
+            raise HTTPException(status_code=404, detail=_("unknown outreach item %(id)s") % {"id": repr(item_id)})
         anchor = f"item-{item.id}"
         tracked = len(item.edits)
 
         def edit_text(added: int, note: str) -> str:
             if added:
-                return " The change is kept as a tracked edit."
-            return (" The text did not change, so the explainer was not kept."
+                return _(" The change is kept as a tracked edit.")
+            return (_(" The text did not change, so the explainer was not kept.")
                     if " ".join((note or "").split()) else "")
 
         try:
             if what == "check":
-                why_not = outreach_ai_problem()   # "" when the AI can be asked
+                with i18n.english():              # saved as a flag on the item
+                    why_not = outreach_ai_problem()   # "" when the AI can be asked
                 item, found = await run_in_threadpool(
                     outreach.save_text, store, item.id, subject, body, pitch,
                     None if why_not else outreach.AICritic(store, app.state.enricher.with_tier("medium")),
                     config, why_not, note, tags=tags)
-                text = ("Saved. Checks passed." if not found else
-                        f"Saved. {len(found)} check"
-                        f"{'s still fail' if len(found) > 1 else ' still fails'} (see the card).")
+                text = (_("Saved. Checks passed.") if not found else
+                        ngettext("Saved. %(count)s check still fails (see the card).",
+                                 "Saved. %(count)s checks still fail (see the card).",
+                                 len(found)) % {"count": len(found)})
                 text += edit_text(len(item.edits) - tracked, note)
             elif what == "ready":
                 item, found = await run_in_threadpool(
                     lambda: outreach.mark_ready(store, item_id, subject=subject, body=body,
                                                 pitch=pitch, note=note, tags=tags))
-                how = ("Ready. Schedule it or send it now from the Ready tab."
+                how = (_("Ready. Schedule it or send it now from the Ready tab.")
                        if config.get("send_enabled") and item.channel == "email" else
-                       "Ready to send. Send it yourself, then log it: logging it marks it sent.")
-                text = (how + (f" Warning: {'; '.join(found)}." if found else "")
+                       _("Ready to send. Send it yourself, then log it: logging it marks it sent."))
+                text = (how + (_(" Warning: %(warnings)s.") % {"warnings": "; ".join(found)}
+                               if found else "")
                         + edit_text(len(item.edits) - tracked, note))
             elif what == "unready":
                 item = await run_in_threadpool(outreach.unready, store, item.id)
-                text = "Back to draft: edit it, then mark it ready again."
+                text = _("Back to draft: edit it, then mark it ready again.")
             elif what == "regenerate":
                 tier = "strong" if strong else "medium"
                 blocked = outreach_ai_problem(tier)
                 if blocked:
                     return flashed(f"/outreach?tab={outreach_tab(item)}",
-                                   f"Not regenerated: {blocked}", anchor=anchor)
+                                   _("Not regenerated: %(reason)s") % {"reason": blocked},
+                                   anchor=anchor)
                 enricher = app.state.enricher.with_tier(tier)
                 drafter = outreach.AIDrafter(store, enricher, config)
                 item = await run_in_threadpool(outreach.redraft, store, item.id, drafter,
                                                config, outreach.AICritic(store, enricher),
                                                note)
-                text = ("Regenerated." if item.state == "drafted" else
-                        f"The AI gave no usable draft; skipped ({item.skip_note}).")
+                text = (_("Regenerated.") if item.state == "drafted" else
+                        _("The AI gave no usable draft; skipped (%(reason)s).")
+                        % {"reason": item.skip_note})
             elif what == "skip":
                 moved = ""
                 store.take_notices()
@@ -6064,52 +6233,65 @@ def create_app(root: Path, config: dict | None = None,
                         outreach.skip_and_disqualify, store, item.id, note)
                 else:
                     item = await run_in_threadpool(outreach.skip, store, item.id, reason, note)
-                text = (f"Skipped: {item.skip_reason}."
-                        + (f" {store.get(item.company).name} is now {moved}." if moved else "")
+                text = (_("Skipped: %(reason)s.") % {"reason": item.skip_reason}
+                        + (_(" %(company)s is now %(stage)s.")
+                           % {"company": store.get(item.company).name, "stage": moved}
+                           if moved else "")
                         + "".join(f" {n}." for n in store.take_notices()))
             elif what == "sent":
                 item = await run_in_threadpool(outreach.mark_sent, store, item.id)
-                text = "Marked sent (nothing was logged)."
+                text = _("Marked sent (nothing was logged).")
             elif what == "proposal":
                 item = await run_in_threadpool(outreach.accept_proposal, store, item.id, key)
-                text = f"Saved the {key} to the record."
+                text = _("Saved the %(key)s to the record.") % {"key": key}
             elif what == "schedule":
                 result = await run_in_threadpool(sendqueue.schedule, store, [item.id])
                 item = outreach.get_item(root, item.id) or item
                 at = result.times.get(item.id)
-                text = (f"Scheduled: it goes out {at:%a} {dateformat.fmt(at)}, {at:%H:%M}." if result.scheduled and at
-                        else "Scheduled, but there is no free slot in the next "
-                             f"{sendplan.HORIZON_DAYS} days." if result.scheduled
-                        else f"Not scheduled: {result.refused.get(item.id, 'unknown reason')}.")
+                text = (_("Scheduled: it goes out %(weekday)s %(date)s, %(time)s.")
+                        % {"weekday": f"{at:%a}", "date": dateformat.fmt(at), "time": f"{at:%H:%M}"}
+                        if result.scheduled and at
+                        else _("Scheduled, but there is no free slot in the next "
+                               "%(days)s days.") % {"days": sendplan.HORIZON_DAYS}
+                        if result.scheduled
+                        else _("Not scheduled: %(reason)s.")
+                        % {"reason": result.refused.get(item.id, _("unknown reason"))})
             elif what == "unschedule":
                 item = await run_in_threadpool(sendqueue.unschedule, store, item.id)
-                text = "Unscheduled: back on the Ready tab."
+                text = _("Unscheduled: back on the Ready tab.")
             elif what == "front":
                 item = await run_in_threadpool(sendqueue.move_to_front, store, item.id)
-                text = f"Moved to the front: it goes out {item.send_at:%a} {dateformat.fmt(item.send_at)}, {item.send_at:%H:%M}."
+                text = _("Moved to the front: it goes out %(weekday)s %(date)s, %(time)s.") % {
+                    "weekday": f"{item.send_at:%a}", "date": dateformat.fmt(item.send_at),
+                    "time": f"{item.send_at:%H:%M}"}
             elif what == "retry":
                 item = await run_in_threadpool(sendqueue.retry, store, item.id)
-                text = "Back on the Ready tab: schedule it or send it now."
+                text = _("Back on the Ready tab: schedule it or send it now.")
             elif what == "send-now":
                 out = await run_in_threadpool(
                     lambda: send.send_now(store, item.id, smtp_factory=app.state.send_smtp,
                                           imap_factory=app.state.send_imap))
                 item = out.item
-                text = {"sent": "Sent and logged.", "recovered": "It had already gone out; "
-                        "logged now.", "held": f"Not sent: {out.detail}.",
-                        "paused": f"Not sent: {out.detail}", "retry": out.detail,
-                        "failed": f"Not sent: {out.detail}"}.get(out.kind, out.detail)
+                text = {"sent": _("Sent and logged."),
+                        "recovered": _("It had already gone out; logged now."),
+                        "held": _("Not sent: %(why)s") % {"why": out.detail} + ".",
+                        "paused": _("Not sent: %(why)s") % {"why": out.detail},
+                        "retry": out.detail,
+                        "failed": _("Not sent: %(why)s") % {"why": out.detail},
+                        }.get(out.kind, out.detail)
                 if out.warnings:
-                    text += " Warning: " + "; ".join(out.warnings) + "."
+                    text += _(" Warning: %(warnings)s.") % {"warnings": "; ".join(out.warnings)}
             else:   # note: what you know about them, kept on their page like any note
                 if item.state != "drafted":
-                    raise outreach.OutreachError(f"{item.id} is {item.state}; only a "
-                                                 "drafted item can take a note")
+                    raise outreach.OutreachError(
+                        _("%(id)s is %(state)s; only a drafted item can take a note")
+                        % {"id": item.id, "state": item.state})
                 await run_in_threadpool(notes.add_note, store, item.company, item.contact, add)
-                text = "Note saved. Regenerate to use it."
+                text = _("Note saved. Regenerate to use it.")
         except (outreach.OutreachError, send.SendError) as exc:
             if back and what == "send-now":        # Send now on Today comes back there
-                return flashed(safe_back(back, "/today"), f"Not sent: {exc}")
+                return flashed(safe_back(back, "/today"),
+                               _("Not sent: %(why)s") % {"why": exc})
             return flashed(f"/outreach?tab={outreach_tab(item)}", str(exc), anchor=anchor)
         if back and what == "send-now":
             return flashed(safe_back(back, "/today"), text)
@@ -6200,7 +6382,8 @@ def create_app(root: Path, config: dict | None = None,
                                for e in found[:30]]
         except Exception as exc:
             logger.exception("could not build the examples section")
-            out["example_error"] = f"The examples could not be read: {exc}"
+            out["example_error"] = _("The examples could not be read: %(reason)s") \
+                % {"reason": exc}
         return out
 
     @app.post("/learning/exemplar")
@@ -6210,9 +6393,9 @@ def create_app(root: Path, config: dict | None = None,
 
         def work(name: str) -> str:
             done = exemplars.set_mark(store, exemplar, mark, config)
-            return {"pin": "Pinned: it leads when it is close enough.",
-                    "exclude": "Excluded: it will not be shown again.",
-                    "clear": "Back to normal."}[mark] + f" ({done.label})"
+            return {"pin": _("Pinned: it leads when it is close enough."),
+                    "exclude": _("Excluded: it will not be shown again."),
+                    "clear": _("Back to normal.")}[mark] + f" ({done.label})"
         return learning_act(approach, work)
 
     @app.get("/learning", response_class=HTMLResponse)
@@ -6231,7 +6414,7 @@ def create_app(root: Path, config: dict | None = None,
         approach = learning_pick(approach)
         back = learning_url(approach)
         if not approach:
-            return flashed(back, "There is no approach in the playbook yet")
+            return flashed(back, _("There is no approach in the playbook yet"))
         try:
             text = work(approach)
         except (learning.LearningError, EnrichError) as exc:
@@ -6248,8 +6431,9 @@ def create_app(root: Path, config: dict | None = None,
             result = learning.run(store, name, app.state.enricher, config)
             text = result.message or result.status
             if result.problems:
-                text += f". Left out: {len(result.problems)} ({result.problems[0]})"
-            return text[:1].upper() + text[1:] if text else "Done"
+                text += _(". Left out: %(count)s (%(first)s)") % {
+                    "count": len(result.problems), "first": result.problems[0]}
+            return text[:1].upper() + text[1:] if text else _("Done")
         return learning_act(approach, work)
 
     @app.post("/learning/import")
@@ -6260,7 +6444,8 @@ def create_app(root: Path, config: dict | None = None,
             result = learning.import_proposals(store, name)
             text = result.message
             if result.problems:
-                text += f". Left out: {len(result.problems)} ({result.problems[0]})"
+                text += _(". Left out: %(count)s (%(first)s)") % {
+                    "count": len(result.problems), "first": result.problems[0]}
             return text[:1].upper() + text[1:]
         return learning_act(approach, work)
 
@@ -6271,7 +6456,7 @@ def create_app(root: Path, config: dict | None = None,
 
         def work(name: str) -> str:
             done = learning.accept(store, proposal, text.strip() or None)
-            return f"Accepted: {done.text}" if done.text else "Accepted"
+            return _("Accepted: %(text)s") % {"text": done.text} if done.text else _("Accepted")
         return learning_act(approach, work)
 
     @app.post("/learning/reject")
@@ -6279,22 +6464,24 @@ def create_app(root: Path, config: dict | None = None,
                         proposal: str = Form("")):
         check_csrf(csrf_token)
         return learning_act(approach, lambda name: (
-            f"Rejected: {learning.reject(store, proposal).text}. It will not be proposed again."))
+            _("Rejected: %(text)s. It will not be proposed again.")
+            % {"text": learning.reject(store, proposal).text}))
 
     @app.post("/learning/retire")
     def learning_retire(csrf_token: str = Form(""), approach: str = Form(""),
                         lesson: str = Form("")):
         check_csrf(csrf_token)
         return learning_act(approach, lambda name: (
-            f"Retired: {learning.retire(store, name, lesson).text}"))
+            _("Retired: %(text)s") % {"text": learning.retire(store, name, lesson).text}))
 
     @app.post("/learning/move")
     def learning_move(csrf_token: str = Form(""), approach: str = Form(""),
                       lesson: str = Form(""), part: str = Form("")):
         check_csrf(csrf_token)
         return learning_act(approach, lambda name: (
-            f"Moved to {learning.PART_TITLES.get(part, part)}: "
-            f"{learning.move(store, name, lesson, part).text}"))
+            _("Moved to %(part)s: %(text)s")
+            % {"part": learning.PART_TITLES.get(part, part),
+               "text": learning.move(store, name, lesson, part).text}))
 
     @app.post("/learning/apply")
     def learning_apply(csrf_token: str = Form(""), approach: str = Form(""),
@@ -6304,7 +6491,7 @@ def create_app(root: Path, config: dict | None = None,
         def work(name: str) -> str:
             done = learning.accept_suggestion(store, suggestion, config)
             config_reloaded()   # config.toml or messages.toml just changed
-            return f"Applied: {done.text}"
+            return _("Applied: %(text)s") % {"text": done.text}
         return learning_act(approach, work)
 
     @app.post("/settings/learning")
@@ -6317,26 +6504,30 @@ def create_app(root: Path, config: dict | None = None,
         check_csrf(csrf_token)
         value = (learning_distill or "").strip().lower()
         if value not in ("hermit", "handoff"):
-            return flashed("/settings", "Learning runs as hermit or handoff", anchor="playbook")
+            return flashed("/settings", _("Learning runs as hermit or handoff"),
+                           anchor="playbook")
         changes: dict = {"learning_distill": value}
         saved = [value]
         if learning_exemplars is not None:
             shown = learning_exemplars.strip().lower()
             if shown not in exemplars.MODES:
-                return flashed("/settings", "Examples are off, corrections, outcomes or both",
+                return flashed("/settings",
+                               _("Examples are off, corrections, outcomes or both"),
                                anchor="playbook")
             changes["learning_exemplars"] = shown
-            saved.append(f"examples {shown}")
+            saved.append(_("examples %(mode)s") % {"mode": shown})
         if learning_lessons is not None:
             scope = learning_lessons.strip().lower()
             if scope not in learning.SCOPES:
-                return flashed("/settings", "Lessons are per approach, framework or both",
+                return flashed("/settings", _("Lessons are per approach, framework or both"),
                                anchor="playbook")
             changes["learning_lessons"] = scope
-            saved.append(f"lessons per {scope}")
+            saved.append(_("lessons per %(scope)s") % {"scope": scope})
         setup_steps.set_config_values(root / "config.toml", changes)
         config_saved()
-        return flashed("/settings", f"Learning saved: {', '.join(saved)}.", anchor="playbook")
+        return flashed("/settings",
+                       _("Learning saved: %(what)s.") % {"what": ", ".join(saved)},
+                       anchor="playbook")
 
     # ---------------------------------------------------------- make it yours
 
@@ -6400,8 +6591,8 @@ def create_app(root: Path, config: dict | None = None,
             return flashed("/yours?undo=1", str(exc), anchor=HUB_CHANGES)
         reload_everything()
         gitops.push_async()
-        message = (f"Undone in a new commit {new}: {subject}. Undo that one to bring the "
-                   "change back.")
+        message = _("Undone in a new commit %(sha)s: %(subject)s. Undo that one to bring "
+                    "the change back.") % {"sha": new, "subject": subject}
         landing = undo_back(back)
         if landing:
             return flashed(landing, message)
@@ -6412,12 +6603,14 @@ def create_app(root: Path, config: dict | None = None,
     def help_page(request: Request, topic: str, **extra):
         text = helpdocs.read(topic)
         if text is None:
-            raise HTTPException(status_code=404, detail=f"unknown help topic {topic!r}")
+            raise HTTPException(status_code=404,
+                                detail=_("unknown help topic %(topic)s") % {"topic": repr(topic)})
         ctx = {
             "topic": topic,
             "title": helpdocs.title_of(text) or topic,
             "body": helpdocs.render(text),
             "topics": helpdocs.titles(),
+            "help_untranslated": not helpdocs.translated(topic),
         }
         # Feedback is the one topic that is also a form, so it renders a template that
         # extends help.html: same sidebar, same prose, a form above it.
@@ -6485,7 +6678,7 @@ def create_app(root: Path, config: dict | None = None,
         form = {"kind": kind, "detail": detail, "reporter": reporter}
         if not detail.strip():
             return help_page(request, "feedback", form=form, errors={
-                "detail": "Write a line or two first; an empty report cannot be acted on."})
+                "detail": _("Write a line or two first; an empty report cannot be acted on.")})
 
         # The one-line summary is the first line of what was written: it names the
         # file, the commit and the mail subject.
@@ -6505,7 +6698,7 @@ def create_app(root: Path, config: dict | None = None,
         # Home's question goes quiet for a while: this was the answer.
         feedback.save_state(root, feedback.reported(store.today()))
         address = str(config.get("feedback_email") or "").strip()
-        full, _ = feedback.mail_body(kind, detail, reporter, facts, limit=None)
+        full, _unused = feedback.mail_body(kind, detail, reporter, facts, limit=None)
         body, shortened = feedback.mail_body(kind, detail, reporter, facts)
         return help_page(request, "feedback", saved={
             "path": name, "text": full, "address": address, "shortened": shortened,
@@ -6531,7 +6724,7 @@ def create_app(root: Path, config: dict | None = None,
     def upgrade_refused(request: Request, message: str, status: int = 409):
         if "application/json" in request.headers.get("accept", ""):
             return JSONResponse({"error": message}, status_code=status)
-        return plain(upgrading.notice_page("Not done", [message], back=True), status)
+        return plain(upgrading.notice_page(_("Not done"), [message], back=True), status)
 
     def upgrade_started(request: Request, thread):
         status = app.state.upgrader.status()
@@ -6566,7 +6759,7 @@ def create_app(root: Path, config: dict | None = None,
         if up.busy:
             return upgrade_started(request, None)
         if not app.state.update_notice.available:
-            return upgrade_refused(request, "There is no newer version to install.")
+            return upgrade_refused(request, _("There is no newer version to install."))
         plan = upgrading.install_plan(app.state.config, can_restart())
         if not plan.ok:
             return upgrade_refused(request, plan.why_not)

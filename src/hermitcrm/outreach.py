@@ -104,6 +104,7 @@ from . import attachments as attachments_mod
 from . import followups, frameworks, messaging, playbook, suppress
 from .enrich import WEB_ONLY, EnrichError
 from .frameworks import HOUSE, Framework
+from .i18n import english, gettext as _
 from .models import normalise_rule as clean_rule
 from .models import (
     DO_NOT_CONTACT, INTERESTED, ValidationError, do_not_contact, fmt_datetime,
@@ -1592,7 +1593,7 @@ class AIDrafter:
               language: str = "", framework: Framework | None = None,
               sequence_texts: str = "", **_) -> Draft:
         if kind not in BUILT_KINDS:
-            raise OutreachError(f"{kind} drafts come in a later version")
+            raise OutreachError(_("%(kind)s drafts come in a later version") % {"kind": kind})
         if kind == FIRST_TOUCH and framework is None:
             framework = frameworks.load(self.store.root).house
         ctx, norms = self.context(kind, company, contact, research, channel, approach,
@@ -2262,8 +2263,8 @@ def write_item(root: Path | str, item: Item) -> str:
         except (ValidationError, ValueError, OSError):
             old = None   # a file that cannot be read is `check`'s to report
         if old is not None and not keeps_original(old, item):
-            raise OutreachError(f"{item.id}: the AI's original and the tracked edits cannot "
-                                "be changed (regenerate for a new draft)")
+            raise OutreachError(_("%(id)s: the AI's original and the tracked edits cannot "
+                                  "be changed (regenerate for a new draft)") % {"id": item.id})
     path.write_text(item_text(item), encoding="utf-8")
     return item.path
 
@@ -2452,8 +2453,8 @@ def mark_followup_done(store: Store, ref: str, today: date | None = None,
     row = next((f for f in due_followups(store, today, config, include_done=True)
                 if ref in _followup_ref(f)), None)
     if row is None:
-        raise OutreachError(f"no follow-up is due {ref!r}: answered already, or a newer "
-                            "message has moved it on")
+        raise OutreachError(_("no follow-up is due %(ref)r: answered already, or a newer "
+                              "message has moved it on") % {"ref": ref})
     if row.key not in followups.load_done(store.root):
         followups.mark_done(store, row)
     return row
@@ -2467,7 +2468,7 @@ def reopen_followup(store: Store, ref: str, today: date | None = None,
                 if ref in _followup_ref(f)), None)
     key = row.key if row is not None else ref
     if key not in followups.load_done(store.root):
-        raise OutreachError(f"{ref!r} is not marked done")
+        raise OutreachError(_("%(ref)r is not marked done") % {"ref": ref})
     followups.reopen(store, key, row)
     return row
 
@@ -2579,7 +2580,8 @@ def confirm_reply(store: Store, key: str, interested: bool,
     Kept in outreach/replies.json, one commit; the interaction is not changed."""
     found = next((r for r in replies(store) if r.key == key), None)
     if found is None:
-        raise OutreachError(f"no reply owed {key!r}: answered already, or not a reply")
+        raise OutreachError(_("no reply owed %(key)r: answered already, or not a reply")
+                            % {"key": key})
     checks = load_checks(store.root)
     when = now or store.now()
     found.verdict = "interested" if interested else "not-interested"
@@ -2766,9 +2768,12 @@ def _split_where(store: Store, where: list[str]):
             except bulk.BulkError:
                 keys = [c.key for c in (*company_cols, *contact_cols)]
                 raise OutreachError(
-                    f"unknown filter key {name.strip()!r}.{bulk._hint(name.strip(), keys)} "
-                    f"Company keys: {bulk.key_list(company_cols)}. "
-                    f"Contact keys: {bulk.key_list(contact_cols)}.") from None
+                    _("unknown filter key %(key)r.%(hint)s "
+                      "Company keys: %(company)s. "
+                      "Contact keys: %(contact)s.")
+                    % {"key": name.strip(), "hint": bulk._hint(name.strip(), keys),
+                       "company": bulk.key_list(company_cols),
+                       "contact": bulk.key_list(contact_cols)}) from None
             theirs.append(text)
     try:
         companies = bulk._match(company_rows, bulk._parse_where(mine, company_cols))
@@ -2819,15 +2824,17 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     out for that (the sequence skips its steps on that channel instead).
     `ignore`: item ids not counted (an enrolment's own items, at its approval)."""
     if channel not in CHANNELS:
-        raise OutreachError(f"channel {channel!r}: use email or linkedin")
+        raise OutreachError(_("channel %(channel)r: use email or linkedin")
+                            % {"channel": channel})
     if kind not in KINDS:
-        raise OutreachError(f"draft type {kind!r}: use {', '.join(KINDS)}")
+        raise OutreachError(_("draft type %(kind)r: use %(kinds)s")
+                            % {"kind": kind, "kinds": ", ".join(KINDS)})
     root = Path(store.root)
     config = config if config is not None else load_config(root)
     today = today or store.today()
     limit = int(limit if limit is not None else _config(config, "outreach_batch_size"))
     if limit < 1:
-        raise OutreachError("the batch size must be at least 1")
+        raise OutreachError(_("the batch size must be at least 1"))
     fit_field = str(_config(config, "outreach_fit_field"))
     threshold = int(_config(config, "outreach_high_fit"))
     cooldown = int(_config(config, "outreach_cooldown_days"))
@@ -2841,11 +2848,11 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
     if contacts:
         pairs = []
         for ref in contacts:
-            cslug, _, pslug = str(ref).partition("/")
+            cslug, _sep, pslug = str(ref).partition("/")
             company = store.get(cslug)
             if company is None or pslug not in company.contacts:
-                raise OutreachError(f"no contact {ref!r} (write company/contact, as in the "
-                                    "page address)")
+                raise OutreachError(_("no contact %(ref)r (write company/contact, as in the "
+                                      "page address)") % {"ref": ref})
             pairs.append((company, company.contacts[pslug]))
     else:
         pairs, sel.notes = _split_where(store, where or [])
@@ -2934,9 +2941,10 @@ def select(store: Store, where: list[str] | None = None, channel: str = "email",
         family = {cand.company.slug, *dupes.get(cand.company.slug, {})}
         if family & taken:
             other = sorted(family & taken)[0]
-            cand.reason = ("its company already has an item in this batch"
+            cand.reason = (_("its company already has an item in this batch")
                            if other == cand.company.slug else
-                           f"likely duplicate {other} already has an item in this batch")
+                           _("likely duplicate %(other)s already has an item in this batch")
+                           % {"other": other})
             sel.excluded.append(cand)
         elif len(sel.picked) >= limit:
             sel.over_limit.append(cand)
@@ -2969,14 +2977,16 @@ def _excluded(store, cand: Candidate, approaches, forced: str, channel, kind, co
     thread = in_thread(kind)
     if company.is_sample:
         cand.never_lifted = True
-        return "the sample account is made up"
+        return _("the sample account is made up")
     stage_text = ""
     if not store.stages.is_open(company.stage) and not reply:
-        stage_text = f"its company is {company.stage} (a closed or parked stage)"
+        stage_text = _("its company is %(stage)s (a closed or parked stage)") \
+            % {"stage": company.stage}
         if stage_ok:
             role = store.stages.role_of(company.stage) or "not open"
-            cand.warnings.append(f"its company is {company.stage} ({role}): drafted on "
-                                 "purpose, so check it should go out")
+            cand.warnings.append(_("its company is %(stage)s (%(role)s): drafted on "
+                                   "purpose, so check it should go out")
+                                 % {"stage": company.stage, "role": role})
             cand.stage_override = company.stage
             stage_text = ""
     reason = _excluded_rest(store, cand, approaches, forced, channel, kind, cooldown, today,
@@ -2997,7 +3007,8 @@ def _soft(cand: Candidate, override: bool, reason: str, warning: str = "") -> st
     "" and `warning` (default: the reason, drafted anyway) on the draft, so the
     card says it was drafted on purpose."""
     if override:
-        cand.warnings.append(warning or f"{reason}: drafted anyway, so check it should go out")
+        cand.warnings.append(warning or _("%(reason)s: drafted anyway, so check it should "
+                                          "go out") % {"reason": reason})
         return ""
     cand.overridable = True
     return reason
@@ -3023,7 +3034,7 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
     thread = in_thread(kind)
     if do_not_contact(company, contact):
         cand.never_lifted = True
-        return f"tagged {DO_NOT_CONTACT}"
+        return _("tagged %(tag)s") % {"tag": DO_NOT_CONTACT}
     if contact.email:   # never drafted, whatever else was asked: send.py would refuse it
         try:
             listed = suppress.lookup(store.root, contact.email)
@@ -3032,16 +3043,17 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
             return str(exc)
         if listed is not None:
             cand.never_lifted = True
-            return f"{contact.email} is on the suppression list ({listed.reason})"
+            return _("%(email)s is on the suppression list (%(reason)s)") \
+                % {"email": contact.email, "reason": listed.reason}
     if reply and cand.record not in (interest or {}):
-        return ("no reply showing interest to answer (log their reply with the outcome "
-                "interested, or confirm it under Replies to interest)")
+        return _("no reply showing interest to answer (log their reply with the outcome "
+                 "interested, or confirm it under Replies to interest)")
     if follow and cand.record in (done or {}):
-        return ("this follow-up is marked done (reopen it under Done on the "
-                "Follow-ups tab to draft it)")
+        return _("this follow-up is marked done (reopen it under Done on the "
+                 "Follow-ups tab to draft it)")
     if follow and cand.record not in (due or {}):
-        return (f"no follow-up is due: it needs a message of yours without an answer "
-                f"for {nudge} days and nothing planned")
+        return _("no follow-up is due: it needs a message of yours without an answer "
+                 "for %(days)s days and nothing planned") % {"days": nudge}
     started = ""
     if thread and not forced:
         followed = (due or {}).get(cand.record)
@@ -3068,8 +3080,9 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
             if misses:
                 text = "; ".join(misses)
                 lifted = _soft(cand, override, f"{only.name}: {text}",
-                               f"outside {only.name}'s ideal customer ({text}): drafted "
-                               "anyway, so check it fits")
+                               _("outside %(approach)s's ideal customer (%(misses)s): drafted "
+                                 "anyway, so check it fits")
+                               % {"approach": only.name, "misses": text})
                 if lifted:
                     return lifted
             cand.approach = only.name
@@ -3098,9 +3111,10 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
                 if need_approach:
                     text = "; ".join(playbook.fit(company, closest)[1])
                     lifted = _soft(cand, override, why,
-                                   f"outside {closest.name}'s ideal customer ({text}): it fits "
-                                   "no approach, this is the closest; drafted anyway, so check "
-                                   "it fits")
+                                   _("outside %(approach)s's ideal customer (%(misses)s): it "
+                                     "fits no approach, this is the closest; drafted anyway, so "
+                                     "check it fits")
+                                   % {"approach": closest.name, "misses": text})
                     if lifted:
                         return lifted
                     cand.approach = closest.name
@@ -3113,18 +3127,22 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
     cand.flags = [("no country: English and default culture used" if f == "no country"
                    else f) for f in dict.fromkeys(cand.flags)]
     if channel == "email" and not contact.email and need_address:
-        return "no email address"
+        return _("no email address")
     if channel == "linkedin" and not contact.linkedin and need_address:
-        return "no LinkedIn URL"
+        return _("no LinkedIn URL")
     if cand.record in open_by_contact:
-        return f"has an open outreach item ({open_by_contact[cand.record]})"
+        return _("has an open outreach item (%(item)s)") \
+            % {"item": open_by_contact[cand.record]}
     if company.slug in open_by_company:
-        return f"its company has an open outreach item ({open_by_company[company.slug]})"
+        return _("its company has an open outreach item (%(item)s)") \
+            % {"item": open_by_company[company.slug]}
     for other in sorted(dupes.get(company.slug, {})):
         if other in open_by_company:
-            return f"likely duplicate {other} has an open outreach item ({open_by_company[other]})"
+            return _("likely duplicate %(other)s has an open outreach item (%(item)s)") \
+                % {"other": other, "item": open_by_company[other]}
     if company.slug in (bad_fit or {}) and not reply:
-        lifted = _soft(cand, override, f"skipped as bad-fit ({bad_fit[company.slug].id})")
+        lifted = _soft(cand, override, _("skipped as bad-fit (%(item)s)")
+                       % {"item": bad_fit[company.slug].id})
         if lifted:
             return lifted
     skipped = (skipped_by_contact or {}).get(cand.record)
@@ -3134,11 +3152,15 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
         days = (today - skipped.skipped.date()).days
         if days < cooldown:
             lifted = _soft(cand, override,
-                           f"skipped {days} days ago ({skipped.skip_reason or 'other'}); back "
-                           f"after the cooldown of {cooldown} days",
-                           f"skipped {days} days ago ({skipped.skip_reason or 'other'}), "
-                           f"inside the cooldown of {cooldown} days: drafted anyway, so check "
-                           "it should go out")
+                           _("skipped %(days)s days ago (%(reason)s); back "
+                             "after the cooldown of %(cooldown)s days")
+                           % {"days": days, "reason": skipped.skip_reason or "other",
+                              "cooldown": cooldown},
+                           _("skipped %(days)s days ago (%(reason)s), "
+                             "inside the cooldown of %(cooldown)s days: drafted anyway, so check "
+                             "it should go out")
+                           % {"days": days, "reason": skipped.skip_reason or "other",
+                              "cooldown": cooldown})
             if lifted:
                 return lifted
     if reply:
@@ -3146,34 +3168,36 @@ def _excluded_rest(store, cand: Candidate, approaches, forced: str, channel, kin
     if follow:
         thread_end = due[cand.record].interaction
         if thread_end.channel not in CHANNELS:
-            return (f"your last message to them was on {thread_end.channel}, which the bot "
-                    "does not write; follow it up yourself")
+            return _("your last message to them was on %(channel)s, which the bot "
+                     "does not write; follow it up yourself") % {"channel": thread_end.channel}
         if thread_end.channel != channel:
             if not named:
-                return (f"your unanswered message was on {thread_end.channel}, not {channel}: "
-                        f"follow it up there")
-            cand.warnings.append(f"your unanswered message was on {thread_end.channel}; this "
-                              f"one goes by {channel}")
+                return _("your unanswered message was on %(theirs)s, not %(channel)s: "
+                         "follow it up there") % {"theirs": thread_end.channel, "channel": channel}
+            cand.warnings.append(_("your unanswered message was on %(theirs)s; this "
+                                   "one goes by %(channel)s")
+                                 % {"theirs": thread_end.channel, "channel": channel})
         touches = _touches(company, contact.slug)
         heard = max((i.date for i in touches if i.direction == "in"), default=None)
         since = [i for i in touches if i.direction == "out" and i.is_message
                  and (heard is None or i.date > heard)]
         if len(since) >= 2:
             if not named:
-                return (f"followed up already ({len(since)} messages from you and no answer); "
-                        "close the loop")
-            cand.warnings.append(f"{len(since)} messages from you and no answer: you may prefer "
-                              "to close the loop")
+                return _("followed up already (%(count)s messages from you and no answer); "
+                         "close the loop") % {"count": len(since)}
+            cand.warnings.append(_("%(count)s messages from you and no answer: you may prefer "
+                                   "to close the loop") % {"count": len(since)})
         return ""
     outs = [i for i in _touches(company, contact.slug) if i.direction == "out"]
     recent = [i for i in outs if (today - i.date.date()).days < cooldown]
     if recent:
         days = (today - max(i.date for i in recent).date()).days
-        lifted = _soft(cand, override, f"messaged {days} days ago (cooldown {cooldown} days)")
+        lifted = _soft(cand, override, _("messaged %(days)s days ago (cooldown %(cooldown)s "
+                                         "days)") % {"days": days, "cooldown": cooldown})
         if lifted:
             return lifted
     if kind == "first-touch" and any(i.is_message for i in outs):
-        lifted = _soft(cand, override, "already messaged before; not a first touch")
+        lifted = _soft(cand, override, _("already messaged before; not a first touch"))
         if lifted:
             return lifted
     return ""
@@ -3211,9 +3235,11 @@ def default_enricher(config: dict, tier: str = "medium"):
 def research_level(config: dict | None, override: str = "") -> str:
     level = (override or str(_config(config, "outreach_research"))).strip().lower()
     if level not in LEVELS:
-        raise OutreachError(f"research level {level!r}: use scrape, ai-web or none")
+        raise OutreachError(_("research level %(level)r: use scrape, ai-web or none")
+                            % {"level": level})
     if level not in BUILT_LEVELS:
-        raise OutreachError(f"{level} research comes in a later version; use scrape")
+        raise OutreachError(_("%(level)s research comes in a later version; use scrape")
+                            % {"level": level})
     return level
 
 
@@ -3273,8 +3299,8 @@ def check_framework_choice(library: frameworks.Library, kind: str, framework: st
     if not framework:
         return
     if kind != FIRST_TOUCH:
-        raise OutreachError("frameworks shape first touches only; leave out --framework "
-                            "for a reply or follow-up")
+        raise OutreachError(_("frameworks shape first touches only; leave out --framework "
+                              "for a reply or follow-up"))
     try:
         frameworks.resolve(library, override=framework)
     except ValueError as exc:
@@ -3326,8 +3352,9 @@ def build(store: Store, selection: Selection, researcher: Researcher, drafter: D
     if selection.gate:
         raise OutreachError(selection.gate)
     if selection.kind not in BUILT_KINDS:
-        raise OutreachError(f"{selection.kind} drafts come in a later version; "
-                            f"use {' or '.join(BUILT_KINDS)}")
+        raise OutreachError(_("%(kind)s drafts come in a later version; "
+                              "use %(kinds)s") % {"kind": selection.kind,
+                                                  "kinds": " or ".join(BUILT_KINDS)})
     from . import notes
     pb = playbook.load(root)
     library = frameworks.load(root)
@@ -3346,10 +3373,11 @@ def build(store: Store, selection: Selection, researcher: Researcher, drafter: D
         approach = pb.approach(cand.approach) if cand.approach else None
         reply = (interest_reply(store, cand.company, cand.contact) if answering else None)
         if answering and reply is None:
-            raise OutreachError(f"{cand.who}: no reply showing interest to answer")
+            raise OutreachError(_("%(who)s: no reply showing interest to answer")
+                                % {"who": cand.who})
         row = due.get(cand.record) if following else None
         if following and row is None:
-            raise OutreachError(f"{cand.who}: no follow-up is due")
+            raise OutreachError(_("%(who)s: no follow-up is due") % {"who": cand.who})
         item = Item(id=new_id(root, when, selection.channel, cand.company.slug,
                               cand.contact.slug),
                     kind=selection.kind, channel=selection.channel,
@@ -3506,13 +3534,14 @@ def refuse_sequence_item(item: Item, hint: str = "") -> None:
     generic item actions: they would wipe its approval or move it where the
     enrolment does not look (spec 6.4)."""
     if item.enrolment:
-        raise OutreachError(f"{item.id} belongs to a sequence: "
-                            f"{hint or 'use hermitcrm sequence'}")
+        raise OutreachError(_("%(id)s belongs to a sequence: %(hint)s")
+                            % {"id": item.id, "hint": hint or "use hermitcrm sequence"})
 
 def _refresh(store: Store, item_id: str) -> Item:
     item = get_item(store.root, item_id)
     if item is None:
-        raise OutreachError(f"no outreach item {item_id!r} (hermitcrm outreach list)")
+        raise OutreachError(_("no outreach item %(id)r (hermitcrm outreach list)")
+                            % {"id": item_id})
     return item
 
 
@@ -3570,16 +3599,17 @@ def mark_ready(store: Store, item_id: str, sender: Sender | None = None,
     item = _refresh(store, item_id)
     refuse_sequence_item(item, "approve the enrolment (hermitcrm sequence approve)")
     if item.state != "drafted":
-        raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
-                            "marked ready")
+        raise OutreachError(_("%(id)s is %(state)s; only a drafted item can be "
+                              "marked ready") % {"id": item.id, "state": item.state})
     note = _clean_note(note)
     _edit(item, subject, body, pitch)
     if not item.body.strip():
-        raise OutreachError(f"{item.id} has no text to approve")
+        raise OutreachError(_("%(id)s has no text to approve") % {"id": item.id})
     found = check_item(store, item)
     company = store.get(item.company)
     if company is None or item.contact not in company.contacts:
-        raise OutreachError(f"{item.record} is not in the CRM any more")
+        raise OutreachError(_("%(record)s is not in the CRM any more")
+                            % {"record": item.record})
     now = store.now()
     track_edit(item, note, now, tags)
     item.state, item.ready, item.checks = "ready", now, found
@@ -3609,8 +3639,9 @@ def unready(store: Store, item_id: str) -> Item:
         if item.state != "ready":
             hint = {"queued": " (unschedule it first)",
                     "failed": " (retry it first)"}.get(item.state, "")
-            raise OutreachError(f"{item.id} is {item.state}; only a ready item can go back "
-                                f"to a draft{hint}")
+            raise OutreachError(_("%(id)s is %(state)s; only a ready item can go back "
+                                  "to a draft%(hint)s") % {"id": item.id, "state": item.state,
+                                                           "hint": hint})
         item.state, item.ready, item.edit_distance, item.send_note = "drafted", None, None, ""
         write_item(store.root, item)
         store.notify(f"outreach: unready {item.record} ({item.channel})", [item.path])
@@ -3625,12 +3656,14 @@ def skip(store: Store, item_id: str, reason: str, note: str = "") -> Item:
     refuse_sequence_item(item, "skip the step or stop the sequence "
                                "(hermitcrm sequence skip, hermitcrm sequence stop)")
     if not item.is_open:
-        raise OutreachError(f"{item.id} is {item.state}; only an open item can be skipped")
+        raise OutreachError(_("%(id)s is %(state)s; only an open item can be skipped")
+                            % {"id": item.id, "state": item.state})
     reason = (reason or "").strip().lower()
     if reason not in SKIP_REASONS or reason == SEQUENCE_STOPPED:
         offered = [r for r in SKIP_REASONS if r != SEQUENCE_STOPPED]
-        raise OutreachError(f"say why with one of: {', '.join(offered)} (--reason), "
-                            "plus --note for anything else")
+        raise OutreachError(_("say why with one of: %(reasons)s (--reason), "
+                              "plus --note for anything else")
+                            % {"reasons": ", ".join(offered)})
     item.state, item.skip_reason, item.skipped = "skipped", reason, store.now()
     item.skip_note = " ".join((note or "").split())
     with store.lock:
@@ -3671,10 +3704,10 @@ def attachment_flags(item: Item) -> list[str]:
         return []
     flags = []
     if not item.attachments and _MENTIONS_A_FILE.search(item.body or ""):
-        flags.append("the text mentions an attachment, but no file is attached")
+        flags.append(_("the text mentions an attachment, but no file is attached"))
     if item.attachments and item.kind == FIRST_TOUCH:
-        flags.append("a first email with a file attached is more likely to be filtered as "
-                     "spam; consider a link, or send the file after they reply")
+        flags.append(_("a first email with a file attached is more likely to be filtered as "
+                       "spam; consider a link, or send the file after they reply"))
     return flags
 
 
@@ -3691,26 +3724,30 @@ def set_attachments(store: Store, item_id: str, add=(), remove=(), reuse=()) -> 
         item = _refresh(store, item_id)
         refuse_sequence_item(item, "a sequence's mail carries no files")
         if item.channel != "email":
-            raise OutreachError("only an email can carry files; a LinkedIn message cannot")
+            raise OutreachError(_("only an email can carry files; a LinkedIn message cannot"))
         if item.state not in ("drafted", "ready"):
             hint = " (unschedule it first)" if item.state == "queued" else ""
-            raise OutreachError(f"{item.id} is {item.state}; files can be changed on a "
-                                f"drafted or ready item{hint}")
+            raise OutreachError(_("%(id)s is %(state)s; files can be changed on a "
+                                  "drafted or ready item%(hint)s")
+                                % {"id": item.id, "state": item.state, "hint": hint})
         company = store.get(item.company, refresh=True)
         if company is None:
-            raise OutreachError(f"{item.record} is not in the CRM any more")
+            raise OutreachError(_("%(record)s is not in the CRM any more")
+                                % {"record": item.record})
         held = {a.file for a in item.attachments}
         gone = [f for f in remove if f]
         for file in gone:
             if file not in held:
-                raise OutreachError(f"{file!r} is not attached to {item.id}")
+                raise OutreachError(_("%(file)r is not attached to %(id)s")
+                                    % {"file": file, "id": item.id})
         known = {a.file: a for a, _ in attachments_mod.files_of(company.interactions)}
         known.update({a.file: a for other in items(store.root) if other.company == item.company
                       for a in other.attachments})
         reused = []
         for file in reuse:
             if file not in known:
-                raise OutreachError(f"{file!r} is not one of {company.name}'s files")
+                raise OutreachError(_("%(file)r is not one of %(company)s's files")
+                                    % {"file": file, "company": company.name})
             reused.append(known[file])
         kept = [a for a in item.attachments if a.file not in gone]
         have = {a.file for a in kept}
@@ -3719,8 +3756,9 @@ def set_attachments(store: Store, item_id: str, add=(), remove=(), reuse=()) -> 
         limit = attachment_limit_bytes(store.root)
         if total > limit:
             raise OutreachError(
-                f"the files would add up to {attachments_mod.human_size(total)}; one email "
-                f"may carry {limit >> 20} MB (send_attachment_max_mb in config.toml)")
+                _("the files would add up to %(total)s; one email "
+                  "may carry %(limit)s MB (send_attachment_max_mb in config.toml)")
+                % {"total": attachments_mod.human_size(total), "limit": limit >> 20})
         try:
             stored = store.add_files(item.company, list(add))
         except ValidationError as exc:
@@ -3773,7 +3811,7 @@ def skip_open_for_company(store: Store, slug: str, reason: str = COMPANY_CLOSED,
     see Store.update_company); `queued` and `send_at` are cleared so nothing stays
     scheduled. Same as `skip()` for each item."""
     if reason not in SKIP_REASONS:
-        raise OutreachError(f"unknown skip reason {reason!r}")
+        raise OutreachError(_("unknown skip reason %(reason)r") % {"reason": reason})
     when = store.now()
     done: list[str] = []
     with store.batch(f"outreach: skip the open items of {slug}: {reason}"):
@@ -3796,8 +3834,9 @@ def mark_sent(store: Store, item_id: str) -> Item:
     refuse_sequence_item(item, "log the mail you sent, or tick off the step "
                                "(hermitcrm sequence done)")
     if item.state not in ("drafted", "ready", "queued", "failed"):
-        raise OutreachError(f"{item.id} is {item.state}; only a drafted, ready, queued or "
-                            "failed item can be marked sent")
+        raise OutreachError(_("%(id)s is %(state)s; only a drafted, ready, queued or "
+                              "failed item can be marked sent")
+                            % {"id": item.id, "state": item.state})
     item.state, item.sent = "sent", store.now()
     with store.lock:
         write_item(store.root, item)
@@ -3822,8 +3861,8 @@ def _clean_note(note: str | None) -> str:
     """The explainer of an edit: one paragraph in the person's words."""
     text = " ".join((note or "").split())
     if len(text) > NOTE_MAX:
-        raise OutreachError(f"not saved: the explainer is {len(text)} characters; keep it "
-                            f"under {NOTE_MAX}")
+        raise OutreachError(_("not saved: the explainer is %(count)s characters; keep it "
+                              "under %(max)s") % {"count": len(text), "max": NOTE_MAX})
     return text
 
 
@@ -3908,6 +3947,7 @@ def edit_steps(item: Item) -> list[dict]:
     return steps
 
 
+@english()
 def _critic_on_edit(store: Store, item: Item, critic: Critic | None, config: dict | None,
                     why_not: str) -> None:
     """"Check again" asks the critic about the text as it is now (scores only: no
@@ -3952,12 +3992,12 @@ def save_text(store: Store, item_id: str, subject: str | None = None,
     refuse_sequence_item(item, "its text is approved with the enrolment; stop it and enrol "
                                "again to change it")
     if item.state != "drafted":
-        raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
-                            "edited")
+        raise OutreachError(_("%(id)s is %(state)s; only a drafted item can be "
+                              "edited") % {"id": item.id, "state": item.state})
     note = _clean_note(note)
     _edit(item, subject, body, pitch)
     if not item.body.strip():
-        raise OutreachError("not saved: the message is empty")
+        raise OutreachError(_("not saved: the message is empty"))
     track_edit(item, note, store.now(), tags)
     item.checks = check_item(store, item)
     _critic_on_edit(store, item, critic, config if config is not None else load_config(store.root),
@@ -3992,15 +4032,16 @@ def redraft(store: Store, item_id: str, drafter: Drafter,
     refuse_sequence_item(item, "its text comes from the sequence; stop it and enrol again "
                                "to change it")
     if item.state != "drafted":
-        raise OutreachError(f"{item.id} is {item.state}; only a drafted item can be "
-                            "regenerated")
+        raise OutreachError(_("%(id)s is %(state)s; only a drafted item can be "
+                              "regenerated") % {"id": item.id, "state": item.state})
     why = _clean_note(why)
     if item.kind not in BUILT_KINDS:
-        raise OutreachError(f"{item.kind} drafts come in a later version")
+        raise OutreachError(_("%(kind)s drafts come in a later version") % {"kind": item.kind})
     company = store.get(item.company)
     contact = company.contacts.get(item.contact) if company is not None else None
     if contact is None:
-        raise OutreachError(f"{item.record} is not in the CRM any more")
+        raise OutreachError(_("%(record)s is not in the CRM any more")
+                            % {"record": item.record})
     config = config if config is not None else load_config(store.root)
     approach = playbook.load(store.root).approach(item.approach) if item.approach else None
     if not in_thread(item.kind):   # a regenerate reads the notes as they are now
@@ -4012,13 +4053,13 @@ def redraft(store: Store, item_id: str, drafter: Drafter,
     reply = next((i for i in company.interactions if i.id == item.reply_to), None) \
         if item.kind == REPLY else None
     if item.kind == REPLY and reply is None:
-        raise OutreachError(f"{item.id}: their reply {item.reply_to!r} is not in the CRM "
-                            "any more")
+        raise OutreachError(_("%(id)s: their reply %(reply)r is not in the CRM "
+                              "any more") % {"id": item.id, "reply": item.reply_to})
     earlier = next((i for i in company.interactions if i.id == item.follows), None) \
         if item.kind == FOLLOW_UP else None
     if item.kind == FOLLOW_UP and earlier is None:
-        raise OutreachError(f"{item.id}: your message {item.follows!r} is not in the CRM "
-                            "any more")
+        raise OutreachError(_("%(id)s: your message %(message)r is not in the CRM "
+                              "any more") % {"id": item.id, "message": item.follows})
     library = frameworks.load(store.root)
     framework, note = item_framework(library, item)
     if framework is not None:   # an old item records house now; a gone one says so
@@ -4079,22 +4120,23 @@ def add_page(store: Store, item_id: str, url: str, text: str, enricher) -> tuple
     how many findings were added."""
     item = _refresh(store, item_id)
     if item.state != "drafted":
-        raise OutreachError(f"{item.id} is {item.state}; only a drafted item can take "
-                            "more research")
+        raise OutreachError(_("%(id)s is %(state)s; only a drafted item can take "
+                              "more research") % {"id": item.id, "state": item.state})
     url = (url or "").strip()
     text = (text or "").strip()[:PAGE_TEXT_LIMIT]
     if not _HTTP.match(url) or not text:
-        raise OutreachError("nothing to add: the page gave no address or no text")
+        raise OutreachError(_("nothing to add: the page gave no address or no text"))
     company = store.get(item.company)
     contact = company.contacts.get(item.contact) if company is not None else None
     if contact is None:
-        raise OutreachError(f"{item.record} is not in the CRM any more")
+        raise OutreachError(_("%(record)s is not in the CRM any more")
+                            % {"record": item.record})
     today = store.today()
     try:
         data = enricher.runner(research_prompt(company, contact, [(url, text)], today),
                                RESEARCH_SCHEMA, tools="")
     except EnrichError as exc:
-        raise OutreachError(f"the AI could not read the page: {exc}") from exc
+        raise OutreachError(_("the AI could not read the page: %(error)s") % {"error": exc}) from exc
     raw = data.get("findings") if isinstance(data, dict) else None
     known = {_norm_space(f.text) for f in item.findings}
     added = []
@@ -4104,7 +4146,7 @@ def add_page(store: Store, item_id: str, url: str, text: str, enricher) -> tuple
             known.add(_norm_space(finding.text))
             added.append(finding)
     from . import notes
-    written, _ = notes.save_findings(store, item.company, item.contact, added)
+    written, _added = notes.save_findings(store, item.company, item.contact, added)
     return item, written
 
 
@@ -4127,13 +4169,16 @@ def accept_proposal(store: Store, item_id: str, key: str) -> Item:
     item = _refresh(store, item_id)
     value = item.proposals.get(key)
     if key not in PROPOSAL_FIELDS or not value:
-        raise OutreachError(f"{item.id} proposes nothing for {key!r}")
+        raise OutreachError(_("%(id)s proposes nothing for %(key)r")
+                            % {"id": item.id, "key": key})
     company = store.get(item.company)
     contact = company.contacts.get(item.contact) if company is not None else None
     if company is None or contact is None:
-        raise OutreachError(f"{item.record} is not in the CRM any more")
+        raise OutreachError(_("%(record)s is not in the CRM any more")
+                            % {"record": item.record})
     if not proposal_open(company, contact, key):
-        raise OutreachError(f"the {key} is already filled in; nothing was changed")
+        raise OutreachError(_("the %(key)s is already filled in; nothing was changed")
+                            % {"key": key})
     message = f"outreach: {item.record}: {key} from research"
     with store.batch(message):
         if PROPOSAL_FIELDS[key] == "contact":

@@ -31,7 +31,7 @@
     span.setAttribute("aria-hidden", "true");   // the status text is read once, not every second
     note.appendChild(span);
     timer = setInterval(function () {
-      span.textContent = " Waited " + Math.round((Date.now() - since) / 1000) + " s.";
+      span.textContent = t(" Waited ") + Math.round((Date.now() - since) / 1000) + t(" s.");
     }, 1000);
   }
 
@@ -44,7 +44,7 @@
     var note = document.createElement("span");
     note.className = "busy-note small";
     note.setAttribute("role", "status");
-    note.textContent = "This can take a minute. Keep this page open.";
+    note.textContent = t("This can take a minute. Keep this page open.");
     clock(note, Date.now());
     button.insertAdjacentElement("afterend", note);
     var bar = document.createElement("div");

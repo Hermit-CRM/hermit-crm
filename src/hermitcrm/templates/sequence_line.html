@@ -11,20 +11,20 @@
     <form method="post" action="/sequences/{{ e.id }}/pause" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="back" value="{{ seq_back }}">
-      <button type="submit" class="ghost">Pause</button>
+      <button type="submit" class="ghost">{{ _('Pause') }}</button>
     </form>
     {% elif e.state == 'paused' and not s.ooo %}
     <form method="post" action="/sequences/{{ e.id }}/resume" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="back" value="{{ seq_back }}">
-      <button type="submit" class="ghost">Resume</button>
+      <button type="submit" class="ghost">{{ _('Resume') }}</button>
     </form>
-    {% elif e.state in ('review', 'preparing') %}<a class="small" href="/sequences/{{ e.id }}">Review it</a>{% endif %}
+    {% elif e.state in ('review', 'preparing') %}<a class="small" href="/sequences/{{ e.id }}">{{ _('Review it') }}</a>{% endif %}
     {% if e.state in ('active', 'paused') %}
     <form method="post" action="/sequences/{{ e.id }}/stop" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="back" value="{{ seq_back }}">
-      <button type="submit" class="ghost" onclick="return confirm('Stop this sequence for good? Nothing more of it is sent.')">Stop</button>
+      <button type="submit" class="ghost" onclick="return confirm('{{ _('Stop this sequence for good? Nothing more of it is sent.') }}')">{{ _('Stop') }}</button>
     </form>
     {% endif %}
     </span>

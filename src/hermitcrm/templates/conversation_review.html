@@ -4,40 +4,40 @@
    showing it. #}
 {% if error %}
 <div class="warning-box" role="alert">
-  <strong>Hermit cannot import this conversation.</strong> {{ error }}
-  <div class="small">Nothing was imported.</div>
+  <strong>{{ _('Hermit cannot import this conversation.') }}</strong> {{ error }}
+  <div class="small">{{ _('Nothing was imported.') }}</div>
 </div>
 {% else %}
 <div class="cv-review">
-  <h2>Conversation with {{ thread.name or 'someone' }}</h2>
+  <h2>{{ _('Conversation with') }} {{ thread.name or _('someone') }}</h2>
   {% if not thread.messages %}
-  <p>There is nothing to import: Hermit found no messages in what the page showed. Open a conversation that has messages and click the bookmark again.</p>
+  <p>{% trans %}There is nothing to import: Hermit found no messages in what the page showed. Open a conversation that has messages and click the bookmark again.{% endtrans %}</p>
   {% else %}
-  <p class="small">{{ thread.messages | length }} message{{ '' if thread.messages | length == 1 else 's' }}{% if first %}, from {{ fmt_datetime(first) }} to {{ fmt_datetime(last) }}{% endif %}.
-  Only what the page had loaded is here; scroll up in LinkedIn first if you want older messages.</p>
+  <p class="small">{% trans count=thread.messages | length %}{{ count }} message{% pluralize %}{{ count }} messages{% endtrans %}{% if first %}{% trans start=fmt_datetime(first), end=fmt_datetime(last) %}, from {{ start }} to {{ end }}{% endtrans %}{% endif %}.
+  {{ _('Only what the page had loaded is here; scroll up in LinkedIn first if you want older messages.') }}</p>
   {% endif %}
   {% if thread.dropped %}
-  <p class="warning-box">{{ thread.dropped }} older message{{ '' if thread.dropped == 1 else 's' }} {{ 'was' if thread.dropped == 1 else 'were' }} not read: the page showed more than Hermit accepts.</p>
+  <p class="warning-box">{% trans count=thread.dropped %}{{ count }} older message was not read: the page showed more than Hermit accepts.{% pluralize %}{{ count }} older messages were not read: the page showed more than Hermit accepts.{% endtrans %}</p>
   {% endif %}
 
   <div class="cv-contact">
-    <label>Who is this with?
+    <label>{{ _('Who is this with?') }}
       <select id="cv-contact">
-        {% if not chosen %}<option value="" selected>Choose a contact&hellip;</option>{% endif %}
-        {% if candidates %}<optgroup label="Could be">
+        {% if not chosen %}<option value="" selected>{{ _('Choose a contact') }}&hellip;</option>{% endif %}
+        {% if candidates %}<optgroup label="{{ _('Could be') }}">
           {% for value, label in candidates %}<option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </optgroup><optgroup label="Everyone">{% endif %}
+        </optgroup><optgroup label="{{ _('Everyone') }}">{% endif %}
         {% for value, label in contacts %}<option value="{{ value }}"{% if value == chosen and not candidates %} selected{% endif %}>{{ label }}</option>{% endfor %}
         {% if candidates %}</optgroup>{% endif %}
       </select>
     </label>
-    {% if how == 'profile' %}<span class="small">Matched by the profile link.</span>
-    {% elif how == 'name' %}<span class="small">Matched by name.</span>
-    {% elif how == 'chosen' %}<span class="small">Your choice.</span>{% endif %}
-    {% if candidates %}<p class="warning-box">More than one contact could be {{ thread.name }}. Choose the right one; Hermit does not guess between people with one name.</p>{% endif %}
-    {% if not chosen and not candidates %}<p class="small">Not in Hermit yet?
-      <a href="{{ create_url }}" target="_blank" rel="noopener">Create contact</a> (opens in a new tab),
-      then <button type="button" class="linklike" data-action="again">look again</button>.</p>{% endif %}
+    {% if how == 'profile' %}<span class="small">{{ _('Matched by the profile link.') }}</span>
+    {% elif how == 'name' %}<span class="small">{{ _('Matched by name.') }}</span>
+    {% elif how == 'chosen' %}<span class="small">{{ _('Your choice.') }}</span>{% endif %}
+    {% if candidates %}<p class="warning-box">{% trans name=thread.name %}More than one contact could be {{ name }}. Choose the right one; Hermit does not guess between people with one name.{% endtrans %}</p>{% endif %}
+    {% if not chosen and not candidates %}<p class="small">{{ _('Not in Hermit yet?') }}
+      <a href="{{ create_url }}" target="_blank" rel="noopener">{{ _('Create contact') }}</a> {{ _('(opens in a new tab),') }}
+      {{ _('then') }} <button type="button" class="linklike" data-action="again">{{ _('look again') }}</button>.</p>{% endif %}
   </div>
 
   {% if problem %}<p class="warning-box" role="alert">{{ problem }}</p>{% endif %}
@@ -45,34 +45,34 @@
   {% if plan %}
   {% if questions %}
   <div class="cv-questions warning-box">
-    <p><strong>Hermit could not read {{ 'this date' if questions | length == 1 else 'these dates' }}.</strong> Say which {{ 'day it was' if questions | length == 1 else 'days they were' }}; those messages cannot be imported until you do.</p>
+    <p><strong>{{ _('Hermit could not read this date.') if questions | length == 1 else _('Hermit could not read these dates.') }}</strong> {{ _('Say which day it was; those messages cannot be imported until you do.') if questions | length == 1 else _('Say which days they were; those messages cannot be imported until you do.') }}</p>
     {% for q in questions %}
-    <label>{{ 'On what day and time was' if q.moment else 'Which day was' }} &ldquo;{{ q.heading }}&rdquo;?
+    <label>{{ _('On what day and time was') if q.moment else _('Which day was') }} &ldquo;{{ q.heading }}&rdquo;?
       <input type="{{ 'datetime-local' if q.moment else 'date' }}" data-heading="{{ q.index }}" value="{{ q.value }}"
-             aria-label="{{ 'Which day and time was' if q.moment else 'Which day was' }} &quot;{{ q.heading }}&quot;?">
+             aria-label="{{ _('Which day and time was') if q.moment else _('Which day was') }} &quot;{{ q.heading }}&quot;?">
     </label>
     {% endfor %}
   </div>
   {% endif %}
 
-  {% if stage_change %}<p class="cv-effect">Importing moves {{ company_name }} from {{ stage_change }}.</p>{% endif %}
-  {% if outreach_sent %}<p class="cv-effect">Importing marks {{ 'this outreach message' if outreach_sent | length == 1 else 'these outreach messages' }} as sent: {{ outreach_sent | join(', ') }}.</p>{% endif %}
+  {% if stage_change %}<p class="cv-effect">{% trans company=company_name, change=stage_change %}Importing moves {{ company }} from {{ change }}.{% endtrans %}</p>{% endif %}
+  {% if outreach_sent %}<p class="cv-effect">{% if outreach_sent | length == 1 %}{% trans sent=outreach_sent | join(', ') %}Importing marks this outreach message as sent: {{ sent }}.{% endtrans %}{% else %}{% trans sent=outreach_sent | join(', ') %}Importing marks these outreach messages as sent: {{ sent }}.{% endtrans %}{% endif %}</p>{% endif %}
 
   <ul class="cv-rows">
     {% for r in review_rows %}
     <li class="cv-row cv-{{ r.row.status }}" data-direction="{{ r.row.message.direction }}">
-      <input type="checkbox" class="cv-tick" data-index="{{ r.row.index }}" aria-label="Import message {{ r.row.index + 1 }}"{% if r.checked %} checked{% endif %}{% if not r.tickable %} disabled{% endif %}>
+      <input type="checkbox" class="cv-tick" data-index="{{ r.row.index }}" aria-label="{% trans number=r.row.index + 1 %}Import message {{ number }}{% endtrans %}"{% if r.checked %} checked{% endif %}{% if not r.tickable %} disabled{% endif %}>
       <span class="cv-dir">
         {% if r.row.message.direction in ('in', 'out') %}
-        <button type="button" class="cv-flip" data-index="{{ r.row.index }}" data-set="{{ 'in' if r.row.message.direction == 'out' else 'out' }}" title="{{ 'You sent this. Click if they did.' if r.row.message.direction == 'out' else 'They sent this. Click if you did.' }}"><span aria-hidden="true">{{ '→' if r.row.message.direction == 'out' else '←' }}</span><span class="visually-hidden">{{ 'you sent it, flip' if r.row.message.direction == 'out' else 'they sent it, flip' }}</span></button>
+        <button type="button" class="cv-flip" data-index="{{ r.row.index }}" data-set="{{ 'in' if r.row.message.direction == 'out' else 'out' }}" title="{{ _('You sent this. Click if they did.') if r.row.message.direction == 'out' else _('They sent this. Click if you did.') }}"><span aria-hidden="true">{{ '→' if r.row.message.direction == 'out' else '←' }}</span><span class="visually-hidden">{{ _('you sent it, flip') if r.row.message.direction == 'out' else _('they sent it, flip') }}</span></button>
         {% else %}
-        <button type="button" class="cv-flip" data-index="{{ r.row.index }}" data-set="in">They sent it</button>
-        <button type="button" class="cv-flip" data-index="{{ r.row.index }}" data-set="out">I sent it</button>
+        <button type="button" class="cv-flip" data-index="{{ r.row.index }}" data-set="in">{{ _('They sent it') }}</button>
+        <button type="button" class="cv-flip" data-index="{{ r.row.index }}" data-set="out">{{ _('I sent it') }}</button>
         {% endif %}
       </span>
-      <span class="cv-when">{% if r.row.message.when %}{{ '~' if r.row.message.inherited }}{{ fmt_datetime(r.row.message.when) }}{% else %}no date{% endif %}</span>
+      <span class="cv-when">{% if r.row.message.when %}{{ '~' if r.row.message.inherited }}{{ fmt_datetime(r.row.message.when) }}{% else %}{{ _('no date') }}{% endif %}</span>
       <span class="cv-body">
-        {% if r.long %}<details class="body-preview"><summary><span class="first-line">{{ preview(r.row.message.text) }}</span> <span class="small">more</span></summary><pre>{{ r.row.message.text }}</pre></details>
+        {% if r.long %}<details class="body-preview"><summary><span class="first-line">{{ preview(r.row.message.text) }}</span> <span class="small">{{ _('more') }}</span></summary><pre>{{ r.row.message.text }}</pre></details>
         {% else %}<span class="cv-text">{{ r.row.message.text | trim }}</span>{% endif %}
         {% if r.label %}<span class="cv-status small">{{ r.label }}</span>{% endif %}
         {% if r.warning %}<span class="cv-warn small"><span aria-hidden="true">&#9888;</span> {{ r.warning }}</span>{% endif %}
@@ -83,13 +83,13 @@
 
   {% if review_rows %}
   <div class="draft-actions">
-    <button type="button" data-action="import">Import {{ selected }} message{{ '' if selected == 1 else 's' }}</button>
-    <a class="button secondary" href="/">Cancel</a>
+    <button type="button" data-action="import">{% trans count=selected %}Import {{ count }} message{% pluralize %}Import {{ count }} messages{% endtrans %}</button>
+    <a class="button secondary" href="/">{{ _('Cancel') }}</a>
   </div>
-  <p class="small">One commit for the lot. Messages already logged are never written twice.</p>
+  <p class="small">{{ _('One commit for the lot. Messages already logged are never written twice.') }}</p>
   {% endif %}
   {% elif thread.messages and not problem %}
-  <p class="small">Choose who this conversation is with to see the messages.</p>
+  <p class="small">{{ _('Choose who this conversation is with to see the messages.') }}</p>
   {% endif %}
 </div>
 {% endif %}

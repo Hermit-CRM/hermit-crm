@@ -61,6 +61,7 @@ def right(page: str) -> str:
 
 
 def text(html: str) -> str:
+    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.S)   # data, not text
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
 
 

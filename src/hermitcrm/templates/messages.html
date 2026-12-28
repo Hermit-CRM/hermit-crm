@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}Messages{% endblock %}
+{% block title %}{{ _('Messages') }}{% endblock %}
 {% block content %}
-<h1>Messages ({{ rows | length }}){% if q %} matching &ldquo;{{ q }}&rdquo;{% endif %}</h1>
-<p class="small">Outbound messages and how each turned out.
-  {%- call m.hint('outcome-help', 'How outcomes are set') %} Every outbound interaction with a body. The outcome is what you set on the message. Otherwise it is <b>{{ outcomes[0] }}</b> when a reply from the same contact was logged afterwards, <b>{{ outcomes[-1] }}</b> when nothing came back within {{ window }} days, and <b>unknown</b> until then.{% endcall %}
-  Totals: {% for s in message_statuses %}{{ counts.get(s, 0) }} {{ s }}{% if not loop.last %} &middot; {% endif %}{% endfor %}.</p>
+<h1>{% trans count=rows | length %}Messages ({{ count }}){% endtrans %}{% if q %} {% trans query=q %}matching &ldquo;{{ query }}&rdquo;{% endtrans %}{% endif %}</h1>
+<p class="small">{{ _('Outbound messages and how each turned out.') }}
+  {%- call m.hint('outcome-help', _('How outcomes are set')) %} {% trans first=outcomes[0], last=outcomes[-1], days=window %}Every outbound interaction with a body. The outcome is what you set on the message. Otherwise it is <b>{{ first }}</b> when a reply from the same contact was logged afterwards, <b>{{ last }}</b> when nothing came back within {{ days }} days, and <b>unknown</b> until then.{% endtrans %}{% endcall %}
+  {{ _('Totals:') }} {% for s in message_statuses %}{{ counts.get(s, 0) }} {{ s }}{% if not loop.last %} &middot; {% endif %}{% endfor %}.</p>
 <form class="inline search" action="/messages" method="get">
-  <input name="q" value="{{ q }}" placeholder="Search message text, company, contact">
-  <button type="submit">Search</button>
+  <input name="q" value="{{ q }}" placeholder="{{ _('Search message text, company, contact') }}">
+  <button type="submit">{{ _('Search') }}</button>
 </form>
 {{ m.filter_form('message-filters', '/messages', active, q, sort, dir) }}
 <div class="table-scroll"><table class="filterable messages">
@@ -23,24 +23,24 @@
     <td>{{ r.framework }}</td>
     <td>{{ r.country }}</td>
     <td>{{ r.stage }}</td>
-    <td class="outcome-{{ r.status | slug }}">{{ r.status }}{% if not r.explicit and r.status != 'unknown' %} <span class="small">(auto)</span>{% endif %}</td>
+    <td class="outcome-{{ r.status | slug }}">{{ r.status }}{% if not r.explicit and r.status != 'unknown' %} <span class="small">{{ _('(auto)') }}</span>{% endif %}</td>
     <td>{{ r.uses }}</td>
     {% for f in custom_fields_for('interaction') if f.shows_in('messages') %}
     <td>{{ f.display(r.extra.get(f.key)) }}</td>
     {% endfor %}
     {# Closed: the one-line preview. Open: the full text only, with a "hide" label in the summary (CSS swaps them). #}
-    <td class="message"><details><summary><span class="preview">{{ r.preview[:110] }}{% if r.preview | length > 110 %}&hellip;{% endif %}</span><span class="hide">hide</span></summary><pre>{{ r.body }}</pre></details></td>
+    <td class="message"><details><summary><span class="preview">{{ r.preview[:110] }}{% if r.preview | length > 110 %}&hellip;{% endif %}</span><span class="hide">{{ _('hide') }}</span></summary><pre>{{ r.body }}</pre></details></td>
     <td class="actions nowrap">
       {% for value in outcomes + [''] if value != r.explicit %}
       <form method="post" action="/companies/{{ r.company_slug }}/interactions/{{ r.id }}/outcome" class="inline">
-        <input type="hidden" name="outcome" value="{{ value }}"><button type="submit">{{ value | capitalize if value else 'Unknown' }}</button>
+        <input type="hidden" name="outcome" value="{{ value }}"><button type="submit">{{ value | capitalize if value else _('Unknown') }}</button>
       </form>
       {% endfor %}
-      <a href="/companies/{{ r.company_slug }}/interactions/{{ r.id }}/edit">edit</a>
+      <a href="/companies/{{ r.company_slug }}/interactions/{{ r.id }}/edit">{{ _('edit') }}</a>
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="{{ filter_columns | length }}" class="empty">No messages logged yet. Log an outbound interaction with a body and it shows up here.</td></tr>
+  <tr><td colspan="{{ filter_columns | length }}" class="empty">{{ _('No messages logged yet. Log an outbound interaction with a body and it shows up here.') }}</td></tr>
   {% endfor %}
 </table></div>
 {% endblock %}

@@ -25,6 +25,7 @@ from fastapi.testclient import TestClient
 
 from hermitcrm import cli
 from hermitcrm import help as helpdocs
+from hermitcrm import i18n
 from hermitcrm.datafolder import AGENT_RULES, init_folder
 from hermitcrm.store import load_config
 from hermitcrm.web import create_app
@@ -247,3 +248,51 @@ def test_the_changelog_is_a_help_page_for_this_version(client):
     assert f'id="{__version__.replace(".", "-")}-' in r.text
     workflow = (Path(__file__).resolve().parent.parent / ".github/workflows/release.yml").read_text()
     assert "src/hermitcrm/help/changelog.md" in workflow
+
+
+# ---------------------------------------------------------- translated pages
+
+
+def test_a_heading_can_pin_its_anchor():
+    """A translated heading keeps the anchor the English one gets: templates and
+    other help pages link to it (docs/i18n.md)."""
+    html = helpdocs.render("## BCC-Erfassung {#bcc-capture}\n\nText.")
+    assert '<h2 id="bcc-capture">BCC-Erfassung</h2>' in html
+
+
+def anchors(html: str) -> list[str]:
+    return re.findall(r'<h[1-6][^>]*id="([^"]+)"', html)
+
+
+def test_a_translated_page_pins_the_anchors_of_the_english_one():
+    for folder in sorted(i18n.LOCALES.glob("*/help")):
+        for page in sorted(folder.glob("*.md")):
+            english = helpdocs.HERE / page.name
+            assert english.is_file(), f"{page} is not a help topic"
+            assert anchors(helpdocs.render(page.read_text(encoding="utf-8"))) == anchors(
+                helpdocs.render(english.read_text(encoding="utf-8"))), page
+
+
+def test_a_page_without_a_translation_is_english_and_says_so(tmp_path, monkeypatch):
+    from test_i18n import demo, write_mo
+    folder = tmp_path / "locales"
+    write_mo(folder, "de", {"Save": "Speichern"})
+    monkeypatch.setattr(i18n, "LOCALES", folder)
+    _, _, client = demo(tmp_path, language="de")
+    page = client.get("/help/merge").text
+    assert "This page is not translated yet" in page
+    assert "<h1>Merge" in page
+
+
+def test_a_translated_page_is_shown_instead(tmp_path, monkeypatch):
+    from test_i18n import demo, write_mo
+    folder = tmp_path / "locales"
+    write_mo(folder, "de", {"Save": "Speichern"})
+    (folder / "de" / "help").mkdir(parents=True)
+    (folder / "de" / "help" / "merge.md").write_text(
+        "# Zusammenführen\n\nEin Absatz.\n", encoding="utf-8")
+    monkeypatch.setattr(i18n, "LOCALES", folder)
+    _, _, client = demo(tmp_path, language="de")
+    page = client.get("/help/merge").text
+    assert "<h1>Zusammenführen</h1>" in page
+    assert "This page is not translated yet" not in page
