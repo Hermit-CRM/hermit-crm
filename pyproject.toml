@@ -36,7 +36,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "httpx"]
+dev = ["pytest", "pytest-xdist", "httpx", "babel"]
 
 [project.urls]
 Homepage = "https://hermitcrm.io/?ref=pypi"
