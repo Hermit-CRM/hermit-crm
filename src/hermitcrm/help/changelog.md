@@ -10,7 +10,9 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 
 - **The web app speaks German.** The pages and the help pages are translated.
   By default the app follows the language your browser asks for; choose
-  English or German yourself in Settings, under *Language*. Anything not
+  English or German yourself in Settings, under *Language*. Month and day
+  names follow the page's language, and search finds a page or a command by its
+  German or its English name. Anything not
   translated yet shows in English, such as this changelog and the messages
   some forms show after you save. The command line stays in English, and the
   language of your outreach texts does not change.

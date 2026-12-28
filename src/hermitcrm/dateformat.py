@@ -29,6 +29,8 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 
+from .i18n import N_, gettext
+
 # key -> (label shown in Settings, strftime pattern, typing hint)
 STYLES: dict[str, tuple[str, str, str]] = {
     "iso": ("2026-12-31", "%Y-%m-%d", "YYYY-MM-DD"),
@@ -113,3 +115,43 @@ def parse_dt(text: str) -> datetime | None:
         if hour > 23 or minute > 59:
             return None
     return datetime(day.year, day.month, day.day, hour, minute)
+
+
+# Month and weekday names in the page's language. strftime would take them from the
+# machine's locale, which says nothing about the page.
+MONTHS = (N_("January"), N_("February"), N_("March"), N_("April"), N_("May"), N_("June"),
+          N_("July"), N_("August"), N_("September"), N_("October"), N_("November"),
+          N_("December"))
+MONTHS_SHORT = (N_("Jan"), N_("Feb"), N_("Mar"), N_("Apr"), N_("May"), N_("Jun"), N_("Jul"),
+                N_("Aug"), N_("Sep"), N_("Oct"), N_("Nov"), N_("Dec"))
+WEEKDAYS = (N_("Monday"), N_("Tuesday"), N_("Wednesday"), N_("Thursday"), N_("Friday"),
+            N_("Saturday"), N_("Sunday"))
+WEEKDAYS_SHORT = (N_("Mon"), N_("Tue"), N_("Wed"), N_("Thu"), N_("Fri"), N_("Sat"), N_("Sun"))
+
+
+def month_year(d: date) -> str:
+    """"September 2026"."""
+    return f"{gettext(MONTHS[d.month - 1])} {d.year}"
+
+
+def month_year_short(d: date) -> str:
+    """"Sep 2026"."""
+    return f"{gettext(MONTHS_SHORT[d.month - 1])} {d.year}"
+
+
+def day_month(d: date) -> str:
+    """"3 Oct"."""
+    return gettext("%(day)s %(month)s") % {
+        "day": d.day, "month": gettext(MONTHS_SHORT[d.month - 1])}
+
+
+def weekday_day_month(d: date) -> str:
+    """"Wednesday 2 September"."""
+    return gettext("%(weekday)s %(day)s %(month)s") % {
+        "weekday": gettext(WEEKDAYS[d.weekday()]), "day": d.day,
+        "month": gettext(MONTHS[d.month - 1])}
+
+
+def weekday_short(d: date) -> str:
+    """"Wed"."""
+    return gettext(WEEKDAYS_SHORT[d.weekday()])

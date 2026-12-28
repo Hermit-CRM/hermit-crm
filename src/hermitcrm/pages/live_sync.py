@@ -38,6 +38,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from .. import dateformat
 from ..i18n import gettext as _, ngettext
 from ._ctx import ctx
 
@@ -189,8 +190,8 @@ def by_day(entries: list[Activity], today: date) -> list[tuple[str, list[Activit
         elif gap == 1:
             label = _("Yesterday")
         else:
-            label = f"{day:%A} {day.day} {day:%B}" + ("" if day.year == today.year
-                                                      else f" {day.year}")
+            label = dateformat.weekday_day_month(day) + ("" if day.year == today.year
+                                                         else f" {day.year}")
         if days and days[-1][0] == label:
             days[-1][1].append(entry)
         else:

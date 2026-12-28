@@ -31,6 +31,7 @@ import yaml
 
 from . import attachments as attachments_mod
 from . import dateformat
+from .i18n import N_
 from .stages import DEFAULT_STAGES, StageSet
 
 # --------------------------------------------------------------------------- enums
@@ -586,17 +587,18 @@ class Company:
 
     def touch_summary(self, show_date=None) -> str:
         """The last touch as a line; `show_date` writes the date (the pages pass
-        the format chosen in Settings; files and AI text keep YYYY-MM-DD)."""
+        the format chosen in Settings; files and AI text keep YYYY-MM-DD). It is
+        English, for PIPELINE.md; a page puts it through the `stored` filter."""
         show_date = show_date or fmt_date
         if not self.interactions:
-            return "none"
+            return N_("none")
         it = max(
             (i for i in self.interactions if i.date and i.is_touch),
             key=lambda i: i.date,
             default=None,
         )
         if it is None:
-            return "none"
+            return N_("none")
         return (
             f"{it.label} {show_date(it.date)} ({it.contact_label})"
         )

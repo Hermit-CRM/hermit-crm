@@ -53,6 +53,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from . import enrolments, mailboxes, outreach, send, sequences, suppress
+from .i18n import N_, gettext
 from .models import ValidationError
 from .reports import Period, Row, Rows, interaction_row
 from .store import Store, load_config
@@ -61,11 +62,12 @@ SEQUENCE_FIELDS = ("enrolled", "replied", "positive", "bounced", "opted_out",
                    "finished_no_reply")
 STEP_FIELDS = ("done", "replied", "positive")
 MAILBOX_FIELDS = ("sent", "bounced")
-LABELS = {"enrolled": "enrolled", "replied": "replied", "positive": "positive",
-          "bounced": "bounced", "opted_out": "opted out",
-          "finished_no_reply": "finished without a reply", "done": "done", "sent": "sent"}
+LABELS = {"enrolled": N_("enrolled"), "replied": N_("replied"), "positive": N_("positive"),
+          "bounced": N_("bounced"), "opted_out": N_("opted out"),
+          "finished_no_reply": N_("finished without a reply"), "done": N_("done"),
+          "sent": N_("sent")}
 BEFORE_LIST = "before-list"     # not a box id: those start with a letter and have no "-"
-BEFORE_LIST_LABEL = "before the mailboxes list"
+BEFORE_LIST_LABEL = N_("before the mailboxes list")
 POSITIVE_OUTCOMES = (outreach.INTERESTED, "successful")
 
 
@@ -220,14 +222,15 @@ def _sequences(store: Store, period: Period, every, rows: Rows, config: dict,
         out.append({
             "id": sid, "name": name,
             **{f: len(found[f]) for f in SEQUENCE_FIELDS},
-            "keys": {f: rows.put(f"seq.{sid}.{f}", f"{name}: {LABELS[f]}", found[f])
+            "keys": {f: rows.put(f"seq.{sid}.{f}", f"{name}: {gettext(LABELS[f])}", found[f])
                      for f in SEQUENCE_FIELDS},
             "steps": [_step(rows, sid, name, n, steps[n]) for n in sorted(steps)],
         })
         if opened is not None:
             out[-1]["opened"] = len(opens)
             out[-1]["keys"]["opened"] = rows.put(
-                f"seq.{sid}.opened", f"{name}: opened (unreliable)", opens)
+                f"seq.{sid}.opened", gettext("%(name)s: opened (unreliable)") % {
+                    "name": name}, opens)
     return sorted(out, key=lambda r: (r["name"].lower(), r["id"]))
 
 
@@ -236,7 +239,9 @@ def _step(rows: Rows, sid: str, name: str, n: int, step: dict) -> dict:
     return {"n": n, "type": step["type"], "label": f"{n} {kind}".strip(),
             **{f: len(step["rows"][f]) for f in STEP_FIELDS},
             "keys": {f: rows.put(f"seq.{sid}.step.{n}.{f}",
-                                 f"{name}, step {n} ({kind or 'step'}): {LABELS[f]}",
+                                 gettext("%(name)s, step %(n)s (%(kind)s): %(count)s") % {
+                                     "name": name, "n": n, "kind": kind or gettext("step"),
+                                     "count": gettext(LABELS[f])},
                                  step["rows"][f])
                      for f in STEP_FIELDS}}
 
@@ -252,7 +257,7 @@ def _mailboxes(store: Store, period: Period, today, items, rows: Rows, config: d
         bounced = {e.item for e in suppress.load(store.root) if e.reason == "bounced" and e.item}
     except suppress.SuppressError as exc:
         bounced = set()
-        notes.append(f"Bounces are not counted: {exc}")
+        notes.append(gettext("Bounces are not counted: %(error)s") % {"error": exc})
     sent: dict[str, list[Row]] = {}
     hit: dict[str, list[Row]] = {}
     for item in items:
@@ -284,15 +289,16 @@ def _mailboxes(store: Store, period: Period, today, items, rows: Rows, config: d
     out = []
     for box in ids:
         h = health.get(box)
-        label = BEFORE_LIST_LABEL if box == BEFORE_LIST else (
+        label = gettext(BEFORE_LIST_LABEL) if box == BEFORE_LIST else (
             (h["from"] or box) if h is not None
-            else f"{box} (not a working mailbox in config.toml)")
+            else gettext("%(box)s (not a working mailbox in config.toml)") % {"box": box})
         found = {"sent": sent.get(box, []), "bounced": hit.get(box, [])}
         out.append({"id": box, "label": label, "from": h["from"] if h is not None else "",
                     "count": h["count"] if h is not None else None,
                     "cap": h["cap"] if h is not None else None,
                     **{f: len(found[f]) for f in MAILBOX_FIELDS},
                     "keys": {f: rows.put(f"seqbox.{box}.{f}",
-                                         f"Mailbox {label}: {LABELS[f]}", found[f])
+                                         gettext("Mailbox %(label)s: %(count)s") % {
+                                             "label": label, "count": gettext(LABELS[f])}, found[f])
                              for f in MAILBOX_FIELDS}})
     return out

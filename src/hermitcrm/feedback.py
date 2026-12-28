@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from .i18n import N_
 from .models import slugify
 
 logger = logging.getLogger("hermitcrm.feedback")
@@ -53,11 +54,11 @@ DEFAULT_ADDRESS = "feedback@hermitcrm.io"
 
 # (value, what the person sees). The first is the default.
 KINDS = [
-    ("idea", "An idea or a wish"),
-    ("bug", "Something is broken"),
-    ("confusing", "Something confused me"),
-    ("missing", "Something is missing"),
-    ("praise", "Something worked well"),
+    ("idea", N_("An idea or a wish")),
+    ("bug", N_("Something is broken")),
+    ("confusing", N_("Something confused me")),
+    ("missing", N_("Something is missing")),
+    ("praise", N_("Something worked well")),
 ]
 KIND_VALUES = [value for value, _ in KINDS]
 

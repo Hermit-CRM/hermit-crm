@@ -6,7 +6,7 @@
 {% set p = report.period %}
 <h1>{{ _('Reports') }}</h1>
 <p class="periods small">
-  {% for name in periods if name != 'custom' %}<a href="/reports?period={{ name }}" class="{{ 'active' if period == name }}">{{ name }}</a>{% endfor %}
+  {% for name in periods if name != 'custom' %}<a href="/reports?period={{ name }}" class="{{ 'active' if period == name }}">{{ name | stored }}</a>{% endfor %}
 </p>
 <form class="row" method="get" action="/reports">
   <input type="hidden" name="period" value="custom">

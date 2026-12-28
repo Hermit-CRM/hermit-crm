@@ -26,13 +26,13 @@ import urllib.parse
 from datetime import date
 
 from . import calling, enrolments, outreach, send, today
-from .i18n import gettext as _
+from .i18n import N_, gettext as _, ngettext, stored
 from .models import fmt_date
 
 SEQ_STEP = "sequence-step"
 SEQ_REVIEW = "sequence-review"
 SEQ_NEEDS = "sequence-needs"
-HEADING = "Sequence steps due"
+HEADING = N_("Sequence steps due")
 
 
 def _sending_on(config: dict) -> bool:
@@ -56,8 +56,9 @@ def _held(store, e: enrolments.Enrolment, item: outreach.Item | None) -> str:
         return ""                    # no row for it anyway
     why = seqrun.hand_over_check(store, item, store.now())
     if why == send.CHANGED_AFTER_APPROVAL:
-        why += f": read it and approve it again on /sequences/{e.id}"
-    return f"; held: {why}" if why else ""
+        why = _("%(why)s: read it and approve it again on %(url)s") % {
+            "why": stored(why), "url": f"/sequences/{e.id}"}
+    return _("; held: %(why)s") % {"why": why} if why else ""
 
 
 def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
@@ -72,64 +73,67 @@ def _step_row(store, config: dict, e: enrolments.Enrolment, today_: date,
     item = outreach.get_item(store.root, step.item) if step.item else None
     base = f"/sequences/{e.id}"
     held = _held(store, e, item) if step.type in ("whatsapp", "linkedin", "email") else ""
-    skip = today.Action("Skip", f"{base}/skip", "post", (("step", str(step.n)),),
+    skip = today.Action(_("Skip"), f"{base}/skip", "post", (("step", str(step.n)),),
                         secondary=True)
     record = f"/companies/{company.slug}/contacts/{contact.slug}"
     title, actions, extra, rank = "", [], "", 0
     if step.type == "call":
-        title = step.title or "Call"
-        actions = [today.Action("Call", f"{record}?call=1"), skip]
+        title = step.title or _("Call")
+        actions = [today.Action(_("Call"), f"{record}?call=1"), skip]
         opened = _opened(store, e, today_)
         if opened:                  # open tracking: shown, and first among the calls
             extra, rank = f"; {opened} ({_('unreliable')})", -1
     elif step.type == "task":
-        title = step.title or "Task"
-        actions = [today.Action("Done", f"{base}/done", "post", (("step", str(step.n)),)), skip]
+        title = step.title or _("Task")
+        actions = [today.Action(_("Done"), f"{base}/done", "post", (("step", str(step.n)),)), skip]
     elif step.type == "whatsapp":
-        title = "WhatsApp message"
+        title = _("WhatsApp message")
         number = calling.whatsapp_number(contact.phone or "")
         if item is None or item.state != "ready":
             return None
         if number is None:
-            extra = "; no phone number with a country code"
+            extra = _("; no phone number with a country code")
             actions = [skip]
         elif held:
             extra, actions = held, [skip]
         else:
-            actions = [today.Action("Open WhatsApp", calling.whatsapp_link(number, item.body),
+            actions = [today.Action(_("Open WhatsApp"), calling.whatsapp_link(number, item.body),
                                     new_tab=True),
-                       today.Action("Sent", f"{base}/whatsapp-sent", "post",
+                       today.Action(_("Sent"), f"{base}/whatsapp-sent", "post",
                                     (("step", str(step.n)),)),
                        skip]
     elif step.type == "linkedin":
         if item is None or item.state != "ready":
             return None
-        title = "LinkedIn " + ("connection request" if step.action == "connect" else "message")
-        actions = [skip] if held else [today.Action("LinkedIn session", "/outreach/linkedin"),
+        title = (_("LinkedIn connection request") if step.action == "connect"
+                 else _("LinkedIn message"))
+        actions = [skip] if held else [today.Action(_("LinkedIn session"), "/outreach/linkedin"),
                                        skip]
         extra = held
     elif step.type == "email":
         from . import seqrun
         if item is None or not seqrun.yours_to_send(store.root, item):
             return None            # an automatic email: the send worker sends it
-        title = f"Email: {item.subject}" if item.subject else "Email"
+        title = (_("Email: %(subject)s") % {"subject": item.subject} if item.subject
+                 else _("Email"))
         if held:
             extra, actions = held, [skip]
         elif sending:
-            actions = [today.Action("Send now", f"/outreach/{item.id}/send-now", "post"), skip]
+            actions = [today.Action(_("Send now"), f"/outreach/{item.id}/send-now", "post"), skip]
         else:
             address = send._address(store, item)      # the one the approval covers
             mail = _mailto(address, item) if address else ""
-            actions = ([today.Action("Open in mail", mail, new_tab=True)] if mail else []) + [
-                today.Action("Log it", f"/companies/{company.slug}/interactions/new"
+            actions = ([today.Action(_("Open in mail"), mail, new_tab=True)] if mail else []) + [
+                today.Action(_("Log it"), f"/companies/{company.slug}/interactions/new"
                                        f"?contact={contact.slug}"),
                 skip]
     else:
         return None
     due = step.due or today_
-    reason = f"Step {step.n} of {len(e.steps)} of {e.name or e.sequence}"
+    reason = _("Step %(n)s of %(total)s of %(name)s") % {
+        "n": step.n, "total": len(e.steps), "name": e.name or e.sequence}
     if due < today_:
-        reason += f", due since {fmt_date(due)}"
+        reason += _(", due since %(date)s") % {"date": fmt_date(due)}
     return today.Item(kind=SEQ_STEP, company=company, contact=contact, title=title,
                       reason=reason + extra, due=due, href=record, actions=tuple(actions),
                       key=f"sequence-{e.id}", rank=rank)
@@ -183,19 +187,21 @@ def items(store, config: dict, today_: date) -> list[today.Item]:
     if review:
         out.append(today.Item(
             kind=SEQ_REVIEW, company=None, contact=None,
-            title=f"{review} enrolment{'s' if review != 1 else ''} to review",
-            reason="Read the texts and approve them; nothing goes out before you do",
+            title=ngettext("%(count)s enrolment to review", "%(count)s enrolments to review",
+                           review) % {"count": review},
+            reason=_("Read the texts and approve them; nothing goes out before you do"),
             due=today_, href="/sequences?tab=review", count=review, key="sequence-review",
-            actions=(today.Action("Review", "/sequences?tab=review"),)))
+            actions=(today.Action(_("Review"), "/sequences?tab=review"),)))
     if needs:
         out.append(today.Item(
             kind=SEQ_NEEDS, company=None, contact=None,
-            title=f"{needs} sequence{'s need' if needs != 1 else ' needs'} you",
-            reason=("Paused, or waiting on a mailbox that cannot send: resume, move to "
-                    "another mailbox or stop it" if waits else
-                    "Paused: a mail was held, or you paused it; resume or stop it"),
+            title=ngettext("%(count)s sequence needs you", "%(count)s sequences need you",
+                           needs) % {"count": needs},
+            reason=(_("Paused, or waiting on a mailbox that cannot send: resume, move to "
+                      "another mailbox or stop it") if waits else
+                    _("Paused: a mail was held, or you paused it; resume or stop it")),
             due=today_, href="/sequences?tab=needs", count=needs, key="sequence-needs",
-            actions=(today.Action("See them", "/sequences?tab=needs"),)))
+            actions=(today.Action(_("See them"), "/sequences?tab=needs"),)))
     return out
 
 

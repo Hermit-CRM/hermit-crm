@@ -31,7 +31,7 @@
   </label>
   <label>{{ _('What is it, roughly (optional)') }}
     <select name="kind">
-      {% for value, label in kinds %}<option value="{{ value }}"{% if value == form.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% for value, label in kinds %}<option value="{{ value }}"{% if value == form.kind %} selected{% endif %}>{{ label | stored }}</option>{% endfor %}
     </select>
   </label>
   <label>{{ _('From (optional, but the only way anyone can reply)') }}

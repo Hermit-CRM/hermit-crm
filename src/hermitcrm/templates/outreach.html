@@ -75,7 +75,7 @@
   <div class="send-line">
     <strong>{{ _('Email:') }}</strong>
     {% if send.paused %}<span class="tag warn">{{ _('paused') }}</span> {{ send.paused_by }}{% else %}{{ _('on') }}{% endif %}
-    &middot; {% trans count=send.sent_today, cap=send.cap %}{{ count }}/{{ cap }} today{% endtrans %} &middot; {% trans count=send.queued %}{{ count }} queued{% endtrans %}{% if send.next and not send.paused %} &middot; {% trans when=send.next.strftime('%a %H:%M') %}next {{ when }}{% endtrans %}{% endif %}
+    &middot; {% trans count=send.sent_today, cap=send.cap %}{{ count }}/{{ cap }} today{% endtrans %} &middot; {% trans count=send.queued %}{{ count }} queued{% endtrans %}{% if send.next and not send.paused %} &middot; {% trans when=weekday_short(send.next) ~ ' ' ~ send.next.strftime('%H:%M') %}next {{ when }}{% endtrans %}{% endif %}
     &middot; {{ send.days | day_span }} {{ send.window | replace('-', '–') }}
     <form method="post" action="/outreach/send/{{ 'resume' if send.paused else 'pause' }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -279,7 +279,7 @@
   <p class="small">{% trans %}Spaced over the sending window with a little jitter, under today's cap, one company a day. Nothing is scheduled until you confirm.{% endtrans %}</p>
   {% if schedule_preview.rows %}<table class="outreach-times">
     <thead><tr><th>{{ _('Goes out') }}</th><th>{{ _('To') }}</th><th>{{ _('Subject') }}</th></tr></thead>
-    <tbody>{% for row in schedule_preview.rows %}<tr><td>{% if row.at %}{{ row.at.strftime('%a') }} {{ fmt_date(row.at) }}, {{ row.at.strftime('%H:%M') }}{% else %}{{ _('no free slot') }}{% endif %}</td><td>{{ row.who }}</td><td>{{ row.item.subject }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for row in schedule_preview.rows %}<tr><td>{% if row.at %}{{ weekday_short(row.at) }} {{ fmt_date(row.at) }}, {{ row.at.strftime('%H:%M') }}{% else %}{{ _('no free slot') }}{% endif %}</td><td>{{ row.who }}</td><td>{{ row.item.subject }}</td></tr>{% endfor %}</tbody>
   </table>{% endif %}
   {% if schedule_preview.refused %}<details class="small"><summary>{% trans count=schedule_preview.refused | length %}{{ count }} cannot be scheduled{% endtrans %}</summary><ul>{% for id, why in schedule_preview.refused %}<li>{{ id }}: {{ why }}</li>{% endfor %}</ul></details>{% endif %}
   <div class="draft-actions">
@@ -369,7 +369,7 @@
     <span class="small">{{ _('Why skip? Pick one to skip.') }}</span>
     <input name="note" placeholder="{{ _('note (optional, type it first)') }}" size="26" aria-label="{{ _('Skip note') }}">
     {% if dq %}<label class="check small outreach-skip-disqualify"><input type="checkbox" name="disqualify" value="1"> {% trans name=company_name(i.company), stage=dq %}Also disqualify {{ name }} (moves it to {{ stage }}; only bad-fit acts on this){% endtrans %}</label>{% endif %}
-    <span class="outreach-skip-reasons">{% for r in skip_reasons %}<button type="submit" name="reason" value="{{ r }}" class="secondary">{{ r }}</button>{% endfor %}</span>
+    <span class="outreach-skip-reasons">{% for r in skip_reasons %}<button type="submit" name="reason" value="{{ r }}" class="secondary">{{ r | replace('-', ' ') | stored }}</button>{% endfor %}</span>
     <button type="button" class="secondary" data-skip-cancel="{{ i.id }}">{{ _('Cancel') }}</button>
   </form>
 {% endmacro %}
@@ -395,7 +395,7 @@
     {% if card.followed.texts %}<ul>{% for t in card.followed.texts %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
     {% if card.followed.texts | length < card.followed.count %}<p class="quiet">{% trans count=(card.followed.count - card.followed.texts | length) %}{{ count }} since retired or reworded.{% endtrans %}</p>{% endif %}
     <p class="quiet">{{ _('These lessons were in the prompt for this draft.') }} <a href="/learning?approach={{ i.approach | urlencode }}">{{ _('Learning') }}</a></p></details>{% endif %}
-  {% if card.modeled %}<p class="small outreach-modeled">{{ _('Modeled on:') }} {% for m in card.modeled %}<a href="{{ m.url }}">{{ m.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. <a href="/learning?approach={{ i.approach | urlencode }}#examples">Learning</a></p>{% endif %}
+  {% if card.modeled %}<p class="small outreach-modeled">{{ _('Modeled on:') }} {% for m in card.modeled %}<a href="{{ m.url }}">{{ m.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. <a href="/learning?approach={{ i.approach | urlencode }}#examples">{{ _('Learning') }}</a></p>{% endif %}
   {% if i.flags %}<ul class="outreach-flags small">{% for f in i.flags %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
   {% for key, value in card.proposals %}
   <form method="post" action="/outreach/{{ i.id }}/proposal" class="outreach-proposal small">
@@ -438,7 +438,7 @@
 
   {% if i.enrolment and i.state in ('planned', 'queued', 'ready', 'failed') %}
   {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
-  {% set seq = sequence_of(i.enrolment) %}<p class="send-when"><strong>{% if seq %}<a href="/sequences/{{ seq.id }}">{% trans name=seq.name or seq.sequence, step=i.step, total=seq.steps | length %}{{ name }}, step {{ step }} of {{ total }}{% endtrans %}</a>{% else %}{% trans step=i.step %}Sequence step {{ step }}{% endtrans %}{% endif %}: {% if i.state == 'planned' %}{{ _('waiting for its day') }}{% elif i.state == 'queued' %}{% if i.send_at %}{% trans when=i.send_at.strftime('%a') ~ ' ' ~ fmt_date(i.send_at) ~ ', ' ~ i.send_at.strftime('%H:%M') %}goes out {{ when }}{% endtrans %}{% else %}{{ _('no free slot in the next 60 days') }}{% endif %}{% elif i.state == 'ready' %}{{ _('yours to send') }}{% else %}{{ _('not sent') }}{% endif %}</strong>{% if i.send_error %} <span class="small warning">{% trans why=i.send_error %}held: {{ why }}{% endtrans %}</span>{% endif %}</p>{% if i.state in ('queued', 'ready') %}{% set from_ = mail_from(i) %}{% if from_ %}<p class="small mail-from">{{ from_ }}</p>{% endif %}{% endif %}
+  {% set seq = sequence_of(i.enrolment) %}<p class="send-when"><strong>{% if seq %}<a href="/sequences/{{ seq.id }}">{% trans name=seq.name or seq.sequence, step=i.step, total=seq.steps | length %}{{ name }}, step {{ step }} of {{ total }}{% endtrans %}</a>{% else %}{% trans step=i.step %}Sequence step {{ step }}{% endtrans %}{% endif %}: {% if i.state == 'planned' %}{{ _('waiting for its day') }}{% elif i.state == 'queued' %}{% if i.send_at %}{% trans when=weekday_short(i.send_at) ~ ' ' ~ fmt_date(i.send_at) ~ ', ' ~ i.send_at.strftime('%H:%M') %}goes out {{ when }}{% endtrans %}{% else %}{{ _('no free slot in the next 60 days') }}{% endif %}{% elif i.state == 'ready' %}{{ _('yours to send') }}{% else %}{{ _('not sent') }}{% endif %}</strong>{% if i.send_error %} <span class="small warning">{% trans why=i.send_error %}held: {{ why }}{% endtrans %}</span>{% endif %}</p>{% if i.state in ('queued', 'ready') %}{% set from_ = mail_from(i) %}{% if from_ %}<p class="small mail-from">{{ from_ }}</p>{% endif %}{% endif %}
   <pre class="outreach-text" id="body-{{ i.id }}">{{ i.body }}</pre>
   {% if i.state == 'ready' and send_on and i.channel == 'email' %}
   <div class="draft-actions">
@@ -528,7 +528,7 @@
   {% elif i.state in ('queued', 'failed') %}
   {% if i.channel == 'email' %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
   {% if i.state == 'queued' %}
-  <p class="send-when"><strong>{% if i.send_at %}{% trans when=i.send_at.strftime('%a') ~ ' ' ~ fmt_date(i.send_at) ~ ', ' ~ i.send_at.strftime('%H:%M') %}Goes out {{ when }}{% endtrans %}{% else %}{{ _('No free slot in the next 60 days') }}{% endif %}</strong>{% if i.send_error %} <span class="small warning">{% trans why=i.send_error | stored %}last try: {{ why }}{% endtrans %}</span>{% endif %}</p>{% if i.state in ('queued', 'ready') %}{% set from_ = mail_from(i) %}{% if from_ %}<p class="small mail-from">{{ from_ }}</p>{% endif %}{% endif %}
+  <p class="send-when"><strong>{% if i.send_at %}{% trans when=weekday_short(i.send_at) ~ ' ' ~ fmt_date(i.send_at) ~ ', ' ~ i.send_at.strftime('%H:%M') %}Goes out {{ when }}{% endtrans %}{% else %}{{ _('No free slot in the next 60 days') }}{% endif %}</strong>{% if i.send_error %} <span class="small warning">{% trans why=i.send_error | stored %}last try: {{ why }}{% endtrans %}</span>{% endif %}</p>{% if i.state in ('queued', 'ready') %}{% set from_ = mail_from(i) %}{% if from_ %}<p class="small mail-from">{{ from_ }}</p>{% endif %}{% endif %}
   {% else %}
   <p class="warning-box">{% trans why=i.send_error | stored %}Not sent: {{ why }}{% endtrans %}</p>
   {% endif %}
@@ -571,7 +571,7 @@
   {% else %}
   {% if i.channel == 'email' and i.subject %}<p><strong>{{ i.subject }}</strong></p>{% endif %}
   {% if i.body %}<details><summary>{{ _('The message') }}</summary><pre class="outreach-text">{{ i.body }}</pre></details>{% endif %}
-  <p class="small">{% if i.state == 'skipped' %}{% trans reason=i.skip_reason %}Skipped: {{ reason }}{% endtrans %}{% if i.skip_note %} ({{ i.skip_note }}){% endif %}{% if i.skipped %}, {{ fmt_datetime(i.skipped) }}{% endif %}
+  <p class="small">{% if i.state == 'skipped' %}{% trans reason=i.skip_reason | replace('-', ' ') | stored %}Skipped: {{ reason }}{% endtrans %}{% if i.skip_note %} ({{ i.skip_note }}){% endif %}{% if i.skipped %}, {{ fmt_datetime(i.skipped) }}{% endif %}
     {% elif i.sent %}{% if i.sent_with %}{% trans when=fmt_datetime(i.sent) %}Sent {{ when }}, logged{% endtrans %}{% else %}{% trans when=fmt_datetime(i.sent) %}Sent {{ when }}, marked by hand{% endtrans %}{% endif %}{% endif %}
     {% if i.edit_distance is not none %} &middot; {% trans count=i.edit_distance %}{{ count }} word edited{% pluralize %}{{ count }} words edited{% endtrans %}{% endif %}</p>
   {% endif %}

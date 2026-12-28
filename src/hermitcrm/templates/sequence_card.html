@@ -6,7 +6,7 @@
    is saved before it is approved, never left behind. #}
 
 {% macro step_head(s, e) -%}
-<span class="sequence-step-n">{% trans n=s.run.n %}Step {{ n }}{% endtrans %}</span> {{ s.run.type }}{% if s.run.action %} {{ s.run.action }}{% endif %}{% if s.run.mode %} ({{ s.run.mode }}){% endif %}{% if s.ai %} <span class="tag">{{ _('AI') }}</span>{% elif s.item %} <span class="tag">{{ _('template') }}</span>{% endif %}
+<span class="sequence-step-n">{% trans n=s.run.n %}Step {{ n }}{% endtrans %}</span> {{ s.run.type }}{% if s.run.action %} {{ s.run.action }}{% endif %}{% if s.run.mode %} ({{ _('manual') if s.run.mode == 'manual' else s.run.mode }}){% endif %}{% if s.ai %} <span class="tag">{{ _('AI') }}</span>{% elif s.item %} <span class="tag">{{ _('template') }}</span>{% endif %}
 <span class="small">
   {%- if s.run.state == 'done' %} {{ _('done') }}{% if s.run.done %} {{ fmt_date(s.run.done) }}{% endif %}
   {%- elif s.run.state == 'skipped' %} {{ _('skipped') }}{% if s.run.note %}: {{ s.run.note | stored }}{% endif %}
@@ -102,7 +102,7 @@
       <input type="hidden" name="back" value="{{ back }}">
       <select name="reason" aria-label="{{ _('Why decline') }}" required>
         <option value="">{{ _('Why?') }}</option>
-        {% for r in skip_reasons %}<option value="{{ r }}">{{ r | replace('-', ' ') }}</option>{% endfor %}
+        {% for r in skip_reasons %}<option value="{{ r }}">{{ r | replace('-', ' ') | stored }}</option>{% endfor %}
       </select>
       <input name="note" aria-label="{{ _('A note') }}" placeholder="{{ _('note (optional)') }}">
       <button type="submit" class="secondary" onclick="return confirm('{{ _('Decline this enrolment? Nothing of it is sent.') }}')">{{ _('Decline') }}</button>

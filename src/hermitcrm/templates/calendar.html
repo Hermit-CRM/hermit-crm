@@ -10,7 +10,7 @@
   <tr><th>{{ _('when') }}</th><th>{{ _('meeting') }}</th><th>{{ _('company') }}</th><th>{{ _('with') }}</th></tr>
   {% for e in upcoming %}
   <tr>
-    <td>{{ e.start.strftime('%a') }} {{ fmt_date(e.start) }}{% if not e.all_day %} {{ e.start.strftime('%H:%M') }}&ndash;{{ e.end.strftime('%H:%M') }}{% endif %}</td>
+    <td>{{ weekday_short(e.start) }} {{ fmt_date(e.start) }}{% if not e.all_day %} {{ e.start.strftime('%H:%M') }}&ndash;{{ e.end.strftime('%H:%M') }}{% endif %}</td>
     <td>{{ e.title or _('(no title)') }}{% if e.location %} <span class="small">{{ e.location }}</span>{% endif %}</td>
     <td>{% for m in e.companies %}<a href="/companies/{{ m.company.slug }}">{{ m.company.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
     <td>{{ e.attendees | join(', ') }}</td>
@@ -51,9 +51,9 @@
 <form method="post" action="/calendar/import" class="inline"><input type="hidden" name="back" value="/calendar"><button type="submit">{{ _('Import meetings now') }}</button></form>
 
 <div class="month-nav">
-  <a href="/calendar?month={{ prev_month.strftime('%Y-%m') }}">&larr; {{ prev_month.strftime('%b %Y') }}</a>
-  <h2>{{ first.strftime('%B %Y') }}</h2>
-  <a href="/calendar?month={{ next_month.strftime('%Y-%m') }}">{{ next_month.strftime('%b %Y') }} &rarr;</a>
+  <a href="/calendar?month={{ prev_month.strftime('%Y-%m') }}">&larr; {{ month_year_short(prev_month) }}</a>
+  <h2>{{ month_year(first) }}</h2>
+  <a href="/calendar?month={{ next_month.strftime('%Y-%m') }}">{{ month_year_short(next_month) }} &rarr;</a>
   {% if first != today.replace(day=1) %}<a href="/calendar">{{ _('this month') }}</a>{% endif %}
 </div>
 <table class="month">
@@ -81,7 +81,7 @@
   <tr>
     <td><a href="/companies/{{ c.slug }}">{{ c.name }}</a></td>
     <td>{{ c.stage }}</td>
-    <td>{{ c.touch_summary(fmt_date) }}</td>
+    <td>{{ c.touch_summary(fmt_date) | stored }}</td>
     <td>{{ c.silent_days(today) }}d</td>
     <td><a href="/companies/{{ c.slug }}/interactions/new">{{ _('log interaction') }}</a></td>
   </tr>

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: hermitcrm VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 17:04+0100\n"
+"POT-Creation-Date: 2026-12-28 18:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Hermit CRM contributors\n"
 "Language: de\n"
@@ -584,7 +584,7 @@ msgstr "Autopilot: Follow-up-Entwürfe"
 msgid "Autopilot: morning brief"
 msgstr "Autopilot: Morgen-Briefing"
 
-#: src/hermitcrm/autopilot.py:257 src/hermitcrm/web.py:6284
+#: src/hermitcrm/autopilot.py:257 src/hermitcrm/web.py:6289
 msgid "unknown reason"
 msgstr "unbekannter Grund"
 
@@ -629,9 +629,10 @@ msgstr ""
 "Nach dem nächsten täglichen Abgleich versucht es das erneut. Die Einstellungen haben die "
 "Einzelheiten."
 
-#: src/hermitcrm/autopilot.py:815 src/hermitcrm/i18n.py:377 src/hermitcrm/templates/base.html:76
-#: src/hermitcrm/templates/mailboxes.html:5 src/hermitcrm/templates/settings.html:3
-#: src/hermitcrm/templates/settings.html:26 src/hermitcrm/templates/settings.html:28
+#: src/hermitcrm/autopilot.py:815 src/hermitcrm/i18n.py:377 src/hermitcrm/search.py:65
+#: src/hermitcrm/templates/base.html:76 src/hermitcrm/templates/mailboxes.html:5
+#: src/hermitcrm/templates/settings.html:3 src/hermitcrm/templates/settings.html:26
+#: src/hermitcrm/templates/settings.html:28
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -659,7 +660,7 @@ msgstr "Bearbeiten"
 
 #: src/hermitcrm/autopilot.py:833 src/hermitcrm/templates/autopilot_proposal.html:18
 #: src/hermitcrm/templates/routine_drafts.html:17 src/hermitcrm/templates/to_file.html:29
-#: src/hermitcrm/today.py:380
+#: src/hermitcrm/today.py:371
 msgid "Discard"
 msgstr "Verwerfen"
 
@@ -691,6 +692,164 @@ msgstr ""
 "scheitert das meist, wie das Passwort auch erzeugt wird. Was funktioniert: weiterleiten oder per "
 "BCC an eine Gmail- oder Fastmail-Adresse senden, die du dafür vorhältst, und Hermit CRM darauf "
 "zeigen lassen."
+
+#: src/hermitcrm/dateformat.py:122
+msgid "January"
+msgstr "Januar"
+
+#: src/hermitcrm/dateformat.py:122
+msgid "February"
+msgstr "Februar"
+
+#: src/hermitcrm/dateformat.py:122
+msgid "March"
+msgstr "März"
+
+#: src/hermitcrm/dateformat.py:122
+msgid "April"
+msgstr "April"
+
+#: src/hermitcrm/dateformat.py:122 src/hermitcrm/dateformat.py:125
+msgid "May"
+msgstr "Mai"
+
+#: src/hermitcrm/dateformat.py:122
+msgid "June"
+msgstr "Juni"
+
+#: src/hermitcrm/dateformat.py:123
+msgid "July"
+msgstr "Juli"
+
+#: src/hermitcrm/dateformat.py:123
+msgid "August"
+msgstr "August"
+
+#: src/hermitcrm/dateformat.py:123
+msgid "September"
+msgstr "September"
+
+#: src/hermitcrm/dateformat.py:123
+msgid "October"
+msgstr "Oktober"
+
+#: src/hermitcrm/dateformat.py:123
+msgid "November"
+msgstr "November"
+
+#: src/hermitcrm/dateformat.py:124
+msgid "December"
+msgstr "Dezember"
+
+#: src/hermitcrm/dateformat.py:125
+msgid "Jan"
+msgstr "Jan"
+
+#: src/hermitcrm/dateformat.py:125
+msgid "Feb"
+msgstr "Feb"
+
+#: src/hermitcrm/dateformat.py:125
+msgid "Mar"
+msgstr "Mär"
+
+#: src/hermitcrm/dateformat.py:125
+msgid "Apr"
+msgstr "Apr"
+
+#: src/hermitcrm/dateformat.py:125
+msgid "Jun"
+msgstr "Jun"
+
+#: src/hermitcrm/dateformat.py:125
+msgid "Jul"
+msgstr "Jul"
+
+#: src/hermitcrm/dateformat.py:126
+msgid "Aug"
+msgstr "Aug"
+
+#: src/hermitcrm/dateformat.py:126
+msgid "Sep"
+msgstr "Sep"
+
+#: src/hermitcrm/dateformat.py:126
+msgid "Oct"
+msgstr "Okt"
+
+#: src/hermitcrm/dateformat.py:126
+msgid "Nov"
+msgstr "Nov"
+
+#: src/hermitcrm/dateformat.py:126
+msgid "Dec"
+msgstr "Dez"
+
+#: src/hermitcrm/dateformat.py:127
+msgid "Monday"
+msgstr "Montag"
+
+#: src/hermitcrm/dateformat.py:127
+msgid "Tuesday"
+msgstr "Dienstag"
+
+#: src/hermitcrm/dateformat.py:127
+msgid "Wednesday"
+msgstr "Mittwoch"
+
+#: src/hermitcrm/dateformat.py:127
+msgid "Thursday"
+msgstr "Donnerstag"
+
+#: src/hermitcrm/dateformat.py:127
+msgid "Friday"
+msgstr "Freitag"
+
+#: src/hermitcrm/dateformat.py:128
+msgid "Saturday"
+msgstr "Samstag"
+
+#: src/hermitcrm/dateformat.py:128
+msgid "Sunday"
+msgstr "Sonntag"
+
+#: src/hermitcrm/dateformat.py:129 src/hermitcrm/templates/calendar.html:60
+msgid "Mon"
+msgstr "Mo"
+
+#: src/hermitcrm/dateformat.py:129 src/hermitcrm/templates/calendar.html:60
+msgid "Tue"
+msgstr "Di"
+
+#: src/hermitcrm/dateformat.py:129 src/hermitcrm/templates/calendar.html:60
+msgid "Wed"
+msgstr "Mi"
+
+#: src/hermitcrm/dateformat.py:129 src/hermitcrm/templates/calendar.html:60
+msgid "Thu"
+msgstr "Do"
+
+#: src/hermitcrm/dateformat.py:129 src/hermitcrm/templates/calendar.html:60
+msgid "Fri"
+msgstr "Fr"
+
+#: src/hermitcrm/dateformat.py:129 src/hermitcrm/templates/calendar.html:60
+msgid "Sat"
+msgstr "Sa"
+
+#: src/hermitcrm/dateformat.py:129 src/hermitcrm/templates/calendar.html:60
+msgid "Sun"
+msgstr "So"
+
+#: src/hermitcrm/dateformat.py:144
+#, python-format
+msgid "%(day)s %(month)s"
+msgstr "%(day)s. %(month)s"
+
+#: src/hermitcrm/dateformat.py:150
+#, python-format
+msgid "%(weekday)s %(day)s %(month)s"
+msgstr "%(weekday)s, %(day)s. %(month)s"
 
 #: src/hermitcrm/disclaimer.py:46
 msgid "No warranty"
@@ -730,6 +889,49 @@ msgstr ""
 msgid "the default model"
 msgstr "das Standardmodell"
 
+#: src/hermitcrm/feed.py:47 src/hermitcrm/templates/outreach.html:414
+#: src/hermitcrm/templates/sequences_enrol.html:38 src/hermitcrm/templates/sequences_enrol.html:53
+msgid "Notes"
+msgstr "Notizen"
+
+#: src/hermitcrm/feed.py:47
+msgid "Emails"
+msgstr "E-Mails"
+
+#: src/hermitcrm/feed.py:47 src/hermitcrm/templates/settings.html:724
+msgid "Calls"
+msgstr "Anrufe"
+
+#: src/hermitcrm/feed.py:48
+msgid "Meetings"
+msgstr "Meetings"
+
+#: src/hermitcrm/feed.py:49 src/hermitcrm/i18n.py:381 src/hermitcrm/search.py:56
+#: src/hermitcrm/search.py:75 src/hermitcrm/templates/base.html:62
+#: src/hermitcrm/templates/capture.html:108 src/hermitcrm/templates/tasks.html:3
+msgid "Tasks"
+msgstr "Aufgaben"
+
+#: src/hermitcrm/feedback.py:57
+msgid "An idea or a wish"
+msgstr "Eine Idee oder ein Wunsch"
+
+#: src/hermitcrm/feedback.py:58
+msgid "Something is broken"
+msgstr "Etwas ist kaputt"
+
+#: src/hermitcrm/feedback.py:59
+msgid "Something confused me"
+msgstr "Etwas hat mich verwirrt"
+
+#: src/hermitcrm/feedback.py:60
+msgid "Something is missing"
+msgstr "Etwas fehlt"
+
+#: src/hermitcrm/feedback.py:61
+msgid "Something worked well"
+msgstr "Etwas hat gut funktioniert"
+
 #: src/hermitcrm/followups.py:105 src/hermitcrm/templates/outreach.html:63
 #: src/hermitcrm/templates/outreach.html:170 src/hermitcrm/templates/outreach.html:419
 msgid "you"
@@ -749,9 +951,27 @@ msgstr "%(who)s hat geschrieben, keine Antwort von dir"
 msgid "you wrote %(who)s, nothing back"
 msgstr "du hast %(who)s geschrieben, nichts zurück"
 
-#: src/hermitcrm/followups.py:113 src/hermitcrm/today.py:286
+#: src/hermitcrm/followups.py:113 src/hermitcrm/today.py:277
 msgid "them"
 msgstr "ihnen"
+
+#: src/hermitcrm/history.py:159
+msgid "just now"
+msgstr "gerade eben"
+
+#: src/hermitcrm/history.py:161
+#, python-format
+msgid "%(minutes)s min ago"
+msgstr "vor %(minutes)s Min."
+
+#: src/hermitcrm/history.py:164
+#, python-format
+msgid "today %(time)s"
+msgstr "heute %(time)s"
+
+#: src/hermitcrm/history.py:166 src/hermitcrm/templates/contact.html:13 src/hermitcrm/tracking.py:492
+msgid "yesterday"
+msgstr "gestern"
 
 #: src/hermitcrm/i18n.py:58
 msgid "Deutsch"
@@ -889,9 +1109,9 @@ msgstr ""
 msgid "Back"
 msgstr "Zurück"
 
-#: src/hermitcrm/i18n.py:302 src/hermitcrm/templates/base.html:61
+#: src/hermitcrm/i18n.py:302 src/hermitcrm/search.py:55 src/hermitcrm/templates/base.html:61
 #: src/hermitcrm/templates/calendar.html:2 src/hermitcrm/templates/calendar.html:4
-#: src/hermitcrm/templates/settings.html:404 src/hermitcrm/today.py:356
+#: src/hermitcrm/templates/settings.html:404 src/hermitcrm/today.py:347
 msgid "Calendar"
 msgstr "Kalender"
 
@@ -919,13 +1139,13 @@ msgstr "Menü ein- oder ausklappen"
 msgid "Command copied."
 msgstr "Befehl kopiert."
 
-#: src/hermitcrm/i18n.py:309 src/hermitcrm/templates/base.html:64
-#: src/hermitcrm/templates/companies.html:6
+#: src/hermitcrm/i18n.py:309 src/hermitcrm/search.py:57 src/hermitcrm/search.py:72
+#: src/hermitcrm/templates/base.html:64 src/hermitcrm/templates/companies.html:6
 msgid "Companies"
 msgstr "Firmen"
 
-#: src/hermitcrm/i18n.py:310 src/hermitcrm/templates/base.html:65
-#: src/hermitcrm/templates/contacts.html:6
+#: src/hermitcrm/i18n.py:310 src/hermitcrm/search.py:58 src/hermitcrm/search.py:73
+#: src/hermitcrm/templates/base.html:65 src/hermitcrm/templates/contacts.html:6
 msgid "Contacts"
 msgstr "Kontakte"
 
@@ -945,9 +1165,9 @@ msgstr "Nicht gespeichert."
 msgid "Dismiss"
 msgstr "Verwerfen"
 
-#: src/hermitcrm/i18n.py:315 src/hermitcrm/templates/job.html:19
+#: src/hermitcrm/i18n.py:315 src/hermitcrm/seqtoday.py:88 src/hermitcrm/templates/job.html:19
 #: src/hermitcrm/templates/macros.html:523 src/hermitcrm/templates/macros.html:537
-#: src/hermitcrm/today.py:310 src/hermitcrm/today.py:315 src/hermitcrm/web.py:6462
+#: src/hermitcrm/today.py:301 src/hermitcrm/today.py:306 src/hermitcrm/web.py:6468
 msgid "Done"
 msgstr "Erledigt"
 
@@ -987,7 +1207,7 @@ msgstr "Ausklappen"
 msgid "Expand menu"
 msgstr "Menü ausklappen"
 
-#: src/hermitcrm/i18n.py:323 src/hermitcrm/templates/base.html:70
+#: src/hermitcrm/i18n.py:323 src/hermitcrm/search.py:62 src/hermitcrm/templates/base.html:70
 #: src/hermitcrm/templates/extension.html:2
 msgid "Extension"
 msgstr "Erweiterung"
@@ -1004,15 +1224,15 @@ msgstr "Gehe zu Firmen"
 msgid "Go to Home"
 msgstr "Gehe zu Start"
 
-#: src/hermitcrm/i18n.py:327
+#: src/hermitcrm/i18n.py:327 src/hermitcrm/search.py:339
 msgid "Go to Outreach"
 msgstr "Gehe zu Akquise"
 
-#: src/hermitcrm/i18n.py:328
+#: src/hermitcrm/i18n.py:328 src/hermitcrm/search.py:337
 msgid "Go to Pipeline"
 msgstr "Gehe zu Pipeline"
 
-#: src/hermitcrm/i18n.py:329
+#: src/hermitcrm/i18n.py:329 src/hermitcrm/search.py:338
 msgid "Go to Tasks"
 msgstr "Gehe zu Aufgaben"
 
@@ -1052,8 +1272,8 @@ msgstr ""
 "dieses Lesezeichen sie öffnet. Wenn du das Lesezeichen noch nicht genommen hast oder es nicht "
 "mehr klappt, nimm es auf der Seite Erweiterung erneut auf."
 
-#: src/hermitcrm/i18n.py:336 src/hermitcrm/layout.py:123 src/hermitcrm/templates/base.html:59
-#: src/hermitcrm/templates/home.html:7
+#: src/hermitcrm/i18n.py:336 src/hermitcrm/layout.py:123 src/hermitcrm/search.py:53
+#: src/hermitcrm/templates/base.html:59 src/hermitcrm/templates/home.html:7
 msgid "Home"
 msgstr "Start"
 
@@ -1089,10 +1309,11 @@ msgstr "Tastenkürzel: "
 msgid "Keys"
 msgstr "Tasten"
 
-#: src/hermitcrm/i18n.py:345 src/hermitcrm/templates/base.html:69
+#: src/hermitcrm/i18n.py:345 src/hermitcrm/search.py:61 src/hermitcrm/templates/base.html:69
 #: src/hermitcrm/templates/learning.html:6 src/hermitcrm/templates/learning.html:10
 #: src/hermitcrm/templates/outreach.html:17 src/hermitcrm/templates/outreach.html:397
-#: src/hermitcrm/templates/report_sections.html:139 src/hermitcrm/templates/report_sections.html:153
+#: src/hermitcrm/templates/outreach.html:398 src/hermitcrm/templates/report_sections.html:139
+#: src/hermitcrm/templates/report_sections.html:153
 msgid "Learning"
 msgstr "Lernen"
 
@@ -1100,14 +1321,15 @@ msgstr "Lernen"
 msgid "Mail and calendar capture, fields of your own, and the AI."
 msgstr "Mail- und Kalender-Erfassung, eigene Felder und die KI."
 
-#: src/hermitcrm/i18n.py:347 src/hermitcrm/templates/activity.html:7
+#: src/hermitcrm/i18n.py:347 src/hermitcrm/search.py:64 src/hermitcrm/templates/activity.html:7
 #: src/hermitcrm/templates/base.html:73 src/hermitcrm/templates/yours.html:3
 #: src/hermitcrm/welcome.py:148
 msgid "Make it yours"
 msgstr "Mach es zu deinem"
 
-#: src/hermitcrm/i18n.py:348 src/hermitcrm/templates/base.html:66
-#: src/hermitcrm/templates/messages.html:3 src/hermitcrm/templates/reports.html:36
+#: src/hermitcrm/i18n.py:348 src/hermitcrm/reports.py:551 src/hermitcrm/search.py:59
+#: src/hermitcrm/templates/base.html:66 src/hermitcrm/templates/messages.html:3
+#: src/hermitcrm/templates/reports.html:36
 msgid "Messages"
 msgstr "Nachrichten"
 
@@ -1115,7 +1337,7 @@ msgstr "Nachrichten"
 msgid "Names, tags and people, from any page."
 msgstr "Namen, Tags und Personen, von jeder Seite aus."
 
-#: src/hermitcrm/i18n.py:350 src/hermitcrm/templates/companies.html:9
+#: src/hermitcrm/i18n.py:350 src/hermitcrm/search.py:335 src/hermitcrm/templates/companies.html:9
 #: src/hermitcrm/templates/company_new.html:3 src/hermitcrm/templates/company_new.html:5
 msgid "New company"
 msgstr "Neue Firma"
@@ -1133,8 +1355,9 @@ msgstr "Nichts gefunden für "
 msgid "Nothing was imported: "
 msgstr "Es wurde nichts importiert: "
 
-#: src/hermitcrm/i18n.py:354 src/hermitcrm/templates/base.html:67 src/hermitcrm/templates/base.html:155
-#: src/hermitcrm/templates/outreach.html:4 src/hermitcrm/templates/outreach.html:7
+#: src/hermitcrm/i18n.py:354 src/hermitcrm/search.py:60 src/hermitcrm/templates/base.html:67
+#: src/hermitcrm/templates/base.html:155 src/hermitcrm/templates/outreach.html:4
+#: src/hermitcrm/templates/outreach.html:7
 msgid "Outreach"
 msgstr "Akquise"
 
@@ -1142,8 +1365,9 @@ msgstr "Akquise"
 msgid "Pick from a calendar"
 msgstr "Aus dem Kalender wählen"
 
-#: src/hermitcrm/i18n.py:356 src/hermitcrm/learning.py:118 src/hermitcrm/templates/base.html:60
-#: src/hermitcrm/templates/board.html:3 src/hermitcrm/templates/board.html:6
+#: src/hermitcrm/i18n.py:356 src/hermitcrm/learning.py:118 src/hermitcrm/search.py:54
+#: src/hermitcrm/templates/base.html:60 src/hermitcrm/templates/board.html:3
+#: src/hermitcrm/templates/board.html:6
 msgid "Pipeline"
 msgstr "Pipeline"
 
@@ -1159,7 +1383,7 @@ msgstr "Prompt kopiert."
 msgid "Reading the conversation…"
 msgstr "Lese das Gespräch…"
 
-#: src/hermitcrm/i18n.py:360
+#: src/hermitcrm/i18n.py:360 src/hermitcrm/web.py:5389
 msgid "Ready"
 msgstr "Bereit"
 
@@ -1183,7 +1407,7 @@ msgstr "Lade diese Seite neu, um sie zu verwenden. Was du offen hast, wurde von 
 msgid "Remove "
 msgstr "Entfernen "
 
-#: src/hermitcrm/i18n.py:366 src/hermitcrm/templates/base.html:71
+#: src/hermitcrm/i18n.py:366 src/hermitcrm/search.py:63 src/hermitcrm/templates/base.html:71
 #: src/hermitcrm/templates/reports.html:2 src/hermitcrm/templates/reports.html:7
 msgid "Reports"
 msgstr "Berichte"
@@ -1212,8 +1436,8 @@ msgid "Save"
 msgstr "Speichern"
 
 #: src/hermitcrm/i18n.py:370 src/hermitcrm/templates/ask.html:54
-#: src/hermitcrm/templates/feedback.html:5 src/hermitcrm/web.py:3191 src/hermitcrm/web.py:3721
-#: src/hermitcrm/web.py:4336
+#: src/hermitcrm/templates/feedback.html:5 src/hermitcrm/web.py:3194 src/hermitcrm/web.py:3724
+#: src/hermitcrm/web.py:4339
 msgid "Saved"
 msgstr "Gespeichert"
 
@@ -1254,11 +1478,6 @@ msgstr "Etwas ist schiefgelaufen."
 #: src/hermitcrm/i18n.py:380
 msgid "Starting..."
 msgstr "Starte ..."
-
-#: src/hermitcrm/i18n.py:381 src/hermitcrm/templates/base.html:62
-#: src/hermitcrm/templates/capture.html:108 src/hermitcrm/templates/tasks.html:3
-msgid "Tasks"
-msgstr "Aufgaben"
 
 #: src/hermitcrm/i18n.py:382
 msgid "The bookmarklet: save the page you are on as a company, or a LinkedIn profile as a contact."
@@ -1375,6 +1594,178 @@ msgstr "“"
 #: src/hermitcrm/i18n.py:407
 msgid "↑ ↓ choose · Enter opens · "
 msgstr "↑ ↓ wählen · Enter öffnet · "
+
+#: src/hermitcrm/importer.py:130 src/hermitcrm/importer.py:146
+msgid "company name"
+msgstr "Firmenname"
+
+#: src/hermitcrm/importer.py:130 src/hermitcrm/templates/company.html:71
+#: src/hermitcrm/templates/macros.html:356 src/hermitcrm/templates/outreach.html:391
+#: src/hermitcrm/templates/record.html:255
+msgid "website"
+msgstr "Website"
+
+#: src/hermitcrm/importer.py:130 src/hermitcrm/importer.py:147
+msgid "company LinkedIn"
+msgstr "LinkedIn der Firma"
+
+#: src/hermitcrm/importer.py:131 src/hermitcrm/templates/company.html:73
+#: src/hermitcrm/templates/macros.html:358 src/hermitcrm/templates/record.html:257
+#: src/hermitcrm/web.py:224 src/hermitcrm/web.py:245 src/hermitcrm/web.py:462
+msgid "country"
+msgstr "Land"
+
+#: src/hermitcrm/importer.py:131 src/hermitcrm/templates/company.html:74
+#: src/hermitcrm/templates/macros.html:345 src/hermitcrm/templates/report_sections.html:108
+#: src/hermitcrm/templates/sequence_card.html:82 src/hermitcrm/web.py:226 src/hermitcrm/web.py:246
+msgid "source"
+msgstr "Quelle"
+
+#: src/hermitcrm/importer.py:131 src/hermitcrm/templates/calendar.html:79
+#: src/hermitcrm/templates/macros.html:350 src/hermitcrm/templates/record.html:84
+#: src/hermitcrm/templates/report_rows.html:5 src/hermitcrm/templates/report_sections.html:33
+#: src/hermitcrm/templates/report_sections.html:42 src/hermitcrm/templates/report_sections.html:55
+#: src/hermitcrm/templates/report_sections.html:120 src/hermitcrm/templates/settings.html:631
+#: src/hermitcrm/web.py:225 src/hermitcrm/web.py:308 src/hermitcrm/web.py:463
+msgid "stage"
+msgstr "Stufe"
+
+#: src/hermitcrm/importer.py:132 src/hermitcrm/templates/macros.html:379
+msgid "product oneliner"
+msgstr "Produkt in einem Satz"
+
+#: src/hermitcrm/importer.py:133 src/hermitcrm/templates/macros.html:380
+msgid "value EUR/month"
+msgstr "Wert EUR/Monat"
+
+#: src/hermitcrm/importer.py:133 src/hermitcrm/templates/macros.html:391
+#: src/hermitcrm/templates/report_sections.html:116 src/hermitcrm/templates/tasks.html:24
+#: src/hermitcrm/web.py:232
+msgid "next step"
+msgstr "Nächster Schritt"
+
+#: src/hermitcrm/importer.py:134
+msgid "next step due"
+msgstr "nächster Schritt fällig am"
+
+#: src/hermitcrm/importer.py:134
+msgid "next step status"
+msgstr "Status des nächsten Schritts"
+
+#: src/hermitcrm/importer.py:135 src/hermitcrm/templates/report_sections.html:60
+msgid "lost reason"
+msgstr "Verlustgrund"
+
+#: src/hermitcrm/importer.py:135
+msgid "requalify on"
+msgstr "erneut prüfen am"
+
+#: src/hermitcrm/importer.py:136 src/hermitcrm/templates/company.html:75 src/hermitcrm/web.py:228
+#: src/hermitcrm/web.py:248
+msgid "tags"
+msgstr "Tags"
+
+#: src/hermitcrm/importer.py:136
+msgid "notes (as text)"
+msgstr "Notizen (als Text)"
+
+#: src/hermitcrm/importer.py:137
+msgid "contact: full name"
+msgstr "Kontakt: voller Name"
+
+#: src/hermitcrm/importer.py:137
+msgid "contact: first name"
+msgstr "Kontakt: Vorname"
+
+#: src/hermitcrm/importer.py:138
+msgid "contact: last name"
+msgstr "Kontakt: Nachname"
+
+#: src/hermitcrm/importer.py:138
+msgid "contact: title"
+msgstr "Kontakt: Position"
+
+#: src/hermitcrm/importer.py:139
+msgid "contact: LinkedIn"
+msgstr "Kontakt: LinkedIn"
+
+#: src/hermitcrm/importer.py:139
+msgid "contact: email"
+msgstr "Kontakt: E-Mail"
+
+#: src/hermitcrm/importer.py:140
+msgid "contact: phone"
+msgstr "Kontakt: Telefon"
+
+#: src/hermitcrm/importer.py:140
+msgid "contact: role"
+msgstr "Kontakt: Rolle"
+
+#: src/hermitcrm/importer.py:141
+msgid "contact: notes line"
+msgstr "Kontakt: Notizzeile"
+
+#: src/hermitcrm/importer.py:144 src/hermitcrm/templates/macros.html:435
+#: src/hermitcrm/templates/record.html:64 src/hermitcrm/templates/to_file.html:24
+msgid "first name"
+msgstr "Vorname"
+
+#: src/hermitcrm/importer.py:144 src/hermitcrm/templates/macros.html:436
+#: src/hermitcrm/templates/record.html:65 src/hermitcrm/templates/to_file.html:25
+msgid "last name"
+msgstr "Nachname"
+
+#: src/hermitcrm/importer.py:144
+msgid "full name"
+msgstr "voller Name"
+
+#: src/hermitcrm/importer.py:145 src/hermitcrm/templates/contact.html:106
+#: src/hermitcrm/templates/contact_new.html:44 src/hermitcrm/templates/macros.html:455
+#: src/hermitcrm/templates/record.html:67 src/hermitcrm/web.py:419
+msgid "email"
+msgstr "E-Mail"
+
+#: src/hermitcrm/importer.py:145 src/hermitcrm/templates/contact.html:104
+#: src/hermitcrm/templates/contact_new.html:45 src/hermitcrm/templates/macros.html:437
+#: src/hermitcrm/templates/record.html:66 src/hermitcrm/web.py:418
+msgid "title"
+msgstr "Position"
+
+#: src/hermitcrm/importer.py:145 src/hermitcrm/templates/sequence_edit.html:81
+msgid "LinkedIn"
+msgstr "LinkedIn"
+
+#: src/hermitcrm/importer.py:145 src/hermitcrm/templates/contact.html:107
+#: src/hermitcrm/templates/macros.html:456 src/hermitcrm/templates/record.html:68
+#: src/hermitcrm/web.py:420
+msgid "phone"
+msgstr "Telefon"
+
+#: src/hermitcrm/importer.py:146 src/hermitcrm/templates/contact.html:105
+#: src/hermitcrm/templates/macros.html:438 src/hermitcrm/templates/settings.html:631
+#: src/hermitcrm/templates/settings.html:635 src/hermitcrm/templates/settings.html:659
+msgid "role"
+msgstr "Rolle"
+
+#: src/hermitcrm/importer.py:146
+msgid "company website"
+msgstr "Website der Firma"
+
+#: src/hermitcrm/importer.py:147
+msgid "company country"
+msgstr "Land der Firma"
+
+#: src/hermitcrm/importer.py:148
+msgid "company tags"
+msgstr "Tags der Firma"
+
+#: src/hermitcrm/importer.py:150
+msgid "keep as notes line"
+msgstr "als Notizzeile behalten"
+
+#: src/hermitcrm/importer.py:150
+msgid "ignore"
+msgstr "ignorieren"
 
 #: src/hermitcrm/layout.py:122
 msgid "company page"
@@ -1507,14 +1898,15 @@ msgstr[1] "Abschlüsse"
 msgid "won"
 msgstr "gewonnen"
 
-#: src/hermitcrm/learning.py:145 src/hermitcrm/templates/report_sections.html:72
-#: src/hermitcrm/templates/report_sections.html:99 src/hermitcrm/templates/report_sections.html:145
-#: src/hermitcrm/web.py:457
+#: src/hermitcrm/learning.py:145 src/hermitcrm/seqreports.py:68
+#: src/hermitcrm/templates/report_sections.html:72 src/hermitcrm/templates/report_sections.html:99
+#: src/hermitcrm/templates/report_sections.html:145 src/hermitcrm/web.py:457
 msgid "sent"
 msgstr "gesendet"
 
-#: src/hermitcrm/learning.py:145 src/hermitcrm/templates/report_sections.html:89
-#: src/hermitcrm/templates/report_sections.html:94 src/hermitcrm/templates/report_sections.html:145
+#: src/hermitcrm/learning.py:145 src/hermitcrm/seqreports.py:65
+#: src/hermitcrm/templates/report_sections.html:89 src/hermitcrm/templates/report_sections.html:94
+#: src/hermitcrm/templates/report_sections.html:145
 msgid "positive"
 msgstr "positiv"
 
@@ -1775,100 +2167,146 @@ msgstr "%(count)s positive Antworten damit, eine höhere Quote als ohne: zu %(pa
 msgid "%(companies)s companies reached %(rung)s with it: promote to %(part)s?"
 msgstr "%(companies)s Firmen haben damit %(rung)s erreicht: zu %(part)s hochstufen?"
 
-#: src/hermitcrm/outreach.py:1600 src/hermitcrm/outreach.py:4050
+#: src/hermitcrm/models.py:594 src/hermitcrm/models.py:601 src/hermitcrm/templates/board.html:97
+#: src/hermitcrm/templates/contacts.html:35 src/hermitcrm/templates/dashboard.html:40
+#: src/hermitcrm/templates/dashboard.html:49 src/hermitcrm/templates/learning.html:131
+#: src/hermitcrm/templates/mailboxes.html:26 src/hermitcrm/templates/report_rows.html:24
+#: src/hermitcrm/templates/report_sections.html:61 src/hermitcrm/templates/report_sections.html:73
+#: src/hermitcrm/templates/report_sections.html:95 src/hermitcrm/templates/report_sections.html:100
+#: src/hermitcrm/templates/report_sections.html:109 src/hermitcrm/templates/report_sections.html:117
+#: src/hermitcrm/templates/report_sections.html:121 src/hermitcrm/templates/report_sections.html:125
+#: src/hermitcrm/templates/sample_remove.html:11 src/hermitcrm/templates/sequence_edit.html:57
+#: src/hermitcrm/templates/settings.html:377 src/hermitcrm/templates/settings.html:396
+#: src/hermitcrm/templates/settings.html:546 src/hermitcrm/templates/settings.html:552
+msgid "none"
+msgstr "keine"
+
+#: src/hermitcrm/outreach.py:140
+msgid "bad fit"
+msgstr "passt nicht"
+
+#: src/hermitcrm/outreach.py:140
+msgid "wrong person"
+msgstr "falsche Person"
+
+#: src/hermitcrm/outreach.py:140
+msgid "bad timing"
+msgstr "schlechter Zeitpunkt"
+
+#: src/hermitcrm/outreach.py:140
+msgid "bad draft"
+msgstr "schlechter Entwurf"
+
+#: src/hermitcrm/outreach.py:141
+msgid "already in contact"
+msgstr "schon in Kontakt"
+
+#: src/hermitcrm/outreach.py:141
+msgid "other"
+msgstr "anderer Grund"
+
+#: src/hermitcrm/outreach.py:141
+msgid "company closed"
+msgstr "Firma abgeschlossen"
+
+#: src/hermitcrm/outreach.py:142
+msgid "sequence stopped"
+msgstr "Sequenz gestoppt"
+
+#: src/hermitcrm/outreach.py:1604 src/hermitcrm/outreach.py:4054
 #, python-format
 msgid "%(kind)s drafts come in a later version"
 msgstr "%(kind)s-Entwürfe kommen in einer späteren Version"
 
-#: src/hermitcrm/outreach.py:2277
+#: src/hermitcrm/outreach.py:2281
 #, python-format
 msgid "%(id)s: the AI's original and the tracked edits cannot be changed (regenerate for a new draft)"
 msgstr ""
 "%(id)s: Der Originaltext der KI und die nachverfolgten Änderungen lassen sich nicht ändern (neu "
 "entwerfen für einen neuen Entwurf)"
 
-#: src/hermitcrm/outreach.py:2467
+#: src/hermitcrm/outreach.py:2471
 #, python-format
 msgid "no follow-up is due %(ref)r: answered already, or a newer message has moved it on"
 msgstr ""
 "kein Nachfassen fällig für %(ref)r: schon beantwortet, oder eine neuere Nachricht hat es "
 "weiterbewegt"
 
-#: src/hermitcrm/outreach.py:2482
+#: src/hermitcrm/outreach.py:2486
 #, python-format
 msgid "%(ref)r is not marked done"
 msgstr "%(ref)r ist nicht als erledigt markiert"
 
-#: src/hermitcrm/outreach.py:2594
+#: src/hermitcrm/outreach.py:2598
 #, python-format
 msgid "no reply owed %(key)r: answered already, or not a reply"
 msgstr "keine Antwort offen für %(key)r: schon beantwortet, oder keine Antwort"
 
-#: src/hermitcrm/outreach.py:2782
+#: src/hermitcrm/outreach.py:2786
 #, python-format
 msgid "unknown filter key %(key)r.%(hint)s Company keys: %(company)s. Contact keys: %(contact)s."
 msgstr ""
 "unbekannter Filter-Schlüssel %(key)r.%(hint)s Firmen-Schlüssel: %(company)s. Kontakt-Schlüssel: "
 "%(contact)s."
 
-#: src/hermitcrm/outreach.py:2838
+#: src/hermitcrm/outreach.py:2842
 #, python-format
 msgid "channel %(channel)r: use email or linkedin"
 msgstr "Kanal %(channel)r: nutze email oder linkedin"
 
-#: src/hermitcrm/outreach.py:2841
+#: src/hermitcrm/outreach.py:2845
 #, python-format
 msgid "draft type %(kind)r: use %(kinds)s"
 msgstr "Entwurfsart %(kind)r: nutze %(kinds)s"
 
-#: src/hermitcrm/outreach.py:2848
+#: src/hermitcrm/outreach.py:2852
 msgid "the batch size must be at least 1"
 msgstr "Die Batch-Größe muss mindestens 1 sein"
 
-#: src/hermitcrm/outreach.py:2865
+#: src/hermitcrm/outreach.py:2869
 #, python-format
 msgid "no contact %(ref)r (write company/contact, as in the page address)"
 msgstr "kein Kontakt %(ref)r (schreibe firma/kontakt, wie in der Seitenadresse)"
 
-#: src/hermitcrm/outreach.py:2955
+#: src/hermitcrm/outreach.py:2959
 msgid "its company already has an item in this batch"
 msgstr "ihre Firma hat schon einen Eintrag in diesem Batch"
 
-#: src/hermitcrm/outreach.py:2957
+#: src/hermitcrm/outreach.py:2961
 #, python-format
 msgid "likely duplicate %(other)s already has an item in this batch"
 msgstr "wahrscheinliches Duplikat %(other)s hat schon einen Eintrag in diesem Batch"
 
-#: src/hermitcrm/outreach.py:2991
+#: src/hermitcrm/outreach.py:2995
 msgid "the sample account is made up"
 msgstr "das Beispiel-Konto ist ausgedacht"
 
-#: src/hermitcrm/outreach.py:2994 src/hermitcrm/seqrun.py:266
+#: src/hermitcrm/outreach.py:2998 src/hermitcrm/seqrun.py:294
 #, python-format
 msgid "its company is %(stage)s (a closed or parked stage)"
 msgstr "ihre Firma ist %(stage)s (eine geschlossene oder geparkte Stufe)"
 
-#: src/hermitcrm/outreach.py:2998
+#: src/hermitcrm/outreach.py:3002
 #, python-format
 msgid "its company is %(stage)s (%(role)s): drafted on purpose, so check it should go out"
 msgstr "ihre Firma ist %(stage)s (%(role)s): absichtlich entworfen, prüfe also, ob es rausgehen soll"
 
-#: src/hermitcrm/outreach.py:3021
+#: src/hermitcrm/outreach.py:3025
 #, python-format
 msgid "%(reason)s: drafted anyway, so check it should go out"
 msgstr "%(reason)s: trotzdem entworfen, prüfe also, ob es rausgehen soll"
 
-#: src/hermitcrm/outreach.py:3048 src/hermitcrm/send.py:1489
+#: src/hermitcrm/outreach.py:3052 src/hermitcrm/send.py:1489
 #, python-format
 msgid "tagged %(tag)s"
 msgstr "mit Tag %(tag)s markiert"
 
-#: src/hermitcrm/outreach.py:3057
+#: src/hermitcrm/outreach.py:3061
 #, python-format
 msgid "%(email)s is on the suppression list (%(reason)s)"
 msgstr "%(email)s steht auf der Sperrliste (%(reason)s)"
 
-#: src/hermitcrm/outreach.py:3060
+#: src/hermitcrm/outreach.py:3064
 msgid ""
 "no reply showing interest to answer (log their reply with the outcome interested, or confirm it "
 "under Replies to interest)"
@@ -1876,13 +2314,13 @@ msgstr ""
 "keine Antwort mit Interesse, die zu beantworten ist (protokolliere ihre Antwort mit dem Ergebnis "
 "interested oder bestätige sie unter Antworten auf Interesse)"
 
-#: src/hermitcrm/outreach.py:3063
+#: src/hermitcrm/outreach.py:3067
 msgid "this follow-up is marked done (reopen it under Done on the Follow-ups tab to draft it)"
 msgstr ""
 "dieses Nachfassen ist als erledigt markiert (öffne es unter Erledigt im Tab Nachfassen wieder, um"
 " es zu entwerfen)"
 
-#: src/hermitcrm/outreach.py:3066
+#: src/hermitcrm/outreach.py:3070
 #, python-format
 msgid ""
 "no follow-up is due: it needs a message of yours without an answer for %(days)s days and nothing "
@@ -1891,14 +2329,14 @@ msgstr ""
 "kein Nachfassen fällig: dafür braucht es eine Nachricht von dir ohne Antwort seit %(days)s Tagen "
 "und nichts Geplantes"
 
-#: src/hermitcrm/outreach.py:3094
+#: src/hermitcrm/outreach.py:3098
 #, python-format
 msgid "outside %(approach)s's ideal customer (%(misses)s): drafted anyway, so check it fits"
 msgstr ""
 "außerhalb des idealen Kunden von %(approach)s (%(misses)s): trotzdem entworfen, prüfe also, ob es"
 " passt"
 
-#: src/hermitcrm/outreach.py:3125
+#: src/hermitcrm/outreach.py:3129
 #, python-format
 msgid ""
 "outside %(approach)s's ideal customer (%(misses)s): it fits no approach, this is the closest; "
@@ -1907,42 +2345,42 @@ msgstr ""
 "außerhalb des idealen Kunden von %(approach)s (%(misses)s): passt zu keinem Ansatz, das ist der "
 "nächste; trotzdem entworfen, prüfe also, ob es passt"
 
-#: src/hermitcrm/outreach.py:3141 src/hermitcrm/seqrun.py:217
+#: src/hermitcrm/outreach.py:3145 src/hermitcrm/seqrun.py:245
 msgid "no email address"
 msgstr "keine E-Mail-Adresse"
 
-#: src/hermitcrm/outreach.py:3143
+#: src/hermitcrm/outreach.py:3147
 msgid "no LinkedIn URL"
 msgstr "keine LinkedIn-URL"
 
-#: src/hermitcrm/outreach.py:3145
+#: src/hermitcrm/outreach.py:3149
 #, python-format
 msgid "has an open outreach item (%(item)s)"
 msgstr "hat einen offenen Akquise-Eintrag (%(item)s)"
 
-#: src/hermitcrm/outreach.py:3148
+#: src/hermitcrm/outreach.py:3152
 #, python-format
 msgid "its company has an open outreach item (%(item)s)"
 msgstr "ihre Firma hat einen offenen Akquise-Eintrag (%(item)s)"
 
-#: src/hermitcrm/outreach.py:3152
+#: src/hermitcrm/outreach.py:3156
 #, python-format
 msgid "likely duplicate %(other)s has an open outreach item (%(item)s)"
 msgstr "wahrscheinliches Duplikat %(other)s hat einen offenen Akquise-Eintrag (%(item)s)"
 
-#: src/hermitcrm/outreach.py:3155
+#: src/hermitcrm/outreach.py:3159
 #, python-format
 msgid "skipped as bad-fit (%(item)s)"
 msgstr "als bad-fit übersprungen (%(item)s)"
 
-#: src/hermitcrm/outreach.py:3166
+#: src/hermitcrm/outreach.py:3170
 #, python-format
 msgid "skipped %(days)s days ago (%(reason)s); back after the cooldown of %(cooldown)s days"
 msgstr ""
 "vor %(days)s Tagen übersprungen (%(reason)s); kommt nach der Abklingzeit von %(cooldown)s Tagen "
 "zurück"
 
-#: src/hermitcrm/outreach.py:3170
+#: src/hermitcrm/outreach.py:3174
 #, python-format
 msgid ""
 "skipped %(days)s days ago (%(reason)s), inside the cooldown of %(cooldown)s days: drafted anyway,"
@@ -1951,116 +2389,116 @@ msgstr ""
 "vor %(days)s Tagen übersprungen (%(reason)s), innerhalb der Abklingzeit von %(cooldown)s Tagen: "
 "trotzdem entworfen, prüfe also, ob es rausgehen soll"
 
-#: src/hermitcrm/outreach.py:3182
+#: src/hermitcrm/outreach.py:3186
 #, python-format
 msgid "your last message to them was on %(channel)s, which the bot does not write; follow it up yourself"
 msgstr "deine letzte Nachricht an sie war über %(channel)s, wo der Bot nicht schreibt; fass selbst nach"
 
-#: src/hermitcrm/outreach.py:3186
+#: src/hermitcrm/outreach.py:3190
 #, python-format
 msgid "your unanswered message was on %(theirs)s, not %(channel)s: follow it up there"
 msgstr "deine unbeantwortete Nachricht war über %(theirs)s, nicht %(channel)s: fass dort nach"
 
-#: src/hermitcrm/outreach.py:3188
+#: src/hermitcrm/outreach.py:3192
 #, python-format
 msgid "your unanswered message was on %(theirs)s; this one goes by %(channel)s"
 msgstr "deine unbeantwortete Nachricht war über %(theirs)s; diese hier geht über %(channel)s"
 
-#: src/hermitcrm/outreach.py:3197
+#: src/hermitcrm/outreach.py:3201
 #, python-format
 msgid "followed up already (%(count)s messages from you and no answer); close the loop"
 msgstr "schon nachgefasst (%(count)s Nachrichten von dir und keine Antwort); schließe den Kreis"
 
-#: src/hermitcrm/outreach.py:3199
+#: src/hermitcrm/outreach.py:3203
 #, python-format
 msgid "%(count)s messages from you and no answer: you may prefer to close the loop"
 msgstr "%(count)s Nachrichten von dir und keine Antwort: du schließt den Kreis vielleicht lieber"
 
-#: src/hermitcrm/outreach.py:3206
+#: src/hermitcrm/outreach.py:3210
 #, python-format
 msgid "messaged %(days)s days ago (cooldown %(cooldown)s days)"
 msgstr "vor %(days)s Tagen angeschrieben (Abklingzeit %(cooldown)s Tage)"
 
-#: src/hermitcrm/outreach.py:3211
+#: src/hermitcrm/outreach.py:3215
 msgid "already messaged before; not a first touch"
 msgstr "schon früher angeschrieben; kein Erstkontakt"
 
-#: src/hermitcrm/outreach.py:3249
+#: src/hermitcrm/outreach.py:3253
 #, python-format
 msgid "research level %(level)r: use scrape, ai-web or none"
 msgstr "Recherche-Stufe %(level)r: nutze scrape, ai-web oder none"
 
-#: src/hermitcrm/outreach.py:3252
+#: src/hermitcrm/outreach.py:3256
 #, python-format
 msgid "%(level)s research comes in a later version; use scrape"
 msgstr "Recherche %(level)s kommt in einer späteren Version; nutze scrape"
 
-#: src/hermitcrm/outreach.py:3313
+#: src/hermitcrm/outreach.py:3317
 msgid "frameworks shape first touches only; leave out --framework for a reply or follow-up"
 msgstr "Leitfäden prägen nur Erstkontakte; lass --framework bei einer Antwort oder einem Nachfassen weg"
 
-#: src/hermitcrm/outreach.py:3366
+#: src/hermitcrm/outreach.py:3370
 #, python-format
 msgid "%(kind)s drafts come in a later version; use %(kinds)s"
 msgstr "%(kind)s-Entwürfe kommen in einer späteren Version; nutze %(kinds)s"
 
-#: src/hermitcrm/outreach.py:3387
+#: src/hermitcrm/outreach.py:3391
 #, python-format
 msgid "%(who)s: no reply showing interest to answer"
 msgstr "%(who)s: keine Antwort mit Interesse, die zu beantworten ist"
 
-#: src/hermitcrm/outreach.py:3391
+#: src/hermitcrm/outreach.py:3395
 #, python-format
 msgid "%(who)s: no follow-up is due"
 msgstr "%(who)s: kein Nachfassen fällig"
 
-#: src/hermitcrm/outreach.py:3548
+#: src/hermitcrm/outreach.py:3552
 #, python-format
 msgid "%(id)s belongs to a sequence: %(hint)s"
 msgstr "%(id)s gehört zu einer Sequenz: %(hint)s"
 
-#: src/hermitcrm/outreach.py:3554
+#: src/hermitcrm/outreach.py:3558
 #, python-format
 msgid "no outreach item %(id)r (hermitcrm outreach list)"
 msgstr "kein Akquise-Eintrag %(id)r (hermitcrm outreach list)"
 
-#: src/hermitcrm/outreach.py:3613
+#: src/hermitcrm/outreach.py:3617
 #, python-format
 msgid "%(id)s is %(state)s; only a drafted item can be marked ready"
 msgstr "%(id)s ist %(state)s; nur ein Entwurf kann freigegeben werden"
 
-#: src/hermitcrm/outreach.py:3618
+#: src/hermitcrm/outreach.py:3622
 #, python-format
 msgid "%(id)s has no text to approve"
 msgstr "%(id)s hat keinen Text zum Freigeben"
 
-#: src/hermitcrm/outreach.py:3622 src/hermitcrm/outreach.py:3746 src/hermitcrm/outreach.py:4054
-#: src/hermitcrm/outreach.py:4143 src/hermitcrm/outreach.py:4188 src/hermitcrm/send.py:658
-#: src/hermitcrm/seqrun.py:597 src/hermitcrm/seqrun.py:978 src/hermitcrm/seqrun.py:1492
+#: src/hermitcrm/outreach.py:3626 src/hermitcrm/outreach.py:3750 src/hermitcrm/outreach.py:4058
+#: src/hermitcrm/outreach.py:4147 src/hermitcrm/outreach.py:4192 src/hermitcrm/send.py:658
+#: src/hermitcrm/seqrun.py:638 src/hermitcrm/seqrun.py:1019 src/hermitcrm/seqrun.py:1533
 #, python-format
 msgid "%(record)s is not in the CRM any more"
 msgstr "%(record)s ist nicht mehr im CRM"
 
-#: src/hermitcrm/outreach.py:3653
+#: src/hermitcrm/outreach.py:3657
 #, python-format
 msgid "%(id)s is %(state)s; only a ready item can go back to a draft%(hint)s"
 msgstr "%(id)s ist %(state)s; nur ein freigegebener Eintrag kann zurück zum Entwurf%(hint)s"
 
-#: src/hermitcrm/outreach.py:3670
+#: src/hermitcrm/outreach.py:3674
 #, python-format
 msgid "%(id)s is %(state)s; only an open item can be skipped"
 msgstr "%(id)s ist %(state)s; nur ein offener Eintrag kann übersprungen werden"
 
-#: src/hermitcrm/outreach.py:3675
+#: src/hermitcrm/outreach.py:3679
 #, python-format
 msgid "say why with one of: %(reasons)s (--reason), plus --note for anything else"
 msgstr "sag warum mit einem von: %(reasons)s (--reason), plus --note für alles andere"
 
-#: src/hermitcrm/outreach.py:3718
+#: src/hermitcrm/outreach.py:3722
 msgid "the text mentions an attachment, but no file is attached"
 msgstr "der Text nennt einen Anhang, aber es ist keine Datei angehängt"
 
-#: src/hermitcrm/outreach.py:3720
+#: src/hermitcrm/outreach.py:3724
 msgid ""
 "a first email with a file attached is more likely to be filtered as spam; consider a link, or "
 "send the file after they reply"
@@ -2068,28 +2506,28 @@ msgstr ""
 "eine erste E-Mail mit angehängter Datei wird eher als Spam gefiltert; überleg dir einen Link oder"
 " schick die Datei, nachdem sie geantwortet haben"
 
-#: src/hermitcrm/outreach.py:3738
+#: src/hermitcrm/outreach.py:3742
 msgid "only an email can carry files; a LinkedIn message cannot"
 msgstr "nur eine E-Mail kann Dateien mitnehmen; eine LinkedIn-Nachricht nicht"
 
-#: src/hermitcrm/outreach.py:3741
+#: src/hermitcrm/outreach.py:3745
 #, python-format
 msgid "%(id)s is %(state)s; files can be changed on a drafted or ready item%(hint)s"
 msgstr ""
 "%(id)s ist %(state)s; Dateien lassen sich an einem Entwurf oder freigegebenen Eintrag "
 "ändern%(hint)s"
 
-#: src/hermitcrm/outreach.py:3752
+#: src/hermitcrm/outreach.py:3756
 #, python-format
 msgid "%(file)r is not attached to %(id)s"
 msgstr "%(file)r hängt nicht an %(id)s"
 
-#: src/hermitcrm/outreach.py:3760
+#: src/hermitcrm/outreach.py:3764
 #, python-format
 msgid "%(file)r is not one of %(company)s's files"
 msgstr "%(file)r ist keine Datei von %(company)s"
 
-#: src/hermitcrm/outreach.py:3770
+#: src/hermitcrm/outreach.py:3774
 #, python-format
 msgid ""
 "the files would add up to %(total)s; one email may carry %(limit)s MB (send_attachment_max_mb in "
@@ -2098,67 +2536,67 @@ msgstr ""
 "die Dateien kämen auf %(total)s; eine E-Mail darf %(limit)s MB tragen (send_attachment_max_mb in "
 "config.toml)"
 
-#: src/hermitcrm/outreach.py:3825
+#: src/hermitcrm/outreach.py:3829
 #, python-format
 msgid "unknown skip reason %(reason)r"
 msgstr "unbekannter Überspring-Grund %(reason)r"
 
-#: src/hermitcrm/outreach.py:3848
+#: src/hermitcrm/outreach.py:3852
 #, python-format
 msgid "%(id)s is %(state)s; only a drafted, ready, queued or failed item can be marked sent"
 msgstr ""
 "%(id)s ist %(state)s; nur ein Entwurf, ein freigegebener, wartender oder fehlgeschlagener Eintrag"
 " kann als gesendet markiert werden"
 
-#: src/hermitcrm/outreach.py:3875
+#: src/hermitcrm/outreach.py:3879
 #, python-format
 msgid "not saved: the explainer is %(count)s characters; keep it under %(max)s"
 msgstr "nicht gespeichert: die Erklärung hat %(count)s Zeichen; bleib unter %(max)s"
 
-#: src/hermitcrm/outreach.py:4006
+#: src/hermitcrm/outreach.py:4010
 #, python-format
 msgid "%(id)s is %(state)s; only a drafted item can be edited"
 msgstr "%(id)s ist %(state)s; nur ein Entwurf kann bearbeitet werden"
 
-#: src/hermitcrm/outreach.py:4011
+#: src/hermitcrm/outreach.py:4015
 msgid "not saved: the message is empty"
 msgstr "nicht gespeichert: die Nachricht ist leer"
 
-#: src/hermitcrm/outreach.py:4046
+#: src/hermitcrm/outreach.py:4050
 #, python-format
 msgid "%(id)s is %(state)s; only a drafted item can be regenerated"
 msgstr "%(id)s ist %(state)s; nur ein Entwurf kann neu entworfen werden"
 
-#: src/hermitcrm/outreach.py:4067
+#: src/hermitcrm/outreach.py:4071
 #, python-format
 msgid "%(id)s: their reply %(reply)r is not in the CRM any more"
 msgstr "%(id)s: ihre Antwort %(reply)r ist nicht mehr im CRM"
 
-#: src/hermitcrm/outreach.py:4072
+#: src/hermitcrm/outreach.py:4076
 #, python-format
 msgid "%(id)s: your message %(message)r is not in the CRM any more"
 msgstr "%(id)s: deine Nachricht %(message)r ist nicht mehr im CRM"
 
-#: src/hermitcrm/outreach.py:4134
+#: src/hermitcrm/outreach.py:4138
 #, python-format
 msgid "%(id)s is %(state)s; only a drafted item can take more research"
 msgstr "%(id)s ist %(state)s; nur ein Entwurf kann mehr Recherche bekommen"
 
-#: src/hermitcrm/outreach.py:4139
+#: src/hermitcrm/outreach.py:4143
 msgid "nothing to add: the page gave no address or no text"
 msgstr "nichts hinzuzufügen: die Seite gab keine Adresse oder keinen Text"
 
-#: src/hermitcrm/outreach.py:4150
+#: src/hermitcrm/outreach.py:4154
 #, python-format
 msgid "the AI could not read the page: %(error)s"
 msgstr "die KI konnte die Seite nicht lesen: %(error)s"
 
-#: src/hermitcrm/outreach.py:4183
+#: src/hermitcrm/outreach.py:4187
 #, python-format
 msgid "%(id)s proposes nothing for %(key)r"
 msgstr "%(id)s schlägt nichts für %(key)r vor"
 
-#: src/hermitcrm/outreach.py:4191
+#: src/hermitcrm/outreach.py:4195
 #, python-format
 msgid "the %(key)s is already filled in; nothing was changed"
 msgstr "das Feld %(key)s ist schon gefüllt; nichts wurde geändert"
@@ -2326,6 +2764,151 @@ msgstr "Zeile %(line)s: schreib es als name: Titel, Titel (zum Beispiel buyer: C
 msgid "%(file)s has a front matter of its own"
 msgstr "%(file)s hat ein eigenes Frontmatter"
 
+#: src/hermitcrm/reports.py:39
+msgid "quarter"
+msgstr "Quartal"
+
+#: src/hermitcrm/reports.py:39
+msgid "ytd"
+msgstr "Jahr bis heute"
+
+#: src/hermitcrm/reports.py:250
+#, python-format
+msgid "%(label)s (previous period)"
+msgstr "%(label)s (vorheriger Zeitraum)"
+
+#: src/hermitcrm/reports.py:276 src/hermitcrm/search.py:74
+msgid "Interactions"
+msgstr "Interaktionen"
+
+#: src/hermitcrm/reports.py:279
+msgid "Companies touched"
+msgstr "Firmen mit Kontakt"
+
+#: src/hermitcrm/reports.py:280
+#, python-format
+msgid "%(count)s interactions"
+msgstr "%(count)s Interaktionen"
+
+#: src/hermitcrm/reports.py:284
+msgid "New companies"
+msgstr "Neue Firmen"
+
+#: src/hermitcrm/reports.py:287
+msgid "New contacts"
+msgstr "Neue Kontakte"
+
+#: src/hermitcrm/reports.py:317
+#, python-format
+msgid "Interactions in %(week)s, %(kind)s"
+msgstr "Interaktionen in %(week)s, %(kind)s"
+
+#: src/hermitcrm/reports.py:320
+#, python-format
+msgid "Interactions in %(week)s"
+msgstr "Interaktionen in %(week)s"
+
+#: src/hermitcrm/reports.py:369
+#, python-format
+msgid "from %(stage)s"
+msgstr "von %(stage)s"
+
+#: src/hermitcrm/reports.py:370
+msgid "start"
+msgstr "Anfang"
+
+#: src/hermitcrm/reports.py:376 src/hermitcrm/reports.py:379
+#, python-format
+msgid "Entered %(stage)s"
+msgstr "In die Stufe %(stage)s eingetreten"
+
+#: src/hermitcrm/reports.py:390
+#, python-format
+msgid "Reached %(stage)s or later by %(date)s"
+msgstr "%(stage)s oder später erreicht bis %(date)s"
+
+#: src/hermitcrm/reports.py:409
+#, python-format
+msgid "Visited %(stage)s (days in stage)"
+msgstr "In der Stufe %(stage)s gewesen (Tage in der Stufe)"
+
+#: src/hermitcrm/reports.py:410
+#, python-format
+msgid "%(count)s days"
+msgstr "%(count)s Tage"
+
+#: src/hermitcrm/reports.py:419
+#, python-format
+msgid "Pipeline: %(stage)s"
+msgstr "Pipeline: %(stage)s"
+
+#: src/hermitcrm/reports.py:457 src/hermitcrm/reports.py:460
+#, python-format
+msgid "Closed %(stage)s"
+msgstr "Abgeschlossen: %(stage)s"
+
+#: src/hermitcrm/reports.py:476
+#, python-format
+msgid "Lost: %(reason)s"
+msgstr "Verloren: %(reason)s"
+
+#: src/hermitcrm/reports.py:507
+#, python-format
+msgid "%(label)s: outcome outside the configured list"
+msgstr "%(label)s: Ergebnis außerhalb der eingestellten Liste"
+
+#: src/hermitcrm/reports.py:516
+#, python-format
+msgid "%(label)s: sent"
+msgstr "%(label)s: gesendet"
+
+#: src/hermitcrm/reports.py:553
+msgid "Messages sent"
+msgstr "Gesendete Nachrichten"
+
+#: src/hermitcrm/reports.py:556
+#, python-format
+msgid "Messages in %(language)s"
+msgstr "Nachrichten auf %(language)s"
+
+#: src/hermitcrm/reports.py:560
+#, python-format
+msgid "Messages by %(channel)s"
+msgstr "Nachrichten über %(channel)s"
+
+#: src/hermitcrm/reports.py:563
+#, python-format
+msgid "Reused text #%(n)s"
+msgstr "Wiederverwendeter Text Nr. %(n)s"
+
+#: src/hermitcrm/reports.py:593
+#, python-format
+msgid "Created from %(source)s"
+msgstr "Angelegt aus %(source)s"
+
+#: src/hermitcrm/reports.py:595
+#, python-format
+msgid "Won from %(source)s"
+msgstr "Gewonnen aus %(source)s"
+
+#: src/hermitcrm/reports.py:628
+msgid "Overdue next steps"
+msgstr "Überfällige nächste Schritte"
+
+#: src/hermitcrm/reports.py:631
+#, python-format
+msgid "Silent %(days)s+ days"
+msgstr "%(days)s+ Tage ohne Kontakt"
+
+#: src/hermitcrm/reports.py:633
+#, python-format
+msgid "%(days)s days silent"
+msgstr "%(days)s Tage ohne Kontakt"
+
+#: src/hermitcrm/reports.py:636
+msgid "Contacts without email"
+msgstr "Kontakte ohne E-Mail"
+
 #: src/hermitcrm/routines.py:399
 msgid "Writes a short morning summary on Home: meetings today, tasks due and replies you owe. No AI."
 msgstr ""
@@ -2354,13 +2937,13 @@ msgstr[1] "vor mindestens %(days)s Tagen"
 msgid "Picks people who wrote to you%(on)s %(when)s and have no answer from you yet"
 msgstr "Wählt Personen aus, die dir%(on)s %(when)s geschrieben haben und noch keine Antwort von dir haben"
 
-#: src/hermitcrm/pages/live_sync.py:122 src/hermitcrm/routines.py:419
+#: src/hermitcrm/pages/live_sync.py:123 src/hermitcrm/routines.py:419
 #: src/hermitcrm/templates/report_sections.html:42 src/hermitcrm/templates/report_sections.html:46
 #: src/hermitcrm/templates/settings.html:631
 msgid "companies"
 msgstr "Firmen"
 
-#: src/hermitcrm/pages/live_sync.py:122 src/hermitcrm/routines.py:419
+#: src/hermitcrm/pages/live_sync.py:123 src/hermitcrm/routines.py:419
 msgid "contacts"
 msgstr "Kontakte"
 
@@ -2393,14 +2976,14 @@ msgstr ""
 "Entwürfe warten auf Start; es wird nichts gesendet."
 
 #: src/hermitcrm/routines.py:587 src/hermitcrm/templates/contact.html:13
-#: src/hermitcrm/templates/report_sections.html:99 src/hermitcrm/today.py:249
+#: src/hermitcrm/templates/report_sections.html:99 src/hermitcrm/today.py:240
 #: src/hermitcrm/tracking.py:492
 msgid "today"
 msgstr "heute"
 
 #: src/hermitcrm/routines.py:588 src/hermitcrm/templates/outreach.html:166
 #: src/hermitcrm/templates/outreach.html:231 src/hermitcrm/templates/outreach.html:260
-#: src/hermitcrm/templates/outreach_linkedin.html:92 src/hermitcrm/today.py:250
+#: src/hermitcrm/templates/outreach_linkedin.html:92 src/hermitcrm/today.py:241
 #, python-format
 msgid "%(count)s day ago"
 msgid_plural "%(count)s days ago"
@@ -2452,7 +3035,7 @@ msgstr "letzter Lauf %(at)s fehlgeschlagen: %(error)s"
 msgid "last run %(at)s: %(summary)s"
 msgstr "letzter Lauf %(at)s: %(summary)s"
 
-#: src/hermitcrm/routines.py:1154 src/hermitcrm/templates/calendar.html:14 src/hermitcrm/today.py:353
+#: src/hermitcrm/routines.py:1154 src/hermitcrm/templates/calendar.html:14 src/hermitcrm/today.py:344
 msgid "(no title)"
 msgstr "(ohne Titel)"
 
@@ -2466,7 +3049,8 @@ msgstr "überfällig: "
 
 #: src/hermitcrm/routines.py:1169 src/hermitcrm/templates/board.html:72
 #: src/hermitcrm/templates/calendar.html:30 src/hermitcrm/templates/calendar.html:68
-#: src/hermitcrm/templates/tasks.html:24 src/hermitcrm/today.py:328 src/hermitcrm/today.py:425
+#: src/hermitcrm/templates/record.html:150 src/hermitcrm/templates/record.html:202
+#: src/hermitcrm/templates/tasks.html:24 src/hermitcrm/today.py:319 src/hermitcrm/today.py:416
 msgid "(no text)"
 msgstr "(ohne Text)"
 
@@ -2483,7 +3067,7 @@ msgstr "Heutige Termine"
 msgid "Tasks due"
 msgstr "Fällige Aufgaben"
 
-#: src/hermitcrm/routines.py:1183 src/hermitcrm/today.py:181
+#: src/hermitcrm/routines.py:1183 src/hermitcrm/today.py:64
 msgid "Replies you owe"
 msgstr "Offene Antworten"
 
@@ -2520,6 +3104,94 @@ msgid ""
 msgstr ""
 "Die Routine %(title)s (%(name)s) in routines.toml ändern: [was sich ändern soll]. Lass sie "
 "pausiert, bis ich die Vorschau gesehen habe."
+
+#: src/hermitcrm/sample.py:143
+#, python-format
+msgid "the dashboard %(name)s"
+msgstr "das Dashboard %(name)s"
+
+#: src/hermitcrm/sample.py:144
+#, python-format
+msgid "the routine %(name)s"
+msgstr "die Routine %(name)s"
+
+#: src/hermitcrm/sample.py:175
+#, python-format
+msgid "%(names)s and %(last)s"
+msgstr "%(names)s und %(last)s"
+
+#: src/hermitcrm/search.py:66 src/hermitcrm/search.py:77 src/hermitcrm/templates/base.html:77
+#: src/hermitcrm/templates/base.html:165 src/hermitcrm/templates/help.html:6
+#: src/hermitcrm/templates/settings.html:237
+msgid "Help"
+msgstr "Hilfe"
+
+#: src/hermitcrm/search.py:67
+msgid "Keyboard shortcuts"
+msgstr "Tastenkürzel"
+
+#: src/hermitcrm/search.py:76
+msgid "Pages"
+msgstr "Seiten"
+
+#: src/hermitcrm/search.py:242
+msgid "Help page"
+msgstr "Hilfeseite"
+
+#: src/hermitcrm/search.py:309
+#, python-format
+msgid "%(kind)s with %(name)s"
+msgstr "%(kind)s mit %(name)s"
+
+#: src/hermitcrm/search.py:323 src/hermitcrm/seqreports.py:67
+#: src/hermitcrm/templates/report_sections.html:94 src/hermitcrm/templates/sequence_card.html:11
+#: src/hermitcrm/templates/settings.html:4
+msgid "done"
+msgstr "erledigt"
+
+#: src/hermitcrm/search.py:324 src/hermitcrm/templates/assist_chips.html:16
+#: src/hermitcrm/templates/board.html:72 src/hermitcrm/templates/calendar.html:30
+#, python-format
+msgid "due %(date)s"
+msgstr "fällig %(date)s"
+
+#: src/hermitcrm/search.py:325
+msgid "open task"
+msgstr "offene Aufgabe"
+
+#: src/hermitcrm/search.py:336 src/hermitcrm/templates/contact_new.html:3
+#: src/hermitcrm/templates/contact_new.html:8 src/hermitcrm/templates/contacts.html:9
+#: src/hermitcrm/templates/record.html:62
+msgid "New contact"
+msgstr "Neuer Kontakt"
+
+#: src/hermitcrm/search.py:340
+msgid "Go to Settings"
+msgstr "Gehe zu Einstellungen"
+
+#: src/hermitcrm/search.py:345
+msgid "Send feedback"
+msgstr "Feedback senden"
+
+#: src/hermitcrm/search.py:365
+#, python-format
+msgid "Log a call with %(name)s"
+msgstr "Anruf mit %(name)s erfassen"
+
+#: src/hermitcrm/search.py:371
+#, python-format
+msgid "Add a task for %(name)s"
+msgstr "Aufgabe für %(name)s hinzufügen"
+
+#: src/hermitcrm/pages/capture.py:70 src/hermitcrm/search.py:376
+#, python-format
+msgid "Capture: %(text)s"
+msgstr "Erfassung: %(text)s"
+
+#: src/hermitcrm/search.py:378
+#, python-format
+msgid "Ask Hermit: %(text)s"
+msgstr "Hermit fragen: %(text)s"
 
 #: src/hermitcrm/send.py:100
 msgid ""
@@ -2738,7 +3410,7 @@ msgstr ""
 msgid "paused (%(kind)s)"
 msgstr "pausiert (%(kind)s)"
 
-#: src/hermitcrm/send.py:1270 src/hermitcrm/templates/settings.html:236 src/hermitcrm/web.py:2682
+#: src/hermitcrm/send.py:1270 src/hermitcrm/templates/settings.html:236 src/hermitcrm/web.py:2685
 msgid "unknown"
 msgstr "unbekannt"
 
@@ -2794,7 +3466,7 @@ msgstr "%(email)s steht auf der Sperrliste (%(reason)s, %(date)s)"
 msgid "it is the made-up sample account"
 msgstr "es ist das ausgedachte Beispielkonto"
 
-#: src/hermitcrm/send.py:1487 src/hermitcrm/seqrun.py:1494 src/hermitcrm/seqrun.py:1637
+#: src/hermitcrm/send.py:1487 src/hermitcrm/seqrun.py:1535 src/hermitcrm/seqrun.py:1678
 #, python-format
 msgid "the company is %(stage)s now"
 msgstr "die Firma ist jetzt %(stage)s"
@@ -2814,7 +3486,7 @@ msgstr "E-Mail nach %(country)s ist in Einstellungen > Versand ausgeschaltet; nu
 msgid "they wrote to you on %(date)s"
 msgstr "sie haben dir am %(date)s geschrieben"
 
-#: src/hermitcrm/send.py:1514 src/hermitcrm/seqrun.py:1800
+#: src/hermitcrm/send.py:1514 src/hermitcrm/seqrun.py:1841
 #, python-format
 msgid "a check fails now that did not when it was approved: %(problem)s"
 msgstr "eine Prüfung schlägt jetzt fehl, die bei der Freigabe nicht fehlschlug: %(problem)s"
@@ -2833,12 +3505,12 @@ msgstr "%(id)s ist %(state)s; nur ein Element mit Status %(allowed)s kann gesend
 msgid "it had gone out before the last run stopped; logged now"
 msgstr "es war schon rausgegangen, bevor der letzte Lauf stoppte; jetzt erfasst"
 
-#: src/hermitcrm/send.py:1755 src/hermitcrm/seqrun.py:2298
+#: src/hermitcrm/send.py:1755 src/hermitcrm/seqrun.py:2339
 #, python-format
 msgid "its login is paused: %(why)s"
 msgstr "seine Anmeldung ist pausiert: %(why)s"
 
-#: src/hermitcrm/send.py:1759 src/hermitcrm/seqrun.py:2301
+#: src/hermitcrm/send.py:1759 src/hermitcrm/seqrun.py:2342
 msgid "no incoming mail server is set for it"
 msgstr "dafür ist kein Posteingangsserver eingestellt"
 
@@ -3003,89 +3675,160 @@ msgstr ""
 msgid "It resumes by itself at the next sending window; the other mailboxes go on."
 msgstr "Es setzt beim nächsten Versandfenster von selbst fort; die anderen Postfächer laufen weiter."
 
-#: src/hermitcrm/seqrun.py:120
+#: src/hermitcrm/seqreports.py:65 src/hermitcrm/templates/report_sections.html:89
+msgid "enrolled"
+msgstr "aufgenommen"
+
+#: src/hermitcrm/seqreports.py:65 src/hermitcrm/templates/report_sections.html:89
+#: src/hermitcrm/templates/report_sections.html:94 src/hermitcrm/templates/report_sections.html:145
+msgid "replied"
+msgstr "geantwortet"
+
+#: src/hermitcrm/seqreports.py:66 src/hermitcrm/templates/report_sections.html:89
+#: src/hermitcrm/templates/report_sections.html:99
+msgid "bounced"
+msgstr "unzustellbar"
+
+#: src/hermitcrm/seqreports.py:66 src/hermitcrm/templates/contact.html:126
+#: src/hermitcrm/templates/report_sections.html:89
+msgid "opted out"
+msgstr "abgemeldet"
+
+#: src/hermitcrm/seqreports.py:67
+msgid "finished without a reply"
+msgstr "ohne Antwort beendet"
+
+#: src/hermitcrm/seqreports.py:70
+msgid "before the mailboxes list"
+msgstr "vor der Postfachliste"
+
+#: src/hermitcrm/seqreports.py:232
+#, python-format
+msgid "%(name)s: opened (unreliable)"
+msgstr "%(name)s: geöffnet (unzuverlässig)"
+
+#: src/hermitcrm/seqreports.py:242
+#, python-format
+msgid "%(name)s, step %(n)s (%(kind)s): %(count)s"
+msgstr "%(name)s, Schritt %(n)s (%(kind)s): %(count)s"
+
+#: src/hermitcrm/seqreports.py:243 src/hermitcrm/templates/report_sections.html:94
+msgid "step"
+msgstr "Schritt"
+
+#: src/hermitcrm/seqreports.py:260
+#, python-format
+msgid "Bounces are not counted: %(error)s"
+msgstr "Unzustellbare Mails werden nicht gezählt: %(error)s"
+
+#: src/hermitcrm/seqreports.py:294
+#, python-format
+msgid "%(box)s (not a working mailbox in config.toml)"
+msgstr "%(box)s (kein funktionierendes Postfach in config.toml)"
+
+#: src/hermitcrm/seqreports.py:301
+#, python-format
+msgid "Mailbox %(label)s: %(count)s"
+msgstr "Postfach %(label)s: %(count)s"
+
+#: src/hermitcrm/seqrun.py:122
 #, python-format
 msgid "no sequence '%(id)s'"
 msgstr "keine Sequenz '%(id)s'"
 
-#: src/hermitcrm/seqrun.py:123
+#: src/hermitcrm/seqrun.py:125
 #, python-format
 msgid "%(type)s steps are not available yet"
 msgstr "%(type)s-Schritte gibt es noch nicht"
 
-#: src/hermitcrm/seqrun.py:126
+#: src/hermitcrm/seqrun.py:128
 #, python-format
 msgid "step %(step)s: a %(type)s text is a template"
 msgstr "Schritt %(step)s: ein %(type)s-Text ist eine Vorlage"
 
-#: src/hermitcrm/seqrun.py:142 src/hermitcrm/seqrun.py:539
+#: src/hermitcrm/seqrun.py:144 src/hermitcrm/seqrun.py:580
 #, python-format
 msgid "step %(step)s: %(why)s"
 msgstr "Schritt %(step)s: %(why)s"
 
-#: src/hermitcrm/seqrun.py:166 src/hermitcrm/seqrun.py:181
+#: src/hermitcrm/seqrun.py:159
+#, python-format
+msgid "step %(step)s has files but no data folder"
+msgstr "Schritt %(step)s hat Dateien, aber keinen Datenordner"
+
+#: src/hermitcrm/seqrun.py:165
+#, python-format
+msgid "step %(step)s: %(file)s is outside the data folder"
+msgstr "Schritt %(step)s: %(file)s liegt außerhalb des Datenordners"
+
+#: src/hermitcrm/seqrun.py:168
+#, python-format
+msgid "step %(step)s: no file %(file)s"
+msgstr "Schritt %(step)s: Datei %(file)s fehlt"
+
+#: src/hermitcrm/seqrun.py:192 src/hermitcrm/seqrun.py:207
 #, python-format
 msgid "no text in %(language)s for step %(step)s"
 msgstr "kein Text in %(language)s für Schritt %(step)s"
 
-#: src/hermitcrm/seqrun.py:219
+#: src/hermitcrm/seqrun.py:247
 #, python-format
 msgid "email to %(country)s is blocked"
 msgstr "E-Mail nach %(country)s ist gesperrt"
 
-#: src/hermitcrm/seqrun.py:221
+#: src/hermitcrm/seqrun.py:249
 msgid "no phone number"
 msgstr "keine Telefonnummer"
 
-#: src/hermitcrm/seqrun.py:223
+#: src/hermitcrm/seqrun.py:251
 msgid "no LinkedIn profile"
 msgstr "kein LinkedIn-Profil"
 
-#: src/hermitcrm/seqrun.py:225
+#: src/hermitcrm/seqrun.py:253
 msgid "no phone number with a country code"
 msgstr "keine Telefonnummer mit Ländervorwahl"
 
-#: src/hermitcrm/seqrun.py:257
+#: src/hermitcrm/seqrun.py:285
 msgid "not in the CRM"
 msgstr "nicht im CRM"
 
-#: src/hermitcrm/seqrun.py:261
+#: src/hermitcrm/seqrun.py:289
 #, python-format
 msgid "already in a sequence (%(id)s)"
 msgstr "schon in einer Sequenz (%(id)s)"
 
-#: src/hermitcrm/seqrun.py:283
+#: src/hermitcrm/seqrun.py:311
 #, python-format
 msgid "its company is %(stage)s"
 msgstr "ihre Firma ist %(stage)s"
 
-#: src/hermitcrm/seqrun.py:288
+#: src/hermitcrm/seqrun.py:316
 msgid "over the batch limit"
 msgstr "über der Grenze des Stapels"
 
-#: src/hermitcrm/seqrun.py:302
+#: src/hermitcrm/seqrun.py:330
 msgid "its company already has a contact in this batch"
 msgstr "ihre Firma hat schon einen Kontakt in diesem Stapel"
 
-#: src/hermitcrm/seqrun.py:309
+#: src/hermitcrm/seqrun.py:337
 msgid "every step would be skipped"
 msgstr "jeder Schritt würde übersprungen"
 
-#: src/hermitcrm/seqrun.py:427
+#: src/hermitcrm/seqrun.py:468
 #, python-format
 msgid "%(count)s connect step"
 msgid_plural "%(count)s connect steps"
 msgstr[0] "%(count)s Vernetzungsschritt"
 msgstr[1] "%(count)s Vernetzungsschritte"
 
-#: src/hermitcrm/seqrun.py:429
+#: src/hermitcrm/seqrun.py:470
 #, python-format
 msgid "%(count)s invite left"
 msgid_plural "%(count)s invites left"
 msgstr[0] "%(count)s Einladung übrig"
 msgstr[1] "%(count)s Einladungen übrig"
 
-#: src/hermitcrm/seqrun.py:431
+#: src/hermitcrm/seqrun.py:472
 #, python-format
 msgid ""
 "%(steps)s; about %(about)s will be skipped at the current invite cap (%(invites)s: %(today)s "
@@ -3094,200 +3837,200 @@ msgstr ""
 "%(steps)s; etwa %(about)s werden bei der aktuellen Einladungsgrenze übersprungen (%(invites)s: "
 "%(today)s heute, %(week)s diese Woche)"
 
-#: src/hermitcrm/seqrun.py:511 src/hermitcrm/seqrun.py:514
+#: src/hermitcrm/seqrun.py:552 src/hermitcrm/seqrun.py:555
 #, python-format
 msgid "step %(step)s: no usable draft from the AI: %(why)s"
 msgstr "Schritt %(step)s: kein brauchbarer Entwurf von der KI: %(why)s"
 
-#: src/hermitcrm/seqrun.py:573
+#: src/hermitcrm/seqrun.py:614
 msgid "prepared"
 msgstr "Vorbereiten"
 
-#: src/hermitcrm/seqrun.py:582
+#: src/hermitcrm/seqrun.py:623
 #, python-format
 msgid "preparation failed: %(why)s"
 msgstr "Vorbereitung fehlgeschlagen: %(why)s"
 
-#: src/hermitcrm/seqrun.py:663
+#: src/hermitcrm/seqrun.py:704
 #, python-format
 msgid "Preparing %(id)s"
 msgstr "%(id)s wird vorbereitet"
 
-#: src/hermitcrm/seqrun.py:667 src/hermitcrm/seqrun.py:671
+#: src/hermitcrm/seqrun.py:708 src/hermitcrm/seqrun.py:712
 #, python-format
 msgid "%(id)s: not prepared (%(why)s)"
 msgstr "%(id)s: nicht vorbereitet (%(why)s)"
 
-#: src/hermitcrm/seqrun.py:675
+#: src/hermitcrm/seqrun.py:716
 #, python-format
 msgid "%(id)s: prepared"
 msgstr "%(id)s: vorbereitet"
 
-#: src/hermitcrm/seqrun.py:677
+#: src/hermitcrm/seqrun.py:718
 #, python-format
 msgid "%(id)s: not prepared (it is %(state)s now)"
 msgstr "%(id)s: nicht vorbereitet (jetzt ist es %(state)s)"
 
-#: src/hermitcrm/seqrun.py:680
+#: src/hermitcrm/seqrun.py:721
 msgid "Review them"
 msgstr "In Prüfung ansehen"
 
-#: src/hermitcrm/seqrun.py:721
+#: src/hermitcrm/seqrun.py:762
 #, python-format
 msgid "repeats step %(step)s"
 msgstr "wiederholt Schritt %(step)s"
 
-#: src/hermitcrm/seqrun.py:728
+#: src/hermitcrm/seqrun.py:769
 #, python-format
 msgid "step %(step)s has no text yet: prepare it"
 msgstr "Schritt %(step)s hat noch keinen Text: bereite ihn vor"
 
-#: src/hermitcrm/seqrun.py:767
+#: src/hermitcrm/seqrun.py:808
 msgid "changed since you looked"
 msgstr "hat sich geändert, seit du geschaut hast"
 
-#: src/hermitcrm/seqrun.py:789
+#: src/hermitcrm/seqrun.py:830
 #, python-format
 msgid "Not saved: %(id)s: %(problems)s"
 msgstr "Nicht gespeichert: %(id)s: %(problems)s"
 
-#: src/hermitcrm/seqrun.py:855
+#: src/hermitcrm/seqrun.py:896
 msgid "Not saved: the text is empty"
 msgstr "Nicht gespeichert: Der Text ist leer"
 
-#: src/hermitcrm/seqrun.py:859
+#: src/hermitcrm/seqrun.py:900
 #, python-format
 msgid "no sequence text %(id)r"
 msgstr "kein Sequenztext %(id)r"
 
-#: src/hermitcrm/seqrun.py:861
+#: src/hermitcrm/seqrun.py:902
 msgid "edited"
 msgstr "Bearbeiten"
 
-#: src/hermitcrm/seqrun.py:864
+#: src/hermitcrm/seqrun.py:905
 #, python-format
 msgid "%(id)s: a try to send it may have gone out; look in Sent first"
 msgstr "%(id)s: Ein Sendeversuch könnte schon rausgegangen sein; sieh zuerst in Gesendet nach"
 
-#: src/hermitcrm/seqrun.py:868
+#: src/hermitcrm/seqrun.py:909
 #, python-format
 msgid "%(id)s is %(state)s; only a text not sent yet can be edited"
 msgstr "%(id)s ist %(state)s; bearbeiten lässt sich nur ein Text, der noch nicht gesendet ist"
 
-#: src/hermitcrm/seqrun.py:872 src/hermitcrm/seqrun.py:1708
+#: src/hermitcrm/seqrun.py:913 src/hermitcrm/seqrun.py:1749
 #, python-format
 msgid "step %(step)s is already done or skipped"
 msgstr "Schritt %(step)s ist schon erledigt oder übersprungen"
 
-#: src/hermitcrm/seqrun.py:932 src/hermitcrm/seqrun.py:1271
+#: src/hermitcrm/seqrun.py:973 src/hermitcrm/seqrun.py:1312
 msgid "approved"
 msgstr "Freigeben"
 
-#: src/hermitcrm/seqrun.py:935 src/hermitcrm/seqrun.py:1273
+#: src/hermitcrm/seqrun.py:976 src/hermitcrm/seqrun.py:1314
 msgid "not approved: the texts changed since you read them; look again"
 msgstr ""
 "nicht freigegeben: die Texte haben sich geändert, seit du sie gelesen hast; sieh sie dir noch "
 "einmal an"
 
-#: src/hermitcrm/seqrun.py:945
+#: src/hermitcrm/seqrun.py:986
 #, python-format
 msgid "your change to step %(steps)s is saved, but %(why)s"
 msgstr "deine Änderung an Schritt %(steps)s ist gespeichert, aber %(why)s"
 
-#: src/hermitcrm/seqrun.py:960
+#: src/hermitcrm/seqrun.py:1001
 msgid "regenerated"
 msgstr "Neu entwerfen"
 
-#: src/hermitcrm/seqrun.py:963
+#: src/hermitcrm/seqrun.py:1004
 #, python-format
 msgid "step %(step)s has no text to regenerate"
 msgstr "Schritt %(step)s hat keinen Text zum Neuentwerfen"
 
-#: src/hermitcrm/seqrun.py:967
+#: src/hermitcrm/seqrun.py:1008
 #, python-format
 msgid "item %(id)s is missing"
 msgstr "Element %(id)s fehlt"
 
-#: src/hermitcrm/seqrun.py:969
+#: src/hermitcrm/seqrun.py:1010
 #, python-format
 msgid "step %(step)s is a template text: edit it instead"
 msgstr "Schritt %(step)s ist ein Vorlagentext: bearbeite ihn stattdessen"
 
-#: src/hermitcrm/seqrun.py:972
+#: src/hermitcrm/seqrun.py:1013
 #, python-format
 msgid "%(id)s is %(state)s"
 msgstr "%(id)s ist %(state)s"
 
-#: src/hermitcrm/seqrun.py:1001
+#: src/hermitcrm/seqrun.py:1042
 msgid "it changed while the new text was being written; nothing was saved"
 msgstr "es hat sich geändert, während der neue Text geschrieben wurde; nichts wurde gespeichert"
 
-#: src/hermitcrm/seqrun.py:1060
+#: src/hermitcrm/seqrun.py:1101
 #, python-format
 msgid "In sequence %(name)s: being prepared"
 msgstr "In Sequenz %(name)s: wird vorbereitet"
 
-#: src/hermitcrm/seqrun.py:1062
+#: src/hermitcrm/seqrun.py:1103
 #, python-format
 msgid "In sequence %(name)s: in review"
 msgstr "In Sequenz %(name)s: in Prüfung"
 
-#: src/hermitcrm/seqrun.py:1064
+#: src/hermitcrm/seqrun.py:1105
 #, python-format
 msgid "step %(step)s of %(of)s"
 msgstr "Schritt %(step)s von %(of)s"
 
-#: src/hermitcrm/seqrun.py:1067
+#: src/hermitcrm/seqrun.py:1108
 #, python-format
 msgid "In sequence %(name)s: %(step)s, paused until %(day)s (out of office)"
 msgstr "In Sequenz %(name)s: %(step)s, pausiert bis %(day)s (Abwesenheit)"
 
-#: src/hermitcrm/seqrun.py:1070
+#: src/hermitcrm/seqrun.py:1111
 #, python-format
 msgid "In sequence %(name)s: %(step)s, paused: %(why)s"
 msgstr "In Sequenz %(name)s: %(step)s, pausiert: %(why)s"
 
-#: src/hermitcrm/seqrun.py:1071
+#: src/hermitcrm/seqrun.py:1112
 msgid "by you"
 msgstr "von dir"
 
-#: src/hermitcrm/seqrun.py:1074
+#: src/hermitcrm/seqrun.py:1115
 #, python-format
 msgid "In sequence %(name)s: %(step)s, nothing left to do"
 msgstr "In Sequenz %(name)s: %(step)s, nichts mehr zu tun"
 
-#: src/hermitcrm/seqrun.py:1081
+#: src/hermitcrm/seqrun.py:1122
 #, python-format
 msgid "In sequence %(name)s: %(step)s, next: %(kind)s on %(day)s"
 msgstr "In Sequenz %(name)s: %(step)s, als Nächstes: %(kind)s am %(day)s"
 
-#: src/hermitcrm/seqrun.py:1083
+#: src/hermitcrm/seqrun.py:1124
 #, python-format
 msgid "In sequence %(name)s: %(step)s, next: %(kind)s"
 msgstr "In Sequenz %(name)s: %(step)s, als Nächstes: %(kind)s"
 
-#: src/hermitcrm/seqrun.py:1155
+#: src/hermitcrm/seqrun.py:1196
 #, python-format
 msgid "no enrolment %(id)r (or its file cannot be read: hermitcrm check)"
 msgstr "keine Aufnahme %(id)r (oder ihre Datei ist nicht lesbar: hermitcrm check)"
 
-#: src/hermitcrm/seqrun.py:1163
+#: src/hermitcrm/seqrun.py:1204
 #, python-format
 msgid "%(id)s is %(state)s; only an enrolment that is %(states)s can be %(doing)s"
 msgstr "%(id)s ist %(state)s; nur eine Aufnahme, die %(states)s ist, kann %(doing)s werden"
 
-#: src/hermitcrm/seqrun.py:1238 src/hermitcrm/seqrun.py:1277 src/hermitcrm/seqrun.py:1283
-#: src/hermitcrm/seqrun.py:1285 src/hermitcrm/seqrun.py:1288
+#: src/hermitcrm/seqrun.py:1279 src/hermitcrm/seqrun.py:1318 src/hermitcrm/seqrun.py:1324
+#: src/hermitcrm/seqrun.py:1326 src/hermitcrm/seqrun.py:1329
 #, python-format
 msgid "not approved: %(why)s"
 msgstr "nicht freigegeben: %(why)s"
 
-#: src/hermitcrm/seqrun.py:1292
+#: src/hermitcrm/seqrun.py:1333
 #, python-format
 msgid "not approved: item %(id)s is missing"
 msgstr "nicht freigegeben: Element %(id)s fehlt"
 
-#: src/hermitcrm/seqrun.py:1297 src/hermitcrm/seqrun.py:1385
+#: src/hermitcrm/seqrun.py:1338 src/hermitcrm/seqrun.py:1426
 #, python-format
 msgid ""
 "not approved, a check fails:\n"
@@ -3296,21 +4039,21 @@ msgstr ""
 "nicht freigegeben, eine Prüfung schlägt fehl:\n"
 "%(problems)s"
 
-#: src/hermitcrm/seqrun.py:1301
+#: src/hermitcrm/seqrun.py:1342
 #, python-format
 msgid "not approved: %(id)s is %(state)s"
 msgstr "nicht freigegeben: %(id)s ist %(state)s"
 
-#: src/hermitcrm/seqrun.py:1334
+#: src/hermitcrm/seqrun.py:1375
 #, python-format
 msgid "not approved: no mailbox in pool '%(pool)s' (Settings > Sending > Mailboxes)"
 msgstr "nicht freigegeben: kein Postfach im Pool '%(pool)s' (Einstellungen > Versand > Postfächer)"
 
-#: src/hermitcrm/seqrun.py:1368
+#: src/hermitcrm/seqrun.py:1409
 msgid "approved again"
 msgstr "Erneut freigeben"
 
-#: src/hermitcrm/seqrun.py:1381
+#: src/hermitcrm/seqrun.py:1422
 #, python-format
 msgid ""
 "the texts changed again since you read them: run hermitcrm sequence reapprove %(id)s to read them"
@@ -3319,34 +4062,34 @@ msgstr ""
 "die Texte haben sich erneut geändert, seit du sie gelesen hast: führe hermitcrm sequence "
 "reapprove %(id)s aus, um sie noch einmal zu lesen"
 
-#: src/hermitcrm/seqrun.py:1410
+#: src/hermitcrm/seqrun.py:1451
 #, python-format
 msgid "say why with one of: %(reasons)s"
 msgstr "sag warum mit einem von: %(reasons)s"
 
-#: src/hermitcrm/seqrun.py:1416
+#: src/hermitcrm/seqrun.py:1457
 msgid "declined"
 msgstr "Ablehnen"
 
-#: src/hermitcrm/seqrun.py:1438 src/hermitcrm/seqrun.py:1663 src/hermitcrm/templates/outreach.html:77
+#: src/hermitcrm/seqrun.py:1479 src/hermitcrm/seqrun.py:1704 src/hermitcrm/templates/outreach.html:77
 #: src/hermitcrm/templates/outreach.html:86
 msgid "paused"
 msgstr "pausiert"
 
-#: src/hermitcrm/seqrun.py:1440
+#: src/hermitcrm/seqrun.py:1481
 msgid "paused by you"
 msgstr "von dir pausiert"
 
-#: src/hermitcrm/seqrun.py:1472
+#: src/hermitcrm/seqrun.py:1513
 #, python-format
 msgid "out of office until %(day)s"
 msgstr "Abwesenheit bis %(day)s"
 
-#: src/hermitcrm/seqrun.py:1473
+#: src/hermitcrm/seqrun.py:1514
 msgid "out of office: they may have left the company"
 msgstr "Abwesenheit: die Person hat die Firma vielleicht verlassen"
 
-#: src/hermitcrm/seqrun.py:1506
+#: src/hermitcrm/seqrun.py:1547
 #, python-format
 msgid ""
 "%(count)s text changed outside the app: read and approve it again (Needs you on the Sequences "
@@ -3361,200 +4104,200 @@ msgstr[1] ""
 "%(count)s Texte wurden außerhalb der App geändert: lies sie und gib sie erneut frei (Braucht dich"
 " auf der Seite Sequenzen, oder hermitcrm sequence reapprove %(id)s)"
 
-#: src/hermitcrm/seqrun.py:1537
+#: src/hermitcrm/seqrun.py:1578
 msgid "resumed"
 msgstr "Fortsetzen"
 
-#: src/hermitcrm/seqrun.py:1588
+#: src/hermitcrm/seqrun.py:1629
 #, python-format
 msgid "the reason is one of %(reasons)s"
 msgstr "der Grund ist einer von %(reasons)s"
 
-#: src/hermitcrm/seqrun.py:1594
+#: src/hermitcrm/seqrun.py:1635
 #, python-format
 msgid "%(id)s is %(state)s already"
 msgstr "%(id)s ist bereits %(state)s"
 
-#: src/hermitcrm/seqrun.py:1661
+#: src/hermitcrm/seqrun.py:1702
 #, python-format
 msgid "%(count)s sequence %(word)s (%(name)s is %(stage)s)"
 msgid_plural "%(count)s sequences %(word)s (%(name)s is %(stage)s)"
 msgstr[0] "%(count)s Sequenz %(word)s (%(name)s ist %(stage)s)"
 msgstr[1] "%(count)s Sequenzen %(word)s (%(name)s ist %(stage)s)"
 
-#: src/hermitcrm/seqrun.py:1663
+#: src/hermitcrm/seqrun.py:1704
 msgid "stopped"
 msgstr "gestoppt"
 
-#: src/hermitcrm/seqrun.py:1718
+#: src/hermitcrm/seqrun.py:1759
 #, python-format
 msgid "step %(step)s is not the step that is due"
 msgstr "Schritt %(step)s ist nicht der Schritt, der fällig ist"
 
-#: src/hermitcrm/seqrun.py:1721 src/hermitcrm/seqrun.py:1743
+#: src/hermitcrm/seqrun.py:1762 src/hermitcrm/seqrun.py:1784
 #, python-format
 msgid "step %(step)s is not a step you can tick off"
 msgstr "Schritt %(step)s ist kein Schritt, den du abhaken kannst"
 
-#: src/hermitcrm/seqrun.py:1738 src/hermitcrm/templates/sequence_card.html:12
+#: src/hermitcrm/seqrun.py:1779 src/hermitcrm/templates/sequence_card.html:12
 msgid "skipped"
 msgstr "übersprungen"
 
-#: src/hermitcrm/seqrun.py:1738
+#: src/hermitcrm/seqrun.py:1779
 msgid "ticked off"
 msgstr "Abhaken"
 
-#: src/hermitcrm/seqrun.py:1747
+#: src/hermitcrm/seqrun.py:1788
 msgid "is an email: send it (Send now) or log the mail you sent, or skip the step"
 msgstr ""
 "ist eine E-Mail: sende sie (Jetzt senden) oder erfasse die Mail, die du gesendet hast, oder "
 "überspringe den Schritt"
 
-#: src/hermitcrm/seqrun.py:1749
+#: src/hermitcrm/seqrun.py:1790
 msgid "is a linkedin step: mark it on the LinkedIn session, or skip the step"
 msgstr "ist ein LinkedIn-Schritt: markiere ihn in der LinkedIn-Sitzung, oder überspringe den Schritt"
 
-#: src/hermitcrm/seqrun.py:1751
+#: src/hermitcrm/seqrun.py:1792
 msgid "is a whatsapp step: open WhatsApp, send it and press Sent, or skip the step"
 msgstr ""
 "ist ein WhatsApp-Schritt: öffne WhatsApp, sende sie und drücke Gesendet, oder überspringe den "
 "Schritt"
 
-#: src/hermitcrm/seqrun.py:1753
+#: src/hermitcrm/seqrun.py:1794
 msgid "cannot be ticked off"
 msgstr "lässt sich nicht abhaken"
 
-#: src/hermitcrm/seqrun.py:1761
+#: src/hermitcrm/seqrun.py:1802
 msgid "skipped by you"
 msgstr "von dir übersprungen"
 
-#: src/hermitcrm/seqrun.py:1787
+#: src/hermitcrm/seqrun.py:1828
 #, python-format
 msgid "its mailbox could not be checked (%(error)s)"
 msgstr "ihr Postfach konnte nicht geprüft werden (%(error)s)"
 
-#: src/hermitcrm/seqrun.py:1798
+#: src/hermitcrm/seqrun.py:1839
 #, python-format
 msgid "the checks could not run: %(error)s"
 msgstr "die Prüfungen konnten nicht laufen: %(error)s"
 
-#: src/hermitcrm/seqrun.py:1816
+#: src/hermitcrm/seqrun.py:1857
 msgid "marked sent"
 msgstr "Als gesendet markieren"
 
-#: src/hermitcrm/seqrun.py:1819
+#: src/hermitcrm/seqrun.py:1860
 #, python-format
 msgid "step %(step)s is not a WhatsApp step"
 msgstr "Schritt %(step)s ist kein WhatsApp-Schritt"
 
-#: src/hermitcrm/seqrun.py:1823
+#: src/hermitcrm/seqrun.py:1864
 #, python-format
 msgid "step %(step)s has no WhatsApp message ready"
 msgstr "Schritt %(step)s hat keine WhatsApp-Nachricht bereit"
 
-#: src/hermitcrm/seqrun.py:1827
+#: src/hermitcrm/seqrun.py:1868
 #, python-format
 msgid "not logged: %(why)s%(extra)s"
 msgstr "nicht erfasst: %(why)s%(extra)s"
 
-#: src/hermitcrm/seqrun.py:1828
+#: src/hermitcrm/seqrun.py:1869
 msgid "; if you sent it anyway, log it on their page"
 msgstr "; wenn du sie trotzdem gesendet hast, erfasse sie auf ihrer Seite"
 
-#: src/hermitcrm/seqrun.py:2030
+#: src/hermitcrm/seqrun.py:2071
 #, python-format
 msgid "%(id)s is not waiting to go out (%(state)s)"
 msgstr "%(id)s wartet nicht auf den Versand (%(state)s)"
 
-#: src/hermitcrm/seqrun.py:2031
+#: src/hermitcrm/seqrun.py:2072
 msgid "missing"
 msgstr "fehlt"
 
-#: src/hermitcrm/seqrun.py:2171
+#: src/hermitcrm/seqrun.py:2212
 #, python-format
 msgid "its sequence %(id)s is missing"
 msgstr "ihre Sequenz %(id)s fehlt"
 
-#: src/hermitcrm/seqrun.py:2173
+#: src/hermitcrm/seqrun.py:2214
 #, python-format
 msgid "its sequence is %(state)s"
 msgstr "ihre Sequenz ist %(state)s"
 
-#: src/hermitcrm/seqrun.py:2176
+#: src/hermitcrm/seqrun.py:2217
 msgid "it is not this step's turn in its sequence"
 msgstr "in ihrer Sequenz ist nicht dieser Schritt an der Reihe"
 
-#: src/hermitcrm/seqrun.py:2180
+#: src/hermitcrm/seqrun.py:2221
 #, python-format
 msgid "its sequence stopped (%(reason)s)"
 msgstr "ihre Sequenz wurde gestoppt (%(reason)s)"
 
-#: src/hermitcrm/seqrun.py:2182
+#: src/hermitcrm/seqrun.py:2223
 msgid "its sequence is paused"
 msgstr "ihre Sequenz ist pausiert"
 
-#: src/hermitcrm/seqrun.py:2187
+#: src/hermitcrm/seqrun.py:2228
 #, python-format
 msgid "step %(step)s of its sequence is %(state)s now"
 msgstr "Schritt %(step)s ihrer Sequenz ist jetzt %(state)s"
 
-#: src/hermitcrm/seqrun.py:2188
+#: src/hermitcrm/seqrun.py:2229
 msgid "gone"
 msgstr "weg"
 
-#: src/hermitcrm/seqrun.py:2206
+#: src/hermitcrm/seqrun.py:2247
 msgid "found in the sending mailbox"
 msgstr "im Sendepostfach gefunden"
 
-#: src/hermitcrm/seqrun.py:2268
+#: src/hermitcrm/seqrun.py:2309
 #, python-format
 msgid "waiting on mailbox %(box)s: it is not in config.toml any more"
 msgstr "wartet auf Postfach %(box)s: es steht nicht mehr in der config.toml"
 
-#: src/hermitcrm/seqrun.py:2271
+#: src/hermitcrm/seqrun.py:2312
 #, python-format
 msgid "waiting on mailbox %(box)s: %(why)s"
 msgstr "wartet auf Postfach %(box)s: %(why)s"
 
-#: src/hermitcrm/seqrun.py:2290
+#: src/hermitcrm/seqrun.py:2331
 msgid "the send_from mailbox"
 msgstr "das send_from-Postfach"
 
-#: src/hermitcrm/seqrun.py:2294 src/hermitcrm/templates/report_sections.html:99
+#: src/hermitcrm/seqrun.py:2335 src/hermitcrm/templates/report_sections.html:99
 msgid "mailbox"
 msgstr "Postfach"
 
-#: src/hermitcrm/seqrun.py:2295
+#: src/hermitcrm/seqrun.py:2336
 msgid "it is not in config.toml any more"
 msgstr "es steht nicht mehr in der config.toml"
 
-#: src/hermitcrm/seqrun.py:2368
+#: src/hermitcrm/seqrun.py:2409
 msgid "moved to another mailbox"
 msgstr "In ein anderes Postfach verschieben"
 
-#: src/hermitcrm/seqrun.py:2370
+#: src/hermitcrm/seqrun.py:2411
 msgid "there is no mailboxes list in config.toml, so there is no other mailbox to move it to"
 msgstr ""
 "es gibt keine Postfachliste in der config.toml, also kein anderes Postfach, wohin sie verschoben "
 "werden könnte"
 
-#: src/hermitcrm/seqrun.py:2375
+#: src/hermitcrm/seqrun.py:2416
 #, python-format
 msgid "no mailbox %(id)r in config.toml (there are: %(ids)s)"
 msgstr "kein Postfach %(id)r in der config.toml (vorhanden: %(ids)s)"
 
-#: src/hermitcrm/seqrun.py:2379
+#: src/hermitcrm/seqrun.py:2420
 #, python-format
 msgid "mailbox %(box)s is in pool '%(box_pool)s'; %(id)s goes from pool '%(pool)s'"
 msgstr "Postfach %(box)s ist im Pool '%(box_pool)s'; %(id)s geht aus dem Pool '%(pool)s'"
 
-#: src/hermitcrm/seqrun.py:2385
+#: src/hermitcrm/seqrun.py:2426
 msgid "not moved: its open tries changed since you read them; look again"
 msgstr ""
 "nicht verschoben: ihre offenen Versuche haben sich geändert, seit du sie gelesen hast; sieh sie "
 "dir noch einmal an"
 
-#: src/hermitcrm/seqrun.py:2395
+#: src/hermitcrm/seqrun.py:2436
 #, python-format
 msgid ""
 "not moved: step %(step)s may have gone out from %(where)s, and its Sent folder could not be read "
@@ -3563,64 +4306,194 @@ msgstr ""
 "nicht verschoben: Schritt %(step)s könnte von %(where)s rausgegangen sein, und sein Gesendet-"
 "Ordner konnte nicht gelesen werden (%(why)s); %(check)s"
 
-#: src/hermitcrm/seqrun.py:2398
+#: src/hermitcrm/seqrun.py:2439
 #, python-format
 msgid "check Sent in %(box)s yourself, then Move with I checked"
 msgstr "prüfe Gesendet in %(box)s selbst, dann Verschieben mit Ich habe geprüft"
 
-#: src/hermitcrm/seqrun.py:2404
+#: src/hermitcrm/seqrun.py:2445
 #, python-format
 msgid "%(id)s already goes from mailbox %(box)s"
 msgstr "%(id)s geht schon über Postfach %(box)s"
 
-#: src/hermitcrm/seqrun.py:2411
+#: src/hermitcrm/seqrun.py:2452
 #, python-format
 msgid "step %(step)s: %(where)s; it was not sent"
 msgstr "Schritt %(step)s: %(where)s; er wurde nicht gesendet"
 
-#: src/hermitcrm/seqrun.py:2413
+#: src/hermitcrm/seqrun.py:2454
 #, python-format
 msgid "you checked Sent in %(where)s"
 msgstr "du hast Gesendet in %(where)s geprüft"
 
-#: src/hermitcrm/seqrun.py:2415
+#: src/hermitcrm/seqrun.py:2456
 #, python-format
 msgid "its earlier try is not in Sent in %(where)s"
 msgstr "ihr früherer Versuch steht nicht in Gesendet in %(where)s"
 
-#: src/hermitcrm/seqrun.py:2425
+#: src/hermitcrm/seqrun.py:2466
 #, python-format
 msgid "step %(step)s was in Sent in %(where)s: logged as sent"
 msgstr "Schritt %(step)s war in Gesendet in %(where)s: als gesendet erfasst"
 
-#: src/hermitcrm/seqrun.py:2454
+#: src/hermitcrm/seqrun.py:2495
 #, python-format
 msgid "step %(step)s starts a new thread from %(addr)s (no In-Reply-To"
 msgstr "Schritt %(step)s beginnt einen neuen Thread von %(addr)s (kein In-Reply-To"
 
-#: src/hermitcrm/seqrun.py:2460
+#: src/hermitcrm/seqrun.py:2501
 msgid "; its subject loses its 'Re: '"
 msgstr "; sein Betreff verliert das 'Re: '"
 
-#: src/hermitcrm/seqrun.py:2480
+#: src/hermitcrm/seqrun.py:2521
 msgid "resumed: nothing of it needs approving again"
 msgstr "fortgesetzt: nichts davon muss erneut freigegeben werden"
 
-#: src/hermitcrm/seqrun.py:2481
+#: src/hermitcrm/seqrun.py:2522
 #, python-format
 msgid "moved to mailbox %(box)s (%(addr)s)"
 msgstr "in Postfach %(box)s verschoben (%(addr)s)"
 
-#: src/hermitcrm/seqrun.py:2484
+#: src/hermitcrm/seqrun.py:2525
 msgid "read and approve its texts again (Needs you); nothing of it is sent before you do"
 msgstr ""
 "lies ihre Texte und gib sie erneut frei (Braucht dich); nichts davon wird gesendet, bevor du das "
 "tust"
 
-#: src/hermitcrm/seqtoday.py:84 src/hermitcrm/templates/report_sections.html:89
+#: src/hermitcrm/seqtoday.py:35
+msgid "Sequence steps due"
+msgstr "Fällige Sequenzschritte"
+
+#: src/hermitcrm/seqtoday.py:59
+#, python-format
+msgid "%(why)s: read it and approve it again on %(url)s"
+msgstr "%(why)s: lies ihn und gib ihn unter %(url)s erneut frei"
+
+#: src/hermitcrm/seqtoday.py:61
+#, python-format
+msgid "; held: %(why)s"
+msgstr "; zurückgehalten: %(why)s"
+
+#: src/hermitcrm/seqtoday.py:76 src/hermitcrm/templates/outreach.html:474
+#: src/hermitcrm/templates/outreach.html:523 src/hermitcrm/templates/outreach.html:566
+msgid "Skip"
+msgstr "Überspringen"
+
+#: src/hermitcrm/seqtoday.py:81 src/hermitcrm/seqtoday.py:82 src/hermitcrm/templates/contact.html:49
+msgid "Call"
+msgstr "Anrufen"
+
+#: src/hermitcrm/seqtoday.py:85 src/hermitcrm/templates/report_sections.html:89
 #: src/hermitcrm/templates/sequence_card.html:51
 msgid "unreliable"
 msgstr "unzuverlässig"
+
+#: src/hermitcrm/seqtoday.py:87
+msgid "Task"
+msgstr "Aufgabe"
+
+#: src/hermitcrm/seqtoday.py:90
+msgid "WhatsApp message"
+msgstr "WhatsApp-Nachricht"
+
+#: src/hermitcrm/seqtoday.py:95
+msgid "; no phone number with a country code"
+msgstr "; keine Telefonnummer mit Ländervorwahl"
+
+#: src/hermitcrm/seqtoday.py:100
+msgid "Open WhatsApp"
+msgstr "WhatsApp öffnen"
+
+#: src/hermitcrm/seqtoday.py:102 src/hermitcrm/templates/outreach_linkedin.html:35
+#: src/hermitcrm/templates/report_sections.html:67 src/hermitcrm/templates/sequence_edit.html:77
+#: src/hermitcrm/web.py:5391
+msgid "Sent"
+msgstr "Gesendet"
+
+#: src/hermitcrm/seqtoday.py:108
+msgid "LinkedIn connection request"
+msgstr "LinkedIn-Kontaktanfrage"
+
+#: src/hermitcrm/seqtoday.py:109
+msgid "LinkedIn message"
+msgstr "LinkedIn-Nachricht"
+
+#: src/hermitcrm/seqtoday.py:110 src/hermitcrm/templates/outreach.html:100
+#: src/hermitcrm/templates/outreach_linkedin.html:4 src/hermitcrm/templates/outreach_linkedin.html:6
+msgid "LinkedIn session"
+msgstr "LinkedIn-Sitzung"
+
+#: src/hermitcrm/seqtoday.py:117
+#, python-format
+msgid "Email: %(subject)s"
+msgstr "E-Mail: %(subject)s"
+
+#: src/hermitcrm/seqtoday.py:118
+msgid "Email"
+msgstr "E-Mail"
+
+#: src/hermitcrm/seqtoday.py:122 src/hermitcrm/templates/outreach.html:447
+#: src/hermitcrm/templates/outreach.html:497 src/hermitcrm/templates/outreach.html:541
+msgid "Send now"
+msgstr "Jetzt senden"
+
+#: src/hermitcrm/seqtoday.py:126 src/hermitcrm/templates/outreach.html:505
+#: src/hermitcrm/templates/outreach.html:512
+msgid "Open in mail"
+msgstr "In Mail öffnen"
+
+#: src/hermitcrm/seqtoday.py:127 src/hermitcrm/templates/outreach.html:507
+#: src/hermitcrm/templates/outreach.html:513
+msgid "Log it"
+msgstr "Protokollieren"
+
+#: src/hermitcrm/seqtoday.py:133
+#, python-format
+msgid "Step %(n)s of %(total)s of %(name)s"
+msgstr "Schritt %(n)s von %(total)s aus „%(name)s“"
+
+#: src/hermitcrm/seqtoday.py:136
+#, python-format
+msgid ", due since %(date)s"
+msgstr ", fällig seit %(date)s"
+
+#: src/hermitcrm/seqtoday.py:190
+#, python-format
+msgid "%(count)s enrolment to review"
+msgid_plural "%(count)s enrolments to review"
+msgstr[0] "%(count)s Aufnahme zu prüfen"
+msgstr[1] "%(count)s Aufnahmen zu prüfen"
+
+#: src/hermitcrm/seqtoday.py:192
+msgid "Read the texts and approve them; nothing goes out before you do"
+msgstr "Lies die Texte und gib sie frei; vorher geht nichts raus"
+
+#: src/hermitcrm/pages/sequences.py:509 src/hermitcrm/seqtoday.py:194
+#: src/hermitcrm/templates/sequences.html:69 src/hermitcrm/templates/sequences.html:158
+#: src/hermitcrm/templates/sequences_approve_ready.html:7
+msgid "Review"
+msgstr "Prüfung"
+
+#: src/hermitcrm/seqtoday.py:198
+#, python-format
+msgid "%(count)s sequence needs you"
+msgid_plural "%(count)s sequences need you"
+msgstr[0] "%(count)s Sequenz braucht dich"
+msgstr[1] "%(count)s Sequenzen brauchen dich"
+
+#: src/hermitcrm/seqtoday.py:200
+msgid "Paused, or waiting on a mailbox that cannot send: resume, move to another mailbox or stop it"
+msgstr ""
+"Pausiert, oder wartet auf ein Postfach, das nicht senden kann: fortsetzen, in ein anderes "
+"Postfach verschieben oder stoppen"
+
+#: src/hermitcrm/seqtoday.py:202
+msgid "Paused: a mail was held, or you paused it; resume or stop it"
+msgstr "Pausiert: eine Mail wurde zurückgehalten, oder du hast pausiert; fortsetzen oder stoppen"
+
+#: src/hermitcrm/seqtoday.py:204
+msgid "See them"
+msgstr "Ansehen"
 
 #: src/hermitcrm/store.py:304
 #, python-format
@@ -3708,7 +4581,7 @@ msgstr "unbekannt: %(label)s %(value)r (erlaubt: %(choices)s)"
 msgid "unknown task type %(value)r (allowed: %(allowed)s)"
 msgstr "unbekannte Aufgabenart %(value)r (erlaubt: %(allowed)s)"
 
-#: src/hermitcrm/store.py:1020 src/hermitcrm/store.py:1103 src/hermitcrm/web.py:3484
+#: src/hermitcrm/store.py:1020 src/hermitcrm/store.py:1103 src/hermitcrm/web.py:3487
 msgid "name is required"
 msgstr "Name ist erforderlich"
 
@@ -3727,8 +4600,8 @@ msgstr "ein Grund ist nötig, um Firmen nach %(stage)s zu verschieben"
 msgid "unknown contact %(contact)r for %(record)r"
 msgstr "unbekannter Kontakt %(contact)r für %(record)r"
 
-#: src/hermitcrm/store.py:1439 src/hermitcrm/store.py:1521 src/hermitcrm/web.py:3254
-#: src/hermitcrm/web.py:3271
+#: src/hermitcrm/store.py:1439 src/hermitcrm/store.py:1521 src/hermitcrm/web.py:3257
+#: src/hermitcrm/web.py:3274
 msgid "that task is no longer there; reload the page"
 msgstr "diese Aufgabe ist nicht mehr da; lade die Seite neu"
 
@@ -3785,140 +4658,137 @@ msgstr "Datum ist erforderlich"
 msgid "direction is required"
 msgstr "Richtung ist erforderlich"
 
-#: src/hermitcrm/today.py:182
+#: src/hermitcrm/today.py:65
 msgid "Overdue tasks"
 msgstr "Überfällige Aufgaben"
 
-#: src/hermitcrm/pages/live_sync.py:188 src/hermitcrm/templates/mailboxes.html:16
+#: src/hermitcrm/pages/live_sync.py:189 src/hermitcrm/templates/mailboxes.html:16
 #: src/hermitcrm/templates/outreach_linkedin.html:9 src/hermitcrm/templates/today_page.html:3
-#: src/hermitcrm/templates/today_page.html:5 src/hermitcrm/today.py:183
+#: src/hermitcrm/templates/today_page.html:5 src/hermitcrm/today.py:66 src/hermitcrm/today.py:67
+#: src/hermitcrm/web.py:317
 msgid "Today"
 msgstr "Heute"
 
-#: src/hermitcrm/today.py:184
+#: src/hermitcrm/today.py:68 src/hermitcrm/today.py:69
 msgid "Prepared for you"
 msgstr "Für dich vorbereitet"
 
-#: src/hermitcrm/today.py:185 src/hermitcrm/today.py:325
+#: src/hermitcrm/today.py:70 src/hermitcrm/today.py:316
 msgid "Due today"
 msgstr "Heute fällig"
 
-#: src/hermitcrm/today.py:186
+#: src/hermitcrm/today.py:71
 msgid "Waiting on them"
 msgstr "Warten auf sie"
 
-#: src/hermitcrm/today.py:187
+#: src/hermitcrm/today.py:72
 msgid "Keep in touch"
 msgstr "Kontakt halten"
 
 #: src/hermitcrm/templates/contact.html:126 src/hermitcrm/templates/macros.html:611
-#: src/hermitcrm/today.py:188
+#: src/hermitcrm/today.py:75
 msgid "More"
 msgstr "Mehr"
 
-#: src/hermitcrm/today.py:241
+#: src/hermitcrm/today.py:232
 msgid "overdue"
 msgstr "überfällig"
 
-#: src/hermitcrm/today.py:241
+#: src/hermitcrm/today.py:232
 msgid "due today"
 msgstr "heute fällig"
 
-#: src/hermitcrm/today.py:243
+#: src/hermitcrm/today.py:234
 #, python-format
 msgid "; and %(count)s more %(word)s here: %(names)s"
 msgstr "; und %(count)s weitere %(word)s hier: %(names)s"
 
-#: src/hermitcrm/today.py:281
+#: src/hermitcrm/today.py:272
 #, python-format
 msgid "%(who)s wrote %(ago)s, no reply from you"
 msgstr "%(who)s hat %(ago)s geschrieben, keine Antwort von dir"
 
-#: src/hermitcrm/today.py:282
+#: src/hermitcrm/today.py:273
 msgid "They"
 msgstr "Sie"
 
-#: src/hermitcrm/templates/board.html:20 src/hermitcrm/today.py:283
+#: src/hermitcrm/templates/board.html:20 src/hermitcrm/today.py:274
 msgid "Log a reply"
 msgstr "Antwort erfassen"
 
-#: src/hermitcrm/today.py:285
+#: src/hermitcrm/today.py:276
 #, python-format
 msgid "You wrote %(who)s %(ago)s, nothing back"
 msgstr "Du hast %(who)s %(ago)s geschrieben, nichts zurück"
 
-#: src/hermitcrm/today.py:287
+#: src/hermitcrm/today.py:278
 msgid "Log a follow-up"
 msgstr "Follow-up erfassen"
 
-#: src/hermitcrm/today.py:293
+#: src/hermitcrm/today.py:284
 msgid "Open the message"
 msgstr "Nachricht öffnen"
 
-#: src/hermitcrm/today.py:321
+#: src/hermitcrm/today.py:312
 #, python-format
 msgid "%(days)s day overdue (due %(date)s)"
 msgid_plural "%(days)s days overdue (due %(date)s)"
 msgstr[0] "%(days)s Tag überfällig (fällig am %(date)s)"
 msgstr[1] "%(days)s Tage überfällig (fällig am %(date)s)"
 
-#: src/hermitcrm/today.py:346
+#: src/hermitcrm/today.py:337
 msgid "All day"
 msgstr "Ganztägig"
 
-#: src/hermitcrm/today.py:349
+#: src/hermitcrm/today.py:340
 msgid "Meeting today"
 msgstr "Heute ein Termin"
 
-#: src/hermitcrm/today.py:350
+#: src/hermitcrm/today.py:341
 #, python-format
 msgid ", also with %(others)s"
 msgstr ", außerdem mit %(others)s"
 
-#: src/hermitcrm/today.py:371
+#: src/hermitcrm/today.py:362
 #, python-format
 msgid "from %(routine)s"
 msgstr "von %(routine)s"
 
-#: src/hermitcrm/today.py:375
+#: src/hermitcrm/today.py:366
 #, python-format
 msgid "%(channel)s draft to %(name)s"
 msgstr "%(channel)s-Entwurf an %(name)s"
 
-#: src/hermitcrm/today.py:376
+#: src/hermitcrm/today.py:367
 msgid "Message"
 msgstr "Nachricht"
 
-#: src/hermitcrm/today.py:379
+#: src/hermitcrm/today.py:370
 msgid "Review the draft"
 msgstr "Entwurf prüfen"
 
-#: src/hermitcrm/today.py:387
+#: src/hermitcrm/today.py:378
 msgid "Read the brief"
 msgstr "Briefing lesen"
 
-#: src/hermitcrm/today.py:405
+#: src/hermitcrm/today.py:396
 #, python-format
 msgid "Keep in touch with %(names)s"
 msgstr "Kontakt halten mit %(names)s"
 
-#: src/hermitcrm/today.py:406
+#: src/hermitcrm/today.py:397
 #, python-format
 msgid "Last spoke %(ago)s (%(summary)s)"
 msgstr "Zuletzt gesprochen %(ago)s (%(summary)s)"
 
-#: src/hermitcrm/today.py:409
+#: src/hermitcrm/today.py:400
 msgid "Log a touch"
 msgstr "Kontaktpunkt erfassen"
 
-#: src/hermitcrm/today.py:426
+#: src/hermitcrm/today.py:417
 #, python-format
 msgid "Due %(date)s"
 msgstr "Fällig am %(date)s"
-
-#: src/hermitcrm/templates/contact.html:13 src/hermitcrm/tracking.py:492
-msgid "yesterday"
-msgstr "gestern"
 
 #: src/hermitcrm/tracking.py:493
 #, python-format
@@ -3979,53 +4849,34 @@ msgstr "bei %(host)s noch keine Version veröffentlicht"
 msgid "could not reach %(host)s to check"
 msgstr "%(host)s zur Prüfung nicht erreichbar"
 
+#: src/hermitcrm/templates/company.html:37 src/hermitcrm/web.py:181
+msgid "Disqualify"
+msgstr "Ausschließen"
+
+#: src/hermitcrm/web.py:181
+msgid "Temp disqualify"
+msgstr "Vorübergehend ausschließen"
+
 #: src/hermitcrm/templates/contact_new.html:43 src/hermitcrm/templates/macros.html:344
 #: src/hermitcrm/templates/routine.html:5 src/hermitcrm/web.py:223 src/hermitcrm/web.py:244
 #: src/hermitcrm/web.py:416
 msgid "name"
 msgstr "Name"
 
-#: src/hermitcrm/templates/company.html:73 src/hermitcrm/templates/macros.html:358
-#: src/hermitcrm/web.py:224 src/hermitcrm/web.py:245 src/hermitcrm/web.py:462
-msgid "country"
-msgstr "Land"
-
-#: src/hermitcrm/templates/calendar.html:79 src/hermitcrm/templates/macros.html:350
-#: src/hermitcrm/templates/report_rows.html:5 src/hermitcrm/templates/report_sections.html:33
-#: src/hermitcrm/templates/report_sections.html:42 src/hermitcrm/templates/report_sections.html:55
-#: src/hermitcrm/templates/report_sections.html:120 src/hermitcrm/templates/settings.html:631
-#: src/hermitcrm/web.py:225 src/hermitcrm/web.py:308 src/hermitcrm/web.py:463
-msgid "stage"
-msgstr "Stufe"
-
-#: src/hermitcrm/templates/company.html:74 src/hermitcrm/templates/macros.html:345
-#: src/hermitcrm/templates/report_sections.html:108 src/hermitcrm/templates/sequence_card.html:82
-#: src/hermitcrm/web.py:226 src/hermitcrm/web.py:246
-msgid "source"
-msgstr "Quelle"
-
-#: src/hermitcrm/templates/company.html:75 src/hermitcrm/web.py:228 src/hermitcrm/web.py:248
-msgid "tags"
-msgstr "Tags"
-
-#: src/hermitcrm/templates/calendar.html:79 src/hermitcrm/web.py:229 src/hermitcrm/web.py:422
+#: src/hermitcrm/templates/calendar.html:79 src/hermitcrm/templates/record.html:258
+#: src/hermitcrm/web.py:229 src/hermitcrm/web.py:422
 msgid "last touch"
 msgstr "letzter Kontaktpunkt"
-
-#: src/hermitcrm/templates/macros.html:391 src/hermitcrm/templates/report_sections.html:116
-#: src/hermitcrm/templates/tasks.html:24 src/hermitcrm/web.py:232
-msgid "next step"
-msgstr "Nächster Schritt"
 
 #: src/hermitcrm/web.py:233
 msgid "next type"
 msgstr "nächster Typ"
 
 #: src/hermitcrm/templates/capture.html:113 src/hermitcrm/templates/macros.html:392
-#: src/hermitcrm/templates/macros.html:562 src/hermitcrm/templates/report_sections.html:116
-#: src/hermitcrm/templates/sequence_card.html:13 src/hermitcrm/templates/sequences.html:95
-#: src/hermitcrm/templates/tasks.html:49 src/hermitcrm/web.py:236 src/hermitcrm/web.py:249
-#: src/hermitcrm/web.py:299
+#: src/hermitcrm/templates/macros.html:562 src/hermitcrm/templates/record.html:174
+#: src/hermitcrm/templates/report_sections.html:116 src/hermitcrm/templates/sequence_card.html:13
+#: src/hermitcrm/templates/sequences.html:95 src/hermitcrm/templates/tasks.html:49
+#: src/hermitcrm/web.py:236 src/hermitcrm/web.py:249 src/hermitcrm/web.py:299
 msgid "due"
 msgstr "fällig"
 
@@ -4038,23 +4889,25 @@ msgid "what"
 msgstr "Was"
 
 #: src/hermitcrm/templates/macros.html:398 src/hermitcrm/templates/macros.html:497
-#: src/hermitcrm/templates/settings.html:485 src/hermitcrm/templates/settings.html:504
-#: src/hermitcrm/templates/tasks.html:50 src/hermitcrm/web.py:303
+#: src/hermitcrm/templates/record.html:175 src/hermitcrm/templates/settings.html:485
+#: src/hermitcrm/templates/settings.html:504 src/hermitcrm/templates/tasks.html:50
+#: src/hermitcrm/web.py:303
 msgid "type"
 msgstr "Typ"
 
-#: src/hermitcrm/web.py:306
+#: src/hermitcrm/templates/record.html:168 src/hermitcrm/web.py:306
 msgid "for"
 msgstr "für"
 
-#: src/hermitcrm/pages/live_sync.py:121 src/hermitcrm/templates/calendar.html:10
+#: src/hermitcrm/pages/live_sync.py:122 src/hermitcrm/templates/calendar.html:10
 #: src/hermitcrm/templates/calendar.html:79 src/hermitcrm/templates/capture.html:51
 #: src/hermitcrm/templates/contact_new.html:49 src/hermitcrm/templates/import_preview.html:37
 #: src/hermitcrm/templates/outreach.html:63 src/hermitcrm/templates/outreach.html:419
+#: src/hermitcrm/templates/record.html:152 src/hermitcrm/templates/record.html:199
 #: src/hermitcrm/templates/report_rows.html:5 src/hermitcrm/templates/report_sections.html:124
 #: src/hermitcrm/templates/tasks.html:44 src/hermitcrm/templates/to_file.html:23
 #: src/hermitcrm/web.py:307 src/hermitcrm/web.py:417 src/hermitcrm/web.py:458 src/hermitcrm/web.py:774
-#: src/hermitcrm/web.py:3173
+#: src/hermitcrm/web.py:3176
 msgid "company"
 msgstr "Firma"
 
@@ -4067,36 +4920,38 @@ msgstr "Status"
 msgid "done on"
 msgstr "erledigt am"
 
-#: src/hermitcrm/templates/contact.html:104 src/hermitcrm/templates/contact_new.html:45
-#: src/hermitcrm/templates/macros.html:437 src/hermitcrm/web.py:418
-msgid "title"
-msgstr "Position"
+#: src/hermitcrm/web.py:316
+msgid "Overdue"
+msgstr "Überfällig"
 
-#: src/hermitcrm/templates/contact.html:106 src/hermitcrm/templates/contact_new.html:44
-#: src/hermitcrm/templates/macros.html:455 src/hermitcrm/web.py:419
-msgid "email"
-msgstr "E-Mail"
+#: src/hermitcrm/web.py:318
+msgid "Next 7 days"
+msgstr "Nächste 7 Tage"
 
-#: src/hermitcrm/templates/contact.html:107 src/hermitcrm/templates/macros.html:456
-#: src/hermitcrm/web.py:420
-msgid "phone"
-msgstr "Telefon"
+#: src/hermitcrm/web.py:319
+msgid "Later"
+msgstr "Später"
+
+#: src/hermitcrm/web.py:320
+msgid "No date"
+msgstr "Ohne Datum"
 
 #: src/hermitcrm/templates/company.html:72 src/hermitcrm/templates/contact.html:89
 #: src/hermitcrm/templates/contact.html:108 src/hermitcrm/templates/contact_new.html:48
 #: src/hermitcrm/templates/macros.html:357 src/hermitcrm/templates/macros.html:457
-#: src/hermitcrm/web.py:421
+#: src/hermitcrm/templates/record.html:49 src/hermitcrm/templates/record.html:69
+#: src/hermitcrm/templates/record.html:256 src/hermitcrm/web.py:421
 msgid "linkedin"
 msgstr "LinkedIn"
 
-#: src/hermitcrm/pages/live_sync.py:123 src/hermitcrm/templates/home.html:35
+#: src/hermitcrm/pages/live_sync.py:124 src/hermitcrm/templates/home.html:35
 #: src/hermitcrm/templates/report_sections.html:17 src/hermitcrm/web.py:423
 msgid "interactions"
 msgstr "Interaktionen"
 
-#: src/hermitcrm/pages/live_sync.py:121 src/hermitcrm/templates/import_preview.html:37
+#: src/hermitcrm/pages/live_sync.py:122 src/hermitcrm/templates/import_preview.html:37
 #: src/hermitcrm/templates/macros.html:139 src/hermitcrm/templates/report_rows.html:5
-#: src/hermitcrm/web.py:459 src/hermitcrm/web.py:3708
+#: src/hermitcrm/web.py:459 src/hermitcrm/web.py:3711
 msgid "contact"
 msgstr "Kontakt"
 
@@ -4178,58 +5033,58 @@ msgstr "keine theme.css im Datenordner"
 msgid "links"
 msgstr "Links"
 
-#: src/hermitcrm/web.py:1738
+#: src/hermitcrm/web.py:1741
 #, python-format
 msgid "unknown company %(slug)s"
 msgstr "unbekannte Firma %(slug)s"
 
-#: src/hermitcrm/web.py:1878
+#: src/hermitcrm/web.py:1881
 msgid "That step ticks itself when it is done"
 msgstr "Dieser Schritt hakt sich selbst ab, sobald er erledigt ist"
 
-#: src/hermitcrm/web.py:1897
+#: src/hermitcrm/web.py:1900
 msgid "Getting started stays under Help"
 msgstr "Erste Schritte bleiben unter Hilfe"
 
-#: src/hermitcrm/web.py:1898
+#: src/hermitcrm/web.py:1901
 msgid "Getting started is the home page again"
 msgstr "Erste Schritte sind wieder die Startseite"
 
-#: src/hermitcrm/web.py:1909
+#: src/hermitcrm/web.py:1912
 msgid ", pinned in the sidebar"
 msgstr ", in der Seitenleiste angeheftet"
 
-#: src/hermitcrm/web.py:1910
+#: src/hermitcrm/web.py:1913
 msgid ", paused"
 msgstr ", pausiert"
 
-#: src/hermitcrm/web.py:1913
+#: src/hermitcrm/web.py:1916
 msgid "The sample account is loaded"
 msgstr "Das Beispielkonto ist geladen"
 
-#: src/hermitcrm/web.py:1914
+#: src/hermitcrm/web.py:1917
 #, python-format
 msgid ", with %(extras)s"
 msgstr ", mit %(extras)s"
 
-#: src/hermitcrm/web.py:1916
+#: src/hermitcrm/web.py:1919
 msgid ". Look around; the bar at the top removes it when you are done."
 msgstr ". Sieh dich um; der Balken oben entfernt es, wenn du fertig bist."
 
-#: src/hermitcrm/web.py:1932
+#: src/hermitcrm/web.py:1935
 msgid "There is no sample account to remove"
 msgstr "Es gibt kein Beispielkonto zu entfernen"
 
-#: src/hermitcrm/web.py:1933
+#: src/hermitcrm/web.py:1936
 #, python-format
 msgid "Removed the sample: %(what)s."
 msgstr "Beispiel entfernt: %(what)s."
 
-#: src/hermitcrm/web.py:1935
+#: src/hermitcrm/web.py:1938
 msgid "You can load it again from Getting started."
 msgstr "Du kannst es über Erste Schritte neu laden."
 
-#: src/hermitcrm/web.py:2033
+#: src/hermitcrm/web.py:2036
 #, python-format
 msgid ""
 "I will ask again in %(days)s days. Feedback is at the foot of every page if something comes up "
@@ -4238,48 +5093,48 @@ msgstr ""
 "Ich frage in %(days)s Tagen noch einmal. Feedback steht am Fuß jeder Seite, falls dir früher "
 "etwas auffällt."
 
-#: src/hermitcrm/web.py:2185
+#: src/hermitcrm/web.py:2188
 #, python-format
 msgid "No company called %(company)s"
 msgstr "Keine Firma namens %(company)s"
 
-#: src/hermitcrm/web.py:2194
+#: src/hermitcrm/web.py:2197
 msgid "nobody yet"
 msgstr "noch niemand"
 
-#: src/hermitcrm/web.py:2195
+#: src/hermitcrm/web.py:2198
 msgid "more than one person"
 msgstr "mehr als eine Person"
 
-#: src/hermitcrm/templates/contact.html:176 src/hermitcrm/web.py:2195
+#: src/hermitcrm/templates/contact.html:176 src/hermitcrm/web.py:2198
 msgid "nobody"
 msgstr "niemand"
 
-#: src/hermitcrm/web.py:2196
+#: src/hermitcrm/web.py:2199
 #, python-format
 msgid "%(why)s at %(company)s is called %(contact)s; people there: %(people)s"
 msgstr "%(why)s bei %(company)s heißt %(contact)s; dortige Personen: %(people)s"
 
-#: src/hermitcrm/web.py:2205
+#: src/hermitcrm/web.py:2208
 msgid "Task created"
 msgstr "Aufgabe angelegt"
 
-#: src/hermitcrm/web.py:2215 src/hermitcrm/web.py:2227 src/hermitcrm/web.py:2230
+#: src/hermitcrm/web.py:2218 src/hermitcrm/web.py:2230 src/hermitcrm/web.py:2233
 #, python-format
 msgid "Calendar import failed: %(reason)s"
 msgstr "Kalender-Import fehlgeschlagen: %(reason)s"
 
-#: src/hermitcrm/web.py:2233
+#: src/hermitcrm/web.py:2236
 #, python-format
 msgid "Calendar import: %(summary)s"
 msgstr "Kalender-Import: %(summary)s"
 
-#: src/hermitcrm/web.py:2275
+#: src/hermitcrm/web.py:2278
 #, python-format
 msgid "unknown profile %(profile)s"
 msgstr "unbekanntes Profil %(profile)s"
 
-#: src/hermitcrm/web.py:2311
+#: src/hermitcrm/web.py:2314
 #, python-format
 msgid ""
 "Imported: %(contacts)s contacts created, %(contacts_updated)s updated, %(companies)s companies "
@@ -4288,7 +5143,7 @@ msgstr ""
 "Importiert: %(contacts)s Kontakte angelegt, %(contacts_updated)s aktualisiert, %(companies)s "
 "Firmen angelegt, %(companies_updated)s aktualisiert, %(skipped)s Zeilen übersprungen"
 
-#: src/hermitcrm/web.py:2320
+#: src/hermitcrm/web.py:2323
 #, python-format
 msgid ""
 "Imported: %(companies)s companies created, %(companies_updated)s updated, %(contacts)s contacts "
@@ -4297,248 +5152,248 @@ msgstr ""
 "Importiert: %(companies)s Firmen angelegt, %(companies_updated)s aktualisiert, %(contacts)s "
 "Kontakte angelegt, %(skipped)s Zeilen übersprungen"
 
-#: src/hermitcrm/web.py:2327
+#: src/hermitcrm/web.py:2330
 #, python-format
 msgid ", %(count)s rows failed"
 msgstr ", %(count)s Zeilen fehlgeschlagen"
 
-#: src/hermitcrm/web.py:2353
+#: src/hermitcrm/web.py:2356
 #, python-format
 msgid "Looking up %(name)s"
 msgstr "Suche %(name)s"
 
-#: src/hermitcrm/web.py:2356 src/hermitcrm/web.py:2388 src/hermitcrm/web.py:2454
+#: src/hermitcrm/web.py:2359 src/hermitcrm/web.py:2391 src/hermitcrm/web.py:2457
 #, python-format
 msgid "Enrich %(name)s"
 msgstr "%(name)s anreichern"
 
-#: src/hermitcrm/web.py:2372
+#: src/hermitcrm/web.py:2375
 #, python-format
 msgid "Not enriched: %(slug)s is no longer in the CRM"
 msgstr "Nicht angereichert: %(slug)s ist nicht mehr im CRM"
 
-#: src/hermitcrm/web.py:2379 src/hermitcrm/web.py:2383 src/hermitcrm/web.py:2449
+#: src/hermitcrm/web.py:2382 src/hermitcrm/web.py:2386 src/hermitcrm/web.py:2452
 msgid "Enrichment found nothing it could verify"
 msgstr "Die Anreicherung hat nichts gefunden, das sie prüfen konnte"
 
-#: src/hermitcrm/web.py:2381 src/hermitcrm/web.py:2422 src/hermitcrm/web.py:2447
+#: src/hermitcrm/web.py:2384 src/hermitcrm/web.py:2425 src/hermitcrm/web.py:2450
 msgid "Nothing to enrich: every field is set"
 msgstr "Nichts anzureichern: alle Felder sind gesetzt"
 
-#: src/hermitcrm/web.py:2399 src/hermitcrm/web.py:2467
+#: src/hermitcrm/web.py:2402 src/hermitcrm/web.py:2470
 msgid "Nothing applied"
 msgstr "Nichts übernommen"
 
-#: src/hermitcrm/web.py:2405 src/hermitcrm/web.py:2473
+#: src/hermitcrm/web.py:2408 src/hermitcrm/web.py:2476
 #, python-format
 msgid "Enriched: %(fields)s"
 msgstr "Angereichert: %(fields)s"
 
-#: src/hermitcrm/web.py:2414
+#: src/hermitcrm/web.py:2417
 msgid "Give a website or LinkedIn URL to fetch"
 msgstr "Gib eine Website- oder LinkedIn-URL zum Abrufen an"
 
-#: src/hermitcrm/web.py:2425
+#: src/hermitcrm/web.py:2428
 msgid "The page gave nothing for the empty fields"
 msgstr "Die Seite lieferte nichts für die leeren Felder"
 
-#: src/hermitcrm/web.py:2429
+#: src/hermitcrm/web.py:2432
 #, python-format
 msgid "Fetched from %(url)s"
 msgstr "Abgerufen von %(url)s"
 
-#: src/hermitcrm/web.py:2438 src/hermitcrm/web.py:2463 src/hermitcrm/web.py:3375
-#: src/hermitcrm/web.py:3662 src/hermitcrm/web.py:3691 src/hermitcrm/web.py:3703
-#: src/hermitcrm/web.py:3746 src/hermitcrm/web.py:4027
+#: src/hermitcrm/web.py:2441 src/hermitcrm/web.py:2466 src/hermitcrm/web.py:3378
+#: src/hermitcrm/web.py:3665 src/hermitcrm/web.py:3694 src/hermitcrm/web.py:3706
+#: src/hermitcrm/web.py:3749 src/hermitcrm/web.py:4030
 #, python-format
 msgid "unknown contact %(contact)s"
 msgstr "unbekannter Kontakt %(contact)s"
 
-#: src/hermitcrm/web.py:2546
+#: src/hermitcrm/web.py:2549
 #, python-format
 msgid "%(count)s words changed"
 msgstr "%(count)s Wörter geändert"
 
-#: src/hermitcrm/web.py:2551
+#: src/hermitcrm/web.py:2554
 #, python-format
 msgid "Drafts where you %(pattern)s"
 msgstr "Entwürfe, bei denen du %(pattern)s"
 
-#: src/hermitcrm/web.py:2607
+#: src/hermitcrm/web.py:2610
 #, python-format
 msgid "unknown report key %(key)s"
 msgstr "unbekannter Berichtsschlüssel %(key)s"
 
-#: src/hermitcrm/web.py:2675 src/hermitcrm/web.py:2693 src/hermitcrm/web.py:3958
-#: src/hermitcrm/web.py:3988 src/hermitcrm/web.py:4060 src/hermitcrm/web.py:4084
-#: src/hermitcrm/web.py:4099
+#: src/hermitcrm/web.py:2678 src/hermitcrm/web.py:2696 src/hermitcrm/web.py:3961
+#: src/hermitcrm/web.py:3991 src/hermitcrm/web.py:4063 src/hermitcrm/web.py:4087
+#: src/hermitcrm/web.py:4102
 #, python-format
 msgid "unknown interaction %(id)s"
 msgstr "unbekannte Interaktion %(id)s"
 
-#: src/hermitcrm/web.py:2681
+#: src/hermitcrm/web.py:2684
 #, python-format
 msgid "Message marked %(outcome)s"
 msgstr "Nachricht markiert als %(outcome)s"
 
-#: src/hermitcrm/web.py:2696
+#: src/hermitcrm/web.py:2699
 msgid "A note has no direction to flip"
 msgstr "Eine Notiz hat keine Richtung zum Umkehren"
 
-#: src/hermitcrm/web.py:2702
+#: src/hermitcrm/web.py:2705
 msgid "Logged as one you sent"
 msgstr "Als von dir gesendet erfasst"
 
-#: src/hermitcrm/web.py:2703
+#: src/hermitcrm/web.py:2706
 msgid "Logged as one they sent"
 msgstr "Als von ihnen gesendet erfasst"
 
-#: src/hermitcrm/web.py:2778
+#: src/hermitcrm/web.py:2781
 #, python-format
 msgid "Could not read that page: %(reason)s"
 msgstr "Diese Seite konnte nicht gelesen werden: %(reason)s"
 
-#: src/hermitcrm/web.py:2791 src/hermitcrm/web.py:2796
+#: src/hermitcrm/web.py:2794 src/hermitcrm/web.py:2799
 #, python-format
 msgid "%(name)s is already in the CRM"
 msgstr "%(name)s ist schon im CRM"
 
-#: src/hermitcrm/web.py:2792
+#: src/hermitcrm/web.py:2795
 msgid "That profile"
 msgstr "Dieses Profil"
 
-#: src/hermitcrm/web.py:2821 src/hermitcrm/web.py:2827
+#: src/hermitcrm/web.py:2824 src/hermitcrm/web.py:2830
 msgid "this conversation is too big to import"
 msgstr "Dieses Gespräch ist zu groß zum Importieren"
 
-#: src/hermitcrm/web.py:2833 src/hermitcrm/web.py:2836
+#: src/hermitcrm/web.py:2836 src/hermitcrm/web.py:2839
 msgid "this is not a conversation Hermit can read"
 msgstr "Das ist kein Gespräch, das Hermit lesen kann"
 
-#: src/hermitcrm/web.py:2852
+#: src/hermitcrm/web.py:2855
 #, python-format
 msgid "unknown contact: %(reason)s"
 msgstr "unbekannter Kontakt: %(reason)s"
 
-#: src/hermitcrm/web.py:2935
+#: src/hermitcrm/web.py:2938
 msgid " to "
 msgstr " nach "
 
-#: src/hermitcrm/web.py:2953
+#: src/hermitcrm/web.py:2956
 msgid "already logged"
 msgstr "schon erfasst"
 
-#: src/hermitcrm/web.py:2954
+#: src/hermitcrm/web.py:2957
 msgid "may already be logged (same words, same direction, within a day)"
 msgstr "eventuell schon erfasst (gleiche Worte, gleiche Richtung, innerhalb eines Tages)"
 
-#: src/hermitcrm/web.py:2955
+#: src/hermitcrm/web.py:2958
 msgid "who sent this? Pick a direction"
 msgstr "Wer hat das gesendet? Richtung wählen"
 
-#: src/hermitcrm/web.py:2955
+#: src/hermitcrm/web.py:2958
 msgid "needs a date"
 msgstr "braucht ein Datum"
 
-#: src/hermitcrm/web.py:2962
+#: src/hermitcrm/web.py:2965
 msgid "check the date: the page's own time says another day"
 msgstr "Datum prüfen: die Zeit der Seite selbst sagt einen anderen Tag"
 
-#: src/hermitcrm/web.py:2964
+#: src/hermitcrm/web.py:2967
 msgid "check the date: this is in the future"
 msgstr "Datum prüfen: das liegt in der Zukunft"
 
-#: src/hermitcrm/web.py:2966
+#: src/hermitcrm/web.py:2969
 msgid "check the date: this looks far too old"
 msgstr "Datum prüfen: das sieht viel zu alt aus"
 
-#: src/hermitcrm/web.py:3001
+#: src/hermitcrm/web.py:3004
 msgid "choose who this conversation is with"
 msgstr "Wähle, mit wem dieses Gespräch ist"
 
-#: src/hermitcrm/web.py:3006
+#: src/hermitcrm/web.py:3009
 msgid "the ticked messages are not a list of numbers"
 msgstr "die angehakten Nachrichten sind keine Liste von Zahlen"
 
-#: src/hermitcrm/web.py:3018
+#: src/hermitcrm/web.py:3021
 #, python-format
 msgid "%(count)s message imported"
 msgid_plural "%(count)s messages imported"
 msgstr[0] "%(count)s Nachricht importiert"
 msgstr[1] "%(count)s Nachrichten importiert"
 
-#: src/hermitcrm/web.py:3021
+#: src/hermitcrm/web.py:3024
 #, python-format
 msgid ", %(count)s already logged"
 msgstr ", %(count)s schon erfasst"
 
-#: src/hermitcrm/web.py:3083
+#: src/hermitcrm/web.py:3086
 msgid "Company created"
 msgstr "Firma angelegt"
 
-#: src/hermitcrm/web.py:3204 src/hermitcrm/web.py:3282
+#: src/hermitcrm/web.py:3207 src/hermitcrm/web.py:3285
 msgid "Task done"
 msgstr "Aufgabe erledigt"
 
-#: src/hermitcrm/web.py:3204 src/hermitcrm/web.py:3282
+#: src/hermitcrm/web.py:3207 src/hermitcrm/web.py:3285
 msgid "Task reopened"
 msgstr "Aufgabe wieder geöffnet"
 
-#: src/hermitcrm/web.py:3214 src/hermitcrm/web.py:3292
+#: src/hermitcrm/web.py:3217 src/hermitcrm/web.py:3295
 msgid "Task deleted"
 msgstr "Aufgabe gelöscht"
 
-#: src/hermitcrm/web.py:3229 src/hermitcrm/web.py:3240
+#: src/hermitcrm/web.py:3232 src/hermitcrm/web.py:3243
 msgid "Task added"
 msgstr "Aufgabe hinzugefügt"
 
-#: src/hermitcrm/web.py:3255
+#: src/hermitcrm/web.py:3258
 msgid "Type saved"
 msgstr "Typ gespeichert"
 
-#: src/hermitcrm/web.py:3272
+#: src/hermitcrm/web.py:3275
 msgid "Task saved"
 msgstr "Aufgabe gespeichert"
 
-#: src/hermitcrm/web.py:3306
+#: src/hermitcrm/web.py:3309
 #, python-format
 msgid "unknown stage %(stage)s"
 msgstr "unbekannte Stufe %(stage)s"
 
-#: src/hermitcrm/web.py:3314
+#: src/hermitcrm/web.py:3317
 msgid "Requalified"
 msgstr "Erneut geprüft"
 
-#: src/hermitcrm/web.py:3316
+#: src/hermitcrm/web.py:3319
 #, python-format
 msgid "%(stage)s until %(date)s"
 msgstr "%(stage)s bis %(date)s"
 
-#: src/hermitcrm/web.py:3331
+#: src/hermitcrm/web.py:3334
 #, python-format
 msgid "cannot merge %(drop)s into %(keep)s"
 msgstr "kann %(drop)s nicht in %(keep)s zusammenführen"
 
-#: src/hermitcrm/web.py:3334
+#: src/hermitcrm/web.py:3337
 msgid "Pick a company to merge in first"
 msgstr "Wähle zuerst eine Firma zum Zusammenführen"
 
-#: src/hermitcrm/web.py:3336 src/hermitcrm/web.py:3385
+#: src/hermitcrm/web.py:3339 src/hermitcrm/web.py:3388
 #, python-format
 msgid "Merge %(other)s into %(keep)s"
 msgstr "%(other)s in %(keep)s zusammenführen"
 
-#: src/hermitcrm/web.py:3339 src/hermitcrm/web.py:3388
+#: src/hermitcrm/web.py:3342 src/hermitcrm/web.py:3391
 #, python-format
 msgid "%(name)s (%(slug)s, kept)"
 msgstr "%(name)s (%(slug)s, bleibt)"
 
-#: src/hermitcrm/web.py:3341 src/hermitcrm/web.py:3390
+#: src/hermitcrm/web.py:3344 src/hermitcrm/web.py:3393
 #, python-format
 msgid "%(name)s (%(slug)s, removed)"
 msgstr "%(name)s (%(slug)s, fällt weg)"
 
-#: src/hermitcrm/web.py:3347
+#: src/hermitcrm/web.py:3350
 #, python-format
 msgid ""
 "%(contacts)s contacts and %(interactions)s interactions of %(other)s move to %(keep)s; the folder"
@@ -4547,63 +5402,63 @@ msgstr ""
 "%(contacts)s Kontakte und %(interactions)s Interaktionen von %(other)s wandern zu %(keep)s; der "
 "Ordner companies/%(folder)s wird gelöscht (der Verlauf bleibt in git)."
 
-#: src/hermitcrm/web.py:3366 src/hermitcrm/web.py:3412
+#: src/hermitcrm/web.py:3369 src/hermitcrm/web.py:3415
 #, python-format
 msgid "Merged %(drop)s into %(keep)s"
 msgstr "%(drop)s in %(keep)s zusammengeführt"
 
-#: src/hermitcrm/web.py:3383
+#: src/hermitcrm/web.py:3386
 msgid "Pick another contact of this company to merge in"
 msgstr "Wähle einen anderen Kontakt dieser Firma zum Zusammenführen"
 
-#: src/hermitcrm/web.py:3396
+#: src/hermitcrm/web.py:3399
 #, python-format
 msgid "Interactions logged for %(other)s are re-pointed to %(keep)s."
 msgstr "Für %(other)s erfasste Interaktionen werden auf %(keep)s umgehängt."
 
-#: src/hermitcrm/web.py:3486
+#: src/hermitcrm/web.py:3489
 msgid "company is required"
 msgstr "Firma ist erforderlich"
 
-#: src/hermitcrm/web.py:3507
+#: src/hermitcrm/web.py:3510
 msgid " (company matched by email domain)"
 msgstr " (Firma über E-Mail-Domain zugeordnet)"
 
-#: src/hermitcrm/web.py:3508
+#: src/hermitcrm/web.py:3511
 #, python-format
 msgid " with company %(name)s"
 msgstr " mit Firma %(name)s"
 
-#: src/hermitcrm/web.py:3510 src/hermitcrm/web.py:3555
+#: src/hermitcrm/web.py:3513 src/hermitcrm/web.py:3558
 msgid "Contact created"
 msgstr "Kontakt angelegt"
 
-#: src/hermitcrm/web.py:3734
+#: src/hermitcrm/web.py:3737
 #, python-format
 msgid "Not done: %(reason)s"
 msgstr "Nicht ausgeführt: %(reason)s"
 
-#: src/hermitcrm/web.py:3749
+#: src/hermitcrm/web.py:3752
 #, python-format
 msgid "; %(count)s interaction(s) kept on %(company)s"
 msgstr "; %(count)s Interaktion(en) bei %(company)s behalten"
 
-#: src/hermitcrm/web.py:3752
+#: src/hermitcrm/web.py:3755
 #, python-format
 msgid "Contact %(name)s deleted"
 msgstr "Kontakt %(name)s gelöscht"
 
-#: src/hermitcrm/web.py:3778 src/hermitcrm/web.py:3780 src/hermitcrm/web.py:3836
-#: src/hermitcrm/web.py:3838 src/hermitcrm/web.py:3854 src/hermitcrm/web.py:3894
-#: src/hermitcrm/web.py:3896 src/hermitcrm/web.py:4088
+#: src/hermitcrm/web.py:3781 src/hermitcrm/web.py:3783 src/hermitcrm/web.py:3839
+#: src/hermitcrm/web.py:3841 src/hermitcrm/web.py:3857 src/hermitcrm/web.py:3897
+#: src/hermitcrm/web.py:3899 src/hermitcrm/web.py:4091
 msgid "no such file"
 msgstr "keine solche Datei"
 
-#: src/hermitcrm/web.py:3815
+#: src/hermitcrm/web.py:3818
 msgid "no client folder for this company"
 msgstr "kein Kundenordner für diese Firma"
 
-#: src/hermitcrm/web.py:3824
+#: src/hermitcrm/web.py:3827
 msgid ""
 "Files open on the computer Hermit runs on, so this only works there. From here, click the file's "
 "name to download it."
@@ -4611,24 +5466,24 @@ msgstr ""
 "Dateien öffnen sich auf dem Rechner, auf dem Hermit läuft, daher funktioniert das nur dort. "
 "Klicke hier auf den Namen der Datei, um sie herunterzuladen."
 
-#: src/hermitcrm/web.py:3841
+#: src/hermitcrm/web.py:3844
 msgid "Shown in Finder"
 msgstr "Im Finder gezeigt"
 
-#: src/hermitcrm/web.py:3842
+#: src/hermitcrm/web.py:3845
 msgid "Opened"
 msgstr "Geöffnet"
 
-#: src/hermitcrm/web.py:3858
+#: src/hermitcrm/web.py:3861
 #, python-format
 msgid "Shown in Finder: %(name)s"
 msgstr "Im Finder gezeigt: %(name)s"
 
-#: src/hermitcrm/web.py:3869
+#: src/hermitcrm/web.py:3872
 msgid "Client folders are off: set the folder in Settings > Your CRM first."
 msgstr "Kundenordner sind aus: Lege den Ordner zuerst in Einstellungen > Dein CRM fest."
 
-#: src/hermitcrm/web.py:3873
+#: src/hermitcrm/web.py:3876
 #, python-format
 msgid ""
 "The client folders root %(root)s does not exist. Make it in Finder (or fix it in Settings), then "
@@ -4637,95 +5492,95 @@ msgstr ""
 "Der Stammordner für Kundenordner %(root)s existiert nicht. Lege ihn im Finder an (oder korrigiere"
 " ihn in den Einstellungen) und versuche es dann erneut."
 
-#: src/hermitcrm/web.py:3880
+#: src/hermitcrm/web.py:3883
 #, python-format
 msgid "The folder could not be made: %(reason)s"
 msgstr "Der Ordner konnte nicht angelegt werden: %(reason)s"
 
-#: src/hermitcrm/web.py:3882
+#: src/hermitcrm/web.py:3885
 #, python-format
 msgid "Folder already there: %(path)s"
 msgstr "Ordner schon vorhanden: %(path)s"
 
-#: src/hermitcrm/web.py:3883
+#: src/hermitcrm/web.py:3886
 #, python-format
 msgid "Folder created: %(path)s"
 msgstr "Ordner angelegt: %(path)s"
 
-#: src/hermitcrm/web.py:3925
+#: src/hermitcrm/web.py:3928
 msgid "pick a contact: only a note can be about the whole company"
 msgstr "Wähle einen Kontakt: nur eine Notiz kann die ganze Firma betreffen"
 
-#: src/hermitcrm/web.py:3943
+#: src/hermitcrm/web.py:3946
 msgid "Note added"
 msgstr "Notiz hinzugefügt"
 
-#: src/hermitcrm/web.py:3943
+#: src/hermitcrm/web.py:3946
 msgid "Interaction logged"
 msgstr "Interaktion erfasst"
 
-#: src/hermitcrm/web.py:3946
+#: src/hermitcrm/web.py:3949
 #, python-format
 msgid " with %(count)s file"
 msgid_plural " with %(count)s files"
 msgstr[0] " mit %(count)s Datei"
 msgstr[1] " mit %(count)s Dateien"
 
-#: src/hermitcrm/web.py:4007
+#: src/hermitcrm/web.py:4010
 msgid "Interaction updated"
 msgstr "Interaktion aktualisiert"
 
-#: src/hermitcrm/web.py:4031 src/hermitcrm/web.py:4065 src/hermitcrm/web.py:6157
+#: src/hermitcrm/web.py:4034 src/hermitcrm/web.py:4068 src/hermitcrm/web.py:6160
 msgid "choose a file to attach"
 msgstr "Wähle eine Datei zum Anhängen"
 
-#: src/hermitcrm/web.py:4047
+#: src/hermitcrm/web.py:4050
 #, python-format
 msgid "%(count)s file kept in a new note"
 msgid_plural "%(count)s files kept in a new note"
 msgstr[0] "%(count)s Datei in einer neuen Notiz behalten"
 msgstr[1] "%(count)s Dateien in einer neuen Notiz behalten"
 
-#: src/hermitcrm/web.py:4075
+#: src/hermitcrm/web.py:4078
 msgid "File attached"
 msgstr "Datei angehängt"
 
-#: src/hermitcrm/web.py:4090
+#: src/hermitcrm/web.py:4093
 msgid "File removed"
 msgstr "Datei entfernt"
 
-#: src/hermitcrm/web.py:4104
+#: src/hermitcrm/web.py:4107
 msgid "Interaction deleted"
 msgstr "Interaktion gelöscht"
 
-#: src/hermitcrm/web.py:4129 src/hermitcrm/web.py:4141
+#: src/hermitcrm/web.py:4132 src/hermitcrm/web.py:4144
 #, python-format
 msgid "could not check: %(reason)s"
 msgstr "konnte nicht prüfen: %(reason)s"
 
-#: src/hermitcrm/web.py:4271
+#: src/hermitcrm/web.py:4274
 #, python-format
 msgid "the tool above (%(tool)s)"
 msgstr "das Tool oben (%(tool)s)"
 
-#: src/hermitcrm/web.py:4273
+#: src/hermitcrm/web.py:4276
 msgid "copy the prompt"
 msgstr "den Prompt kopieren"
 
-#: src/hermitcrm/web.py:4274
+#: src/hermitcrm/web.py:4277
 msgid "none: copy the prompt"
 msgstr "keins: den Prompt kopieren"
 
-#: src/hermitcrm/web.py:4329
+#: src/hermitcrm/web.py:4332
 msgid "invalid or missing CSRF token; reload the settings page and try again"
 msgstr "CSRF-Token fehlt oder ist ungültig; lade die Einstellungsseite neu und versuche es noch einmal"
 
-#: src/hermitcrm/web.py:4455
+#: src/hermitcrm/web.py:4458
 #, python-format
 msgid "Scheduled sending is off: %(lines)s"
 msgstr "Geplanter Versand ist aus: %(lines)s"
 
-#: src/hermitcrm/web.py:4459
+#: src/hermitcrm/web.py:4462
 #, python-format
 msgid ""
 "Not started: this computer already sends the queue of %(folder)s, and there is one sending job "
@@ -4735,17 +5590,17 @@ msgstr ""
 "Versand-Job pro Rechner. Führe hermitcrm --data %(data)s schedule install --send aus, um ihn "
 "hierher zu holen."
 
-#: src/hermitcrm/web.py:4468
+#: src/hermitcrm/web.py:4471
 #, python-format
 msgid "The job could not be installed: %(error)s"
 msgstr "Der Job konnte nicht installiert werden: %(error)s"
 
-#: src/hermitcrm/web.py:4473
+#: src/hermitcrm/web.py:4476
 #, python-format
 msgid "To send the queue every few minutes, run this in a terminal: %(command)s"
 msgstr "Um die Warteschlange alle paar Minuten zu senden, führe das in einem Terminal aus: %(command)s"
 
-#: src/hermitcrm/web.py:4478
+#: src/hermitcrm/web.py:4481
 #, python-format
 msgid ""
 "Scheduled sending is on: the queue is checked every %(minutes)s minutes while this computer is "
@@ -4754,7 +5609,7 @@ msgstr ""
 "Geplanter Versand ist an: Die Warteschlange wird alle %(minutes)s Minuten geprüft, solange dieser"
 " Rechner wach ist."
 
-#: src/hermitcrm/web.py:4506
+#: src/hermitcrm/web.py:4509
 #, python-format
 msgid ""
 "Not started: this computer already backs up %(folder)s every few minutes, and there is one backup"
@@ -4765,43 +5620,43 @@ msgstr ""
 "Sicherungs-Job pro Rechner. Führe hermitcrm --data %(data)s schedule install aus, um ihn hierher "
 "zu holen; dieser Ordner wird dann nicht mehr gesichert."
 
-#: src/hermitcrm/web.py:4515
+#: src/hermitcrm/web.py:4518
 #, python-format
 msgid "The first backup failed: %(error)s"
 msgstr "Die erste Sicherung ist fehlgeschlagen: %(error)s"
 
-#: src/hermitcrm/web.py:4526
+#: src/hermitcrm/web.py:4529
 #, python-format
 msgid "The first backup is made, but the job that repeats it could not be installed: %(error)s"
 msgstr ""
 "Die erste Sicherung ist gemacht, aber der Job, der sie wiederholt, konnte nicht installiert "
 "werden: %(error)s"
 
-#: src/hermitcrm/web.py:4532
+#: src/hermitcrm/web.py:4535
 #, python-format
 msgid "The first backup is made. To repeat it every 5 minutes, run this in a terminal: %(command)s"
 msgstr ""
 "Die erste Sicherung ist gemacht. Um sie alle 5 Minuten zu wiederholen, führe das in einem "
 "Terminal aus: %(command)s"
 
-#: src/hermitcrm/web.py:4536
+#: src/hermitcrm/web.py:4539
 msgid "Local backups started: one now, then every 5 minutes."
 msgstr "Lokale Sicherungen gestartet: eine jetzt, dann alle 5 Minuten."
 
-#: src/hermitcrm/web.py:4694
+#: src/hermitcrm/web.py:4697
 #, python-format
 msgid "Saved %(name)s"
 msgstr "%(name)s gespeichert"
 
-#: src/hermitcrm/web.py:4695
+#: src/hermitcrm/web.py:4698
 msgid "Nothing changed"
 msgstr "Nichts geändert"
 
-#: src/hermitcrm/web.py:4723
+#: src/hermitcrm/web.py:4726
 msgid "The AI found nothing it could use in that text."
 msgstr "Die KI hat in diesem Text nichts gefunden, das sie nutzen könnte."
 
-#: src/hermitcrm/web.py:4728
+#: src/hermitcrm/web.py:4731
 #, python-format
 msgid ""
 "Proposed by %(agent)s: %(count)s boxes filled from what you gave. Check each one, change what is "
@@ -4810,255 +5665,275 @@ msgstr ""
 "Vorgeschlagen von %(agent)s: %(count)s Felder aus dem gefüllt, was du gegeben hast. Prüfe jedes, "
 "ändere was nicht stimmt, dann Speichern. Gespeichert ist noch nichts."
 
-#: src/hermitcrm/web.py:4730
+#: src/hermitcrm/web.py:4733
 msgid "your AI CLI"
 msgstr "deine KI-CLI"
 
-#: src/hermitcrm/web.py:4744
+#: src/hermitcrm/web.py:4747
 msgid "Voice proposed from your sent emails, in the Voice box. Check it, then Save. Nothing is saved yet."
 msgstr ""
 "Stimme aus deinen gesendeten E-Mails vorgeschlagen, im Feld Stimme. Prüfe sie, dann Speichern. "
 "Gespeichert ist noch nichts."
 
-#: src/hermitcrm/web.py:4754
+#: src/hermitcrm/web.py:4757
 #, python-format
 msgid "Not created: %(reason)s"
 msgstr "Nicht angelegt: %(reason)s"
 
-#: src/hermitcrm/web.py:4758
+#: src/hermitcrm/web.py:4761
 #, python-format
 msgid "Created the approach %(name)s"
 msgstr "Ansatz %(name)s angelegt"
 
-#: src/hermitcrm/web.py:4759
+#: src/hermitcrm/web.py:4762
 #, python-format
 msgid ", a copy of %(name)s"
 msgstr ", eine Kopie von %(name)s"
 
-#: src/hermitcrm/web.py:4770
+#: src/hermitcrm/web.py:4773
 #, python-format
 msgid "Not copied: %(reason)s"
 msgstr "Nicht kopiert: %(reason)s"
 
-#: src/hermitcrm/web.py:4774
+#: src/hermitcrm/web.py:4777
 #, python-format
 msgid "Created %(name)s. Give it its own name above and change what differs."
 msgstr "%(name)s angelegt. Gib ihm oben einen eigenen Namen und ändere, was abweicht."
 
-#: src/hermitcrm/web.py:4785
+#: src/hermitcrm/web.py:4788
 #, python-format
 msgid "Not deleted: %(reason)s"
 msgstr "Nicht gelöscht: %(reason)s"
 
-#: src/hermitcrm/web.py:4789
+#: src/hermitcrm/web.py:4792
 #, python-format
 msgid "Deleted the approach %(name)s; it stays in the git history."
 msgstr "Ansatz %(name)s gelöscht; er bleibt im git-Verlauf."
 
-#: src/hermitcrm/web.py:4815
+#: src/hermitcrm/web.py:4818
 #, python-format
 msgid " In use: %(tool)s."
 msgstr " Im Einsatz: %(tool)s."
 
-#: src/hermitcrm/web.py:4817
+#: src/hermitcrm/web.py:4820
 #, python-format
 msgid " Unavailable: %(reason)s"
 msgstr " Nicht verfügbar: %(reason)s"
 
-#: src/hermitcrm/web.py:4828
+#: src/hermitcrm/web.py:4831
 #, python-format
 msgid "Pick one of %(agents)s, or follow the tool."
 msgstr "Wähle eines von %(agents)s oder folge dem Tool."
 
-#: src/hermitcrm/web.py:4835
+#: src/hermitcrm/web.py:4838
 #, python-format
 msgid "opens %(tool)s."
 msgstr "öffnet %(tool)s."
 
-#: src/hermitcrm/web.py:4837
+#: src/hermitcrm/web.py:4840
 #, python-format
 msgid "gives you a command for %(tool)s."
 msgstr "gibt dir einen Befehl für %(tool)s."
 
-#: src/hermitcrm/web.py:4839
+#: src/hermitcrm/web.py:4842
 msgid "gives you a prompt to copy."
 msgstr "gibt dir einen Prompt zum Kopieren."
 
-#: src/hermitcrm/web.py:4840
+#: src/hermitcrm/web.py:4843
 #, python-format
 msgid "Make it yours now %(what)s"
 msgstr "Mach es zu deinem %(what)s"
 
-#: src/hermitcrm/web.py:4947
+#: src/hermitcrm/web.py:4950
 msgid "Type a question first."
 msgstr "Tippe zuerst eine Frage ein."
 
-#: src/hermitcrm/web.py:4957
+#: src/hermitcrm/web.py:4960
 msgid "Looking through the whole CRM"
 msgstr "Durchsuche das ganze CRM"
 
-#: src/hermitcrm/web.py:4958
+#: src/hermitcrm/web.py:4961
 msgid "Reading this page"
 msgstr "Lese diese Seite"
 
-#: src/hermitcrm/web.py:4967
+#: src/hermitcrm/web.py:4970
 #, python-format
 msgid "Ask: %(question)s"
 msgstr "Frage: %(question)s"
 
-#: src/hermitcrm/web.py:4977
+#: src/hermitcrm/web.py:4980
 msgid "That answer is no longer kept (Hermit keeps the last 50 jobs). Ask again."
 msgstr "Diese Antwort wird nicht mehr aufbewahrt (Hermit behält die letzten 50 Jobs). Frag noch einmal."
 
-#: src/hermitcrm/pages/sequences.py:926 src/hermitcrm/web.py:5024 src/hermitcrm/web.py:5036
+#: src/hermitcrm/pages/sequences.py:926 src/hermitcrm/web.py:5027 src/hermitcrm/web.py:5039
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: src/hermitcrm/web.py:5047
+#: src/hermitcrm/web.py:5050
 msgid "Removed."
 msgstr "Entfernt."
 
-#: src/hermitcrm/web.py:5096
+#: src/hermitcrm/web.py:5099
 msgid "That choice is not on offer."
 msgstr "Diese Auswahl gibt es nicht."
 
-#: src/hermitcrm/web.py:5115
+#: src/hermitcrm/web.py:5118
 #, python-format
 msgid "%(old)s to %(new)s (%(count)s)"
 msgstr "%(old)s zu %(new)s (%(count)s)"
 
-#: src/hermitcrm/web.py:5118
+#: src/hermitcrm/web.py:5121
 msgid "Task types saved"
 msgstr "Aufgabenarten gespeichert"
 
-#: src/hermitcrm/web.py:5118
+#: src/hermitcrm/web.py:5121
 #, python-format
 msgid "; renamed %(renamed)s"
 msgstr "; umbenannt: %(renamed)s"
 
-#: src/hermitcrm/web.py:5140
+#: src/hermitcrm/web.py:5143
 msgid "Stage rules must be off, warn or enforce."
 msgstr "Stufenregeln müssen off, warn oder enforce sein."
 
-#: src/hermitcrm/web.py:5156
+#: src/hermitcrm/web.py:5159
 msgid "Check the stages below."
 msgstr "Prüfe die Stufen unten."
 
-#: src/hermitcrm/web.py:5179
+#: src/hermitcrm/web.py:5182
 msgid "Stages saved"
 msgstr "Stufen gespeichert"
 
-#: src/hermitcrm/web.py:5195 src/hermitcrm/web.py:5199
+#: src/hermitcrm/web.py:5198 src/hermitcrm/web.py:5202
 #, python-format
 msgid "BCC import failed: %(reason)s"
 msgstr "BCC-Import fehlgeschlagen: %(reason)s"
 
-#: src/hermitcrm/web.py:5202
+#: src/hermitcrm/web.py:5205
 #, python-format
 msgid "BCC import: %(summary)s"
 msgstr "BCC-Import: %(summary)s"
 
-#: src/hermitcrm/web.py:5211 src/hermitcrm/web.py:5232
+#: src/hermitcrm/web.py:5214 src/hermitcrm/web.py:5235
 #, python-format
 msgid "unknown inbox item %(id)s"
 msgstr "unbekannter Eintrag in der Ablage %(id)s"
 
-#: src/hermitcrm/web.py:5218
+#: src/hermitcrm/web.py:5221
 #, python-format
 msgid " (new company %(name)s)"
 msgstr " (neue Firma %(name)s)"
 
-#: src/hermitcrm/web.py:5223
+#: src/hermitcrm/web.py:5226
 #, python-format
 msgid "Logged at %(where)s"
 msgstr "Erfasst bei %(where)s"
 
-#: src/hermitcrm/web.py:5233
+#: src/hermitcrm/web.py:5236
 #, python-format
 msgid "Discarded %(address)s"
 msgstr "%(address)s verworfen"
 
-#: src/hermitcrm/web.py:5245
+#: src/hermitcrm/web.py:5248
 #, python-format
 msgid "unknown routine %(name)s"
 msgstr "unbekannte Routine %(name)s"
 
-#: src/hermitcrm/web.py:5270
+#: src/hermitcrm/web.py:5273
 #, python-format
 msgid "Preview failed: %(reason)s"
 msgstr "Vorschau fehlgeschlagen: %(reason)s"
 
-#: src/hermitcrm/web.py:5309
+#: src/hermitcrm/web.py:5312
 msgid "On: it runs every morning after the daily sync. Drafts appear on Home; nothing is sent."
 msgstr ""
 "An: Sie läuft jeden Morgen nach dem täglichen Abgleich. Entwürfe erscheinen auf der Startseite; "
 "nichts wird gesendet."
 
-#: src/hermitcrm/web.py:5310
+#: src/hermitcrm/web.py:5313
 msgid "Already on."
 msgstr "Schon an."
 
-#: src/hermitcrm/web.py:5312
+#: src/hermitcrm/web.py:5315
 msgid "Paused: it no longer runs."
 msgstr "Pausiert: Sie läuft nicht mehr."
 
-#: src/hermitcrm/web.py:5312
+#: src/hermitcrm/web.py:5315
 msgid "Already paused."
 msgstr "Schon pausiert."
 
-#: src/hermitcrm/web.py:5321
+#: src/hermitcrm/web.py:5324
 msgid "Only a routine that drafts, with no problems, can try the AI."
 msgstr "Nur eine Routine, die entwirft und keine Probleme hat, kann die KI versuchen."
 
-#: src/hermitcrm/web.py:5329
+#: src/hermitcrm/web.py:5332
 #, python-format
 msgid "Cannot try the AI: %(reason)s"
 msgstr "KI kann nicht versucht werden: %(reason)s"
 
-#: src/hermitcrm/web.py:5332
+#: src/hermitcrm/web.py:5335
 #, python-format
 msgid "The AI did not give a usable draft: %(reason)s"
 msgstr "Die KI hat keinen brauchbaren Entwurf geliefert: %(reason)s"
 
-#: src/hermitcrm/web.py:5336
+#: src/hermitcrm/web.py:5339
 msgid "Nothing to try: nobody would get a draft now."
 msgstr "Nichts zu versuchen: Niemand würde jetzt einen Entwurf bekommen."
 
-#: src/hermitcrm/web.py:5348 src/hermitcrm/web.py:6075 src/hermitcrm/web.py:6200
+#: src/hermitcrm/web.py:5351 src/hermitcrm/web.py:6078 src/hermitcrm/web.py:6203
 #, python-format
 msgid "unknown action %(action)s"
 msgstr "unbekannte Aktion %(action)s"
 
-#: src/hermitcrm/web.py:5352
+#: src/hermitcrm/web.py:5355
 #, python-format
 msgid "unknown draft %(draft)s"
 msgstr "unbekannter Entwurf %(draft)s"
 
-#: src/hermitcrm/web.py:5356
+#: src/hermitcrm/web.py:5359
 msgid "Not logged: the message is empty."
 msgstr "Nicht erfasst: die Nachricht ist leer."
 
-#: src/hermitcrm/web.py:5363
+#: src/hermitcrm/web.py:5366
 #, python-format
 msgid "Not logged: %(reason)s"
 msgstr "Nicht erfasst: %(reason)s"
 
-#: src/hermitcrm/web.py:5369
+#: src/hermitcrm/web.py:5372
 #, python-format
 msgid "Logged the message to %(name)s as sent"
 msgstr "Nachricht an %(name)s als gesendet erfasst"
 
-#: src/hermitcrm/web.py:5370
+#: src/hermitcrm/web.py:5373
 #, python-format
 msgid "Draft for %(name)s discarded"
 msgstr "Entwurf für %(name)s verworfen"
 
-#: src/hermitcrm/web.py:5509
+#: src/hermitcrm/web.py:5386
+msgid "Replies to interest"
+msgstr "Antworten auf Interesse"
+
+#: src/hermitcrm/web.py:5387
+msgid "Follow-ups"
+msgstr "Follow-ups"
+
+#: src/hermitcrm/templates/settings.html:537 src/hermitcrm/web.py:5388
+msgid "Drafts"
+msgstr "Entwürfe"
+
+#: src/hermitcrm/web.py:5390
+msgid "Scheduled"
+msgstr "Geplant"
+
+#: src/hermitcrm/web.py:5392
+msgid "Skipped"
+msgstr "Übersprungen"
+
+#: src/hermitcrm/web.py:5512
 #, python-format
 msgid "The AI CLI is not available: %(reason)s"
 msgstr "Die KI-CLI ist nicht verfügbar: %(reason)s"
 
-#: src/hermitcrm/web.py:5603
+#: src/hermitcrm/web.py:5606
 #, python-format
 msgid ""
 "%(company)s is %(stage)s, so a first touch or follow-up here is drafted on purpose: the card "
@@ -5069,22 +5944,22 @@ msgstr ""
 "entworfen: Die Karte trägt eine Warnung, und du entscheidest, ob er rausgeht. Eine Antwort an "
 "jemanden, der dir geschrieben hat, braucht keine Warnung."
 
-#: src/hermitcrm/web.py:5723
+#: src/hermitcrm/web.py:5726
 msgid "A batch is already building: here is its progress. Start the next one when it is done."
 msgstr "Ein Stapel wird schon gebaut: hier ist sein Fortschritt. Starte den nächsten, wenn er fertig ist."
 
-#: src/hermitcrm/web.py:5745 src/hermitcrm/web.py:5747 src/hermitcrm/web.py:5777
-#: src/hermitcrm/web.py:5781 src/hermitcrm/web.py:5795 src/hermitcrm/web.py:5809
+#: src/hermitcrm/web.py:5748 src/hermitcrm/web.py:5750 src/hermitcrm/web.py:5780
+#: src/hermitcrm/web.py:5784 src/hermitcrm/web.py:5798 src/hermitcrm/web.py:5812
 #, python-format
 msgid "Not built: %(reason)s"
 msgstr "Nicht erstellt: %(reason)s"
 
-#: src/hermitcrm/web.py:5750
+#: src/hermitcrm/web.py:5753
 #, python-format
 msgid "Not built: %(reason)s."
 msgstr "Nicht erstellt: %(reason)s."
 
-#: src/hermitcrm/web.py:5761
+#: src/hermitcrm/web.py:5764
 msgid ""
 " This cannot be overridden: do-not-contact, the suppression list and disqualifier tags are never "
 "lifted."
@@ -5092,7 +5967,7 @@ msgstr ""
 " Das lässt sich nicht übergehen: Nicht kontaktieren, die Sperrliste und Ausschluss-Tags werden "
 "nie aufgehoben."
 
-#: src/hermitcrm/web.py:5768
+#: src/hermitcrm/web.py:5771
 #, python-format
 msgid ""
 " (%(count)s left out because their company is not open; Preview lists them and lets you include "
@@ -5101,40 +5976,40 @@ msgstr ""
 " (%(count)s ausgelassen, weil ihre Firma nicht offen ist; die Vorschau listet sie und lässt dich "
 "sie absichtlich einschließen)"
 
-#: src/hermitcrm/web.py:5770
+#: src/hermitcrm/web.py:5773
 msgid "Nothing to build"
 msgstr "Nichts zu bauen"
 
-#: src/hermitcrm/web.py:5771
+#: src/hermitcrm/web.py:5774
 msgid "Batch done: nobody else to draft"
 msgstr "Stapel fertig: niemand mehr zu entwerfen"
 
-#: src/hermitcrm/web.py:5811 src/hermitcrm/web.py:5851
+#: src/hermitcrm/web.py:5814 src/hermitcrm/web.py:5854
 #, python-format
 msgid "%(who)s: drafted"
 msgstr "%(who)s: entworfen"
 
-#: src/hermitcrm/web.py:5813 src/hermitcrm/web.py:5853
+#: src/hermitcrm/web.py:5816 src/hermitcrm/web.py:5856
 #, python-format
 msgid "%(who)s: skipped (%(reason)s)"
 msgstr "%(who)s: übersprungen (%(reason)s)"
 
-#: src/hermitcrm/web.py:5821
+#: src/hermitcrm/web.py:5824
 #, python-format
 msgid ". Building the next one (%(count)s left)…"
 msgstr ". Der nächste wird gebaut (%(count)s übrig)…"
 
-#: src/hermitcrm/web.py:5837
+#: src/hermitcrm/web.py:5840
 #, python-format
 msgid "Drafting for %(who)s"
 msgstr "Entwerfe für %(who)s"
 
-#: src/hermitcrm/web.py:5844
+#: src/hermitcrm/web.py:5847
 #, python-format
 msgid "%(who)s: not built (%(reason)s)"
 msgstr "%(who)s: nicht erstellt (%(reason)s)"
 
-#: src/hermitcrm/web.py:5857
+#: src/hermitcrm/web.py:5860
 #, python-format
 msgid ""
 "%(count)s left out because their company is not open; Preview lists them and lets you include "
@@ -5143,57 +6018,57 @@ msgstr ""
 "%(count)s ausgelassen, weil ihre Firma nicht offen ist; die Vorschau listet sie und lässt dich "
 "sie absichtlich einschließen."
 
-#: src/hermitcrm/web.py:5863
+#: src/hermitcrm/web.py:5866
 msgid "Review the drafts"
 msgstr "Entwürfe prüfen"
 
-#: src/hermitcrm/web.py:5863 src/hermitcrm/welcome.py:120
+#: src/hermitcrm/web.py:5866 src/hermitcrm/welcome.py:120
 msgid "Open Outreach"
 msgstr "Akquise öffnen"
 
-#: src/hermitcrm/web.py:5867
+#: src/hermitcrm/web.py:5870
 #, python-format
 msgid "Build %(count)s %(channel)s draft"
 msgid_plural "Build %(count)s %(channel)s drafts"
 msgstr[0] "%(count)s %(channel)s-Entwurf bauen"
 msgstr[1] "%(count)s %(channel)s-Entwürfe bauen"
 
-#: src/hermitcrm/web.py:5885
+#: src/hermitcrm/web.py:5888
 msgid "Note saved. It is on their page and the next draft uses it."
 msgstr "Notiz gespeichert. Sie steht auf ihrer Seite und der nächste Entwurf nutzt sie."
 
-#: src/hermitcrm/web.py:5895
+#: src/hermitcrm/web.py:5898
 #, python-format
 msgid "Not checked: %(reason)s"
 msgstr "Nicht geprüft: %(reason)s"
 
-#: src/hermitcrm/web.py:5899
+#: src/hermitcrm/web.py:5902
 #, python-format
 msgid "Checked %(count)s reply"
 msgid_plural "Checked %(count)s replies"
 msgstr[0] "%(count)s Antwort geprüft"
 msgstr[1] "%(count)s Antworten geprüft"
 
-#: src/hermitcrm/web.py:5901
+#: src/hermitcrm/web.py:5904
 #, python-format
 msgid ": %(found)s looks interested. Confirm each one."
 msgstr ": %(found)s sieht interessiert aus. Bestätige jede."
 
-#: src/hermitcrm/web.py:5902
+#: src/hermitcrm/web.py:5905
 #, python-format
 msgid ": %(found)s look interested. Confirm each one."
 msgstr ": %(found)s sehen interessiert aus. Bestätige jede."
 
-#: src/hermitcrm/web.py:5903
+#: src/hermitcrm/web.py:5906
 msgid "No new replies to check."
 msgstr "Keine neuen Antworten zu prüfen."
 
-#: src/hermitcrm/web.py:5905
+#: src/hermitcrm/web.py:5908
 #, python-format
 msgid " %(count)s could not be checked (%(reason)s); try again later."
 msgstr " %(count)s konnten nicht geprüft werden (%(reason)s); versuche es später noch einmal."
 
-#: src/hermitcrm/web.py:5920
+#: src/hermitcrm/web.py:5923
 #, python-format
 msgid ""
 "%(name)s: marked done. It comes back only after a newer message of yours goes unanswered; undo it"
@@ -5202,384 +6077,384 @@ msgstr ""
 "%(name)s: als erledigt markiert. Der Eintrag kommt nur wieder, wenn eine neuere Nachricht von dir"
 " unbeantwortet bleibt; unter Erledigt kannst du das rückgängig machen."
 
-#: src/hermitcrm/web.py:5935
+#: src/hermitcrm/web.py:5938
 msgid "Reopened."
 msgstr "Wieder geöffnet."
 
-#: src/hermitcrm/web.py:5937
+#: src/hermitcrm/web.py:5940
 #, python-format
 msgid "%(name)s: back on the list."
 msgstr "%(name)s: wieder auf der Liste."
 
-#: src/hermitcrm/web.py:5946
+#: src/hermitcrm/web.py:5949
 msgid "answer yes or no"
 msgstr "antworte yes oder no"
 
-#: src/hermitcrm/web.py:5952
+#: src/hermitcrm/web.py:5955
 #, python-format
 msgid "%(name)s: interested. Draft a reply when you are ready."
 msgstr "%(name)s: interessiert. Entwirf eine Antwort, wenn du so weit bist."
 
-#: src/hermitcrm/web.py:5954
+#: src/hermitcrm/web.py:5957
 #, python-format
 msgid "%(name)s: not interested."
 msgstr "%(name)s: nicht interessiert."
 
-#: src/hermitcrm/web.py:5968
+#: src/hermitcrm/web.py:5971
 #, python-format
 msgid "Email: could not read the status (%(reason)s)"
 msgstr "E-Mail: Status konnte nicht gelesen werden (%(reason)s)"
 
-#: src/hermitcrm/web.py:5978
+#: src/hermitcrm/web.py:5981
 msgid "Sending is paused. Nothing goes out from the next tick; Resume lifts it."
 msgstr ""
 "Der Versand ist pausiert. Ab dem nächsten Durchlauf geht nichts raus; Fortsetzen hebt die Pause "
 "auf."
 
-#: src/hermitcrm/web.py:5988
+#: src/hermitcrm/web.py:5991
 #, python-format
 msgid "Not resumed: %(reason)s"
 msgstr "Nicht fortgesetzt: %(reason)s"
 
-#: src/hermitcrm/web.py:5991
+#: src/hermitcrm/web.py:5994
 #, python-format
 msgid "Resumed: %(items)s."
 msgstr "Fortgesetzt: %(items)s."
 
-#: src/hermitcrm/web.py:5993
+#: src/hermitcrm/web.py:5996
 #, python-format
 msgid "Mailbox %(mailbox)s was not paused."
 msgstr "Postfach %(mailbox)s war nicht pausiert."
 
-#: src/hermitcrm/web.py:5994
+#: src/hermitcrm/web.py:5997
 msgid "Sending was not paused."
 msgstr "Der Versand war nicht pausiert."
 
-#: src/hermitcrm/web.py:6003
+#: src/hermitcrm/web.py:6006
 #, python-format
 msgid "Not scheduled: %(reason)s"
 msgstr "Nicht eingeplant: %(reason)s"
 
-#: src/hermitcrm/web.py:6005
+#: src/hermitcrm/web.py:6008
 #, python-format
 msgid "Scheduled %(count)s email."
 msgid_plural "Scheduled %(count)s emails."
 msgstr[0] "%(count)s E-Mail eingeplant."
 msgstr[1] "%(count)s E-Mails eingeplant."
 
-#: src/hermitcrm/web.py:6007
+#: src/hermitcrm/web.py:6010
 #, python-format
 msgid " %(count)s could not be scheduled (see each card)."
 msgstr " %(count)s konnten nicht eingeplant werden (siehe die jeweilige Karte)."
 
-#: src/hermitcrm/web.py:6060
+#: src/hermitcrm/web.py:6063
 msgid "Session started. One card at a time: send it on LinkedIn yourself, then say what happened."
 msgstr ""
 "Sitzung gestartet. Eine Karte nach der anderen: Sende sie selbst auf LinkedIn und sag dann, was "
 "passiert ist."
 
-#: src/hermitcrm/web.py:6067
+#: src/hermitcrm/web.py:6070
 msgid "Session ended."
 msgstr "Sitzung beendet."
 
-#: src/hermitcrm/web.py:6077 src/hermitcrm/web.py:6118 src/hermitcrm/web.py:6151
-#: src/hermitcrm/web.py:6175 src/hermitcrm/web.py:6203
+#: src/hermitcrm/web.py:6080 src/hermitcrm/web.py:6121 src/hermitcrm/web.py:6154
+#: src/hermitcrm/web.py:6178 src/hermitcrm/web.py:6206
 #, python-format
 msgid "unknown outreach item %(id)s"
 msgstr "unbekannter Akquise-Eintrag %(id)s"
 
-#: src/hermitcrm/web.py:6082
+#: src/hermitcrm/web.py:6085
 msgid "Logged: the message is on the contact exactly as you sent it."
 msgstr "Erfasst: Die Nachricht steht genau so, wie du sie gesendet hast, am Kontakt."
 
-#: src/hermitcrm/web.py:6083
+#: src/hermitcrm/web.py:6086
 msgid " That was the last card of this session."
 msgstr " Das war die letzte Karte dieser Sitzung."
 
-#: src/hermitcrm/web.py:6088
+#: src/hermitcrm/web.py:6091
 msgid "Already connected: the card is now the message to send."
 msgstr "Schon vernetzt: Die Karte ist jetzt die Nachricht zum Senden."
 
-#: src/hermitcrm/web.py:6089
+#: src/hermitcrm/web.py:6092
 msgid "Already connected: this step of the sequence is skipped."
 msgstr "Schon vernetzt: Dieser Schritt der Sequenz wird übersprungen."
 
-#: src/hermitcrm/web.py:6097
+#: src/hermitcrm/web.py:6100
 msgid "Accepted: their message is in the queue."
 msgstr "Angenommen: Ihre Nachricht ist in der Warteschlange."
 
-#: src/hermitcrm/web.py:6098
+#: src/hermitcrm/web.py:6101
 msgid "Accepted: noted."
 msgstr "Angenommen: vermerkt."
 
-#: src/hermitcrm/web.py:6101
+#: src/hermitcrm/web.py:6104
 msgid "Withdrawn: it leaves the waiting list."
 msgstr "Zurückgezogen: Der Eintrag verlässt die Warteliste."
 
-#: src/hermitcrm/web.py:6125
+#: src/hermitcrm/web.py:6128
 msgid "Not added: that page is not this contact's LinkedIn profile."
 msgstr "Nicht hinzugefügt: Diese Seite ist nicht das LinkedIn-Profil dieses Kontakts."
 
-#: src/hermitcrm/web.py:6129 src/hermitcrm/web.py:6136
+#: src/hermitcrm/web.py:6132 src/hermitcrm/web.py:6139
 #, python-format
 msgid "Not added: %(reason)s"
 msgstr "Nicht hinzugefügt: %(reason)s"
 
-#: src/hermitcrm/web.py:6137
+#: src/hermitcrm/web.py:6140
 #, python-format
 msgid "Added %(count)s note from LinkedIn. Regenerate to use them."
 msgid_plural "Added %(count)s notes from LinkedIn. Regenerate to use them."
 msgstr[0] "%(count)s Notiz von LinkedIn hinzugefügt. Neu entwerfen, um sie zu nutzen."
 msgstr[1] "%(count)s Notizen von LinkedIn hinzugefügt. Neu entwerfen, um sie zu nutzen."
 
-#: src/hermitcrm/web.py:6140
+#: src/hermitcrm/web.py:6143
 msgid "Nothing usable on that page that the notes do not already have."
 msgstr "Nichts Brauchbares auf dieser Seite, das die Notizen nicht schon haben."
 
-#: src/hermitcrm/web.py:6163
+#: src/hermitcrm/web.py:6166
 #, python-format
 msgid "Not attached: %(reason)s"
 msgstr "Nicht angehängt: %(reason)s"
 
-#: src/hermitcrm/web.py:6167
+#: src/hermitcrm/web.py:6170
 #, python-format
 msgid "Attached %(count)s file."
 msgid_plural "Attached %(count)s files."
 msgstr[0] "%(count)s Datei angehängt."
 msgstr[1] "%(count)s Dateien angehängt."
 
-#: src/hermitcrm/web.py:6182
+#: src/hermitcrm/web.py:6185
 #, python-format
 msgid "Not removed: %(reason)s"
 msgstr "Nicht entfernt: %(reason)s"
 
-#: src/hermitcrm/web.py:6183
+#: src/hermitcrm/web.py:6186
 msgid "File taken off this email."
 msgstr "Datei von dieser E-Mail entfernt."
 
-#: src/hermitcrm/web.py:6209
+#: src/hermitcrm/web.py:6212
 msgid " The change is kept as a tracked edit."
 msgstr " Die Änderung wird als nachverfolgte Bearbeitung behalten."
 
-#: src/hermitcrm/web.py:6210
+#: src/hermitcrm/web.py:6213
 msgid " The text did not change, so the explainer was not kept."
 msgstr " Der Text hat sich nicht geändert, deshalb wurde die Erklärung nicht behalten."
 
-#: src/hermitcrm/web.py:6221
+#: src/hermitcrm/web.py:6224
 msgid "Saved. Checks passed."
 msgstr "Gespeichert. Prüfungen bestanden."
 
-#: src/hermitcrm/web.py:6222
+#: src/hermitcrm/web.py:6225
 #, python-format
 msgid "Saved. %(count)s check still fails (see the card)."
 msgid_plural "Saved. %(count)s checks still fail (see the card)."
 msgstr[0] "Gespeichert. %(count)s Prüfung schlägt weiterhin fehl (siehe die Karte)."
 msgstr[1] "Gespeichert. %(count)s Prüfungen schlagen weiterhin fehl (siehe die Karte)."
 
-#: src/hermitcrm/web.py:6230
+#: src/hermitcrm/web.py:6233
 msgid "Ready. Schedule it or send it now from the Ready tab."
 msgstr "Bereit. Plane sie ein oder sende sie jetzt vom Tab Ready aus."
 
-#: src/hermitcrm/web.py:6232
+#: src/hermitcrm/web.py:6235
 msgid "Ready to send. Send it yourself, then log it: logging it marks it sent."
 msgstr "Bereit zum Senden. Sende sie selbst und erfasse sie dann: Erfassen markiert sie als gesendet."
 
-#: src/hermitcrm/web.py:6233 src/hermitcrm/web.py:6309
+#: src/hermitcrm/web.py:6236 src/hermitcrm/web.py:6315
 #, python-format
 msgid " Warning: %(warnings)s."
 msgstr " Warnung: %(warnings)s."
 
-#: src/hermitcrm/web.py:6238
+#: src/hermitcrm/web.py:6241
 msgid "Back to draft: edit it, then mark it ready again."
 msgstr "Zurück zum Entwurf: bearbeite ihn und gib ihn dann erneut frei."
 
-#: src/hermitcrm/web.py:6244
+#: src/hermitcrm/web.py:6247
 #, python-format
 msgid "Not regenerated: %(reason)s"
 msgstr "Nicht neu entworfen: %(reason)s"
 
-#: src/hermitcrm/web.py:6251
+#: src/hermitcrm/web.py:6254
 msgid "Regenerated."
 msgstr "Neu entworfen."
 
-#: src/hermitcrm/web.py:6252
+#: src/hermitcrm/web.py:6255
 #, python-format
 msgid "The AI gave no usable draft; skipped (%(reason)s)."
 msgstr "Die KI hat keinen brauchbaren Entwurf geliefert; übersprungen (%(reason)s)."
 
-#: src/hermitcrm/web.py:6262
+#: src/hermitcrm/web.py:6265
 #, python-format
 msgid "Skipped: %(reason)s."
 msgstr "Übersprungen: %(reason)s."
 
-#: src/hermitcrm/web.py:6263
+#: src/hermitcrm/web.py:6266
 #, python-format
 msgid " %(company)s is now %(stage)s."
 msgstr " %(company)s ist jetzt %(stage)s."
 
-#: src/hermitcrm/web.py:6269
+#: src/hermitcrm/web.py:6272
 msgid "Marked sent (nothing was logged)."
 msgstr "Als gesendet markiert (nichts wurde erfasst)."
 
-#: src/hermitcrm/web.py:6272
+#: src/hermitcrm/web.py:6275
 #, python-format
 msgid "Saved the %(key)s to the record."
 msgstr "%(key)s am Datensatz gespeichert."
 
-#: src/hermitcrm/web.py:6277
+#: src/hermitcrm/web.py:6280
 #, python-format
 msgid "Scheduled: it goes out %(weekday)s %(date)s, %(time)s."
 msgstr "Eingeplant: Sie geht raus %(weekday)s %(date)s, %(time)s."
 
-#: src/hermitcrm/web.py:6280
+#: src/hermitcrm/web.py:6285
 #, python-format
 msgid "Scheduled, but there is no free slot in the next %(days)s days."
 msgstr "Eingeplant, aber in den nächsten %(days)s Tagen ist kein freier Platz."
 
-#: src/hermitcrm/web.py:6283
+#: src/hermitcrm/web.py:6288
 #, python-format
 msgid "Not scheduled: %(reason)s."
 msgstr "Nicht eingeplant: %(reason)s."
 
-#: src/hermitcrm/web.py:6287
+#: src/hermitcrm/web.py:6292
 msgid "Unscheduled: back on the Ready tab."
 msgstr "Ausgeplant: zurück auf dem Tab Ready."
 
-#: src/hermitcrm/web.py:6290
+#: src/hermitcrm/web.py:6295
 #, python-format
 msgid "Moved to the front: it goes out %(weekday)s %(date)s, %(time)s."
 msgstr "Nach vorn geholt: Sie geht raus %(weekday)s %(date)s, %(time)s."
 
-#: src/hermitcrm/web.py:6295
+#: src/hermitcrm/web.py:6301
 msgid "Back on the Ready tab: schedule it or send it now."
 msgstr "Zurück auf dem Tab Ready: plane sie ein oder sende sie jetzt."
 
-#: src/hermitcrm/web.py:6301
+#: src/hermitcrm/web.py:6307
 msgid "Sent and logged."
 msgstr "Gesendet und erfasst."
 
-#: src/hermitcrm/web.py:6302
+#: src/hermitcrm/web.py:6308
 msgid "It had already gone out; logged now."
 msgstr "Sie war schon raus; jetzt erfasst."
 
-#: src/hermitcrm/templates/outreach.html:533 src/hermitcrm/web.py:6303 src/hermitcrm/web.py:6304
-#: src/hermitcrm/web.py:6306 src/hermitcrm/web.py:6320
+#: src/hermitcrm/templates/outreach.html:533 src/hermitcrm/web.py:6309 src/hermitcrm/web.py:6310
+#: src/hermitcrm/web.py:6312 src/hermitcrm/web.py:6326
 #, python-format
 msgid "Not sent: %(why)s"
 msgstr "Nicht gesendet: %(why)s"
 
-#: src/hermitcrm/web.py:6313
+#: src/hermitcrm/web.py:6319
 #, python-format
 msgid "%(id)s is %(state)s; only a drafted item can take a note"
 msgstr "%(id)s ist %(state)s; nur ein entworfener Eintrag kann eine Notiz aufnehmen"
 
-#: src/hermitcrm/web.py:6316
+#: src/hermitcrm/web.py:6322
 msgid "Note saved. Regenerate to use it."
 msgstr "Notiz gespeichert. Neu entwerfen, um sie zu nutzen."
 
-#: src/hermitcrm/web.py:6411
+#: src/hermitcrm/web.py:6417
 #, python-format
 msgid "The examples could not be read: %(reason)s"
 msgstr "Die Beispiele konnten nicht gelesen werden: %(reason)s"
 
-#: src/hermitcrm/web.py:6422
+#: src/hermitcrm/web.py:6428
 msgid "Pinned: it leads when it is close enough."
 msgstr "Angeheftet: Es führt, wenn es nah genug ist."
 
-#: src/hermitcrm/web.py:6423
+#: src/hermitcrm/web.py:6429
 msgid "Excluded: it will not be shown again."
 msgstr "Ausgeschlossen: Es wird nicht wieder gezeigt."
 
-#: src/hermitcrm/web.py:6424
+#: src/hermitcrm/web.py:6430
 msgid "Back to normal."
 msgstr "Zurück auf normal."
 
-#: src/hermitcrm/web.py:6443
+#: src/hermitcrm/web.py:6449
 msgid "There is no approach in the playbook yet"
 msgstr "Im Playbook gibt es noch keinen Ansatz"
 
-#: src/hermitcrm/web.py:6460 src/hermitcrm/web.py:6473
+#: src/hermitcrm/web.py:6466 src/hermitcrm/web.py:6479
 #, python-format
 msgid ". Left out: %(count)s (%(first)s)"
 msgstr ". Ausgelassen: %(count)s (%(first)s)"
 
-#: src/hermitcrm/web.py:6485
+#: src/hermitcrm/web.py:6491
 #, python-format
 msgid "Accepted: %(text)s"
 msgstr "Angenommen: %(text)s"
 
-#: src/hermitcrm/templates/outreach_linkedin.html:97 src/hermitcrm/web.py:6485
+#: src/hermitcrm/templates/outreach_linkedin.html:97 src/hermitcrm/web.py:6491
 msgid "Accepted"
 msgstr "Angenommen"
 
-#: src/hermitcrm/web.py:6493
+#: src/hermitcrm/web.py:6499
 #, python-format
 msgid "Rejected: %(text)s. It will not be proposed again."
 msgstr "Abgelehnt: %(text)s. Es wird nicht wieder vorgeschlagen."
 
-#: src/hermitcrm/web.py:6501
+#: src/hermitcrm/web.py:6507
 #, python-format
 msgid "Retired: %(text)s"
 msgstr "Zurückgezogen: %(text)s"
 
-#: src/hermitcrm/web.py:6508
+#: src/hermitcrm/web.py:6514
 #, python-format
 msgid "Moved to %(part)s: %(text)s"
 msgstr "Verschoben nach %(part)s: %(text)s"
 
-#: src/hermitcrm/web.py:6520
+#: src/hermitcrm/web.py:6526
 #, python-format
 msgid "Applied: %(text)s"
 msgstr "Übernommen: %(text)s"
 
-#: src/hermitcrm/web.py:6533
+#: src/hermitcrm/web.py:6539
 msgid "Learning runs as hermit or handoff"
 msgstr "Lernen läuft als hermit oder handoff"
 
-#: src/hermitcrm/web.py:6541
+#: src/hermitcrm/web.py:6547
 msgid "Examples are off, corrections, outcomes or both"
 msgstr "Beispiele sind off, corrections, outcomes oder both"
 
-#: src/hermitcrm/web.py:6544
+#: src/hermitcrm/web.py:6550
 #, python-format
 msgid "examples %(mode)s"
 msgstr "Beispiele %(mode)s"
 
-#: src/hermitcrm/web.py:6548
+#: src/hermitcrm/web.py:6554
 msgid "Lessons are per approach, framework or both"
 msgstr "Lektionen gelten pro approach, framework oder both"
 
-#: src/hermitcrm/web.py:6551
+#: src/hermitcrm/web.py:6557
 #, python-format
 msgid "lessons per %(scope)s"
 msgstr "Lektionen pro %(scope)s"
 
-#: src/hermitcrm/web.py:6555
+#: src/hermitcrm/web.py:6561
 #, python-format
 msgid "Learning saved: %(what)s."
 msgstr "Lernen gespeichert: %(what)s."
 
-#: src/hermitcrm/web.py:6620
+#: src/hermitcrm/web.py:6626
 #, python-format
 msgid "Undone in a new commit %(sha)s: %(subject)s. Undo that one to bring the change back."
 msgstr ""
 "In einem neuen Commit %(sha)s rückgängig gemacht: %(subject)s. Mach auch den rückgängig, um die "
 "Änderung zurückzuholen."
 
-#: src/hermitcrm/web.py:6633
+#: src/hermitcrm/web.py:6639
 #, python-format
 msgid "unknown help topic %(topic)s"
 msgstr "unbekanntes Hilfethema %(topic)s"
 
-#: src/hermitcrm/web.py:6707
+#: src/hermitcrm/web.py:6713
 msgid "Write a line or two first; an empty report cannot be acted on."
 msgstr "Schreib zuerst ein bis zwei Zeilen; mit einem leeren Bericht lässt sich nichts anfangen."
 
-#: src/hermitcrm/web.py:6753
+#: src/hermitcrm/web.py:6759
 msgid "Not done"
 msgstr "Nicht ausgeführt"
 
-#: src/hermitcrm/web.py:6788
+#: src/hermitcrm/web.py:6794
 msgid "There is no newer version to install."
 msgstr "Es gibt keine neuere Version zum Installieren."
 
@@ -5871,11 +6746,6 @@ msgstr "Nicht übernommen: %(why)s"
 msgid "Suggestion dismissed"
 msgstr "Vorschlag verworfen"
 
-#: src/hermitcrm/pages/capture.py:70
-#, python-format
-msgid "Capture: %(text)s"
-msgstr "Erfassung: %(text)s"
-
 #: src/hermitcrm/pages/capture.py:113
 msgid "Type what happened first."
 msgstr "Tippe zuerst, was passiert ist."
@@ -5912,51 +6782,51 @@ msgstr "Schon abgelegt: %(what)s"
 msgid "Filed: %(what)s"
 msgstr "Abgelegt: %(what)s"
 
-#: src/hermitcrm/pages/live_sync.py:93
+#: src/hermitcrm/pages/live_sync.py:94
 #, python-format
 msgid "Undid: %(what)s"
 msgstr "Rückgängig gemacht: %(what)s"
 
-#: src/hermitcrm/pages/live_sync.py:96
+#: src/hermitcrm/pages/live_sync.py:97
 #, python-format
 msgid "Adjusted Hermit: %(what)s"
 msgstr "Hermit angepasst: %(what)s"
 
-#: src/hermitcrm/pages/live_sync.py:98
+#: src/hermitcrm/pages/live_sync.py:99
 #, python-format
 msgid "Bulk change: %(what)s"
 msgstr "Sammeländerung: %(what)s"
 
-#: src/hermitcrm/pages/live_sync.py:120
+#: src/hermitcrm/pages/live_sync.py:121
 msgid "added"
 msgstr "hinzugefügt"
 
-#: src/hermitcrm/pages/live_sync.py:120
+#: src/hermitcrm/pages/live_sync.py:121
 msgid "changed"
 msgstr "geändert"
 
-#: src/hermitcrm/pages/live_sync.py:120
+#: src/hermitcrm/pages/live_sync.py:121
 msgid "removed"
 msgstr "entfernt"
 
-#: src/hermitcrm/pages/live_sync.py:121 src/hermitcrm/templates/report_rows.html:5
+#: src/hermitcrm/pages/live_sync.py:122 src/hermitcrm/templates/report_rows.html:5
 msgid "interaction"
 msgstr "Interaktion"
 
-#: src/hermitcrm/pages/live_sync.py:136
+#: src/hermitcrm/pages/live_sync.py:137
 #, python-format
 msgid "%(verb)s %(n)s %(kind)s"
 msgid_plural "%(verb)s %(n)s %(kinds)s"
 msgstr[0] "%(n)s %(kind)s %(verb)s"
 msgstr[1] "%(n)s %(kinds)s %(verb)s"
 
-#: src/hermitcrm/pages/live_sync.py:143 src/hermitcrm/templates/activity.html:21
+#: src/hermitcrm/pages/live_sync.py:144 src/hermitcrm/templates/activity.html:21
 #: src/hermitcrm/templates/history.html:29
 #, python-format
 msgid " and %(count)s more"
 msgstr " und %(count)s weitere"
 
-#: src/hermitcrm/pages/live_sync.py:190
+#: src/hermitcrm/pages/live_sync.py:191
 msgid "Yesterday"
 msgstr "Gestern"
 
@@ -6065,11 +6935,6 @@ msgstr "eine ihrer Dateien kann nicht gelesen werden (%(why)s); repariere die Da
 #: src/hermitcrm/templates/sequences.html:44
 msgid "Due"
 msgstr "Fällig"
-
-#: src/hermitcrm/pages/sequences.py:509 src/hermitcrm/templates/sequences.html:69
-#: src/hermitcrm/templates/sequences.html:158 src/hermitcrm/templates/sequences_approve_ready.html:7
-msgid "Review"
-msgstr "Prüfung"
 
 #: src/hermitcrm/pages/sequences.py:509 src/hermitcrm/templates/sequences.html:84
 msgid "Active"
@@ -6293,8 +7158,8 @@ msgstr "rückgängig gemacht"
 msgid "A merge joins two lines of history; undo the commits it brought in"
 msgstr "Ein Merge führt zwei Verlaufslinien zusammen; mache die Commits rückgängig, die er mitgebracht hat"
 
-#: src/hermitcrm/templates/activity.html:31 src/hermitcrm/templates/history.html:41
-#: src/hermitcrm/templates/yours.html:99
+#: src/hermitcrm/templates/activity.html:31 src/hermitcrm/templates/contact.html:126
+#: src/hermitcrm/templates/history.html:41 src/hermitcrm/templates/yours.html:99
 msgid "merge"
 msgstr "Merge"
 
@@ -6451,12 +7316,6 @@ msgstr "Änderungen speichern"
 msgid "Suggested from your last contact"
 msgstr "Vorschläge aus deinem letzten Kontakt"
 
-#: src/hermitcrm/templates/assist_chips.html:16 src/hermitcrm/templates/board.html:72
-#: src/hermitcrm/templates/calendar.html:30
-#, python-format
-msgid "due %(date)s"
-msgstr "fällig %(date)s"
-
 #: src/hermitcrm/templates/assist_chips.html:22 src/hermitcrm/templates/learning.html:57
 msgid "Accept"
 msgstr "Übernehmen"
@@ -6510,11 +7369,6 @@ msgstr "Sequenzen"
 #: src/hermitcrm/templates/base.html:72
 msgid "Yours"
 msgstr "Deins"
-
-#: src/hermitcrm/templates/base.html:77 src/hermitcrm/templates/base.html:165
-#: src/hermitcrm/templates/help.html:6 src/hermitcrm/templates/settings.html:237
-msgid "Help"
-msgstr "Hilfe"
 
 #: src/hermitcrm/templates/base.html:80
 msgid "Collapse the menu ([)"
@@ -6796,20 +7650,6 @@ msgstr "leer"
 msgid "(until %(date)s)"
 msgstr "(bis %(date)s)"
 
-#: src/hermitcrm/templates/board.html:97 src/hermitcrm/templates/contacts.html:35
-#: src/hermitcrm/templates/dashboard.html:40 src/hermitcrm/templates/dashboard.html:49
-#: src/hermitcrm/templates/learning.html:131 src/hermitcrm/templates/mailboxes.html:26
-#: src/hermitcrm/templates/report_rows.html:24 src/hermitcrm/templates/report_sections.html:61
-#: src/hermitcrm/templates/report_sections.html:73 src/hermitcrm/templates/report_sections.html:95
-#: src/hermitcrm/templates/report_sections.html:100 src/hermitcrm/templates/report_sections.html:109
-#: src/hermitcrm/templates/report_sections.html:117 src/hermitcrm/templates/report_sections.html:121
-#: src/hermitcrm/templates/report_sections.html:125 src/hermitcrm/templates/sample_remove.html:11
-#: src/hermitcrm/templates/sequence_edit.html:57 src/hermitcrm/templates/settings.html:377
-#: src/hermitcrm/templates/settings.html:396 src/hermitcrm/templates/settings.html:546
-#: src/hermitcrm/templates/settings.html:552
-msgid "none"
-msgstr "keine"
-
 #: src/hermitcrm/templates/calendar.html:6 src/hermitcrm/templates/today.html:46
 msgid "All tasks"
 msgstr "Alle Aufgaben"
@@ -6859,34 +7699,6 @@ msgstr "Termine jetzt importieren"
 #: src/hermitcrm/templates/calendar.html:57
 msgid "this month"
 msgstr "diesen Monat"
-
-#: src/hermitcrm/templates/calendar.html:60
-msgid "Mon"
-msgstr "Mo"
-
-#: src/hermitcrm/templates/calendar.html:60
-msgid "Tue"
-msgstr "Di"
-
-#: src/hermitcrm/templates/calendar.html:60
-msgid "Wed"
-msgstr "Mi"
-
-#: src/hermitcrm/templates/calendar.html:60
-msgid "Thu"
-msgstr "Do"
-
-#: src/hermitcrm/templates/calendar.html:60
-msgid "Fri"
-msgstr "Fr"
-
-#: src/hermitcrm/templates/calendar.html:60
-msgid "Sat"
-msgstr "Sa"
-
-#: src/hermitcrm/templates/calendar.html:60
-msgid "Sun"
-msgstr "So"
 
 #: src/hermitcrm/templates/calendar.html:77
 #, python-format
@@ -7118,6 +7930,7 @@ msgid "add"
 msgstr "hinzufügen"
 
 #: src/hermitcrm/templates/capture.html:112 src/hermitcrm/templates/macros.html:561
+#: src/hermitcrm/templates/record.html:167 src/hermitcrm/templates/record.html:198
 #: src/hermitcrm/templates/tasks.html:43
 msgid "task"
 msgstr "Aufgabe"
@@ -7145,7 +7958,7 @@ msgid "now %(stage)s"
 msgstr "jetzt %(stage)s"
 
 #: src/hermitcrm/templates/capture.html:133 src/hermitcrm/templates/company.html:42
-#: src/hermitcrm/templates/company.html:108
+#: src/hermitcrm/templates/company.html:108 src/hermitcrm/templates/record.html:96
 msgid "reason"
 msgstr "Grund"
 
@@ -7255,10 +8068,6 @@ msgid "Requalify"
 msgstr "Erneut prüfen"
 
 #: src/hermitcrm/templates/company.html:37
-msgid "Disqualify"
-msgstr "Ausschließen"
-
-#: src/hermitcrm/templates/company.html:37
 msgid "Close or park"
 msgstr "Schließen oder parken"
 
@@ -7293,17 +8102,12 @@ msgstr ""
 msgid "Move anyway"
 msgstr "Trotzdem verschieben"
 
-#: src/hermitcrm/templates/company.html:71 src/hermitcrm/templates/macros.html:356
-#: src/hermitcrm/templates/outreach.html:391
-msgid "website"
-msgstr "Website"
-
 #: src/hermitcrm/templates/company.html:71
 msgid "+ website"
 msgstr "+ Website"
 
 #: src/hermitcrm/templates/company.html:72 src/hermitcrm/templates/contact.html:108
-#: src/hermitcrm/templates/sequences.html:127
+#: src/hermitcrm/templates/record.html:256 src/hermitcrm/templates/sequences.html:127
 msgid "open"
 msgstr "öffnen"
 
@@ -7323,7 +8127,7 @@ msgstr "+ Tags"
 msgid "Profile"
 msgstr "Profil"
 
-#: src/hermitcrm/templates/company.html:84
+#: src/hermitcrm/templates/company.html:84 src/hermitcrm/templates/record.html:95
 msgid "value"
 msgstr "Wert"
 
@@ -7332,7 +8136,7 @@ msgstr "Wert"
 msgid "EUR/month"
 msgstr "EUR/Monat"
 
-#: src/hermitcrm/templates/company.html:84
+#: src/hermitcrm/templates/company.html:84 src/hermitcrm/templates/record.html:95
 msgid "+ value"
 msgstr "+ Wert"
 
@@ -7433,7 +8237,7 @@ msgid "history"
 msgstr "Verlauf"
 
 #: src/hermitcrm/templates/company.html:131 src/hermitcrm/templates/contact.html:163
-#: src/hermitcrm/templates/reports.html:21
+#: src/hermitcrm/templates/record.html:213 src/hermitcrm/templates/reports.html:21
 msgid "Activity"
 msgstr "Aktivität"
 
@@ -7493,10 +8297,6 @@ msgstr "Kontaktdaten"
 #, python-format
 msgid "%(title)s at"
 msgstr "%(title)s bei"
-
-#: src/hermitcrm/templates/contact.html:49
-msgid "Call"
-msgstr "Anrufen"
 
 #: src/hermitcrm/templates/contact.html:52
 msgid "No phone number yet."
@@ -7570,12 +8370,6 @@ msgstr ""
 msgid "Details"
 msgstr "Details"
 
-#: src/hermitcrm/templates/contact.html:105 src/hermitcrm/templates/macros.html:438
-#: src/hermitcrm/templates/settings.html:631 src/hermitcrm/templates/settings.html:635
-#: src/hermitcrm/templates/settings.html:659
-msgid "role"
-msgstr "Rolle"
-
 #: src/hermitcrm/templates/contact.html:106
 #, python-format
 msgid "Copy %(email)s"
@@ -7600,9 +8394,9 @@ msgstr "aus dem Land"
 msgid "Save contact"
 msgstr "Kontakt speichern"
 
-#: src/hermitcrm/templates/contact.html:126 src/hermitcrm/templates/report_sections.html:89
-msgid "opted out"
-msgstr "abgemeldet"
+#: src/hermitcrm/templates/contact.html:126 src/hermitcrm/templates/macros.html:480
+msgid "delete"
+msgstr "löschen"
 
 #: src/hermitcrm/templates/contact.html:126
 msgid "slug and dates"
@@ -7722,11 +8516,6 @@ msgstr "noch keine Kontaktpunkte"
 #: src/hermitcrm/templates/contact.html:194
 msgid "Company and deal"
 msgstr "Firma und Abschluss"
-
-#: src/hermitcrm/templates/contact_new.html:3 src/hermitcrm/templates/contact_new.html:8
-#: src/hermitcrm/templates/contacts.html:9
-msgid "New contact"
-msgstr "Neuer Kontakt"
 
 #: src/hermitcrm/templates/contact_new.html:6
 msgid "New contact for"
@@ -8064,7 +8853,8 @@ msgstr "Sie haben es gesendet"
 msgid "I sent it"
 msgstr "Ich habe es gesendet"
 
-#: src/hermitcrm/templates/conversation_review.html:73 src/hermitcrm/templates/tasks.html:23
+#: src/hermitcrm/templates/conversation_review.html:73 src/hermitcrm/templates/record.html:153
+#: src/hermitcrm/templates/record.html:197 src/hermitcrm/templates/tasks.html:23
 msgid "no date"
 msgstr "kein Datum"
 
@@ -8959,6 +9749,7 @@ msgid "Delete interaction"
 msgstr "Interaktion löschen"
 
 #: src/hermitcrm/templates/interaction_new.html:3 src/hermitcrm/templates/macros.html:116
+#: src/hermitcrm/templates/record.html:114 src/hermitcrm/templates/record.html:119
 msgid "Log interaction"
 msgstr "Interaktion erfassen"
 
@@ -9211,10 +10002,18 @@ msgid_plural "Used in %(count)s drafts."
 msgstr[0] "In %(count)s Entwurf verwendet."
 msgstr[1] "In %(count)s Entwürfen verwendet."
 
+#: src/hermitcrm/templates/learning.html:99
+msgid "With it:"
+msgstr "Damit:"
+
 #: src/hermitcrm/templates/learning.html:99 src/hermitcrm/templates/learning.html:100
 #, python-format
 msgid "%(sent)s sent, %(replied)s replied, %(positive)s positive."
 msgstr "%(sent)s gesendet, %(replied)s mit Antwort, %(positive)s positiv."
+
+#: src/hermitcrm/templates/learning.html:100
+msgid "Without:"
+msgstr "Ohne:"
 
 #: src/hermitcrm/templates/learning.html:101
 #, python-format
@@ -9605,7 +10404,7 @@ msgstr "Dateien hinzufügen"
 msgid "Keep in a new note"
 msgstr "In einer neuen Notiz speichern"
 
-#: src/hermitcrm/templates/macros.html:352
+#: src/hermitcrm/templates/macros.html:352 src/hermitcrm/templates/record.html:86
 #, python-format
 msgid "%(stage)s (not in Settings)"
 msgstr "%(stage)s (nicht in den Einstellungen)"
@@ -9625,14 +10424,6 @@ msgstr "Grund (verloren / ausgeschlossen)"
 #: src/hermitcrm/templates/macros.html:371
 msgid "requalify on (temp disqualified)"
 msgstr "erneut prüfen am (vorübergehend ausgeschlossen)"
-
-#: src/hermitcrm/templates/macros.html:379
-msgid "product oneliner"
-msgstr "Produkt in einem Satz"
-
-#: src/hermitcrm/templates/macros.html:380
-msgid "value EUR/month"
-msgstr "Wert EUR/Monat"
 
 #: src/hermitcrm/templates/macros.html:389
 msgid "First task"
@@ -9667,14 +10458,6 @@ msgstr "(optional; wird als datierte Firmennotiz gespeichert)"
 msgid "Free text about the company goes in <a href=\"%(url)s\">notes</a>, dated, in the activity feed."
 msgstr "Freier Text über die Firma kommt in <a href=\"%(url)s\">Notizen</a>, datiert, in die Aktivität."
 
-#: src/hermitcrm/templates/macros.html:435 src/hermitcrm/templates/to_file.html:24
-msgid "first name"
-msgstr "Vorname"
-
-#: src/hermitcrm/templates/macros.html:436 src/hermitcrm/templates/to_file.html:25
-msgid "last name"
-msgstr "Nachname"
-
 #: src/hermitcrm/templates/macros.html:450
 #, python-format
 msgid "%(code)s (no templates)"
@@ -9687,10 +10470,6 @@ msgstr "bearbeiten"
 #: src/hermitcrm/templates/macros.html:480
 msgid "Delete this interaction? You can take it back with Undo right after."
 msgstr "Diese Interaktion löschen? Du kannst es gleich danach mit Rückgängig zurücknehmen."
-
-#: src/hermitcrm/templates/macros.html:480
-msgid "delete"
-msgstr "löschen"
 
 #: src/hermitcrm/templates/macros.html:483
 msgid "(no subject)"
@@ -10331,6 +11110,7 @@ msgid "Add a note"
 msgstr "Notiz hinzufügen"
 
 #: src/hermitcrm/templates/outreach.html:67 src/hermitcrm/templates/outreach.html:430
+#: src/hermitcrm/templates/record.html:113
 msgid "Add note"
 msgstr "Notiz hinzufügen"
 
@@ -10432,11 +11212,6 @@ msgstr "Nachrichten %(today)s/%(per_day)s heute"
 #, python-format
 msgid "%(count)s waiting"
 msgstr "%(count)s wartend"
-
-#: src/hermitcrm/templates/outreach.html:100 src/hermitcrm/templates/outreach_linkedin.html:4
-#: src/hermitcrm/templates/outreach_linkedin.html:6
-msgid "LinkedIn session"
-msgstr "LinkedIn-Sitzung"
 
 #: src/hermitcrm/templates/outreach.html:105
 msgid "Build a batch"
@@ -10918,11 +11693,6 @@ msgstr "Im Datensatz speichern"
 msgid "Their reply, %(date)s"
 msgstr "Ihre Antwort, %(date)s"
 
-#: src/hermitcrm/templates/outreach.html:414 src/hermitcrm/templates/sequences_enrol.html:38
-#: src/hermitcrm/templates/sequences_enrol.html:53
-msgid "Notes"
-msgstr "Notizen"
-
 #: src/hermitcrm/templates/outreach.html:414
 #, python-format
 msgid "%(count)s used"
@@ -11002,11 +11772,6 @@ msgstr "zurückgehalten: %(why)s"
 #: src/hermitcrm/templates/outreach.html:447
 msgid "Send it now through your sending mailbox. It counts toward today's cap."
 msgstr "Jetzt über dein Sendepostfach senden. Es zählt auf die heutige Grenze."
-
-#: src/hermitcrm/templates/outreach.html:447 src/hermitcrm/templates/outreach.html:497
-#: src/hermitcrm/templates/outreach.html:541
-msgid "Send now"
-msgstr "Jetzt senden"
 
 #: src/hermitcrm/templates/outreach.html:456 src/hermitcrm/templates/routine_drafts.html:14
 #, python-format
@@ -11093,11 +11858,6 @@ msgstr ""
 msgid "Re-check"
 msgstr "Neu prüfen"
 
-#: src/hermitcrm/templates/outreach.html:474 src/hermitcrm/templates/outreach.html:523
-#: src/hermitcrm/templates/outreach.html:566
-msgid "Skip"
-msgstr "Überspringen"
-
 #: src/hermitcrm/templates/outreach.html:477
 msgid "Regenerating"
 msgstr "Entwerfe neu"
@@ -11139,17 +11899,9 @@ msgstr "Zeitplan"
 msgid "Copy"
 msgstr "Kopieren"
 
-#: src/hermitcrm/templates/outreach.html:505 src/hermitcrm/templates/outreach.html:512
-msgid "Open in mail"
-msgstr "In Mail öffnen"
-
 #: src/hermitcrm/templates/outreach.html:506
 msgid "Open LinkedIn"
 msgstr "LinkedIn öffnen"
-
-#: src/hermitcrm/templates/outreach.html:507 src/hermitcrm/templates/outreach.html:513
-msgid "Log it"
-msgstr "Protokollieren"
 
 #: src/hermitcrm/templates/outreach.html:517
 msgid "The state only: nothing is logged"
@@ -11352,11 +12104,6 @@ msgstr "LinkedIn-Adresse hinzufügen"
 #: src/hermitcrm/templates/outreach_linkedin.html:35
 msgid "I sent it on LinkedIn: log it exactly as it is shown here"
 msgstr "Ich habe es auf LinkedIn gesendet: genau so protokollieren, wie es hier steht"
-
-#: src/hermitcrm/templates/outreach_linkedin.html:35 src/hermitcrm/templates/report_sections.html:67
-#: src/hermitcrm/templates/sequence_edit.html:77
-msgid "Sent"
-msgstr "Gesendet"
 
 #: src/hermitcrm/templates/outreach_linkedin.html:40
 msgid "We are connected already: the card becomes the message after the note"
@@ -11969,6 +12716,174 @@ msgstr "Ungespeicherte Änderungen"
 msgid "No unsaved changes"
 msgstr "Keine ungespeicherten Änderungen"
 
+#: src/hermitcrm/templates/record.html:50
+#, python-format
+msgid "%(count)s note"
+msgid_plural "%(count)s notes"
+msgstr[0] "%(count)s Notiz"
+msgstr[1] "%(count)s Notizen"
+
+#: src/hermitcrm/templates/record.html:51
+msgid "log"
+msgstr "erfassen"
+
+#: src/hermitcrm/templates/record.html:52
+#, python-format
+msgid "Open Outreach with %(name)s ready to generate"
+msgstr "Akquise mit %(name)s öffnen, bereit zum Entwerfen"
+
+#: src/hermitcrm/templates/record.html:52
+msgid "outreach"
+msgstr "Akquise"
+
+#: src/hermitcrm/templates/record.html:70
+msgid "Add contact"
+msgstr "Kontakt hinzufügen"
+
+#: src/hermitcrm/templates/record.html:70
+msgid "All fields"
+msgstr "Alle Felder"
+
+#: src/hermitcrm/templates/record.html:81
+msgid "Deal"
+msgstr "Deal"
+
+#: src/hermitcrm/templates/record.html:90 src/hermitcrm/templates/sequence_card.html:140
+msgid "Move"
+msgstr "Verschieben"
+
+#: src/hermitcrm/templates/record.html:93
+#, python-format
+msgid "%(count)s day in stage"
+msgid_plural "%(count)s days in stage"
+msgstr[0] "%(count)s Tag in der Stufe"
+msgstr[1] "%(count)s Tage in der Stufe"
+
+#: src/hermitcrm/templates/record.html:95
+#, python-format
+msgid "%(value)s EUR/month"
+msgstr "%(value)s EUR/Monat"
+
+#: src/hermitcrm/templates/record.html:97
+msgid "requalifies on"
+msgstr "erneut prüfen am"
+
+#: src/hermitcrm/templates/record.html:99
+msgid "Stage history"
+msgstr "Stufenverlauf"
+
+#: src/hermitcrm/templates/record.html:111
+msgid "Add to the record"
+msgstr "Zum Datensatz hinzufügen"
+
+#: src/hermitcrm/templates/record.html:115 src/hermitcrm/templates/record.html:176
+msgid "Add task"
+msgstr "Aufgabe hinzufügen"
+
+#: src/hermitcrm/templates/record.html:116
+#, python-format
+msgid "A note about %(company)s as a whole, not about %(contact)s"
+msgstr "Eine Notiz über %(company)s als Ganzes, nicht über %(contact)s"
+
+#: src/hermitcrm/templates/record.html:116
+msgid "Add company note"
+msgstr "Firmennotiz hinzufügen"
+
+#: src/hermitcrm/templates/record.html:132
+#, python-format
+msgid "Upcoming (%(count)s)"
+msgstr "Anstehend (%(count)s)"
+
+#: src/hermitcrm/templates/record.html:133
+#, python-format
+msgid "Only %(person)s's tasks. All of %(company)s's are on the <a href=\"%(url)s\">company page</a>."
+msgstr ""
+"Nur die Aufgaben für %(person)s. Alle Aufgaben von %(company)s stehen auf der <a "
+"href=\"%(url)s\">Firmenseite</a>."
+
+#: src/hermitcrm/templates/record.html:134
+msgid "For the company and its people, due first."
+msgstr "Für die Firma und ihre Personen, das zuerst Fällige oben."
+
+#: src/hermitcrm/templates/record.html:134
+msgid "This company on the Tasks page"
+msgstr "Diese Firma auf der Aufgabenseite"
+
+#: src/hermitcrm/templates/record.html:140
+#, python-format
+msgid "Reply to their %(channel)s"
+msgstr "Antworten auf: %(channel)s"
+
+#: src/hermitcrm/templates/record.html:140 src/hermitcrm/templates/record.html:141
+msgid "reply owed"
+msgstr "Antwort offen"
+
+#: src/hermitcrm/templates/record.html:143
+#, python-format
+msgid "since %(date)s"
+msgstr "seit %(date)s"
+
+#: src/hermitcrm/templates/record.html:143
+#, python-format
+msgid "%(count)s day"
+msgid_plural "%(count)s days"
+msgstr[0] "%(count)s Tag"
+msgstr[1] "%(count)s Tage"
+
+#: src/hermitcrm/templates/record.html:144
+msgid "Log reply"
+msgstr "Antwort erfassen"
+
+#: src/hermitcrm/templates/record.html:157
+msgid "Add to Google Calendar"
+msgstr "Zu Google Kalender hinzufügen"
+
+#: src/hermitcrm/templates/record.html:163
+msgid "Nothing planned."
+msgstr "Nichts geplant."
+
+#: src/hermitcrm/templates/record.html:167 src/hermitcrm/templates/tasks.html:43
+msgid "e.g. send the pricing page"
+msgstr "z. B. Preisseite senden"
+
+#: src/hermitcrm/templates/record.html:202
+msgid "done:"
+msgstr "erledigt:"
+
+#: src/hermitcrm/templates/record.html:214
+msgid "Whose activity"
+msgstr "Wessen Aktivität"
+
+#: src/hermitcrm/templates/record.html:216
+#, python-format
+msgid "Everyone at %(company)s"
+msgstr "Alle bei %(company)s"
+
+#: src/hermitcrm/templates/record.html:219
+msgid "Filter activity"
+msgstr "Aktivität filtern"
+
+#: src/hermitcrm/templates/record.html:220 src/hermitcrm/templates/yours.html:32
+msgid "All"
+msgstr "Alle"
+
+#: src/hermitcrm/templates/record.html:235
+msgid "Earlier, no date"
+msgstr "Früher, ohne Datum"
+
+#: src/hermitcrm/templates/record.html:241
+msgid "No activity yet."
+msgstr "Noch keine Aktivität."
+
+#: src/hermitcrm/templates/record.html:251
+msgid "Company"
+msgstr "Firma"
+
+#: src/hermitcrm/templates/record.html:267
+#, python-format
+msgid "People at %(company)s (%(count)s)"
+msgstr "Personen bei %(company)s (%(count)s)"
+
 #: src/hermitcrm/templates/report_rows.html:5
 msgid "enrolment"
 msgstr "Aufnahme"
@@ -12072,10 +12987,6 @@ msgstr "Erfolgsquote"
 msgid "won / (won + lost)."
 msgstr "gewonnen / (gewonnen + verloren)."
 
-#: src/hermitcrm/templates/report_sections.html:60
-msgid "lost reason"
-msgstr "Verlustgrund"
-
 #: src/hermitcrm/templates/report_sections.html:67
 #, python-format
 msgid "no reply after %(days)sd counts as"
@@ -12121,19 +13032,6 @@ msgstr ""
 "Antwort zählt für den letzten Schritt, der davor erledigt wurde."
 
 #: src/hermitcrm/templates/report_sections.html:89
-msgid "enrolled"
-msgstr "aufgenommen"
-
-#: src/hermitcrm/templates/report_sections.html:89 src/hermitcrm/templates/report_sections.html:94
-#: src/hermitcrm/templates/report_sections.html:145
-msgid "replied"
-msgstr "geantwortet"
-
-#: src/hermitcrm/templates/report_sections.html:89 src/hermitcrm/templates/report_sections.html:99
-msgid "bounced"
-msgstr "unzustellbar"
-
-#: src/hermitcrm/templates/report_sections.html:89
 msgid "finished, no reply"
 msgstr "beendet, ohne Antwort"
 
@@ -12144,15 +13042,6 @@ msgstr "geöffnet"
 #: src/hermitcrm/templates/report_sections.html:90
 msgid "none approved in the period"
 msgstr "im Zeitraum keine freigegeben"
-
-#: src/hermitcrm/templates/report_sections.html:94
-msgid "step"
-msgstr "Schritt"
-
-#: src/hermitcrm/templates/report_sections.html:94 src/hermitcrm/templates/sequence_card.html:11
-#: src/hermitcrm/templates/settings.html:4
-msgid "done"
-msgstr "erledigt"
 
 #: src/hermitcrm/templates/report_sections.html:100
 #, python-format
@@ -12615,6 +13504,10 @@ msgstr "Alle %(total)s %(label)s anzeigen"
 msgid "Step %(n)s"
 msgstr "Schritt %(n)s"
 
+#: src/hermitcrm/templates/sequence_card.html:9
+msgid "manual"
+msgstr "manuell"
+
 #: src/hermitcrm/templates/sequence_card.html:9 src/hermitcrm/templates/sequences.html:177
 msgid "template"
 msgstr "Vorlage"
@@ -12760,10 +13653,6 @@ msgid ""
 msgstr ""
 "In dieses Postfach verschieben? Seine nächste E-Mail beginnt einen neuen Thread, und du liest und"
 " gibst seine Texte erneut frei, bevor etwas gesendet wird."
-
-#: src/hermitcrm/templates/sequence_card.html:140
-msgid "Move"
-msgstr "Verschieben"
 
 #: src/hermitcrm/templates/sequence_card.html:151
 msgid "Read and approve again:"
@@ -12930,10 +13819,6 @@ msgstr "Thread"
 #: src/hermitcrm/templates/sequence_edit.html:80
 msgid "reply: Re: the first email."
 msgstr "reply: Re: die erste E-Mail."
-
-#: src/hermitcrm/templates/sequence_edit.html:81
-msgid "LinkedIn"
-msgstr "LinkedIn"
 
 #: src/hermitcrm/templates/sequence_edit.html:82
 msgid "Title"
@@ -14461,10 +15346,6 @@ msgstr ""
 msgid "Save fields"
 msgstr "Felder speichern"
 
-#: src/hermitcrm/templates/settings.html:537
-msgid "Drafts"
-msgstr "Entwürfe"
-
 #: src/hermitcrm/templates/settings.html:538
 msgid ""
 "Which fields fill the team-size sentences in outreach drafts; with neither set, those sentences "
@@ -14829,10 +15710,6 @@ msgstr "Link für eine andere App"
 #, python-format
 msgid "Calling from %(raw)s"
 msgstr "Anruf von %(raw)s"
-
-#: src/hermitcrm/templates/settings.html:724
-msgid "Calls"
-msgstr "Anrufe"
 
 #: src/hermitcrm/templates/settings.html:725
 msgid ""
@@ -15225,10 +16102,6 @@ msgstr "Aufgabe hinzufügen"
 msgid "Task not created: %(error)s"
 msgstr "Aufgabe nicht angelegt: %(error)s"
 
-#: src/hermitcrm/templates/tasks.html:43
-msgid "e.g. send the pricing page"
-msgstr "z. B. Preisseite senden"
-
 #: src/hermitcrm/templates/tasks.html:45
 msgid "an existing company"
 msgstr "eine bestehende Firma"
@@ -15500,10 +16373,6 @@ msgstr ""
 #: src/hermitcrm/templates/yours.html:30
 msgid "Start from an idea"
 msgstr "Mit einer Idee anfangen"
-
-#: src/hermitcrm/templates/yours.html:32
-msgid "All"
-msgstr "Alle"
 
 #: src/hermitcrm/templates/yours.html:42
 msgid "Changes:"

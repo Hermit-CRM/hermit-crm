@@ -29,7 +29,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import pipeline
+from . import dateformat, pipeline
+from .i18n import gettext
 
 # The files an agent may write without asking (contract 4); config.toml counts
 # only for the keys it may change, which commit subjects name.
@@ -155,15 +156,15 @@ def when_text(when: datetime, now: datetime | None = None) -> str:
     now = now or datetime.now()
     seconds = (now - when).total_seconds()
     if 0 <= seconds < 60:
-        return "just now"
+        return gettext("just now")
     if 0 <= seconds < 3600:
-        return f"{int(seconds // 60)} min ago"
+        return gettext("%(minutes)s min ago") % {"minutes": int(seconds // 60)}
     days = (now.date() - when.date()).days
     if days == 0:
-        return f"today {when:%H:%M}"
+        return gettext("today %(time)s") % {"time": f"{when:%H:%M}"}
     if days == 1:
-        return "yesterday"
-    return f"{when.day} {when:%b}" + ("" if when.year == now.year else f" {when.year}")
+        return gettext("yesterday")
+    return dateformat.day_month(when) + ("" if when.year == now.year else f" {when.year}")
 
 
 # ------------------------------------------------------------------------ undo

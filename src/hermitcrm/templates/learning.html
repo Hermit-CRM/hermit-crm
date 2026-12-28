@@ -96,8 +96,8 @@
       <p>{{ r.lesson.text }}</p>
       <p class="small quiet">
         {% if r.n_used %}{% trans count=r.n_used %}Used in {{ count }} draft.{% pluralize %}Used in {{ count }} drafts.{% endtrans %}
-        With it: {% trans sent=sc.with_n, replied=sc.with_rungs.replied, positive=sc.with_rungs.positive %}{{ sent }} sent, {{ replied }} replied, {{ positive }} positive.{% endtrans %}
-        Without: {% trans sent=sc.without_n, replied=sc.without_rungs.replied, positive=sc.without_rungs.positive %}{{ sent }} sent, {{ replied }} replied, {{ positive }} positive.{% endtrans %}
+        {{ _('With it:') }} {% trans sent=sc.with_n, replied=sc.with_rungs.replied, positive=sc.with_rungs.positive %}{{ sent }} sent, {{ replied }} replied, {{ positive }} positive.{% endtrans %}
+        {{ _('Without:') }} {% trans sent=sc.without_n, replied=sc.without_rungs.replied, positive=sc.without_rungs.positive %}{{ sent }} sent, {{ replied }} replied, {{ positive }} positive.{% endtrans %}
         {% if sc.with_edit_words is not none %}{% trans words=sc.with_edit_words | round(1) %}Median edit {{ words }} words{% endtrans %}{% if sc.without_edit_words is not none %} {% trans words=sc.without_edit_words | round(1) %}vs {{ words }} without{% endtrans %}{% endif %}.{% endif %}
         {% else %}{{ _('Not used in a draft yet.') }}{% endif %}
         {% if r.n_used %}<span title="{{ _('Few sends: read these as counts, not rates.') }}">{{ _('Counts only.') }}</span>{% endif %}

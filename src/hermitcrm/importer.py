@@ -54,6 +54,7 @@ from .models import (
     split_name,
     valid_email,
 )
+from .i18n import N_, gettext
 from .bcc import FREEMAIL, name_from_domain
 from .notes import company_notes
 
@@ -126,27 +127,27 @@ PERSON_COLUMNS = {
 }
 MODES = ("companies", "contacts")
 COMPANY_TARGETS = {
-    "name": "company name", "website": "website", "linkedin": "company LinkedIn",
-    "country": "country", "source": "source", "stage": "stage",
-    "product_oneliner": "product oneliner",
-    "value_eur_month": "value EUR/month", "next_step": "next step",
-    "next_step_due": "next step due", "next_step_status": "next step status",
-    "lost_reason": "lost reason", "requalify_on": "requalify on",
-    "tags": "tags", "notes_text": "notes (as text)",
-    "contact_name": "contact: full name", "contact_first_name": "contact: first name",
-    "contact_last_name": "contact: last name", "contact_title": "contact: title",
-    "contact_linkedin": "contact: LinkedIn", "contact_email": "contact: email",
-    "contact_phone": "contact: phone", "contact_role": "contact: role",
-    "contact_notes": "contact: notes line",
+    "name": N_("company name"), "website": N_("website"), "linkedin": N_("company LinkedIn"),
+    "country": N_("country"), "source": N_("source"), "stage": N_("stage"),
+    "product_oneliner": N_("product oneliner"),
+    "value_eur_month": N_("value EUR/month"), "next_step": N_("next step"),
+    "next_step_due": N_("next step due"), "next_step_status": N_("next step status"),
+    "lost_reason": N_("lost reason"), "requalify_on": N_("requalify on"),
+    "tags": N_("tags"), "notes_text": N_("notes (as text)"),
+    "contact_name": N_("contact: full name"), "contact_first_name": N_("contact: first name"),
+    "contact_last_name": N_("contact: last name"), "contact_title": N_("contact: title"),
+    "contact_linkedin": N_("contact: LinkedIn"), "contact_email": N_("contact: email"),
+    "contact_phone": N_("contact: phone"), "contact_role": N_("contact: role"),
+    "contact_notes": N_("contact: notes line"),
 }
 CONTACT_TARGETS = {
-    "first_name": "first name", "last_name": "last name", "name": "full name",
-    "email": "email", "title": "title", "linkedin": "LinkedIn", "phone": "phone",
-    "role": "role", "company": "company name", "website": "company website",
-    "company_linkedin": "company LinkedIn", "country": "company country",
-    "tags": "company tags",
+    "first_name": N_("first name"), "last_name": N_("last name"), "name": N_("full name"),
+    "email": N_("email"), "title": N_("title"), "linkedin": N_("LinkedIn"), "phone": N_("phone"),
+    "role": N_("role"), "company": N_("company name"), "website": N_("company website"),
+    "company_linkedin": N_("company LinkedIn"), "country": N_("company country"),
+    "tags": N_("company tags"),
 }
-SPECIAL_TARGETS = {"notes": "keep as notes line", "ignore": "ignore"}
+SPECIAL_TARGETS = {"notes": N_("keep as notes line"), "ignore": N_("ignore")}
 COMPANY_ONLY = {"source", "stage", "lost_reason", "requalify_on", "next_step_status",
                 "product_oneliner", "value_eur_month", "next_step", "next_step_due",
                 "notes_text"}
@@ -399,7 +400,9 @@ def custom_targets(defs: list | None, mode: str) -> dict[str, str]:
 def targets(mode: str, defs: list | None = None) -> dict[str, str]:
     """Field value -> label for the mapping dropdown of a mode."""
     base = COMPANY_TARGETS if mode == "companies" else CONTACT_TARGETS
-    return {**base, **custom_targets(defs, mode), **SPECIAL_TARGETS}
+    ours = {key: gettext(label) for key, label in {**base, **SPECIAL_TARGETS}.items()}
+    return {**{k: ours[k] for k in base}, **custom_targets(defs, mode),
+            **{k: ours[k] for k in SPECIAL_TARGETS}}
 
 
 def default_target(header: str, mode: str, defs: list | None = None) -> str:

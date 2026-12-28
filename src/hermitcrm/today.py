@@ -39,7 +39,7 @@ from datetime import date, datetime
 from typing import Callable
 
 from . import followups, routines
-from .i18n import gettext as _, ngettext
+from .i18n import N_, gettext as _, ngettext
 from .models import fmt_date
 from .store import DEFAULT_CONFIG
 
@@ -61,18 +61,18 @@ KEEP = "keep-in-touch"       # outside an open deal, quiet for a long time
 # BUILTIN_ORDER never changes while the app runs; ORDER starts as a copy of it
 # and register() inserts a later feature's kinds into ORDER only.
 BUILTIN_ORDER: tuple[tuple[str, str], ...] = (
-    (REPLY, "Replies you owe"),
-    (OVERDUE, "Overdue tasks"),
-    (MEETING, "Today"),
-    (BRIEF, "Today"),
-    (DRAFT, "Prepared for you"),
-    (PREPARED, "Prepared for you"),
-    (DUE, "Due today"),
-    (NUDGE, "Waiting on them"),
-    (KEEP, "Keep in touch"),
+    (REPLY, N_("Replies you owe")),
+    (OVERDUE, N_("Overdue tasks")),
+    (MEETING, N_("Today")),
+    (BRIEF, N_("Today")),
+    (DRAFT, N_("Prepared for you")),
+    (PREPARED, N_("Prepared for you")),
+    (DUE, N_("Due today")),
+    (NUDGE, N_("Waiting on them")),
+    (KEEP, N_("Keep in touch")),
 )
 ORDER: list[tuple[str, str]] = list(BUILTIN_ORDER)
-OTHER_HEADING = "More"  # the heading of a kind ORDER does not name
+OTHER_HEADING = N_("More")  # the heading of a kind ORDER does not name
 MORE_NAMED = 2          # tasks a collapsed row names before "…"
 
 
@@ -177,16 +177,7 @@ def register(provider: Provider, kind: str | None = None, heading: str = "",
 
 def heading_of(kind: str) -> str:
     heading = next((h for k, h in ORDER if k == kind), OTHER_HEADING)
-    return {
-        "Replies you owe": _("Replies you owe"),
-        "Overdue tasks": _("Overdue tasks"),
-        "Today": _("Today"),
-        "Prepared for you": _("Prepared for you"),
-        "Due today": _("Due today"),
-        "Waiting on them": _("Waiting on them"),
-        "Keep in touch": _("Keep in touch"),
-        "More": _("More"),
-    }.get(heading, heading)
+    return _(heading)
 
 
 def build(store, config: dict | None = None, today: date | None = None) -> Queue:
