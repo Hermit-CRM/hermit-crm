@@ -53,6 +53,11 @@ jobs:
         env:
           HERMITCRM_NO_UPDATE_CHECK: "1"
         run: uv run --locked pytest -q $PYTEST_PARALLEL
+      # The open-tracking relay (relay/) is reference code in JavaScript: its own
+      # tests, with Node's built-in runner, no network. Once is enough.
+      - name: Relay tests
+        if: matrix.os == 'ubuntu-latest'
+        run: node --test relay/worker.test.mjs
 
   # Users never get uv.lock: `uv tool install` and pip resolve the newest
   # versions. This job does the same, so an upstream release that breaks

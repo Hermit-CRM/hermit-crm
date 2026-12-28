@@ -28,6 +28,19 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
   when you ask, and an agent never runs `sequence move --checked`: only you
   know you looked in Sent (format 32). Only the exact old lines are replaced;
   a file you edited is left alone.
+- **Open tracking for sequence email, off by default.** A folder that switches
+  it on (Settings > Sending > Open tracking, with an "I understand" tick about
+  consent) and runs its own relay can see which sequence emails were opened:
+  on the enrolment's page, on the calls due after them (those come first) and
+  as an *opened* column in Reports, all marked unreliable. Only sequences with
+  `track_opens = true` and companies with a country outside the block list (by
+  default the EU, the EEA, Switzerland and the UK) are tracked; opens through
+  Apple's proxy or less than a full 3 minutes after sending do not count. With tracking off,
+  every mail is byte for byte what it was and no request is made. The relay is
+  reference code in `relay/`, for you to deploy. The agent rules in `CLAUDE.md`
+  and `AGENTS.md` add the `tracking_*` settings and the relay secret to what an
+  agent never changes unasked (format 33; only the exact old line is replaced,
+  a file you edited is left alone). See [Sending](/help/sending#open-tracking).
 - **Small text fixes.** The Learning page says "1 reviewed draft" and "1
   reply", not "1 reviewed drafts" and "1 replies". On a contact page's call
   settings the *Use* buttons are gone where the choice already applies when

@@ -175,6 +175,7 @@ id = "trial"                      # lower case, digits, hyphens
 name = "Trial: email, call, email"
 pool = "main"                     # the mailboxes its emails go from
 call_stops = ["conversation"]     # call outcomes that end it
+track_opens = false               # true: open tracking, only if on in Settings
 
   [[sequence.step]]
   type = "email"                  # email | call | linkedin | whatsapp | task

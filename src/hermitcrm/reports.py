@@ -760,10 +760,12 @@ def render_text(report: dict, md: bool = False) -> str:
 
 def _sequences_text(sq: dict, md: bool) -> list[str]:
     """The blocks of the Sequences section (seqreports.report)."""
+    opens = bool(sq.get("opens"))          # open tracking was used: a column, unreliable
     out = [_table(["sequence", "enrolled", "replied", "positive", "bounced", "opted out",
-                   "finished, no reply"],
+                   "finished, no reply"] + (["opened (unreliable)"] if opens else []),
                   [[r["name"].replace("|", "/"), r["enrolled"], r["replied"], r["positive"],
                     r["bounced"], r["opted_out"], r["finished_no_reply"]]
+                   + ([r.get("opened", 0)] if opens else [])
                    for r in sq["sequences"]], md)]
     steps = [[r["name"].replace("|", "/"), x["label"], x["done"], x["replied"], x["positive"]]
              for r in sq["sequences"] for x in r["steps"]]

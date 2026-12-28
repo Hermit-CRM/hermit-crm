@@ -1,0 +1,22 @@
+# The reference relay as a Cloudflare Worker, on your own Cloudflare account.
+# Hermit CRM never deploys it; see PROTOCOL.md for the steps and for what is stored.
+name = "hermit-relay"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+# Only on your own subdomain (the route below), not on a workers.dev address.
+workers_dev = false
+# Logs would hold every request, with its IP address and user agent: keep them off.
+logpush = false
+
+# Your sending domain's DNS must be on Cloudflare for this route to work.
+routes = [{ pattern = "t.example.com/*", zone_name = "example.com" }]
+
+# `wrangler kv namespace create EVENTS` prints the id to put here.
+kv_namespaces = [{ binding = "EVENTS", id = "REPLACE-WITH-YOUR-KV-NAMESPACE-ID" }]
+
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+invocation_logs = false

@@ -134,11 +134,12 @@ ist für Antworten und Einzelfälle gedacht.
 Jede Nachricht bekommt eine `Message-ID` auf deiner Sendedomain, auf den Eintrag
 geschrieben und committed **bevor** sie rausgeht; ein Nachfassen oder eine Antwort
 trägt `In-Reply-To` und `References`, sodass es unter der Mail, der es folgt, im
-Thread liegt. Die Mail ist reiner Text, UTF-8, genau wie freigegeben: kein HTML,
-keine Links in einem Erstkontakt (es sei denn, sein Leitfaden erlaubt einen), kein
-Tracking-Pixel, kein BCC und kein List-Unsubscribe-Header (eine Eins-zu-eins-Mail,
-die wie ein Newsletter aussieht, bestrafen die Filter). Sie wird einmal
-protokolliert, als ausgehende E-Mail mit `source: outreach`; ein späterer
+Thread liegt. Standardmäßig ist die Mail reiner Text, UTF-8, genau wie freigegeben:
+kein HTML, keine Links in einem Erstkontakt (es sei denn, sein Leitfaden erlaubt
+einen), kein Tracking-Pixel, kein BCC und kein List-Unsubscribe-Header (eine
+Eins-zu-eins-Mail, die wie ein Newsletter aussieht, bestrafen die Filter). Nur die
+[Öffnungsmessung](/help/sending#open-tracking), die aus ist, bis du sie
+einschaltest, fügt eine HTML-Fassung hinzu. Sie wird einmal protokolliert, als ausgehende E-Mail mit `source: outreach`; ein späterer
 BCC-Import derselben Mail fügt nichts hinzu.
 
 ### Dateien {#files}
@@ -421,6 +422,68 @@ das nicht. Das Vereinigte Königreich und die Niederlande sind bei B2B lockerer.
 ist keine Rechtsberatung. `send_email_block_countries` (Einstellungen > Versand >
 Diese Länder nie anschreiben) hält die Firmen eines Landes aus der Warteschlange; die
 Karte schlägt dann LinkedIn vor. Standardmäßig ist es leer: jeder Ordner entscheidet.
+
+## Öffnungsmessung {#open-tracking}
+
+Standardmäßig aus, und in den meisten Ordnern sollte sie aus bleiben. Ist sie an,
+bekommt die E-Mail einer Sequenz eine zweite Fassung desselben Textes in HTML mit
+einem 1x1-Bild darin. Lädt die Mail-App des Empfängers das Bild von deinem Relay,
+notiert das Relay die Minute. Hermit fragt das Relay alle 15 Minuten nach diesen
+Notizen und zeigt sie als „3-mal geöffnet, zuletzt heute 10:12“ unter der E-Mail auf
+der Seite der Aufnahme, bei einem Anruf, der danach fällig ist (solche Anrufe stehen
+unter Heute und unter Sequenzen > Fällig zuerst), und als Spalte *geöffnet* in den
+Berichten. Eine Öffnung stoppt, startet oder überspringt nie einen Schritt.
+
+**Einwilligung.** In der EU braucht ein solcher Pixel die Einwilligung des Empfängers
+(ePrivacy-Richtlinie, Artikel 5 Absatz 3; CNIL, April 2026), und bei Kaltakquise per
+E-Mail liegt sie selten vor. Du bist der Absender und entscheidest, wo das erlaubt
+ist. Das ist keine Rechtsberatung.
+
+**Unzuverlässig.** Lies die Zahlen als Hinweis, nie als Tatsache:
+
+- Apple Mail lädt oft jedes Bild von selbst, über Apples Proxy, ob die Mail gelesen
+  wird oder nicht. Diese Öffnungen zählen nicht.
+- Ein Sicherheitsscanner ruft Bilder oft ab, wenn die Mail ankommt. Eine Öffnung
+  weniger als volle 3 Minuten nach dem Senden zählt nicht.
+- Wenn du die gesendete Kopie in deiner Mail-App ansiehst, und wenn eine Antwort sie
+  zitiert, wird das Bild ebenfalls geladen: das zählt als Öffnung.
+- Mail-Apps, die Bilder blockieren, zeigen nichts, also sagt „nicht geöffnet“ wenig.
+
+**Was es braucht.** Alle vier Punkte, sonst wird nichts gemessen:
+
+1. Einstellungen > Versand > Öffnungsmessung: „Ich verstehe“ ankreuzen, einschalten
+   und je Sendedomain ein Relay angeben (`example.com = https://t.example.com`), dazu
+   das Geheimnis des Relays. Das Geheimnis liegt in `.secrets.toml` oder im
+   Passwortspeicher deines Systems, nie in `config.toml`.
+2. `track_opens = true` bei der Sequenz in `sequences.toml`. Ein Agent darf das
+   setzen; es bewirkt nichts, bis du die Messung in den Einstellungen einschaltest.
+3. Die Firma des Kontakts hat ein Land, und es steht nicht unter *In diesen Ländern
+   nie messen*. Die Standardliste umfasst alle EU- und EWR-Länder sowie die Schweiz
+   und das Vereinigte Königreich. Eine Firma ohne Land wird nie gemessen. Die Liste
+   nimmt nur ISO-Ländercodes: `EU` oder `EEA` wird abgelehnt, und ein Eintrag in
+   `config.toml`, der kein Code ist, stoppt jede Messung, bis er behoben ist (doctor
+   nennt ihn).
+4. Die E-Mail geht von einer Sendedomain aus, die ein Relay hat.
+
+Eine Mail, die nicht alle vier Punkte erfüllt, geht genau wie ohne Messung raus:
+reiner Text, kein Bild, nirgends eine Abfrage. Manuelle E-Mails und deine Antworten an
+einen Kontakt werden nie gemessen.
+
+**Das Relay** gehört dir: ein kleiner Cloudflare Worker, dessen Code im Ordner
+`relay/` des Quellcodes liegt, mit `PROTOCOL.md` dazu, wie du ihn unter deiner eigenen
+Domain einrichtest. Es speichert 90 Tage lang das Token, die Minute und ob der Abruf
+vom Bild-Proxy von Apple oder Google kam; keine IP-Adresse und keine Browserkennung.
+Das Token ist zufällig und sagt ohne deinen Ordner nichts aus. Cloudflare sieht als
+Hoster die IP-Adresse jedes Abrufs.
+
+**Die Einstellungen** sind `tracking_understood`, `tracking_enabled`, `tracking_hosts`
+und `tracking_block_countries` in `config.toml`. `tracking_understood` ist eine
+Einstellung wie jede andere: mit dem Häkchen sagst du, dass du das Obige gelesen hast.
+Jede gemessene E-Mail hält `track_token`, `opens`, `opened` und `open_last` in ihrer
+Akquise-Datei fest. Die Freigabe eines Textes umfasst das Bild nicht, also schickt das
+Ein- oder Ausschalten der Messung nie einen freigegebenen Text zurück zur Prüfung.
+Ist das Relay nicht erreichbar, sagt der Sende-Job das in einer Zeile und macht
+weiter; geht seine Uhr um mehr als 2 Minuten falsch, sagt es doctor.
 
 ## Von der Kommandozeile {#from-the-command-line}
 

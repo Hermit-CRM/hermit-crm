@@ -86,8 +86,8 @@
 <div class="report-grid">
 <div><table class="report">
   <tr><th>{{ _('sequence') }}
-    {%- call ui.hint('sequences-cohort-help', _('Which enrolments count')) %} {{ _('The enrolments approved in the period, and everything that happened to them since. A reply counts for the last step done before it.') }}{% endcall %}</th><th class="num">{{ _('enrolled') }}</th><th class="num">{{ _('replied') }}</th><th class="num">{{ _('positive') }}</th><th class="num">{{ _('bounced') }}</th><th class="num">{{ _('opted out') }}</th><th class="num">{{ _('finished, no reply') }}</th></tr>
-  {% for r in sq.sequences %}<tr><td>{{ r.name }}</td>{% for f in ['enrolled', 'replied', 'positive', 'bounced', 'opted_out', 'finished_no_reply'] %}<td class="num">{{ n(r[f], r['keys'][f], q) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="7" class="empty">{{ _('none approved in the period') }}</td></tr>{% endfor %}
+    {%- call ui.hint('sequences-cohort-help', _('Which enrolments count')) %} {{ _('The enrolments approved in the period, and everything that happened to them since. A reply counts for the last step done before it.') }}{% endcall %}</th><th class="num">{{ _('enrolled') }}</th><th class="num">{{ _('replied') }}</th><th class="num">{{ _('positive') }}</th><th class="num">{{ _('bounced') }}</th><th class="num">{{ _('opted out') }}</th><th class="num">{{ _('finished, no reply') }}</th>{% if sq.opens %}<th class="num">{{ _('opened') }} <a href="/help/sending#open-tracking">({{ _('unreliable') }})</a></th>{% endif %}</tr>
+  {% for r in sq.sequences %}<tr><td>{{ r.name }}</td>{% for f in ['enrolled', 'replied', 'positive', 'bounced', 'opted_out', 'finished_no_reply'] + (['opened'] if sq.opens else []) %}<td class="num">{{ n(r[f], r['keys'][f], q) }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ 8 if sq.opens else 7 }}" class="empty">{{ _('none approved in the period') }}</td></tr>{% endfor %}
 </table></div>
 {% for r in sq.sequences %}
 <div><table class="report">

@@ -185,6 +185,10 @@ def run_checks(root: Path, *, online: bool = False, env: dict | None = None,
     sending_checks(add, root, config, state, online=online, env=env, runner=runner,
                    platform=platform, send_smtp=send_smtp, send_imap=send_imap, now=now)
     try:
+        tracking_check(add, root, config, env=env, runner=runner, platform=platform)
+    except Exception as exc:
+        add("open tracking", WARN, f"could not check: {exc}")
+    try:
         sequence_checks(add, root, config, state)
     except Exception as exc:
         add("sequences", WARN, f"could not check: {exc}")
@@ -417,6 +421,28 @@ def _replies_row(add, name: str, root: Path, config: dict, settings: send.SendSe
     else:
         add(name, OK, f"read {scanned:%Y-%m-%d %H:%M}"
             + (f" ({folder})" if folder else ""))
+
+
+def tracking_check(add, root: Path, config: dict, *, env: dict, runner, platform: str) -> None:
+    """Open tracking (spec 6.14) in one line: off, on with its relays, on but not
+    understood (so off), or on without the relay's secret. Silent in a folder whose
+    config.toml has no tracking_* key (it was never set up), like sending. While it
+    is off nothing is looked up: no request, no keychain."""
+    from . import tracking
+
+    if not any(str(key).startswith("tracking_") for key in config):
+        return
+    level, text = tracking.status_line(config)
+    t = tracking.from_config(config)
+    for problem in t.problems:
+        add("open tracking config", WARN, problem)
+    if t.on and not tracking.secret(root, env=env, runner=runner, platform=platform):
+        level, text = WARN, (f"{text}; but no relay secret is saved (Settings > Sending > "
+                             "Open tracking), so no opens are read")
+    add("open tracking", OK if level == "ok" else WARN, text)
+    skew = send.SendState.load(root).tracking.get("skew", "") if t.on else ""
+    if skew:
+        add("open tracking clock", WARN, skew + " (seen at the last pull)")
 
 
 def sending_checks(add, root: Path, config: dict, sched: dict, *, online: bool, env: dict,

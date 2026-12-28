@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Secrets (the Gmail app passwords, the calendar ICS URL) never live in config.toml.
+"""Secrets (the Gmail app passwords, the calendar ICS URL, the open-tracking relay's
+secret) never live in config.toml.
 
 ``get(name, data_dir, config)`` looks in this order and returns '' if nothing is set:
 
@@ -53,10 +54,11 @@ from pathlib import Path
 logger = logging.getLogger("hermitcrm.secrets")
 
 SECRETS_FILE = ".secrets.toml"
-NAMES = ("bcc_password", "calendar_ics_url", "send_password")
+NAMES = ("bcc_password", "calendar_ics_url", "send_password", "tracking_secret")
 LEGACY_ENV = {"bcc_password": "CRM_BCC_PASSWORD", "calendar_ics_url": "CRM_CALENDAR_URL"}
 # The config prefix older data folders use for the Keychain service/account.
-CONFIG_PREFIX = {"bcc_password": "bcc", "calendar_ics_url": "calendar", "send_password": "send"}
+CONFIG_PREFIX = {"bcc_password": "bcc", "calendar_ics_url": "calendar", "send_password": "send",
+                 "tracking_secret": "tracking"}
 
 # One app password per sending mailbox (spec 6.8): send_password_<id>. The id part
 # must stay equal to mailboxes.ID_PATTERN.
