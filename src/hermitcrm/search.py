@@ -38,6 +38,7 @@ from datetime import date, datetime
 from urllib.parse import quote, urlencode
 
 from . import help as helpdocs
+from .i18n import N_, current, gettext
 
 LIMIT = 8
 MAX_QUERY = 200   # characters; a longer query is cut, not refused
@@ -49,31 +50,31 @@ SNIPPET_AFTER = 90
 # person might type for them. A pin under "Yours" is not listed: it is a page the
 # user made, found by its own title on the page itself.
 PAGES: tuple[tuple[str, str, str], ...] = (
-    ("Home", "/", "start today dashboard"),
-    ("Pipeline", "/pipeline", "board deals stages"),
-    ("Calendar", "/calendar", "meetings month"),
-    ("Tasks", "/tasks", "todo to-do"),
-    ("Companies", "/companies", "accounts"),
-    ("Contacts", "/contacts", "people persons"),
-    ("Messages", "/messages", "sent emails"),
-    ("Outreach", "/outreach", "drafts bot"),
-    ("Learning", "/learning", "lessons"),
-    ("Extension", "/extension", "bookmarklet capture"),
-    ("Reports", "/reports", "funnel numbers"),
-    ("Make it yours", "/yours", "adjust customise customize"),
-    ("Settings", "/settings", "preferences setup"),
-    ("Help", "/help", "docs documentation"),
-    ("Keyboard shortcuts", "/help/search", "keys palette"),
+    (N_("Home"), "/", "start today dashboard"),
+    (N_("Pipeline"), "/pipeline", "board deals stages"),
+    (N_("Calendar"), "/calendar", "meetings month"),
+    (N_("Tasks"), "/tasks", "todo to-do"),
+    (N_("Companies"), "/companies", "accounts"),
+    (N_("Contacts"), "/contacts", "people persons"),
+    (N_("Messages"), "/messages", "sent emails"),
+    (N_("Outreach"), "/outreach", "drafts bot"),
+    (N_("Learning"), "/learning", "lessons"),
+    (N_("Extension"), "/extension", "bookmarklet capture"),
+    (N_("Reports"), "/reports", "funnel numbers"),
+    (N_("Make it yours"), "/yours", "adjust customise customize"),
+    (N_("Settings"), "/settings", "preferences setup"),
+    (N_("Help"), "/help", "docs documentation"),
+    (N_("Keyboard shortcuts"), "/help/search", "keys palette"),
 )
 
 # Group order on the page and in the palette, with each group's heading.
 GROUPS: tuple[tuple[str, str], ...] = (
-    ("companies", "Companies"),
-    ("contacts", "Contacts"),
-    ("interactions", "Interactions"),
-    ("tasks", "Tasks"),
-    ("pages", "Pages"),
-    ("help", "Help"),
+    ("companies", N_("Companies")),
+    ("contacts", N_("Contacts")),
+    ("interactions", N_("Interactions")),
+    ("tasks", N_("Tasks")),
+    ("pages", N_("Pages")),
+    ("help", N_("Help")),
 )
 KINDS = tuple(kind for kind, _ in GROUPS)
 
@@ -206,10 +207,11 @@ def snippet(text: str, words: list[str]) -> tuple:
     return tuple(parts)
 
 
-@functools.lru_cache(maxsize=1)
-def _help_titles() -> tuple[tuple[str, str], ...]:
-    """(topic, title) of every help page. The pages ship with the package and do
-    not change while the server runs, so they are read once."""
+@functools.lru_cache(maxsize=16)
+def _help_titles(language: str) -> tuple[tuple[str, str], ...]:
+    """(topic, title) of every help page, in `language`, which is the current one.
+    The pages ship with the package and do not change while the server runs, so
+    they are read once per language."""
     return tuple(helpdocs.titles())
 
 
@@ -228,19 +230,21 @@ def search(store, q: str, limit: int = LIMIT, kinds=None) -> Results:
         _walk_store(store, words, found)
         if "pages" in found:
             for order, (label, url, extra) in enumerate(PAGES):
-                if _matches(words, label, extra):
-                    found["pages"].append(((not _starts(label, words), order),
-                                           partial(Hit, label, url)))
+                shown = gettext(label)     # the English name finds the page too
+                if _matches(words, shown, label, extra):
+                    found["pages"].append(((not _starts(shown, words), order),
+                                           partial(Hit, shown, url)))
         if "help" in found:
-            for order, (topic, title) in enumerate(_help_titles()):
+            for order, (topic, title) in enumerate(_help_titles(current())):
                 if _matches(words, title, topic):
                     found["help"].append(((not _starts(title, words), order),
-                                          partial(Hit, title, f"/help/{topic}", "Help page")))
+                                          partial(Hit, title, f"/help/{topic}",
+                                                  gettext("Help page"))))
     labels = dict(GROUPS)
     groups = []
     for kind in wanted:
         rows = sorted(found[kind], key=lambda row: row[0])
-        groups.append(Group(kind, labels[kind], [make() for _, make in rows[:limit]],
+        groups.append(Group(kind, gettext(labels[kind]), [make() for _, make in rows[:limit]],
                             len(rows)))
     return Results((q or "")[:MAX_QUERY].strip(), words, groups)
 
@@ -302,7 +306,8 @@ def _interaction_hit(company, it, files: str, words: list[str]) -> Hit:
     who = company.contacts.get(it.contact) if it.contact else None
     base = f"{_company_url(company)}/contacts/{quote(who.slug)}" if who else _company_url(company)
     subject = (it.subject or "").strip()
-    title = subject or f"{it.label} with {who.name if who else company.name}"
+    title = subject or gettext("%(kind)s with %(name)s") % {
+        "kind": it.label, "name": who.name if who else company.name}
     when = f"{it.date:%Y-%m-%d}" if it.date else ""
     detail = " \u00b7 ".join(x for x in (it.label, who.name if who else "", company.name, when)
                             if x)
@@ -315,7 +320,9 @@ def _task_hit(company, todo) -> Hit:
     person = todo.contact
     where = (f"{_company_url(company)}/contacts/{quote(person.slug)}#tasks" if person
              else f"{_company_url(company)}#tasks")
-    state = "done" if todo.done else (f"due {todo.due:%Y-%m-%d}" if todo.due else "open")
+    state = gettext("done") if todo.done else (
+        gettext("due %(date)s") % {"date": f"{todo.due:%Y-%m-%d}"} if todo.due
+        else gettext("open task"))
     detail = " \u00b7 ".join(x for x in (person.name if person else "", company.name, state) if x)
     return Hit(todo.text, where, detail, company=company.slug,
                contact=person.slug if person else "")
@@ -325,17 +332,17 @@ def _task_hit(company, todo) -> Hit:
 
 # Fixed entries: shown for an empty query, and for a query their words match.
 COMMANDS: tuple[tuple[str, str, str], ...] = (
-    ("New company", "/companies/new", "add create company account"),
-    ("New contact", "/contacts/new", "add create contact person"),
-    ("Go to Pipeline", "/pipeline", "board"),
-    ("Go to Tasks", "/tasks", "todo"),
-    ("Go to Outreach", "/outreach", "drafts"),
-    ("Go to Settings", "/settings", "preferences"),
+    (N_("New company"), "/companies/new", "add create company account"),
+    (N_("New contact"), "/contacts/new", "add create contact person"),
+    (N_("Go to Pipeline"), "/pipeline", "board"),
+    (N_("Go to Tasks"), "/tasks", "todo"),
+    (N_("Go to Outreach"), "/outreach", "drafts"),
+    (N_("Go to Settings"), "/settings", "preferences"),
 )
 
 # Shown only for a query their words match, never in the empty palette.
 ON_MATCH: tuple[tuple[str, str, str], ...] = (
-    ("Send feedback", "/help/feedback", "feedback idea wish suggestion bug report maker"),
+    (N_("Send feedback"), "/help/feedback", "feedback idea wish suggestion bug report maker"),
 )
 
 
@@ -347,26 +354,28 @@ def actions(results: Results) -> list[dict]:
     {"label", "url"}; "Ask Hermit" has kind "ask" and no url, because it fills the
     Ask box on the page instead."""
     words = results.words
-    out = [{"label": label, "url": url, "kind": "go"} for label, url, extra in COMMANDS
-           if not words or _matches(words, label, extra)]
-    out += [{"label": label, "url": url, "kind": "go"} for label, url, extra in ON_MATCH
-            if words and _matches(words, label, extra)]
+    out = [{"label": gettext(label), "url": url, "kind": "go"} for label, url, extra in COMMANDS
+           if not words or _matches(words, gettext(label), label, extra)]
+    out += [{"label": gettext(label), "url": url, "kind": "go"} for label, url, extra in ON_MATCH
+            if words and _matches(words, gettext(label), label, extra)]
     contacts = results.group("contacts")
     if contacts and contacts.hits:
         hit = contacts.hits[0]
         query = urlencode({"contact": hit.contact, "channel": "call"})
-        out.append({"label": f"Log a call with {hit.title}", "kind": "go",
+        out.append({"label": gettext("Log a call with %(name)s") % {"name": hit.title},
+                    "kind": "go",
                     "url": f"/companies/{quote(hit.company)}/interactions/new?{query}"})
     companies = results.group("companies")
     if companies and companies.hits:
         hit = companies.hits[0]
-        out.append({"label": f"Add a task for {hit.title}", "kind": "go",
+        out.append({"label": gettext("Add a task for %(name)s") % {"name": hit.title}, "kind": "go",
                     "url": f"/companies/{quote(hit.company)}#tasks"})
     if results.q:
         # Quick capture (pages/capture.py): opens the box with the text in it; the
         # person still presses the button there, so this entry runs nothing.
-        out.append({"label": f"Capture: {results.q}", "kind": "go",
+        out.append({"label": gettext("Capture: %(text)s") % {"text": results.q}, "kind": "go",
                     "url": "/quick-capture?" + urlencode({"text": results.q})})
-        out.append({"label": f"Ask Hermit: {results.q}", "kind": "ask", "url": "",
+        out.append({"label": gettext("Ask Hermit: %(text)s") % {
+            "text": results.q}, "kind": "ask", "url": "",
                     "question": results.q})
     return out

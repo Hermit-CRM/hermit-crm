@@ -46,10 +46,10 @@
   {% if c.email and 'email' not in hide %}<div><a href="mailto:{{ c.email }}">{{ c.email }}</a></div>{% endif %}
   {% if c.phone and 'phone' not in hide %}<div>{{ m.call_cell(c.phone, company.slug, slug) }}</div>{% endif %}
   <div class="small quiet contact-card-links">
-    {% if c.linkedin and 'linkedin' not in hide %}<a href="{{ c.linkedin | href }}" target="_blank" rel="noopener">linkedin</a>{% endif %}
-    {% if notes %}<span>{{ notes }} note{{ 's' if notes != 1 }}</span>{% endif %}
-    <a href="/companies/{{ company.slug }}/contacts/{{ slug }}?compose=log#quick-add">log</a>
-    <a href="/outreach?contact={{ company.slug }}/{{ slug }}#generate" title="Open Outreach with {{ c.first_name or c.name }} ready to generate">outreach</a>
+    {% if c.linkedin and 'linkedin' not in hide %}<a href="{{ c.linkedin | href }}" target="_blank" rel="noopener">{{ _('linkedin') }}</a>{% endif %}
+    {% if notes %}<span>{% trans count=notes %}{{ count }} note{% pluralize %}{{ count }} notes{% endtrans %}</span>{% endif %}
+    <a href="/companies/{{ company.slug }}/contacts/{{ slug }}?compose=log#quick-add">{{ _('log') }}</a>
+    <a href="/outreach?contact={{ company.slug }}/{{ slug }}#generate" title="{% trans name=c.first_name or c.name %}Open Outreach with {{ name }} ready to generate{% endtrans %}">{{ _('outreach') }}</a>
   </div>
 </article>
 {%- endmacro %}
@@ -59,15 +59,15 @@
 {% macro new_contact_box(company, open=false) -%}
 {%- set hide = layout_hidden('contact') %}
 <details class="inline-edit new-contact"{% if open %} open{% endif %}>
-  <summary class="button">New contact</summary>
+  <summary class="button">{{ _('New contact') }}</summary>
   <form method="post" action="/companies/{{ company.slug }}/contacts" class="new-contact-form">
-    <label>first name <input name="first_name" required autocomplete="off"></label>
-    <label>last name <input name="last_name" autocomplete="off"></label>
-    {% if 'title' not in hide %}<label>title <input name="title" autocomplete="off"></label>{% endif %}
-    {% if 'email' not in hide %}<label>email <input name="email" type="email" autocomplete="off"></label>{% endif %}
-    {% if 'phone' not in hide %}<label>phone <input name="phone" autocomplete="off"></label>{% endif %}
-    {% if 'linkedin' not in hide %}<label>linkedin <input name="linkedin" autocomplete="off"></label>{% endif %}
-    <p class="new-contact-actions"><button type="submit">Add contact</button> <a class="small" href="/companies/{{ company.slug }}/contacts/new">All fields</a></p>
+    <label>{{ _('first name') }} <input name="first_name" required autocomplete="off"></label>
+    <label>{{ _('last name') }} <input name="last_name" autocomplete="off"></label>
+    {% if 'title' not in hide %}<label>{{ _('title') }} <input name="title" autocomplete="off"></label>{% endif %}
+    {% if 'email' not in hide %}<label>{{ _('email') }} <input name="email" type="email" autocomplete="off"></label>{% endif %}
+    {% if 'phone' not in hide %}<label>{{ _('phone') }} <input name="phone" autocomplete="off"></label>{% endif %}
+    {% if 'linkedin' not in hide %}<label>{{ _('linkedin') }} <input name="linkedin" autocomplete="off"></label>{% endif %}
+    <p class="new-contact-actions"><button type="submit">{{ _('Add contact') }}</button> <a class="small" href="/companies/{{ company.slug }}/contacts/new">{{ _('All fields') }}</a></p>
   </form>
 </details>
 {%- endmacro %}
@@ -78,25 +78,25 @@
 {% macro deal_card(company, back) -%}
 {%- set hide = layout_hidden('company') %}
 <section class="side-card" id="deal">
-  <h2>Deal</h2>
+  <h2>{{ _('Deal') }}</h2>
   <form method="post" action="/companies/{{ company.slug }}/stage" class="deal-stage">
     <input type="hidden" name="back" value="{{ back }}">
-    <label>stage
+    <label>{{ _('stage') }}
       <select name="stage" onchange="this.form.submit()">
-        {% if company.stage not in stages %}<option value="{{ company.stage }}" selected>{{ company.stage }} (not in Settings)</option>{% endif %}
+        {% if company.stage not in stages %}<option value="{{ company.stage }}" selected>{% trans stage=company.stage %}{{ stage }} (not in Settings){% endtrans %}</option>{% endif %}
         {% for s in stages %}<option value="{{ s }}"{% if company.stage == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
       </select>
     </label>
-    <button type="submit">Move</button>
+    <button type="submit">{{ _('Move') }}</button>
   </form>
   {%- set days = company.days_in_stage(today) %}
-  <p class="deal-days">{{ days }} day{{ 's' if days != 1 }} in stage</p>
+  <p class="deal-days">{% trans count=days %}{{ count }} day in stage{% pluralize %}{{ count }} days in stage{% endtrans %}</p>
   <dl class="props">
-    {% if 'value_eur_month' not in hide %}<dt>value</dt><dd>{% if company.value_eur_month is not none %}{{ company.value_eur_month }} EUR/month{% else %}<a href="?edit=1#details">+ value</a>{% endif %}</dd>{% endif %}
-    {% if company.lost_reason and 'lost_reason' not in hide %}<dt>reason</dt><dd>{{ company.lost_reason }}</dd>{% endif %}
-    {% if company.requalify_on and 'requalify_on' not in hide %}<dt>requalifies on</dt><dd>{{ fmt_date(company.requalify_on) }}</dd>{% endif %}
+    {% if 'value_eur_month' not in hide %}<dt>{{ _('value') }}</dt><dd>{% if company.value_eur_month is not none %}{% trans value=company.value_eur_month %}{{ value }} EUR/month{% endtrans %}{% else %}<a href="?edit=1#details">{{ _('+ value') }}</a>{% endif %}</dd>{% endif %}
+    {% if company.lost_reason and 'lost_reason' not in hide %}<dt>{{ _('reason') }}</dt><dd>{{ company.lost_reason }}</dd>{% endif %}
+    {% if company.requalify_on and 'requalify_on' not in hide %}<dt>{{ _('requalifies on') }}</dt><dd>{{ fmt_date(company.requalify_on) }}</dd>{% endif %}
   </dl>
-  {% if company.stage_history %}<p class="small"><a href="/companies/{{ company.slug }}#stage-history">Stage history</a></p>{% endif %}
+  {% if company.stage_history %}<p class="small"><a href="/companies/{{ company.slug }}#stage-history">{{ _('Stage history') }}</a></p>{% endif %}
 </section>
 {%- endmacro %}
 
@@ -108,15 +108,15 @@
     link) opens it. Without script each button is a link that reloads. `back`
     is the page the form returns to. -#}
 {% macro composer(company, interaction, back, contact=none, open=false, tasks=true) -%}
-<section id="quick-add" class="composer" aria-label="Add to the record">
+<section id="quick-add" class="composer" aria-label="{{ _('Add to the record') }}">
   <div class="composer-buttons">
-    <a class="button" href="?channel=note#quick-add" data-compose="note">{{ icon('note') }}Add note</a>
-    <a class="button" href="?compose=log#quick-add" data-compose="log">{{ icon('log') }}Log interaction</a>
-    {% if tasks %}<a class="button" href="#tasks" data-focus="#tasks input[name=text]">{{ icon('task') }}Add task</a>{% endif %}
-    {% if contact %}<a class="small quiet" href="/companies/{{ company.slug }}/interactions/new?channel=note&amp;whole=1" title="A note about {{ company.name }} as a whole, not about {{ contact.name }}">Add company note</a>{% endif %}
+    <a class="button" href="?channel=note#quick-add" data-compose="note">{{ icon('note') }}{{ _('Add note') }}</a>
+    <a class="button" href="?compose=log#quick-add" data-compose="log">{{ icon('log') }}{{ _('Log interaction') }}</a>
+    {% if tasks %}<a class="button" href="#tasks" data-focus="#tasks input[name=text]">{{ icon('task') }}{{ _('Add task') }}</a>{% endif %}
+    {% if contact %}<a class="small quiet" href="/companies/{{ company.slug }}/interactions/new?channel=note&amp;whole=1" title="{% trans company=company.name, contact=contact.name %}A note about {{ company }} as a whole, not about {{ contact }}{% endtrans %}">{{ _('Add company note') }}</a>{% endif %}
   </div>
   <details class="compose" id="compose-log"{% if open %} open{% endif %}>
-    <summary>Log interaction</summary>
+    <summary>{{ _('Log interaction') }}</summary>
     {{ m.interaction_form('/companies/' ~ company.slug ~ '/interactions', company, interaction, contact=contact, back=back) }}
   </details>
 </section>
@@ -129,58 +129,58 @@
 {%- set n = feed.upcoming | length + owed | length %}
 {%- set first_dated = feed.upcoming | selectattr('due') | first %}
 <section id="tasks"{% if show and show != 'task' %} hidden{% endif %}>
-  <h2>Upcoming ({{ n }})</h2>
-  {% if contact %}<p class="small">Only {{ contact.first_name or contact.name }}'s tasks. All of {{ company.name }}'s are on the <a href="/companies/{{ company.slug }}#tasks">company page</a>.</p>
-  {% else %}<p class="small">For the company and its people, due first. <a href="/tasks?f_company_name={{ ('=' ~ company.name) | urlencode }}">This company on the Tasks page</a></p>{% endif %}
+  <h2>{% trans count=n %}Upcoming ({{ count }}){% endtrans %}</h2>
+  {% if contact %}<p class="small">{% trans person=contact.first_name or contact.name, company=company.name, url='/companies/' ~ company.slug ~ '#tasks' %}Only {{ person }}'s tasks. All of {{ company }}'s are on the <a href="{{ url }}">company page</a>.{% endtrans %}</p>
+  {% else %}<p class="small">{{ _('For the company and its people, due first.') }} <a href="/tasks?f_company_name={{ ('=' ~ company.name) | urlencode }}">{{ _('This company on the Tasks page') }}</a></p>{% endif %}
   {% if n %}
   <div class="table-scroll"><table class="tasks">
     {% for person, w in owed %}
     {%- set log = ('' if contact else '/companies/' ~ company.slug ~ '/contacts/' ~ person.slug) ~ '?channel=' ~ (w.interaction.channel | urlencode) ~ '#quick-add' %}
     <tr class="reply-owed">
-      <td>Reply to their {{ w.interaction.channel }}<br><span class="small">{{ w.summary }}</span>{% if not type_names() %} <span class="tag reply-owed">reply owed</span>{% endif %}</td>
-      {% if type_names() %}<td><span class="tag reply-owed">reply owed</span></td>{% endif %}
+      <td>{% trans channel=w.interaction.channel %}Reply to their {{ channel }}{% endtrans %}<br><span class="small">{{ w.summary }}</span>{% if not type_names() %} <span class="tag reply-owed">{{ _('reply owed') }}</span>{% endif %}</td>
+      {% if type_names() %}<td><span class="tag reply-owed">{{ _('reply owed') }}</span></td>{% endif %}
       {% if not contact %}<td><a href="/companies/{{ company.slug }}/contacts/{{ person.slug }}">{{ person.name }}</a></td>{% endif %}
-      <td class="due overdue">since {{ fmt_date(w.interaction.date) }}<br><span class="small">{{ w.days }} day{{ "s" if w.days != 1 }}</span></td>
-      <td class="actions"><a class="button" href="{{ log }}">Log reply</a></td>
+      <td class="due overdue">{% trans date=fmt_date(w.interaction.date) %}since {{ date }}{% endtrans %}<br><span class="small">{% trans count=w.days %}{{ count }} day{% pluralize %}{{ count }} days{% endtrans %}</span></td>
+      <td class="actions"><a class="button" href="{{ log }}">{{ _('Log reply') }}</a></td>
     </tr>
     {% endfor %}
     {% for t in feed.upcoming %}
     {%- set cslug = t.contact.slug if t.contact else '' %}
     <tr class="{% if t.overdue(today) %}overdue{% endif %}">
-      <td>{{ t.text or '(no text)' }}{% if not type_names() %} {{ m.type_chip(t.type) }}{% endif %}</td>
+      <td>{{ t.text or _('(no text)') }}{% if not type_names() %} {{ m.type_chip(t.type) }}{% endif %}</td>
       {% if type_names() %}{{ m.type_cell(company, t, t.index, cslug) }}{% endif %}
-      {% if not contact %}<td>{% if t.contact %}<a href="/companies/{{ company.slug }}/contacts/{{ cslug }}">{{ t.contact.name }}</a>{% else %}<span class="small">company</span>{% endif %}</td>{% endif %}
-      <td class="due{% if t.overdue(today) %} overdue{% endif %}">{{ fmt_date(t.due) if t.due else 'no date' }}</td>
+      {% if not contact %}<td>{% if t.contact %}<a href="/companies/{{ company.slug }}/contacts/{{ cslug }}">{{ t.contact.name }}</a>{% else %}<span class="small">{{ _('company') }}</span>{% endif %}</td>{% endif %}
+      <td class="due{% if t.overdue(today) %} overdue{% endif %}">{{ fmt_date(t.due) if t.due else _('no date') }}</td>
       <td class="actions">
         {{ m.todo_edit(company, t, t.index, cslug) }}
         {{ m.todo_actions(company, t, delete=true) }}
-        {% if first_dated and t.key == first_dated.key %}<a class="calendar" target="_blank" rel="noopener" href="{{ calendar_link(company, t) }}">Add to Google Calendar</a>{% endif %}
+        {% if first_dated and t.key == first_dated.key %}<a class="calendar" target="_blank" rel="noopener" href="{{ calendar_link(company, t) }}">{{ _('Add to Google Calendar') }}</a>{% endif %}
       </td>
     </tr>
     {% endfor %}
   </table></div>
   {% else %}
-  <p class="empty">Nothing planned.</p>
+  <p class="empty">{{ _('Nothing planned.') }}</p>
   {% endif %}
   <form method="post" action="/companies/{{ company.slug }}/tasks" class="inline-row add-task" data-live="#tasks, #timeline, .status-strip">
     {% if contact %}<input type="hidden" name="contact" value="{{ contact.slug }}">{% endif %}
-    <label class="grow">task <input name="text" placeholder="e.g. send the pricing page" required></label>
-    {% if not contact %}<label>for
+    <label class="grow">{{ _('task') }} <input name="text" placeholder="{{ _('e.g. send the pricing page') }}" required></label>
+    {% if not contact %}<label>{{ _('for') }}
       <select name="contact">
         <option value="">{{ company.name }}</option>
         {% for c in company.contacts.values() %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endfor %}
       </select>
     </label>{% endif %}
-    <label>due {{ m.date_input('due') }}</label>
-    {% if type_names() %}<label>type {{ m.type_select() }}</label>{% endif %}
-    <button type="submit">Add task</button>
+    <label>{{ _('due') }} {{ m.date_input('due') }}</label>
+    {% if type_names() %}<label>{{ _('type') }} {{ m.type_select() }}</label>{% endif %}
+    <button type="submit">{{ _('Add task') }}</button>
   </form>
 </section>
 {%- endmacro %}
 
 {#- A link to this page's feed with `show` and `scope` set ("" leaves one out). -#}
 {% macro feed_href(here, show, scope) -%}
-{%- set params = {} %}{% if show %}{% set _ = params.update({'show': show}) %}{% endif %}{% if scope == 'all' %}{% set _ = params.update({'scope': 'all'}) %}{% endif -%}
+{%- set params = {} %}{% if show %}{% set ignored = params.update({'show': show}) %}{% endif %}{% if scope == 'all' %}{% set ignored = params.update({'scope': 'all'}) %}{% endif -%}
 {{ here }}{% if params %}?{{ params | dictsort | urlencode }}{% endif %}#timeline
 {%- endmacro %}
 
@@ -194,12 +194,12 @@
 {%- else %}{% set t = e.todo %}
 <li class="interaction task done" data-kind="task"{% if hidden %} hidden{% endif %}>
   <div class="meta">
-    <span class="when">{{ fmt_date(t.done_on) if t.done_on else 'no date' }}</span>
-    <span class="tag">task</span>
-    {% if not (contact and e.own) %}<span class="who">{% if t.contact %}<a href="/companies/{{ company.slug }}/contacts/{{ t.contact.slug }}">{{ t.contact.name }}</a>{% else %}company{% endif %}</span>{% endif %}
+    <span class="when">{{ fmt_date(t.done_on) if t.done_on else _('no date') }}</span>
+    <span class="tag">{{ _('task') }}</span>
+    {% if not (contact and e.own) %}<span class="who">{% if t.contact %}<a href="/companies/{{ company.slug }}/contacts/{{ t.contact.slug }}">{{ t.contact.name }}</a>{% else %}{{ _('company') }}{% endif %}</span>{% endif %}
     {{ m.todo_actions(company, t, delete=true) }}
   </div>
-  <div class="task-text"><span aria-hidden="true">&#10003;</span><span class="visually-hidden">done:</span> {{ t.text or '(no text)' }}</div>
+  <div class="task-text"><span aria-hidden="true">&#10003;</span><span class="visually-hidden">{{ _('done:') }}</span> {{ t.text or _('(no text)') }}</div>
 </li>
 {%- endif %}
 {%- endmacro %}
@@ -210,14 +210,14 @@
 {% macro activity(company, feed, show, here, contact=none, scope='own') -%}
 <section id="timeline">
   <div class="feed-head">
-    <h2>Activity</h2>
-    {% if contact %}<nav class="feed-scope chips" aria-label="Whose activity">
+    <h2>{{ _('Activity') }}</h2>
+    {% if contact %}<nav class="feed-scope chips" aria-label="{{ _('Whose activity') }}">
       <a class="chip{% if scope != 'all' %} on{% endif %}" href="{{ feed_href(here, show, '') }}"{% if scope != 'all' %} aria-current="true"{% endif %}>{{ contact.first_name or contact.name }}</a>
-      <a class="chip{% if scope == 'all' %} on{% endif %}" href="{{ feed_href(here, show, 'all') }}"{% if scope == 'all' %} aria-current="true"{% endif %}>Everyone at {{ company.name }}</a>
+      <a class="chip{% if scope == 'all' %} on{% endif %}" href="{{ feed_href(here, show, 'all') }}"{% if scope == 'all' %} aria-current="true"{% endif %}>{% trans company=company.name %}Everyone at {{ company }}{% endtrans %}</a>
     </nav>{% endif %}
   </div>
-  <nav class="feed-filter chips" aria-label="Filter activity">
-    <a class="chip{% if not show %} on{% endif %}" href="{{ feed_href(here, '', scope) }}" data-show=""{% if not show %} aria-current="true"{% endif %}>All <span class="count">{{ feed.total }}</span></a>
+  <nav class="feed-filter chips" aria-label="{{ _('Filter activity') }}">
+    <a class="chip{% if not show %} on{% endif %}" href="{{ feed_href(here, '', scope) }}" data-show=""{% if not show %} aria-current="true"{% endif %}>{{ _('All') }} <span class="count">{{ feed.total }}</span></a>
     {%- if feed.kinds | length > 1 %}{% for k in feed.kinds %}
     <a class="chip{% if show == k %} on{% endif %}" href="{{ feed_href(here, k, scope) }}" data-show="{{ k }}"{% if show == k %} aria-current="true"{% endif %}>{{ feed_label(k) }} <span class="count">{{ feed.counts[k] }}</span></a>
     {%- endfor %}{% endif %}
@@ -232,13 +232,13 @@
   {% endfor %}
   {% if feed.undated %}
   <section class="feed-group"{% if show and not (feed.undated | selectattr('kind', 'equalto', show) | list) %} hidden{% endif %}>
-    <h3 class="feed-month">Earlier, no date</h3>
+    <h3 class="feed-month">{{ _('Earlier, no date') }}</h3>
     <ul class="timeline">
       {% for e in feed.undated %}{{ entry(company, e, show, contact) }}{% endfor %}
     </ul>
   </section>
   {% endif %}
-  {% if not feed.months and not feed.undated %}<p class="empty">No activity yet.</p>{% endif %}
+  {% if not feed.months and not feed.undated %}<p class="empty">{{ _('No activity yet.') }}</p>{% endif %}
 </section>
 {%- endmacro %}
 
@@ -248,23 +248,23 @@
 {% macro company_card(company) -%}
 {%- set hide = layout_hidden('company') %}
 <section class="side-card" id="company">
-  <h2>Company</h2>
+  <h2>{{ _('Company') }}</h2>
   <p class="company-card-name"><a href="/companies/{{ company.slug }}">{{ company.name }}</a> {{ m.stage_pill(company) }}</p>
   {% if company.product_oneliner and 'product_oneliner' not in hide %}<p class="small quiet">{{ company.product_oneliner }}</p>{% endif %}
   <dl class="props">
-    {% if company.website and 'website' not in hide %}<dt>website</dt><dd><a href="{{ company.website | href }}" target="_blank" rel="noopener">{{ short_url(company.website) }}</a></dd>{% endif %}
-    {% if company.linkedin and 'linkedin' not in hide %}<dt>linkedin</dt><dd><a href="{{ company.linkedin | href }}" target="_blank" rel="noopener">open</a></dd>{% endif %}
-    {% if company.country and 'country' not in hide %}<dt>country</dt><dd>{{ company.country }}</dd>{% endif %}
-    <dt>last touch</dt><dd>{{ company.touch_summary(fmt_date) }}</dd>
+    {% if company.website and 'website' not in hide %}<dt>{{ _('website') }}</dt><dd><a href="{{ company.website | href }}" target="_blank" rel="noopener">{{ short_url(company.website) }}</a></dd>{% endif %}
+    {% if company.linkedin and 'linkedin' not in hide %}<dt>{{ _('linkedin') }}</dt><dd><a href="{{ company.linkedin | href }}" target="_blank" rel="noopener">{{ _('open') }}</a></dd>{% endif %}
+    {% if company.country and 'country' not in hide %}<dt>{{ _('country') }}</dt><dd>{{ company.country }}</dd>{% endif %}
+    <dt>{{ _('last touch') }}</dt><dd>{{ company.touch_summary(fmt_date) | stored }}</dd>
   </dl>
 </section>
 {%- endmacro %}
 
 {% macro people_card(company, contact) -%}
 {%- set hide = layout_hidden('contact') %}
-{%- set others = [] %}{% for slug, c in company.contacts.items() if slug != contact.slug %}{% set _ = others.append((slug, c)) %}{% endfor %}
+{%- set others = [] %}{% for slug, c in company.contacts.items() if slug != contact.slug %}{% set ignored = others.append((slug, c)) %}{% endfor %}
 <section class="side-card" id="people">
-  <h2>People at {{ company.name }} ({{ others | length }})</h2>
+  <h2>{% trans company=company.name, count=others | length %}People at {{ company }} ({{ count }}){% endtrans %}</h2>
   {% if others %}<ul class="people-list">
     {% for slug, c in others %}<li><a href="/companies/{{ company.slug }}/contacts/{{ slug }}">{{ c.name }}</a>{% if c.title and 'title' not in hide %} <span class="small quiet">{{ c.title }}</span>{% endif %}</li>
     {% endfor %}

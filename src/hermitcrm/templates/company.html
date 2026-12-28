@@ -24,7 +24,7 @@
     {% if company.product_oneliner and 'product_oneliner' not in hide %}<p class="oneliner">{{ company.product_oneliner }}</p>{% endif %}
     <div class="small record-meta">
       <span class="record-stage">{{ m.stage_pill(company) }}{% if company.lost_reason and 'lost_reason' not in hide %} ({{ company.lost_reason }}){% endif %}{% if company.requalify_on and 'requalify_on' not in hide %},{% trans date=fmt_date(company.requalify_on) %} requalifies on {{ date }}{% endtrans %}{% endif %} &middot; {% trans days=company.days_in_stage(today) %}{{ days }}d in stage{% endtrans %}</span>
-      <span>{% trans summary=company.touch_summary(fmt_date) %}last touch: {{ summary }}{% endtrans %}</span>
+      <span>{% trans summary=company.touch_summary(fmt_date) | stored %}last touch: {{ summary }}{% endtrans %}</span>
       <span><a href="/sequences/enrol?company={{ company.slug }}" title="{{ _('Preview enrolling its contacts in a sequence: nothing is written until you press Enrol') }}">{{ _('Enrol in a sequence') }}</a></span>
       {% set exits = stage_exits(company.stages) %}
       {% set drafts = open_drafts(company.slug) %}

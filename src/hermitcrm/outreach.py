@@ -104,7 +104,7 @@ from . import attachments as attachments_mod
 from . import followups, frameworks, messaging, playbook, suppress
 from .enrich import WEB_ONLY, EnrichError
 from .frameworks import HOUSE, Framework
-from .i18n import english, gettext as _
+from .i18n import N_, english, gettext as _
 from .models import normalise_rule as clean_rule
 from .models import (
     DO_NOT_CONTACT, INTERESTED, ValidationError, do_not_contact, fmt_datetime,
@@ -136,6 +136,10 @@ COMPANY_CLOSED = "company-closed"
 SEQUENCE_STOPPED = "sequence-stopped"
 SYSTEM_SKIP_REASONS = (COMPANY_CLOSED, SEQUENCE_STOPPED)
 SKIP_REASONS = (*MANUAL_SKIP_REASONS, *SYSTEM_SKIP_REASONS)
+# The reasons in words, for the translator; a page looks them up with `stored`.
+SKIP_REASON_WORDS = (N_("bad fit"), N_("wrong person"), N_("bad timing"), N_("bad draft"),
+                     N_("already in contact"), N_("other"), N_("company closed"),
+                     N_("sequence stopped"))
 CHANNELS = ("email", "linkedin")       # what the bot drafts
 # What an outreach item may be on: a sequence also has WhatsApp steps (format 27).
 ITEM_CHANNELS = ("email", "linkedin", "whatsapp")

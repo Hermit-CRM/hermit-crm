@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import stages as stages_mod
+from .i18n import gettext
 from .models import Company
 from .store import Store
 
@@ -136,8 +137,11 @@ def dashboard_text(root: Path | str) -> str:
 ROUTINE_MARK = ROUTINE_BLOCK.splitlines()[0]
 
 # What the messages call the two files.
-LABELS = {DASHBOARD: f"the dashboard {DASHBOARD_TITLE}",
-          ROUTINES: f"the routine {ROUTINE_TITLE}"}
+def label(file: str) -> str:
+    """"the dashboard Monday review", in the page's language."""
+    if file == DASHBOARD:
+        return gettext("the dashboard %(name)s") % {"name": DASHBOARD_TITLE}
+    return gettext("the routine %(name)s") % {"name": ROUTINE_TITLE}
 
 
 class SampleError(Exception):
@@ -156,7 +160,7 @@ class Outcome:
     @property
     def what(self) -> list[str]:
         """["Northwind Robotics", "the dashboard Monday review", ...]"""
-        return [c.name for c in self.companies] + [LABELS[f] for f in self.files]
+        return [c.name for c in self.companies] + [label(f) for f in self.files]
 
 
 def samples(store: Store) -> list[Company]:
@@ -166,7 +170,10 @@ def samples(store: Store) -> list[Company]:
 
 def and_list(names: list[str]) -> str:
     """"a", "a and b", "a, b and c"."""
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    if len(names) == 1:
+        return names[0]
+    return gettext("%(names)s and %(last)s") % {"names": ", ".join(names[:-1]),
+                                                "last": names[-1]}
 
 
 # ------------------------------------------------------------ the two files

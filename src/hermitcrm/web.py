@@ -88,7 +88,7 @@ from .importer import (
     plan_import,
 )
 from .gitops import GitOps
-from .i18n import gettext as _, ngettext
+from .i18n import N_, gettext as _, ngettext
 from .paths import contained
 from .models import (
     Channel,
@@ -178,7 +178,7 @@ def _custom_column(d) -> Column:
 
 # The buttons the company page shows for the two default exit stages. A stage of
 # another name gets its own name, capitalised.
-EXIT_VERBS = {"disqualified": "Disqualify", "temp-disqualified": "Temp disqualify"}
+EXIT_VERBS = {"disqualified": N_("Disqualify"), "temp-disqualified": N_("Temp disqualify")}
 
 
 def stage_exits(stages: StageSet) -> list[dict]:
@@ -313,11 +313,11 @@ def task_columns(type_options: list[str] | None = None,
 
 # The quick date chips on the Tasks page: key, label, test on (due, today).
 TASK_WHEN = [
-    ("overdue", "Overdue", lambda d, t: d is not None and d < t),
-    ("today", "Today", lambda d, t: d == t),
-    ("week", "Next 7 days", lambda d, t: d is not None and t <= d <= t + timedelta(days=7)),
-    ("later", "Later", lambda d, t: d is not None and d > t + timedelta(days=7)),
-    ("none", "No date", lambda d, t: d is None),
+    ("overdue", N_("Overdue"), lambda d, t: d is not None and d < t),
+    ("today", N_("Today"), lambda d, t: d == t),
+    ("week", N_("Next 7 days"), lambda d, t: d is not None and t <= d <= t + timedelta(days=7)),
+    ("later", N_("Later"), lambda d, t: d is not None and d > t + timedelta(days=7)),
+    ("none", N_("No date"), lambda d, t: d is None),
 ]
 
 
@@ -1567,6 +1567,9 @@ def create_app(root: Path, config: dict | None = None,
         directions=DIRECTIONS,
         contact_label=contact_label,
         feed_label=feed_mod.label,
+        month_year=dateformat.month_year,
+        month_year_short=dateformat.month_year_short,
+        weekday_short=dateformat.weekday_short,
         calendar_link=calendar_link,
         signals=messaging.SIGNALS,
         signal_labels=messaging.signal_labels(messages),
@@ -1906,7 +1909,7 @@ def create_app(root: Path, config: dict | None = None,
             done = sample.add(store)
         except sample.SampleError as exc:
             return flashed("/", str(exc))
-        extras = [sample.LABELS[f] + (_(", pinned in the sidebar") if f == sample.DASHBOARD
+        extras = [sample.label(f) + (_(", pinned in the sidebar") if f == sample.DASHBOARD
                                       else _(", paused"))
                   for f in done.files]
         return flashed(f"/companies/{done.companies[0].slug}",
@@ -1919,7 +1922,7 @@ def create_app(root: Path, config: dict | None = None,
     def sample_remove_page(request: Request):
         plan = sample.plan_removal(root)
         return render(request, "sample_remove.html", {
-            "extras": [{"label": sample.LABELS[f], "file": f,
+            "extras": [{"label": sample.label(f), "file": f,
                         "url": sample.DASHBOARD_URL if f == sample.DASHBOARD
                         else sample.ROUTINE_URL} for f in plan.files],
             "kept": plan.kept})
@@ -5380,13 +5383,13 @@ def create_app(root: Path, config: dict | None = None,
     # Replies to interest first: that is where deals leak. Its tab holds the
     # replies owed (outreach.replies) and the open reply-to-interest drafts;
     # Drafts holds the first touches.
-    OUTREACH_TABS = (("replies", "Replies to interest", ("researching", "drafted")),
-                     ("follow-ups", "Follow-ups", ("researching", "drafted")),
-                     ("drafts", "Drafts", ("researching", "drafted")),
-                     ("ready", "Ready", ("ready", "failed")),
-                     ("scheduled", "Scheduled", ("planned", "queued")),
-                     ("sent", "Sent", ("sent", "logged")),
-                     ("skipped", "Skipped", ("skipped",)))
+    OUTREACH_TABS = (("replies", N_("Replies to interest"), ("researching", "drafted")),
+                     ("follow-ups", N_("Follow-ups"), ("researching", "drafted")),
+                     ("drafts", N_("Drafts"), ("researching", "drafted")),
+                     ("ready", N_("Ready"), ("ready", "failed")),
+                     ("scheduled", N_("Scheduled"), ("planned", "queued")),
+                     ("sent", N_("Sent"), ("sent", "logged")),
+                     ("skipped", N_("Skipped"), ("skipped",)))
 
     OUTREACH_KIND_TAB = {outreach.REPLY: "replies", outreach.FOLLOW_UP: "follow-ups"}
 
@@ -6275,7 +6278,9 @@ def create_app(root: Path, config: dict | None = None,
                 item = outreach.get_item(root, item.id) or item
                 at = result.times.get(item.id)
                 text = (_("Scheduled: it goes out %(weekday)s %(date)s, %(time)s.")
-                        % {"weekday": f"{at:%a}", "date": dateformat.fmt(at), "time": f"{at:%H:%M}"}
+                        % {
+                            "weekday": dateformat.weekday_short(at), "date": dateformat.fmt(at),
+                           "time": f"{at:%H:%M}"}
                         if result.scheduled and at
                         else _("Scheduled, but there is no free slot in the next "
                                "%(days)s days.") % {"days": sendplan.HORIZON_DAYS}
@@ -6288,7 +6293,8 @@ def create_app(root: Path, config: dict | None = None,
             elif what == "front":
                 item = await run_in_threadpool(sendqueue.move_to_front, store, item.id)
                 text = _("Moved to the front: it goes out %(weekday)s %(date)s, %(time)s.") % {
-                    "weekday": f"{item.send_at:%a}", "date": dateformat.fmt(item.send_at),
+                    "weekday": dateformat.weekday_short(item.send_at),
+                        "date": dateformat.fmt(item.send_at),
                     "time": f"{item.send_at:%H:%M}"}
             elif what == "retry":
                 item = await run_in_threadpool(sendqueue.retry, store, item.id)

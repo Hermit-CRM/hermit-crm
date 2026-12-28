@@ -23,6 +23,7 @@ import json
 import re
 import struct
 from html import unescape
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -434,3 +435,183 @@ def test_the_page_carries_the_scripts_dictionary(tmp_path):
     match = re.search(r'<script type="application/json" id="i18n">(.*?)</script>', page, re.S)
     carried = json.loads(match.group(1))
     assert set(carried) == {s for s in i18n.JS_STRINGS if s}
+
+
+# ------------------------------------------------- nothing is left out unnoticed
+
+
+# Names, examples and code: the same in every language.
+NOT_TRANSLATED = {
+    "Ask the Hermit", "Claude Code", "Claude Desktop", "Cursor", "Feedback", "Gmail", "Hermit CRM",
+    "Hermit CRM v", "HubSpot", "LinkedIn", "LinkedIn:", "Pipedrive", "Playbook",
+    "fields.toml", "hermitcrm check",
+}
+# A sample value in a form field, not a sentence.
+EXAMPLE_PLACEHOLDERS = {
+    "/opt/homebrew/bin/claude", "acme.example.com", "cold@mail.example.com", "example.com",
+    "example.com = https://t.example.com", "git@github.com:you/crm.git", "imap.gmail.com",
+    "kim@mail.example.com", "main", "name\twebsite\thq_country\tfounder_name\tfounder_title",
+    "segment", "sip:{number}", "smb, mid-market, enterprise", "stage=prospect; country=DE",
+    "you+crm@gmail.com", "~/Clients", "+49 30 23125 111 mobile",
+}
+WORDS = re.compile(r"[A-Za-z]{3}")
+
+
+class UnmarkedText(HTMLParser):
+    """The words a template writes straight into the page, with their line."""
+
+    SKIP = ("script", "style", "svg", "code", "pre")
+
+    def __init__(self):
+        super().__init__()
+        self.found: list[tuple[int, str]] = []
+        self.skipping = 0
+
+    def handle_starttag(self, tag, attrs):
+        self.skipping += tag in self.SKIP
+        for name, value in attrs:
+            if name in ("title", "placeholder", "aria-label", "alt") and WORDS.search(value or ""):
+                known = EXAMPLE_PLACEHOLDERS if name == "placeholder" else NOT_TRANSLATED
+                if value not in known:
+                    self.found.append((self.getpos()[0], f"{name}={value}"))
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skipping:
+            self.skipping -= 1
+
+    def handle_data(self, data):
+        if self.skipping:
+            return
+        line = self.getpos()[0]
+        for piece in data.split("\x01"):          # \x01: a Jinja tag stood here
+            text = " ".join(piece.split()).strip(" ·↗—…")
+            # `class="num"` and `#timeline`: a macro that builds an attribute
+            if WORDS.search(text) and text not in NOT_TRANSLATED \
+                    and not re.match(r"""#|[\w-]+=["']""", text):
+                start = len(piece) - len(piece.lstrip())
+                self.found.append((line + piece[:start].count("\n"), text))
+            line += piece.count("\n")
+
+
+def unmarked(source: str) -> list[tuple[int, str]]:
+    def blank(match):
+        return "\x01" + "\n" * match.group().count("\n")
+    for jinja in (r"\{#.*?#\}", r"\{%-?\s*trans\b.*?endtrans\s*-?%\}", r"\{%.*?%\}", r"\{\{.*?\}\}"):
+        source = re.sub(jinja, blank, source, flags=re.S)
+    # `<b{% if on %} class="x"{% endif %}>` is `<b\x01 class="x"\x01>` by now
+    source = re.sub(r"<[a-zA-Z][^<>]*>", lambda m: m.group().replace("\x01", " "), source)
+    parser = UnmarkedText()
+    parser.feed(source)
+    parser.close()
+    return parser.found
+
+
+def test_the_scan_sees_unmarked_text():
+    assert unmarked("<p>\n{{ _('Save') }} {% trans %}Two words{% endtrans %}</p>") == []
+    assert unmarked('<a{% if x %} class="on"{% endif %}>{{ name }}</a>') == []
+    assert unmarked("<p>\n{{ icon('note') }}Add note</p>") == [(2, "Add note")]
+    assert unmarked('<nav aria-label="Filter activity">') == [(1, "aria-label=Filter activity")]
+
+
+def test_every_text_in_a_template_is_marked():
+    """A catalog can be complete and a page still English: pybabel only sees what
+    is marked. Words written straight into a template are not."""
+    left = [f"{page.name}:{line}: {text}"
+            for page in sorted((STATIC.parent / "templates").glob("*.html"))
+            for line, text in unmarked(page.read_text(encoding="utf-8"))]
+    assert not left, "wrap in {{ _('...') }} or {% trans %} (docs/i18n.md):\n" + "\n".join(left)
+
+
+def label_tables() -> dict[str, list[str]]:
+    """The tables whose English labels are looked up when the page is drawn."""
+    from hermitcrm import (dateformat, feed, feedback, importer, outreach, search, seqreports,
+                           today, web)
+    return {
+        "web.TASK_WHEN": [label for _, label, _ in web.TASK_WHEN],
+        "web.EXIT_VERBS": list(web.EXIT_VERBS.values()),
+        "search": [row[0] for row in (*search.PAGES, *search.COMMANDS, *search.ON_MATCH)]
+                  + [label for _, label in search.GROUPS],
+        "feedback.KINDS": [label for _, label in feedback.KINDS],
+        "feed.LABELS": list(feed.LABELS.values()),
+        "today.ORDER": [label for _, label in today.ORDER] + [today.OTHER_HEADING],
+        "outreach.SKIP_REASON_WORDS": list(outreach.SKIP_REASON_WORDS),
+        "seqreports.LABELS": list(seqreports.LABELS.values()),
+        "importer": [*importer.COMPANY_TARGETS.values(), *importer.CONTACT_TARGETS.values(),
+                     *importer.SPECIAL_TARGETS.values()],
+        "dateformat": [*dateformat.MONTHS, *dateformat.MONTHS_SHORT, *dateformat.WEEKDAYS,
+                       *dateformat.WEEKDAYS_SHORT],
+    }
+
+
+def test_every_label_in_a_table_has_a_german_line():
+    """`gettext(label)` finds nothing when the table's label was never marked N_()."""
+    known = po_entries(LOCALES / "de" / "LC_MESSAGES" / "messages.po")
+    missing = [f"{table}: {label}" for table, labels in label_tables().items()
+               for label in labels if label not in known and label != "WhatsApp"]
+    assert not missing, "mark with N_() and translate:\n" + "\n".join(missing)
+
+
+def test_every_skip_reason_has_its_words():
+    from hermitcrm import outreach
+    assert [r.replace("-", " ") for r in outreach.SKIP_REASONS] == list(outreach.SKIP_REASON_WORDS)
+
+
+def test_the_company_and_contact_pages_are_german(tmp_path):
+    _, app, client = demo(tmp_path, language="de")
+    company = next(c for c in app.state.store.companies.values() if c.contacts)
+    slug = next(iter(company.contacts))
+    for url in (f"/companies/{company.slug}", f"/companies/{company.slug}/contacts/{slug}"):
+        page = client.get(url).text
+        for text in ("Notiz hinzufügen", "Interaktion erfassen", "Aufgabe hinzufügen", "Anstehend"):
+            assert text in page, (url, text)
+        for text in ("Add note", "Log interaction", "Upcoming (", "Filter activity"):
+            assert text not in page, (url, text)
+
+
+def test_a_german_page_keeps_the_pipeline_file_english(tmp_path):
+    folder, app, client = demo(tmp_path, language="de")
+    before = (folder / "PIPELINE.md").read_text(encoding="utf-8")
+    slug = next(iter(app.state.store.companies))
+    done = client.post(f"/companies/{slug}/tasks", data={"csrf_token": app.state.csrf_token,
+                                                         "text": "Call"})
+    assert done.status_code == 303
+    after = (folder / "PIPELINE.md").read_text(encoding="utf-8")
+    assert "last: keine" not in after and "letzter" not in after
+    assert ("last: none" in after) == ("last: none" in before)
+
+
+def test_search_answers_each_reader_in_their_language(tmp_path):
+    """Help titles are kept in memory: per language, not in the first one asked for."""
+    _, _, client = demo(tmp_path)
+
+    def ask(language: str, q: str) -> dict:
+        return client.get("/search.json", params={"q": q},
+                          headers={"Accept-Language": language}).json()
+
+    def titles(answer: dict, kind: str) -> list[str]:
+        return [h["title"] for g in answer["groups"] if g["kind"] == kind for h in g["hits"]]
+
+    assert "Kalender" in titles(ask("de", "calendar"), "help")
+    assert "Calendar" in titles(ask("en", "calendar"), "help")
+    assert "Einstellungen" in titles(ask("de", "einstellungen"), "pages")
+    assert "Einstellungen" in titles(ask("de", "settings"), "pages")     # the English name too
+    assert "Neue Firma" in [a["label"] for a in ask("de", "")["actions"]]
+    assert "New company" in [a["label"] for a in ask("en", "")["actions"]]
+
+
+def test_dates_are_written_in_the_language_of_the_page():
+    from datetime import date
+
+    from hermitcrm import dateformat
+    day = date(2026, 10, 7)
+    assert dateformat.month_year(day) == "October 2026"
+    assert dateformat.month_year_short(day) == "Oct 2026"
+    assert dateformat.day_month(day) == "7 Oct"
+    assert dateformat.weekday_day_month(day) == "Wednesday 7 October"
+    assert dateformat.weekday_short(day) == "Wed"
+    token = i18n.set_language("de")
+    try:
+        assert dateformat.month_year(day) == "Oktober 2026"
+        assert dateformat.weekday_day_month(day) == "Mittwoch, 7. Oktober"
+    finally:
+        i18n.reset_language(token)

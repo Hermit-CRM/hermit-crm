@@ -63,7 +63,7 @@
     <article class="card">
       <h3><a href="/companies/{{ c.slug }}">{{ c.name }}</a></h3>
       <div class="small">{% trans days=c.days_in_stage(today) %}{{ days }}d in stage{% endtrans %}{% if c.country and 'country' not in hide %} &middot; {{ c.country }}{% endif %}</div>
-      <div class="small">{{ c.touch_summary(fmt_date) }}</div>
+      <div class="small">{{ c.touch_summary(fmt_date) | stored }}</div>
       {% set fu = radar_rows_by_slug.get(c.slug) %}
       {% if fu %}<div class="small"><a class="radar-badge radar-badge-{{ fu.kind }}" href="#followups" title="{% trans reason=fu.reason %}On the follow-up list above: {{ reason }}{% endtrans %}">{% if fu.kind == 'reply' %}{% trans days=fu.days %}reply owed {{ days }}d{% endtrans %}{% else %}{% trans days=fu.days %}no answer {{ days }}d{% endtrans %}{% endif %}</a></div>{% endif %}
       {% set nxt = c.next_todo() %}

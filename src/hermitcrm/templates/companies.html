@@ -32,7 +32,7 @@
     {%- elif col.key == 'tags' %}
     <td{{ m.cell_attrs(col) }}>{{ c.tags | join(', ') }}</td>
     {%- elif col.key == 'last_touch' %}
-    {%- set touch = c.touch_summary(fmt_date) %}
+    {%- set touch = c.touch_summary(fmt_date) | stored %}
     <td{{ m.cell_attrs(col, 'muted' if touch == 'none') }}>{{ touch }}</td>
     {%- elif col.key == 'next_step' %}
     <td{{ m.cell_attrs(col, 'done' if nxt and nxt.done) }}>{{ nxt.text if nxt else '' }}{% if nxt and nxt.done %} {{ _('(done)') }}{% endif %}</td>

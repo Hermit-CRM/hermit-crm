@@ -763,7 +763,7 @@ def _trend_view(w, scope, columns, listing, span) -> dict:
         pairs = base_pairs if own else \
             base_pairs + [(f"f_{col.key}", f">{start - timedelta(days=1)}")]
         bars.append({"start": start, "count": counts[start],
-                     "label": f"{start:%B %Y}" if every == "month" else "",
+                     "label": dateformat.month_year(start) if every == "month" else "",
                      "url": page_url(scope, pairs)})
     return {"bars": bars, "max": max((b["count"] for b in bars), default=0),
             "total": sum(counts.values()), "url": page_url(scope, base_pairs),

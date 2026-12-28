@@ -123,7 +123,7 @@
   </section>
   {% endif %}{% endfor %}
   <details class="more-box">
-    <summary>{{ _('More') }}: {% for x in more %}{{ x }}, {% endfor %}{% if contact.email %}{{ _('opted out') }}, {% endif %}{{ _('slug and dates') }}</summary>
+    <summary>{{ _('More') }}: {% for x in more %}{{ _('merge') if x == 'merge' else _('delete') }}, {% endfor %}{% if contact.email %}{{ _('opted out') }}, {% endif %}{{ _('slug and dates') }}</summary>
     {% if contact.email %}
     <section id="opt-out">
       <h2>{{ _('Opted out') }}</h2>

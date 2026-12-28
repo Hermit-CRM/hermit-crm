@@ -32,10 +32,11 @@ from datetime import date, datetime, timedelta
 from statistics import median
 from urllib.parse import urlencode
 
+from .i18n import N_, gettext
 from .models import Channel, Company, Contact, Interaction
 from .store import DEFAULT_CONFIG, Store
 
-PERIODS = ["7d", "30d", "90d", "quarter", "ytd", "custom"]
+PERIODS = ["7d", "30d", "90d", N_("quarter"), N_("ytd"), "custom"]
 # Every channel you make contact on, including calendar "meeting". A note is a
 # memo, not activity, so it has no column and no count anywhere in the reports.
 CHANNELS = [c.value for c in Channel if c is not Channel.NOTE]
@@ -244,7 +245,9 @@ def interaction_row(c: Company, i: Interaction, status: str = "") -> Row:
                stage=c.stage, status=status)
 
 
-PREVIOUS = " (previous period)"
+def _previous(label: str) -> str:
+    """The title of the same rows one period earlier."""
+    return gettext("%(label)s (previous period)") % {"label": label}
 
 
 def _rows(rows: Rows | None) -> Rows:
@@ -261,7 +264,7 @@ def activity(store: Store, period: Period, rows: Rows | None = None) -> dict:
     and new contacts (by the contact's `created`)."""
     rows = _rows(rows)
 
-    def totals(p: Period, suffix: str, when: str) -> tuple[dict, dict]:
+    def totals(p: Period, suffix: str, title) -> tuple[dict, dict]:
         its = [(c, i) for c in store.companies.values() for i in c.interactions
                if i.date in p and i.is_touch]
         touched = Counter(c.slug for c, _ in its)
@@ -270,17 +273,18 @@ def activity(store: Store, period: Period, rows: Rows | None = None) -> dict:
                         for ct in c.contacts.values() if ct.created in p]
         row_keys = {
             "interactions": rows.put(
-                f"activity.interactions{suffix}", f"Interactions{when}",
+                f"activity.interactions{suffix}", title(gettext("Interactions")),
                 [interaction_row(c, i) for c, i in its]),
             "companies_touched": rows.put(
-                f"activity.companies_touched{suffix}", f"Companies touched{when}",
-                [company_row(store.companies[slug], note=f"{n} interactions")
+                f"activity.companies_touched{suffix}", title(gettext("Companies touched")),
+                [company_row(store.companies[slug], note=gettext("%(count)s interactions") % {
+                    "count": n})
                  for slug, n in touched.items()]),
             "new_companies": rows.put(
-                f"activity.new_companies{suffix}", f"New companies{when}",
+                f"activity.new_companies{suffix}", title(gettext("New companies")),
                 [company_row(c, when=c.created) for c in new_companies]),
             "new_contacts": rows.put(
-                f"activity.new_contacts{suffix}", f"New contacts{when}",
+                f"activity.new_contacts{suffix}", title(gettext("New contacts")),
                 [contact_row(c, ct) for c, ct in new_contacts]),
         }
         counts = {
@@ -310,14 +314,16 @@ def activity(store: Store, period: Period, rows: Rows | None = None) -> dict:
         for col in columns:
             ch, d = col.split()
             row_keys[col] = rows.put(f"activity.interactions.week:{w}.channel:{ch}.dir:{d}",
-                                     f"Interactions in {w}, {col}", cells.get(col, []))
-        row_keys["total"] = rows.put(f"activity.interactions.week:{w}", f"Interactions in {w}",
+                                     gettext("Interactions in %(week)s, %(kind)s") % {
+                                         "week": w, "kind": col}, cells.get(col, []))
+        row_keys["total"] = rows.put(f"activity.interactions.week:{w}",
+                                     gettext("Interactions in %(week)s") % {"week": w},
                                      [r for col in columns for r in cells.get(col, [])])
         week_rows.append({"week": w, **{col: len(cells.get(col, [])) for col in columns},
                           "total": sum(len(v) for v in cells.values()),
                           "row_keys": row_keys})
-    cur, row_keys = totals(period, "", "")
-    prev, previous_row_keys = totals(period.previous(), ".previous", PREVIOUS)
+    cur, row_keys = totals(period, "", str)
+    prev, previous_row_keys = totals(period.previous(), ".previous", _previous)
     return {"columns": columns, "weeks": week_rows, "totals": cur, "previous": prev,
             "row_keys": row_keys, "previous_row_keys": previous_row_keys,
             "max_week": max((r["total"] for r in week_rows), default=0)}
@@ -360,15 +366,17 @@ def funnel(store: Store, period: Period, rows: Rows | None = None) -> dict:
                 if e.date in p:
                     out.setdefault(e.to_stage, []).append(company_row(
                         c, when=e.date, stage=e.to_stage,
-                        note=f"from {e.from_stage or 'start'}"))
+                        note=gettext("from %(stage)s") % {
+                            "stage": e.from_stage or gettext("start")}))
         return out
 
     cur, prev = entered(period), entered(period.previous())
     entered_rows = [{
         "stage": s, "count": len(cur[s]), "previous": len(prev[s]),
-        "key": rows.put(f"funnel.entered.stage:{s}", f"Entered {s}", cur[s]),
+        "key": rows.put(f"funnel.entered.stage:{s}", gettext("Entered %(stage)s") % {
+            "stage": s}, cur[s]),
         "previous_key": rows.put(f"funnel.entered.stage:{s}.previous",
-                                 f"Entered {s}{PREVIOUS}", prev[s]),
+                                 _previous(gettext("Entered %(stage)s") % {"stage": s}), prev[s]),
     } for s in stage_order]
 
     reached: dict[str, list[Company]] = {s: [] for s in funnel_stages}
@@ -379,7 +387,8 @@ def funnel(store: Store, period: Period, rows: Rows | None = None) -> dict:
         for s in funnel_stages[:furthest + 1]:
             reached[s].append(c)
     reached_keys = {s: rows.put(f"funnel.reached.stage:{s}",
-                                f"Reached {s} or later by {period.end:%Y-%m-%d}",
+                                gettext("Reached %(stage)s or later by %(date)s") % {
+                                    "stage": s, "date": f"{period.end:%Y-%m-%d}"},
                                 [company_row(c) for c in reached[s]])
                     for s in funnel_stages}
     conversion = []
@@ -396,15 +405,18 @@ def funnel(store: Store, period: Period, rows: Rows | None = None) -> dict:
     median_days = [{
         "stage": s, "companies": len(spans[s]),
         "median": median(days for _, days in spans[s]),
-        "key": rows.put(f"funnel.visited.stage:{s}", f"Visited {s} (days in stage)",
-                        [company_row(c, note=f"{days} days") for c, days in spans[s]]),
+        "key": rows.put(f"funnel.visited.stage:{s}",
+            gettext("Visited %(stage)s (days in stage)") % {"stage": s},
+                        [company_row(c, note=gettext("%(count)s days") % {
+                            "count": days}) for c, days in spans[s]]),
     } for s in stage_order if spans.get(s)]
 
     pipeline = []
     for s in store.stages.open:
         members = [c for c in store.companies.values() if c.stage == s]
         pipeline.append({"stage": s, "count": len(members), "value": _value(members),
-                         "key": rows.put(f"funnel.pipeline.stage:{s}", f"Pipeline: {s}",
+                         "key": rows.put(f"funnel.pipeline.stage:{s}",
+                             gettext("Pipeline: %(stage)s") % {"stage": s},
                                          [company_row(c) for c in members])})
     return {"entered": entered_rows, "conversion": conversion, "median_days": median_days,
             "pipeline": pipeline, "max_pipeline": max(r["count"] for r in pipeline)}
@@ -442,8 +454,10 @@ def outcomes(store: Store, period: Period, rows: Rows | None = None) -> dict:
     out_rows = [{
         "stage": s, "count": len(cur[s]), "value": _value(cur[s]),
         "previous": len(prev[s]), "previous_value": _value(prev[s]),
-        "key": rows.put(f"outcomes.{s}", f"Closed {s}", closed_rows(cur[s])),
-        "previous_key": rows.put(f"outcomes.{s}.previous", f"Closed {s}{PREVIOUS}",
+        "key": rows.put(f"outcomes.{s}", gettext("Closed %(stage)s") % {
+            "stage": s}, closed_rows(cur[s])),
+        "previous_key": rows.put(f"outcomes.{s}.previous",
+            _previous(gettext("Closed %(stage)s") % {"stage": s}),
                                  closed_rows(prev[s])),
     } for s in stages.closed]
     by_reason: dict[str, list[Company]] = {}
@@ -458,7 +472,8 @@ def outcomes(store: Store, period: Period, rows: Rows | None = None) -> dict:
         "win_rate": rate(won, won + lost),
         "previous_win_rate": rate(prev_won, prev_won + prev_lost),
         "lost_reasons": [{"reason": r, "count": len(cs),
-                          "key": rows.put(f"outcomes.lost_reason:{r}", f"Lost: {r}",
+                          "key": rows.put(f"outcomes.lost_reason:{r}",
+                              gettext("Lost: %(reason)s") % {"reason": r},
                                           closed_rows(cs))}
                          for r, cs in reasons],
     }
@@ -489,7 +504,8 @@ def _status_row(rows: Rows, prefix: str, label: str, key: str, items,
                                [interaction_row(c, i, st) for c, i, st in items if st == s])
                    for s in statuses}
     status_keys[OTHER] = rows.put(f"{prefix}.status.{OTHER}",
-                                  f"{label}: outcome outside the configured list",
+                                  gettext("%(label)s: outcome outside the configured list") % {
+                                      "label": label},
                                   [interaction_row(c, i, st) for c, i, st in other])
     return {
         "key": key, "sent": len(items),
@@ -497,7 +513,7 @@ def _status_row(rows: Rows, prefix: str, label: str, key: str, items,
         "other": len(other),
         "other_statuses": sorted({t[2] for t in other}),
         "rate": rate(counts[outcomes[0]], sum(counts[o] for o in outcomes)),
-        "sent_key": rows.put(f"{prefix}.sent", f"{label}: sent",
+        "sent_key": rows.put(f"{prefix}.sent", gettext("%(label)s: sent") % {"label": label},
                              [interaction_row(c, i, st) for c, i, st in items]),
         "status_keys": status_keys,
     }
@@ -532,17 +548,20 @@ def messages(store: Store, period: Period, today: date, window_days: int = 14,
     reused = sorted(((t, s) for t, s in by_text.items() if len(s) > 1),
                     key=lambda ts: (-len(ts[1]), ts[0]))[:5]
     return {
-        "total": _status_row(rows, "messages", "Messages", "all", items, outcomes),
+        "total": _status_row(rows, "messages", gettext("Messages"), "all", items, outcomes),
         "previous_sent": len(previous),
-        "previous_sent_key": rows.put("messages.sent.previous", f"Messages sent{PREVIOUS}",
+        "previous_sent_key": rows.put("messages.sent.previous", _previous(gettext("Messages sent")),
                                       [interaction_row(c, i) for c, i in previous]),
-        "by_language": [_status_row(rows, f"messages.language:{k}", f"Messages in {k}",
+        "by_language": [_status_row(rows, f"messages.language:{k}",
+            gettext("Messages in %(language)s") % {"language": k},
                                     k, v, outcomes)
                         for k, v in sorted(by_language.items())],
-        "by_channel": [_status_row(rows, f"messages.channel:{k}", f"Messages by {k}",
+        "by_channel": [_status_row(rows, f"messages.channel:{k}",
+            gettext("Messages by %(channel)s") % {"channel": k},
                                    k, v, outcomes)
                        for k, v in sorted(by_channel.items())],
-        "reused": [{**_status_row(rows, f"messages.reused:{n}", f"Reused text #{n}",
+        "reused": [{**_status_row(rows, f"messages.reused:{n}", gettext("Reused text #%(n)s") % {
+            "n": n},
                                   t, s, outcomes),
                     "uses": len(s), "preview": t[:80] + ("..." if len(t) > 80 else "")}
                    for n, (t, s) in enumerate(reused, 1)],
@@ -570,9 +589,11 @@ def sources(store: Store, period: Period, rows: Rows | None = None) -> dict:
                   key=lambda k: (-len(created.get(k, [])), -len(wins.get(k, [])), k))
     return {"rows": [{
         "source": k, "created": len(created.get(k, [])), "won": len(wins.get(k, [])),
-        "created_key": rows.put(f"sources.source:{k}.created", f"Created from {k}",
+        "created_key": rows.put(f"sources.source:{k}.created",
+            gettext("Created from %(source)s") % {"source": k},
                                 [company_row(c, when=c.created) for c in created.get(k, [])]),
-        "won_key": rows.put(f"sources.source:{k}.won", f"Won from {k}",
+        "won_key": rows.put(f"sources.source:{k}.won", gettext("Won from %(source)s") % {
+            "source": k},
                             [company_row(c, when=closed_date(c)) for c in wins.get(k, [])]),
     } for k in keys],
         "max_created": max((len(v) for v in created.values()), default=0)}
@@ -604,13 +625,15 @@ def hygiene(store: Store, today: date, rows: Rows | None = None) -> dict:
                       "name": ct.name} for c, ct in no_email],
         "silent_days": store.silent_days,
         "row_keys": {
-            "overdue": rows.put("hygiene.overdue", "Overdue next steps",
+            "overdue": rows.put("hygiene.overdue", gettext("Overdue next steps"),
                                 [company_row(c, when=c.next_due, note=c.next_text)
                                  for c in overdue]),
-            "silent": rows.put("hygiene.silent", f"Silent {store.silent_days}+ days",
-                               [company_row(c, note=f"{c.silent_days(today)} days silent")
+            "silent": rows.put("hygiene.silent", gettext("Silent %(days)s+ days") % {
+                "days": store.silent_days},
+                               [company_row(c, note=gettext("%(days)s days silent") % {
+                                   "days": c.silent_days(today)})
                                 for c in silent]),
-            "no_email": rows.put("hygiene.no_email", "Contacts without email",
+            "no_email": rows.put("hygiene.no_email", gettext("Contacts without email"),
                                  [contact_row(c, ct) for c, ct in no_email]),
         },
     }
