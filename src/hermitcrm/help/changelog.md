@@ -6,8 +6,14 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
-## Unreleased
+## 1.7.0 (2026-12-28)
 
+- **The web app speaks German.** The pages and the help pages are translated.
+  By default the app follows the language your browser asks for; choose
+  English or German yourself in Settings, under *Language*. Anything not
+  translated yet shows in English, such as this changelog and the messages
+  some forms show after you save. The command line stays in English, and the
+  language of your outreach texts does not change.
 - **A sequence's email is approved with its From address.** With a mailboxes
   list, the approval of a sequence's email covers the From address of its
   mailbox: when someone edits that mailbox's `from` in `config.toml` by hand
