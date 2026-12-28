@@ -58,6 +58,7 @@ class Row:
     pitches: dict[int, str] = field(default_factory=dict)
     approach: str = ""                  # the approach's name `select` checked them against
     ai_steps: list[int] = field(default_factory=list)   # AI steps that run: drafted by prepare
+    files: dict[int, list[Path]] = field(default_factory=dict)  # email step n -> files to attach
 
     @property
     def record(self) -> str:
@@ -94,7 +95,8 @@ def fields_for(store: Store, company, contact, config: dict) -> dict[str, str]:
         defs = {}
     for key in sequences.custom_field_keys(store.root):
         d = defs.get(key)
-        value = (company.extra or {}).get(key)
+        source = contact if d is not None and d.applies_to == "contact" else company
+        value = (getattr(source, "extra", None) or {}).get(key)
         out[key] = d.display(value) if d is not None else str(value or "")
     out.update({
         "first": contact.first_name or "",
@@ -147,7 +149,31 @@ def _first_email(seq: sequences.Sequence) -> sequences.Step | None:
     return next((s for s in seq.steps if s.type == "email"), None)
 
 
-def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
+def _files(root: Path | None, step: sequences.Step, values: dict[str, str]) -> list[Path]:
+    """The files of an email step for one contact: each path rendered with the
+    contact's fields, inside the data folder, and there. Raises SequenceError."""
+    out: list[Path] = []
+    if not step.files:
+        return out
+    if root is None:
+        raise sequences.SequenceError(_("step %(step)s has files but no data folder")
+                                      % {"step": step.n})
+    base = Path(root).resolve()
+    for template in step.files:
+        path = (base / sequences.render(template, values)).resolve()
+        if base not in path.parents:
+            raise sequences.SequenceError(_("step %(step)s: %(file)s is outside the data folder")
+                                          % {"step": step.n, "file": path})
+        if not path.is_file():
+            raise sequences.SequenceError(_("step %(step)s: no file %(file)s")
+                                          % {"step": step.n,
+                                             "file": path.relative_to(base).as_posix()})
+        out.append(path)
+    return out
+
+
+def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str],
+           root: Path | None = None) -> str:
     """Render every text step that is not skipped into `row.texts` (and a
     LinkedIn connect step's pitch into `row.pitches`); the reason the contact is
     left out, or ""."""
@@ -183,6 +209,8 @@ def _texts(seq: sequences.Sequence, row: Row, values: dict[str, str]) -> str:
         try:
             body = sequences.render(body, values)
             subject = sequences.render(subject, values) if own_subject else ""
+            if step.files:
+                row.files[step.n] = _files(root, step, values)
         except sequences.SequenceError as exc:
             return str(exc)
         if step.n == (first.n if first else 0):
@@ -304,7 +332,7 @@ def preview(store: Store, sequence_id: str, contacts: list[str], *, anyway=(),
             continue
         row.language = messaging.draft_language(company, contact, messages=messages)
         row.skipped = _skips(seq, company, contact, settings)
-        row.reason = _texts(seq, row, fields_for(store, company, contact, config))
+        row.reason = _texts(seq, row, fields_for(store, company, contact, config), store.root)
         if not row.reason and len(row.skipped) == len(seq.steps):
             row.reason = _("every step would be skipped")
         if row.reason:
@@ -395,6 +423,11 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
                     language=row.language, batch=batch, created=now, drafted=now,
                     flags=list(row.warnings), enrolment=e.id, step=run.n)
                 item.body = _with_opt_out(store, item)
+                files = row.files.get(run.n, [])
+                if files:
+                    from .attachments import Incoming
+                    item.attachments = store.add_files(
+                        row.company, [Incoming(f.name, f.read_bytes()) for f in files])
                 item.checks = check(store, item)
                 run.item = item.id
                 items.append(item)
@@ -405,8 +438,16 @@ def enrol(store: Store, plan: Preview, *, now: datetime | None = None) -> list[E
                 # that belongs to nothing.
                 paths = [enrolments.write(root, e)]
                 paths += [outreach.write_item(root, item) for item in items]
+                paths += [store.attachment_path(row.company, a.file)
+                          for item in items for a in item.attachments]
                 store.notify(message, paths)
             made.append(e)
+    if seq.auto_approve:
+        # The person chose this in sequences.toml: what passes every check is
+        # approved now, exactly as it was written; the rest waits in Review.
+        wanted = {e.id: review_code(store, e) for e in made if e.state == "review"}
+        if wanted:
+            approve_ready(store, wanted, now=now)
     return made
 
 

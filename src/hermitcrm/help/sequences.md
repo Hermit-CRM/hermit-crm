@@ -199,9 +199,21 @@ track_opens = false               # true: open tracking, only if on in Settings
 ```
 
 A template can use `{first}`, `{last}`, `{company}`, `{title}`,
-`{owner_first_name}`, `{owner_name}` and your own company fields marked for
-messaging. A contact for whom a field is empty, or whose language has no text,
+`{owner_first_name}`, `{owner_name}` and your own company and contact fields
+marked for messaging (a contact field holds what differs per person, such as a
+personal link). A contact for whom a field is empty, or whose language has no text,
 is left out when you enrol. A sequence has 1 to 12 steps.
+
+An email step with a template text can carry files: `files = ["academy/shots/{shot}.png"]`
+lists paths inside the data folder, and they may use the same fields, so each
+person gets their own file. A contact whose file is not there is left out when
+you enrol. The files are attached when the enrolment is written and count in its
+approval, like the text.
+
+`auto_approve = true` on a sequence approves an enrolment the moment it is
+enrolled when its texts pass every check, so its emails go out on their days
+without a click. Approving is sending: set it only for a text you have read and
+approved yourself. An enrolment with a problem still waits under *Review*.
 `hermitcrm sequence validate` checks the file and `hermitcrm check` names a
 sequence with a problem; such a sequence is left out of the Library list until
 it is fixed. The commands are on [CLI](/help/cli).

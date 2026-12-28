@@ -83,6 +83,9 @@ class Step:
     subject: dict = field(default_factory=dict)   # language -> text; "" = every language
     body: dict = field(default_factory=dict)
     pitch: dict = field(default_factory=dict)
+    # Email only: files that go with the mail, as paths inside the data folder that
+    # may use template fields (a per-person screenshot, say). Read at enrol time.
+    files: tuple[str, ...] = ()
 
     @property
     def is_auto_email(self) -> bool:
@@ -97,6 +100,10 @@ class Sequence:
     pool: str = "main"
     call_stops: tuple[str, ...] = ("conversation",)
     track_opens: bool = False
+    # The person's own choice in sequences.toml: an enrolment whose texts pass
+    # every check is approved when it is enrolled, so its emails go out on their
+    # days without a click. Off unless set.
+    auto_approve: bool = False
     steps: tuple[Step, ...] = ()
 
     @property
@@ -263,6 +270,23 @@ def _step(table, n: int, sid: str, first_email: bool, filename: str,
             bad("brief is required for an AI text")
         if how == "ai" and kind == "whatsapp":
             bad("a WhatsApp text is a template (the AI drafts emails and LinkedIn texts)")
+    files: list[str] = []
+    raw_files = table.get("files", [])
+    if not isinstance(raw_files, list) or not all(isinstance(f, str) and f.strip()
+                                                  for f in raw_files):
+        bad("files is a list of paths inside the data folder")
+    elif raw_files:
+        if kind != "email" or how != "template":
+            bad("files are for an email step with a template text")
+        for f in raw_files:
+            if f.startswith(("/", "~")) or ".." in f.replace("\\", "/").split("/"):
+                bad(f"files: {f!r} must be a path inside the data folder")
+            if stray_brace(f):
+                bad(f"files: {STRAY}")
+            for name in fields_in(f):
+                if name not in known_fields:
+                    bad(f"files: unknown field {{{name}}}")
+            files.append(f.strip())
     if kind == "task":
         title = text("title")
         if not title.strip():
@@ -271,7 +295,7 @@ def _step(table, n: int, sid: str, first_email: bool, filename: str,
         return None, problems
     return Step(n=n, type=kind, wait_days=wait, skip_after_days=skip, mode=mode, text=how,
                 brief=brief, framework=framework, thread=thread, action=action,
-                title=title, **texts), []
+                title=title, files=tuple(files), **texts), []
 
 
 def _sequence(table, filename: str, call_outcomes: tuple[str, ...],
@@ -310,6 +334,10 @@ def _sequence(table, filename: str, call_outcomes: tuple[str, ...],
     if not isinstance(track, bool):
         problems.append(f"{where}: track_opens is true or false")
         track = False
+    auto = table.get("auto_approve", False)
+    if not isinstance(auto, bool):
+        problems.append(f"{where}: auto_approve is true or false")
+        auto = False
     raw = table.get("step", [])
     if not isinstance(raw, list) or not raw:
         problems.append(f"{where}: has no steps")
@@ -330,7 +358,8 @@ def _sequence(table, filename: str, call_outcomes: tuple[str, ...],
     if problems:
         return None, sid, problems
     return Sequence(id=sid, name=name, approach=approach, pool=pool.strip(),
-                    call_stops=tuple(stops), track_opens=track, steps=tuple(steps)), sid, []
+                    call_stops=tuple(stops), track_opens=track, auto_approve=auto,
+                    steps=tuple(steps)), sid, []
 
 
 def parse(text: str, call_outcomes: tuple[str, ...] = (), *, filename: str = FILENAME,
@@ -361,14 +390,16 @@ def parse(text: str, call_outcomes: tuple[str, ...] = (), *, filename: str = FIL
 
 
 def custom_field_keys(root: Path | str) -> tuple[str, ...]:
-    """The folder's own company fields marked for messaging (fields.toml)."""
+    """The folder's own company and contact fields marked for messaging
+    (fields.toml). A contact field holds what differs per person, such as a
+    personal link."""
     from hermitcrm import fields as fields_mod
     from hermitcrm.messaging import RESERVED_SLOTS
     try:
         defs = fields_mod.load(root)
     except Exception:       # a broken fields.toml is reported by its own check
         return ()
-    return tuple(d.key for d in defs if d.applies_to == "company" and d.messaging
+    return tuple(d.key for d in defs if d.applies_to in ("company", "contact") and d.messaging
                  and d.key not in RESERVED_SLOTS and d.key not in FIELDS)
 
 
