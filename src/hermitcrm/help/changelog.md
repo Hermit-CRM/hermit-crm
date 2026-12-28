@@ -6,13 +6,33 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
+## 1.7.1 (2026-12-28)
+
+No change to the data format.
+
+- **More of the app in German.** The contact page, the task filters, the
+  Outreach tabs, the sequence steps on Home, search, the row titles in Reports
+  and the fields of an import still showed English in 1.7.0. Month and day
+  names follow the page's language too.
+- **Search in your language.** Search finds a page or a command by its German
+  or its English name, and shows the titles of help pages in the language of
+  the page. Before, they stayed in the language that was asked for first.
+- **Sequences: contact fields and a file per person.** A sequence's text can
+  use a contact field marked for messaging, such as a personal link, and an
+  email step can attach files whose path uses the same fields
+  (`files = ["shots/{shot}.png"]`). A contact whose file is missing is left out
+  when you enrol.
+- **Sequences: `auto_approve`, off unless you set it.** With
+  `auto_approve = true` on a sequence, an enrolment whose texts pass every
+  check is approved the moment you enrol, so its emails go out on their days
+  without another click. An enrolment with a problem still waits under
+  *Review*. See [Sequences](/help/sequences).
+
 ## 1.7.0 (2026-12-28)
 
 - **The web app speaks German.** The pages and the help pages are translated.
   By default the app follows the language your browser asks for; choose
-  English or German yourself in Settings, under *Language*. Month and day
-  names follow the page's language, and search finds a page or a command by its
-  German or its English name. Anything not
+  English or German yourself in Settings, under *Language*. Anything not
   translated yet shows in English, such as this changelog and the messages
   some forms show after you save. The command line stays in English, and the
   language of your outreach texts does not change.
