@@ -158,6 +158,22 @@ def test_an_empty_custom_field_leaves_the_contact_out_and_nothing_writes_a_brack
     assert "handle fintech today?" in body and "[" not in body
 
 
+def test_a_contact_field_fills_the_template_per_person(folder):
+    root, store = folder
+    with (Path(root) / "fields.toml").open("a", encoding="utf-8") as f:
+        f.write('\n[[field]]\nkey = "academy_url"\nlabel = "academy url"\ntype = "text"\n'
+                'applies_to = "contact"\nmessaging = true\nshow_in = ["detail"]\n')
+    assert "academy_url" in sequences.custom_field_keys(root)
+    write_trial(root, TRIAL.replace("handle onboarding today?", "open {academy_url} today?"))
+    assert sequences.validate(root) == []
+    plan = seqrun.preview(store, "trial", [WHO], now=NOW)
+    assert plan.rows == [] and "is empty for this contact" in plan.left_out[0].reason
+    store.update_contact(MARA[0], MARA[1], custom={"academy_url": "https://example.com/a/mara"})
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    body = outreach.get_item(root, e.steps[0].item).body
+    assert "open https://example.com/a/mara today?" in body
+
+
 def test_fields_for_has_the_built_in_names_and_an_empty_owner_stays_empty(folder):
     root, store = folder
     company = store.get(MARA[0])
@@ -277,3 +293,42 @@ def test_a_template_item_of_a_sequence_is_checked_against_the_channel_rules_only
     assert not any("words" in p for p in seqrun.check(store, item))   # house would say 75
     item.body = "Hi Mara,\n\n" + "word " * 130 + "\n"
     assert any("words" in p for p in seqrun.check(store, item))
+
+
+def _shot_field(root):
+    with (Path(root) / "fields.toml").open("a", encoding="utf-8") as f:
+        f.write('\n[[field]]\nkey = "shot"\nlabel = "shot"\ntype = "text"\n'
+                'applies_to = "contact"\nmessaging = true\nshow_in = ["detail"]\n')
+
+
+def test_an_email_step_attaches_a_per_contact_file(folder):
+    root, store = folder
+    _shot_field(root)
+    write_trial(root, TRIAL.replace('  subject = "A question',
+                                    '  files = ["shots/{shot}.png"]\n  subject = "A question', 1))
+    assert sequences.validate(root) == []
+    store.update_contact(MARA[0], MARA[1], custom={"shot": "mara"})
+    plan = seqrun.preview(store, "trial", [WHO], now=NOW)
+    assert plan.rows == [] and "no file shots/mara.png" in plan.left_out[0].reason
+    (Path(root) / "shots").mkdir()
+    (Path(root) / "shots" / "mara.png").write_bytes(b"\x89PNG fake")
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    item = outreach.get_item(root, e.steps[0].item)
+    assert [a.name for a in item.attachments] == ["mara.png"]
+    assert e.state == "review"                      # no auto_approve: it waits
+
+
+def test_files_must_stay_inside_the_folder_and_belong_to_a_template_email(folder):
+    root, store = folder
+    write_trial(root, TRIAL.replace('  subject = "A question',
+                                    '  files = ["../secret.png"]\n  subject = "A question', 1))
+    assert any("inside the data folder" in p for p in sequences.validate(root))
+
+
+def test_auto_approve_approves_what_passes_at_enrol(folder):
+    root, store = folder
+    write_trial(root, TRIAL.replace('name = "Trial: email, call, email, task"',
+                                    'name = "Trial: email, call, email, task"\nauto_approve = true'))
+    assert sequences.validate(root) == []
+    [e] = seqrun.enrol(store, seqrun.preview(store, "trial", [WHO], now=NOW), now=NOW)
+    assert enrolments.get(root, e.id).state != "review"
