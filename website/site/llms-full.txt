@@ -2,7 +2,7 @@
 
 > How every part of Hermit CRM works: pipeline, contacts, mail capture, reports, the CLI, the MCP server and how your AI agent can change it.
 
-For version 1.7.2, 2026-12-29. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
+For version 1.7.3, 2026-12-29. The same text as https://hermitcrm.io/docs/ and as `hermitcrm help <topic>` in the app.
 
 ## Pipeline
 
@@ -1699,7 +1699,9 @@ time). Changing the files needs a draft or a ready item; a scheduled one must be
 unscheduled first, because the text you approved and the files go together:
 the hash taken at Schedule time covers both, so a file added, removed or changed
 later holds the item back with a note instead of sending something you did not
-approve. A file that has gone missing from the folder holds it back too.
+approve. A file that has gone missing from the folder holds it back too. The hash
+covers the contact's email address as well: change it after Schedule and the mail
+comes back to ready, to be scheduled again for the new address.
 
 All the files of one email together may not pass `send_attachment_max_mb`
 (default 10, at most 25), because mail grows by about a third on the wire and
@@ -1720,7 +1722,11 @@ the sending mailbox is searched for delivery reports (from mailer-daemon or
 postmaster). An address that bounced goes on the **suppression list**
 (`outreach/suppressed.toml`: address, reason, date, item), a note goes on the
 contact's timeline and the item is flagged. The planner never schedules a
-suppressed address and the worker never sends to one.
+suppressed address and the worker never sends to one. A report counts only when
+it names a mail you sent (its Message-ID) and the address that mail went to:
+anyone can write a delivery report, and a made-up one is ignored. A provider that
+leaves the Message-ID out is not recognised either; add such an address by hand
+with `hermitcrm outreach opt-out company/contact`.
 
 **Opted out** (on a reply under Replies to interest, on the contact page, or
 `hermitcrm outreach opt-out company/contact`) puts the address on the list and
@@ -1753,6 +1759,9 @@ thread from a colleague on your own email domain.
   pauses a sequence twice, and it never undoes a pause you made yourself. A
   subject that starts with `Re:` or `AW:` is a person, not an out-of-office,
   unless the mail itself says it is an automatic reply.
+- **A sender that cannot be verified** is skipped with one line in the log, when
+  the mail is not an answer to one of yours: the mailbox's own check
+  (`Authentication-Results`) says the From may be forged.
 - **A bounce** is handled as in "Bounces and opt-outs" above.
 
 A refused login pauses sending, as a send does; any other failure is one line
@@ -2638,8 +2647,11 @@ same commit -- but only for mail you sent or forwarded yourself, never for a
 no-reply sender, and not when a company of that name already exists. Set
 `bcc_create_companies = false` in `config.toml` to send those to the review
 queue instead. Everything else (personal addresses, a domain that fits several
-companies) goes to the review queue, which is **To file** on Home. Dedup is by
-Message-ID. Below the form: the last import (time and summary, or the error)
+companies) goes to the review queue, which is **To file** on Home. So does a mail
+whose sender your mail server could not verify, since its From may be forged. A
+forward is read only from a forward (`Fwd:`), never from the text quoted in a
+reply. Dedup is by Message-ID. A mail that cannot be read is counted in the
+summary and stays unread in the mailbox; the others are imported. Below the form: the last import (time and summary, or the error)
 and **Import now**, which runs the import on the spot.
 
 Attachments come with the mail: a PDF or document is saved with the interaction
@@ -2669,7 +2681,9 @@ calendar, then copy the ICS link. In iCloud: share the calendar as a public
 calendar. Treat the address like a password.
 It is tested with a dry run and never shown again. Past meetings with an
 external attendee become `meeting` interactions; unmatched ones wait under
-**To file** on Home; events in the next 7 days show on the Calendar page. Below
+**To file** on Home; events in the next 7 days show on the Calendar page. An
+invite you declined is skipped, and one you never answered waits under **To file**
+when its organizer is not a contact: anyone can put an event in your calendar. Below
 the form: the last meeting import and **Import meetings now**.
 
 ### Backup
@@ -3918,6 +3932,11 @@ New folders get it from `hermitcrm init`; existing folders get it with the
 upgrade (data format 6), merged into any settings file already there. Your
 own rules in that file are kept. `hermitcrm doctor` warns when a rule is
 missing and `hermitcrm backup guard` puts them back.
+
+The same file makes Claude Code ask you before it runs a command that approves,
+schedules or sends mail (`outreach schedule`, `outreach send-now`, `send due`,
+`send resume`, `sequence approve`, `sequence reapprove`, `sequence move`). A folder
+made before this version gets those rules with `hermitcrm backup guard`.
 
 Two limits, stated plainly:
 
