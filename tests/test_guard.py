@@ -74,7 +74,7 @@ def test_merge_keeps_what_is_there_and_adds_once(tmp_path):
                                           "deny": ["Bash(curl:*)", guard.DENY[0]]}}
     (tmp_path / guard.SETTINGS).write_text(json.dumps(mine))
     added = guard.write(tmp_path)
-    assert added == guard.DENY[1:]
+    assert added == guard.DENY[1:] + guard.ASK
     data = settings(tmp_path)
     assert data["model"] == "x" and data["permissions"]["allow"] == ["Bash(ls:*)"]
     assert data["permissions"]["deny"][:2] == ["Bash(curl:*)", guard.DENY[0]]
@@ -83,12 +83,13 @@ def test_merge_keeps_what_is_there_and_adds_once(tmp_path):
 
 
 def test_dry_write_changes_nothing(tmp_path):
-    assert guard.write(tmp_path, apply=False) == guard.DENY
+    assert guard.write(tmp_path, apply=False) == guard.DENY + guard.ASK
     assert not (tmp_path / ".claude").exists()
 
 
 @pytest.mark.parametrize("text", ["{not json", "[]", '{"permissions": []}',
-                                  '{"permissions": {"deny": "x"}}'])
+                                  '{"permissions": {"deny": "x"}}',
+                                  '{"permissions": {"ask": "x"}}'])
 def test_a_file_it_cannot_merge_into_is_left_alone(tmp_path, text):
     (tmp_path / ".claude").mkdir()
     (tmp_path / guard.SETTINGS).write_text(text)
@@ -169,7 +170,7 @@ def test_cli_backup_guard_puts_rules_back(tmp_path, capsys):
     (root / guard.SETTINGS).write_text(json.dumps(data))
     assert guard.missing(root) == ["Bash(git rebase:*)"]
     assert cli.main(["--data", str(root), "backup", "guard"]) == 0
-    assert "added 1 deny rule" in capsys.readouterr().out
+    assert "added 1 rule" in capsys.readouterr().out
     assert cli.main(["--data", str(root), "backup", "guard"]) == 0
     assert "already blocks all" in capsys.readouterr().out
     (root / guard.SETTINGS).write_text("{oops")
@@ -184,3 +185,22 @@ def test_help_says_it_is_blocked():
     assert "## Dangerous git commands are blocked" in backups
     assert "seat belt, not a lock" in backups and "Claude Code only" in backups
     assert "blocked, not just discouraged" in helptext.read("ai-agents")
+
+
+def test_claude_code_asks_before_a_command_that_sends(tmp_path):
+    root = datafolder.init_folder(tmp_path / "crm")
+    assert settings(root)["permissions"]["ask"] == guard.ASK
+    for cmd in ("outreach schedule", "outreach send-now", "send due", "send resume",
+                "sequence approve", "sequence reapprove", "sequence move"):
+        assert f"Bash(*hermitcrm*{cmd}*)" in guard.ASK
+    # asked about, never denied: the person may want it
+    assert not [rule for rule in guard.DENY if "hermitcrm " in rule]
+
+
+def test_a_sending_command_you_denied_yourself_gets_no_ask_rule(tmp_path):
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / guard.SETTINGS).write_text(json.dumps(
+        {"permissions": {"deny": [guard.ASK[0]], "ask": ["Bash(rm:*)"]}}))
+    guard.write(tmp_path)
+    assert settings(tmp_path)["permissions"]["ask"] == ["Bash(rm:*)"] + guard.ASK[1:]
+    assert guard.missing(tmp_path) == []

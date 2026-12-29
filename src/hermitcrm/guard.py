@@ -21,6 +21,10 @@ They match command patterns, so they are a seat belt, not a lock (a script or
 makes that survivable. Other agents (Codex, Gemini, ...) have no equivalent
 file and get the written rules in AGENTS.md only.
 
+The `ask` list is the same for sending: Claude Code stops and asks the person
+before a command that approves, schedules or sends mail. Not denied, since the
+person may well ask for one; the click is what proves it was them.
+
 Rules are merged in, never replaced: whatever else the file holds (allow
 rules, other settings, extra deny rules) is kept.
 """
@@ -51,6 +55,12 @@ DENY = (
 )
 
 
+SENDING = ["outreach schedule", "outreach send-now", "send due", "send resume",
+           "sequence approve", "sequence reapprove", "sequence move"]
+# Any way to start it: by name, by path, with --data first.
+ASK = [f"Bash(*hermitcrm*{cmd}*)" for cmd in SENDING]
+
+
 class GuardError(Exception):
     """The settings file exists but is not a JSON object we can merge into."""
 
@@ -69,13 +79,16 @@ def _read(root: Path) -> dict:
 
 
 def missing(root: Path) -> list[str]:
-    """Deny rules the folder's settings do not have (all of them if no file)."""
-    deny = (_read(Path(root)).get("permissions") or {}).get("deny") or []
-    return [rule for rule in DENY if rule not in deny]
+    """Deny and ask rules the folder's settings do not have (all of them if no file).
+    A command the person denied outright needs no ask rule."""
+    permissions = _read(Path(root)).get("permissions") or {}
+    deny, ask = permissions.get("deny") or [], permissions.get("ask") or []
+    return ([rule for rule in DENY if rule not in deny]
+            + [rule for rule in ASK if rule not in ask and rule not in deny])
 
 
 def write(root: Path, apply: bool = True) -> list[str]:
-    """Add the missing deny rules; returns what was (or would be) added."""
+    """Add the missing deny and ask rules; returns what was (or would be) added."""
     root = Path(root)
     data = _read(root)
     permissions = data.setdefault("permissions", {})
@@ -84,9 +97,15 @@ def write(root: Path, apply: bool = True) -> list[str]:
     deny = permissions.setdefault("deny", [])
     if not isinstance(deny, list):
         raise GuardError(f"{SETTINGS}: permissions.deny is not a list; fix it by hand")
-    added = [rule for rule in DENY if rule not in deny]
+    ask = permissions.get("ask", [])
+    if not isinstance(ask, list):
+        raise GuardError(f"{SETTINGS}: permissions.ask is not a list; fix it by hand")
+    no = [rule for rule in DENY if rule not in deny]
+    asked = [rule for rule in ASK if rule not in ask and rule not in deny]
+    added = no + asked
     if added and apply:
-        deny.extend(added)
+        deny.extend(no)
+        permissions["ask"] = ask + asked
         path = root / SETTINGS
         path.parent.mkdir(exist_ok=True)
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

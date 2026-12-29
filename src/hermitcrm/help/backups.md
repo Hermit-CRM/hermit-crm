@@ -66,6 +66,11 @@ upgrade (data format 6), merged into any settings file already there. Your
 own rules in that file are kept. `hermitcrm doctor` warns when a rule is
 missing and `hermitcrm backup guard` puts them back.
 
+The same file makes Claude Code ask you before it runs a command that approves,
+schedules or sends mail (`outreach schedule`, `outreach send-now`, `send due`,
+`send resume`, `sequence approve`, `sequence reapprove`, `sequence move`). A folder
+made before this version gets those rules with `hermitcrm backup guard`.
+
 Two limits, stated plainly:
 
 - **It is Claude Code only.** Codex, Gemini and other agents have no such file;

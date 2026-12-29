@@ -113,7 +113,7 @@ def test_the_plan_runs_the_tool_that_installed_hermit_by_its_full_path(tmp_path)
     assert run.argv == ("/opt/bin/pipx", "install", "--force", "hermitcrm")
     run = upgrade.install_plan({}, True, prefix=venv, platform="darwin", which=which,
                                in_venv=True)
-    assert run.argv == (sys.executable, "-m", "pip", "install", "--upgrade", "hermitcrm")
+    assert run.argv == (sys.executable, "-P", "-m", "pip", "install", "--upgrade", "hermitcrm")
 
 
 def test_the_plan_says_why_not_instead_of_guessing(tmp_path):
@@ -546,3 +546,12 @@ def test_the_script_never_writes_markup_from_the_server():
     js = (Path(upgrade.__file__).parent / "static" / "upgrade.js").read_text(encoding="utf-8")
     assert "innerHTML" not in js and "insertAdjacentHTML" not in js and "eval(" not in js
     assert "/upgrade/status" in js and "location.reload" in js
+
+
+def test_pip_is_never_taken_from_the_folder_the_upgrade_runs_in(tmp_path):
+    """The upgrade runs in the temp folder, which other users can write to."""
+    (tmp_path / "pip.py").write_text("print('planted')\n")
+    run = upgrade.install_plan({}, True, prefix="/x/venv", platform="linux", in_venv=True)
+    words = [*run.argv[:run.argv.index("pip") + 1], "--version"]
+    done = subprocess.run(words, cwd=tmp_path, capture_output=True, text=True)
+    assert "planted" not in done.stdout

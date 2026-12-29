@@ -147,11 +147,14 @@ def test_without_a_list_every_hash_is_the_old_formula(tmp_path):
     it = item(root, e, 3)
     it.mailbox = "a"
     assert send.approval_hash(store, it) == old_formula(store, it)
-    # outside a sequence: the text hash, whatever the list says
+    # outside a sequence: the text and the address, whatever the list says
     configure(root, store, mailboxes=two())
     plain = outreach.Item(id="x", state="ready", channel="email", company=MARA[0],
                           contact=MARA[1], subject="Hi", body="Hi\n", mailbox="a")
-    assert send.approval_hash(store, plain) == send.text_hash("Hi", "Hi\n")
+    boxed = send.approval_hash(store, plain)
+    plain.mailbox = "b"
+    assert boxed == send.approval_hash(store, plain) == send.item_hash(plain, ADDRESS)
+    assert boxed != send.text_hash("Hi", "Hi\n") == send.item_hash(plain)
 
 
 def test_linkedin_and_whatsapp_hashes_are_unchanged_with_a_list(tmp_path):

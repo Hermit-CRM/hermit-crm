@@ -289,7 +289,7 @@ def schedule(store: Store, item_ids, settings: send.SendSettings | None = None,
                 continue
             item.state, item.queued, item.send_at = "queued", now, None
             if not keep_hash:
-                item.send_hash = send.text_hash(item.subject, item.body, item.attachments)
+                item.send_hash = send.approval_hash(store, item)
             if track and not item.track_token:
                 item.track_token = tracking.token_for(store, item, config)   # kept once written
             item.send_note = item.send_error = ""

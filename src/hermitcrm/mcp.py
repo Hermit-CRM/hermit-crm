@@ -56,6 +56,11 @@ UNDO_SEQUENCE = ("This commit belongs to a sequence, the sequences Library or th
                  "list, so it is not undone from here: undoing a stop or an opt-out would "
                  "let mail go out again, and the sequences are the person's to change. "
                  "The person can undo it in the app.")
+# ... and for one that touches the sending settings or a mail past the draft.
+UNDO_APPROVAL = ("This commit changed a setting, or took back or gave an approval of an "
+                 "outreach message, so it is not undone from here: undoing it could switch "
+                 "sending on again or put a mail back in the queue. The person can undo it "
+                 "in the app.")
 SERVER_INFO = {"name": "hermitcrm", "version": __version__}
 
 # JSON-RPC error codes we use; the rest of the space is not ours.
@@ -762,6 +767,8 @@ def build_tools(root: Path, store) -> list[Tool]:
             raise ToolError("sha is required: the commit to undo")
         if sequence_commit(sha):
             raise ToolError(UNDO_SEQUENCE)
+        if approval_commit(sha):
+            raise ToolError(UNDO_APPROVAL)
         try:
             new, subject = history.undo(writable(), sha)
         except history.UndoError as exc:
@@ -788,6 +795,50 @@ def build_tools(root: Path, store) -> list[Tool]:
         subject, *paths = [line for line in shown.stdout.splitlines() if line.strip()] or [""]
         return (subject.startswith(("sequence:", "sequences:"))
                 or any(p.startswith("sequences/") or p == suppress.FILE for p in paths))
+
+    def approval_commit(sha: str) -> bool:
+        """A commit whose undo could let mail go out: one that changed a setting in
+        config.toml an agent may not write (Pause is `send_paused`), or an outreach
+        message that was past the draft before or after it (undoing an unschedule
+        queues it again, undoing an unready approves it again). Judged by what is in
+        the files, not by the subject. An agent's own drafts and skipped drafts stay
+        undoable."""
+        import tomllib
+
+        from . import history
+        from .store import split_file
+
+        if not history.is_commit_id(sha):
+            return False            # never reaches git; history.undo refuses it
+        changed = subprocess.run(["git", "diff-tree", "--root", "-r", "-z", "--no-renames",
+                                  "--name-only", "--no-commit-id", "--end-of-options", sha],
+                                 cwd=root, capture_output=True, text=True)
+        if changed.returncode != 0:
+            return False            # history.undo says what is wrong with the sha
+
+        def at(rev: str, path: str) -> str:
+            shown = subprocess.run(["git", "show", "--end-of-options", f"{rev}:{path}"],
+                                   cwd=root, capture_output=True, text=True)
+            return shown.stdout if shown.returncode == 0 else ""
+
+        def settings(rev: str) -> dict:
+            return {k: v for k, v in tomllib.loads(at(rev, "config.toml")).items()
+                    if k not in CONFIG_KEYS}
+
+        def state(rev: str, path: str) -> str:
+            text = at(rev, path)
+            return str(split_file(text)[0].get("state") or "") if text else ""
+
+        for path in filter(None, changed.stdout.split("\0")):
+            try:
+                if path == "config.toml" and settings(f"{sha}^") != settings(sha):
+                    return True
+                if (path.startswith("outreach/") and path.endswith(".md")
+                        and {state(f"{sha}^", path), state(sha, path)} - UNDO_STATES):
+                    return True
+            except Exception:       # a version that cannot be read is not judged safe
+                return True
+        return False
 
     def no_link(rel: str) -> Path:
         """The file in the folder, refusing a link that leads out of it."""
@@ -1068,6 +1119,8 @@ class ToolError(Exception):
 WRITABLE = ("fields.toml", "layout.toml", "routines.toml", "theme.css", "messages.toml",
             "MESSAGING.md")
 DASHBOARD_FILE = re.compile(r"^dashboards/[a-z0-9]+(?:-[a-z0-9]+)*\.toml$")
+# The outreach states `undo` may move between: nothing here has been approved.
+UNDO_STATES = {"", "researching", "drafted", "skipped"}
 CONFIG_KEYS = ("task_types", "outcomes", "silent_days")   # = adjust.AGENT_CONFIG_KEYS
 RECIPES = tuple(t for t in HELP_TOPICS if t == "adjust" or t.startswith("adjust-"))
 OPS = ("set", "unset", "add_tags", "remove_tags", "stage")

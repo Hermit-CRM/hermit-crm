@@ -429,7 +429,7 @@ def test_every_guard_holds_the_item(folder, case):
     why = {"suppressed": "suppression list (opted-out, 2026-10-01)", "closed": "company is won",
            "dnc": "tagged do-not-contact", "sample": "made-up sample account",
            "country": "email to DE is switched off", "disqualified": "disqualified",
-           "failing-check": "a check fails now", "edited": "text changed after it was scheduled",
+           "failing-check": "a check fails now", "edited": "text or the address changed after it was scheduled",
            "no-opt-out": "opt-out line from the playbook is missing",
            "unapproved": "never scheduled in the app"}[case]
     assert out.kind == "held" and why in out.detail, out.detail
@@ -606,7 +606,7 @@ def test_a_temporary_error_retries_in_15_minutes_then_fails_after_3_tries(folder
         if attempt < 3:
             assert out.kind == "retry" and after.state == "queued"
             assert after.send_at == NOW + timedelta(minutes=20 * attempt + 15)
-            assert after.send_hash == send.text_hash(after.subject, after.body)
+            assert after.send_hash == send.approval_hash(store, after)
         else:
             assert out.kind == "failed" and after.state == "failed"
             assert after.send_error.startswith("gave up after 3 tries: 421")

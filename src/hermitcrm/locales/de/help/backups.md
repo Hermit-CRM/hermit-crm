@@ -42,6 +42,8 @@ Jeder Datenordner hat eine `.claude/settings.json`, die Claude Code daran hinder
 
 Neue Ordner bekommen sie von `hermitcrm init`; bestehende Ordner mit dem Upgrade (Datenformat 6), zusammengeführt mit jeder settings-Datei, die schon da ist. Deine eigenen Regeln in dieser Datei bleiben erhalten. `hermitcrm doctor` warnt, wenn eine Regel fehlt, und `hermitcrm backup guard` setzt sie zurück.
 
+Dieselbe Datei lässt Claude Code bei dir nachfragen, bevor es einen Befehl ausführt, der Mails freigibt, einplant oder versendet (`outreach schedule`, `outreach send-now`, `send due`, `send resume`, `sequence approve`, `sequence reapprove`, `sequence move`). Ein Ordner, der vor dieser Version angelegt wurde, bekommt diese Regeln mit `hermitcrm backup guard`.
+
 Zwei Grenzen, klar gesagt:
 
 - **Es gilt nur für Claude Code.** Codex, Gemini und andere Agenten haben keine solche Datei; sie bekommen dieselben Regeln als Text in `AGENTS.md`.

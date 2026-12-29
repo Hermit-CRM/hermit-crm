@@ -142,7 +142,9 @@ time). Changing the files needs a draft or a ready item; a scheduled one must be
 unscheduled first, because the text you approved and the files go together:
 the hash taken at Schedule time covers both, so a file added, removed or changed
 later holds the item back with a note instead of sending something you did not
-approve. A file that has gone missing from the folder holds it back too.
+approve. A file that has gone missing from the folder holds it back too. The hash
+covers the contact's email address as well: change it after Schedule and the mail
+comes back to ready, to be scheduled again for the new address.
 
 All the files of one email together may not pass `send_attachment_max_mb`
 (default 10, at most 25), because mail grows by about a third on the wire and
