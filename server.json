@@ -8,12 +8,12 @@
     "url": "https://github.com/Hermit-CRM/hermit-crm",
     "source": "github"
   },
-  "version": "1.7.2",
+  "version": "1.7.3",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "hermitcrm",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

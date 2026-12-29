@@ -6,6 +6,48 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
+## 1.7.3 (2026-12-29)
+
+Security fixes from a review of the whole app. Upgrade if you import mail or
+calendar invites, send email from Hermit CRM, use Enrich, or connect an AI
+agent. No change to the data format.
+
+After upgrading, run `hermitcrm backup guard` once if you use Claude Code in
+your data folder: it adds the new ask-first rules described below.
+
+- **Security: Enrich can only use the web.** With Claude Code, the AI that
+  fills in empty fields gets web search and page reading and nothing else: no
+  files on your computer, and no connectors of your Claude account. Before, a
+  web page written to mislead the AI could have reached those. Codex, Gemini
+  and Grok have no such switch; they now start in an empty folder, but keep
+  their own tools.
+- **Security: a forged email cannot block a contact or stop your sending.** A
+  bounce counts only when it names an email you sent and the address it went
+  to. A mail whose sender your mail server could not verify waits under *To
+  file*, and a "reply" like that does not stop a sequence. Some providers leave
+  the original email's id out of their bounces; Hermit no longer picks those
+  up, so block such an address yourself with *Opted out* on the contact's page.
+- **One broken email or invite no longer stops an import.** It is counted in
+  the summary and the rest is imported. A broken email stays unread in the
+  mailbox.
+- **Forwards and invites.** Text quoted in a reply is no longer read as a
+  forwarded email. An invite you declined is skipped, and one you have not
+  answered waits under *To file* when its organizer is not a contact.
+- **Security: approving a one-off email covers its address too.** When the
+  contact's email address changes after you scheduled the email, it goes back
+  to ready with a note instead of going out. Emails you scheduled before this
+  version stay approved.
+- **Security: an AI agent cannot undo its way to an approval.** The MCP undo
+  tool leaves a commit alone when it changed a sending setting, or an outreach
+  message that was past the draft. You can still undo it in the app.
+- **Claude Code asks you first** before it runs a command that approves,
+  schedules or sends email. New folders have these rules; an existing folder
+  gets them with `hermitcrm backup guard`.
+- **The Upgrade button** on an install made with pip no longer loads Python
+  files from the folder the app runs in.
+- **More German.** The progress lines of background jobs and the AI note in the
+  walkthrough follow the language of the page.
+
 ## 1.7.2 (2026-12-29)
 
 A security fix. If you connect an AI agent to Hermit CRM over MCP, upgrade. No
