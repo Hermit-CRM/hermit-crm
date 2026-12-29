@@ -15,7 +15,7 @@
 
 # Build the download for the website: a versioned tarball and its checksum.
 #
-#   scripts/release.sh [--wheel FILE] [commit]      # default: HEAD
+#   scripts/release.sh [--wheel FILE | --no-check] [commit]      # default: HEAD
 #
 # Produces dist/hermitcrm-<version>.tar.gz, which unpacks to hermitcrm-<version>/.
 # The version is in both names on purpose: someone who downloads twice needs to be
@@ -34,20 +34,27 @@
 # workflow passes the one it just put on PyPI), or else one built from the
 # download. If the check fails, the tarball and checksum are removed again, so
 # a broken download never sits in dist/ looking finished.
+#
+# --no-check only packs. It is for the release workflow, where the check runs in a
+# job of its own: it runs code from PyPI that is not pinned, and the job that may
+# write to the release must not. Do not use it to skip a check that fails.
 set -eu
 
 die() { echo "release: $1" >&2; exit 1; }
 
 wheel=""
+check=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --wheel) [ $# -ge 2 ] || die "--wheel needs a file"; wheel=$2; shift 2 ;;
         --wheel=*) wheel=${1#--wheel=}; shift ;;
-        -*) die "unknown option: $1 (usage: scripts/release.sh [--wheel FILE] [commit])" ;;
+        --no-check) check=""; shift ;;
+        -*) die "unknown option: $1 (usage: scripts/release.sh [--wheel FILE | --no-check] [commit])" ;;
         *) break ;;
     esac
 done
-[ $# -le 1 ] || die "one commit at most (usage: scripts/release.sh [--wheel FILE] [commit])"
+[ $# -le 1 ] || die "one commit at most (usage: scripts/release.sh [--wheel FILE | --no-check] [commit])"
+[ -n "$check" ] || [ -z "$wheel" ] || die "--wheel is for the check that --no-check leaves out"
 
 # Before the cd below, so a relative --wheel means what it did where you typed it.
 if [ -n "$wheel" ]; then
@@ -89,6 +96,7 @@ fi
 
 # --- the gate: does it install and run for a new user? -------------------------
 
+if [ -n "$check" ]; then
 work=$(mktemp -d "${TMPDIR:-/tmp}/hermitcrm-release.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 
@@ -111,6 +119,7 @@ if [ -z "$wheel" ]; then
 fi
 
 scripts/install-check.sh "$wheel" "$out" || withdraw "the install check failed"
+fi
 
 echo
 

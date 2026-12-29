@@ -1,0 +1,4 @@
+# The build tools of .github/workflows/release.yml. After a change here:
+#   uv pip compile --universal --python-version 3.12 --generate-hashes .github/requirements-build.in -o .github/requirements-build.txt
+build
+setuptools>=77
