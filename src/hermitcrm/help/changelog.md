@@ -6,6 +6,18 @@ To upgrade, press **Upgrade** in the notice (the sidebar, or Settings > About): 
 
 Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups and undo](/help/backups)
 
+## 1.7.2 (2026-12-29)
+
+A security fix. If you connect an AI agent to Hermit CRM over MCP, upgrade. No
+change to the data format.
+
+- **Security: the MCP `undo` tool could overwrite a file outside your data
+  folder.** An agent that was tricked into calling `undo` with a git option
+  instead of a commit id made git write to a file of its choice. The tool now
+  accepts a commit id and nothing else. This affects 1.6.0 to 1.7.1; undo in
+  the web app and on the command line was never affected. Reported by Ugur
+  Celik (@ucsurf).
+
 ## 1.7.1 (2026-12-28)
 
 No change to the data format.
