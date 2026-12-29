@@ -615,3 +615,58 @@ def test_dates_are_written_in_the_language_of_the_page():
         assert dateformat.weekday_day_month(day) == "Mittwoch, 7. Oktober"
     finally:
         i18n.reset_language(token)
+
+
+# ------------------------------------------- background jobs and the walkthrough
+
+
+def test_a_background_job_runs_in_the_language_of_the_page_that_started_it(tmp_path):
+    """A job's thread has no request of its own: the language is copied when it
+    starts, so the progress and error lines it reports are translated."""
+    from hermitcrm import jobs
+
+    runner = jobs.JobRunner(tmp_path, executor=jobs.Inline())
+
+    def work(report):
+        report(i18n.gettext("Reading what you wrote"))
+
+    token = i18n.set_language("de")
+    try:
+        job = runner.start("test", "Label", work)
+    finally:
+        i18n.reset_language(token)
+    assert job.state == "done"
+    assert job.progress == "Liest deinen Text"
+
+
+def test_a_job_started_outside_a_page_speaks_english(tmp_path):
+    from hermitcrm import jobs
+
+    runner = jobs.JobRunner(tmp_path, executor=jobs.Inline())
+    job = runner.start("test", "Label",
+                       lambda report: report(i18n.gettext("Reading what you wrote")))
+    assert job.progress == "Reading what you wrote"
+
+
+def test_the_walkthrough_and_the_suggestion_job_use_the_page_language(tmp_path):
+    from hermitcrm import assist, welcome
+    from hermitcrm.store import Store
+
+    folder = init_folder(tmp_path / "crm")
+    store = Store(folder)
+    store.load()
+    step = next(s for s in welcome.steps(store, {}, {}, ai_available=False) if s.key == "find")
+    assert step.why.endswith("Once an AI CLI is set up under Settings.")   # English is the source
+    token = i18n.set_language("de")
+    try:
+        step = next(s for s in welcome.steps(store, {}, {}, ai_available=True) if s.key == "find")
+        assert step.why.endswith("einfachen Worten.")      # no AI note when there is a CLI
+        step = next(s for s in welcome.steps(store, {}, {}, ai_available=False) if s.key == "find")
+        assert step.why.endswith("Sobald unter Einstellungen eine KI-CLI eingerichtet ist.")
+        assert assist._channel("call") == "Anruf"
+        assert (i18n.gettext("Reading the %(channel)s with %(who)s")
+                % {"channel": assist._channel("email"),
+                   "who": i18n.gettext("the company as a whole")}
+                == "Liest E-Mail für die Firma als Ganzes")
+    finally:
+        i18n.reset_language(token)
