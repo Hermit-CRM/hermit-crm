@@ -334,8 +334,9 @@ def cmd_backup(root: Path, args, home: Path | None = None) -> int:
         except guard.GuardError as exc:
             print(exc, file=sys.stderr)
             return 2
-        print(f"added {len(added)} deny rule(s) to {guard.SETTINGS}" if added
-              else f"{guard.SETTINGS} already blocks all {len(guard.DENY)} commands")
+        print(f"added {len(added)} rule(s) to {guard.SETTINGS}" if added
+              else f"{guard.SETTINGS} already blocks all {len(guard.DENY)} commands "
+                   f"and asks before {len(guard.ASK)}")
         return 0
     if action == "status":
         state = backup.status(root, config, home=home)

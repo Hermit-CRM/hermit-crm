@@ -153,7 +153,9 @@ zuerst ausgeplant werden, weil der Text, den du freigegeben hast, und die Dateie
 zusammengehören: der Hash, der beim Einplanen genommen wird, deckt beide, also hält
 eine später hinzugefügte, entfernte oder geänderte Datei den Eintrag mit einem
 Hinweis zurück, statt etwas zu senden, was du nicht freigegeben hast. Eine Datei,
-die aus dem Ordner verschwunden ist, hält ihn ebenfalls zurück.
+die aus dem Ordner verschwunden ist, hält ihn ebenfalls zurück. Der Hash deckt auch
+die E-Mail-Adresse des Kontakts: änderst du sie nach dem Einplanen, kommt die Mail
+zurück auf freigegeben und wird für die neue Adresse neu eingeplant.
 
 Alle Dateien einer E-Mail zusammen dürfen `send_attachment_max_mb` nicht
 überschreiten (Standard 10, höchstens 25), weil Mails auf dem Weg um etwa ein

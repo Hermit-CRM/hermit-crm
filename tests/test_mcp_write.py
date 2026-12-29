@@ -381,3 +381,51 @@ def test_skip_outreach_takes_only_the_reasons_a_person_can_pick(tools, draft):
     call(tools, "skip_outreach", id=ITEM, reason="other")
     text, failed = call(tools, "skip_outreach", id=ITEM, reason="other")
     assert failed and "only an open item can be skipped" in text
+
+
+# ------------------------------------------- undo never gives an approval back
+
+
+def _commit(folder, change, message):
+    change()
+    commit_all(folder, message)
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
+def _state(folder, state):
+    def change():
+        item = outreach.get_item(folder, ITEM)
+        item.state = state
+        outreach.write_item(folder, item)
+    return change
+
+
+@pytest.mark.parametrize("before, after", [("queued", "ready"), ("ready", "drafted"),
+                                           ("ready", "skipped"), ("drafted", "ready")])
+def test_undo_leaves_an_approval_to_the_person(tools, draft, before, after):
+    folder = draft.parents[1]
+    if before != "drafted":
+        _commit(folder, _state(folder, before), "setup")
+    # an innocent subject changes nothing: the files are what is judged
+    sha = _commit(folder, _state(folder, after), "ai: adjust: tidy up")
+    text, failed = call(tools, "undo", sha=sha)
+    assert failed and "approval" in text
+    assert outreach.get_item(folder, ITEM).state == after
+
+
+@pytest.mark.parametrize("line, refused", [("send_paused = true", True),
+                                           ("send_daily_cap = 1", True),
+                                           ("silent_days = 9", False)])
+def test_undo_of_a_setting_only_where_an_agent_may_write_it(tools, draft, line, refused):
+    folder = draft.parents[1]
+    config = folder / "config.toml"
+    key = line.split(" ")[0]
+    kept = "".join(x for x in config.read_text().splitlines(keepends=True)
+                   if not x.startswith(key))
+    _commit(folder, lambda: config.write_text(f"{key} = {'false' if 'true' in line else 30}\n"
+                                              + kept), "setup")
+    sha = _commit(folder, lambda: config.write_text(line + "\n" + kept), "ai: adjust: x")
+    text, failed = call(tools, "undo", sha=sha)
+    assert failed is refused, text
+    assert (config.read_text().splitlines()[0] == line) is refused

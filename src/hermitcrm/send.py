@@ -435,8 +435,10 @@ def text_hash(subject: str, body: str, attachments=()) -> str:
 
 
 def item_hash(item, address: str = "", sender: str = "") -> str:
-    """The approval fingerprint of an item. For an item outside a sequence it is
-    exactly `text_hash` (nothing changes for those). A sequence's item is
+    """The approval fingerprint of an item. For an item outside a sequence it is the
+    text and who it goes to: the company, the contact and `address`, so a contact
+    whose email is changed after Schedule does not get (or redirect) the mail.
+    Without an address it is exactly `text_hash`. A sequence's item is
     approved once and sent days later, so its fingerprint also covers who it goes
     to and where it belongs: the company, the contact, the address the mail goes
     to (`address`, the contact's email; see `approval_hash`), the mailbox, the
@@ -445,7 +447,10 @@ def item_hash(item, address: str = "", sender: str = "") -> str:
     adds nothing, which is the fingerprint every release before it stamped."""
     base = text_hash(item.subject, item.body, item.attachments)
     if not item.enrolment:
-        return base
+        if not address:
+            return base
+        text = "\n".join([base, item.company, item.contact, address.lower()])
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
     parts = [base, item.company, item.contact, address, item.mailbox, item.enrolment,
              str(item.step)]
     if item.pitch:      # a LinkedIn connect's message after they accept (phase 3)
@@ -488,7 +493,7 @@ def approval_hash(store: Store, item, roster=None) -> str:
     box got another From address by hand. A LinkedIn or WhatsApp item counts its
     own channel's address (the profile, the number), not the email (phase 3)."""
     if not item.enrolment:
-        return item_hash(item)
+        return item_hash(item, _channel_address(store, item))
     return item_hash(item, _channel_address(store, item),
                      approval_sender(store, item, roster))
 
@@ -496,7 +501,8 @@ def approval_hash(store: Store, item, roster=None) -> str:
 def approval_matches(store: Store, item, roster=None) -> bool:
     """Is the item's stamp its approval as it is now? The stamp with the From
     address (`approval_hash`), or one made before the From address counted (the
-    same without it), which so stays approved after the upgrade. Every comparison
+    same without it), which so stays approved after the upgrade. The same goes for a
+    mail outside a sequence scheduled before its address counted. Every comparison
     with an approval stamp goes through here."""
     if not item.send_hash:
         return False
@@ -504,7 +510,7 @@ def approval_matches(store: Store, item, roster=None) -> bool:
     if item.send_hash == now:
         return True
     if not item.enrolment:
-        return False
+        return item.send_hash == text_hash(item.subject, item.body, item.attachments)
     return item.send_hash == item_hash(item, _channel_address(store, item))
 
 
@@ -1451,7 +1457,7 @@ def local_hold(store: Store, item, settings: SendSettings, *, scheduled: bool,
         # AI-edited file that nobody approved in the app.
         return _("it was never scheduled in the app (no approval fingerprint)")
     if scheduled and not gone and not approval_matches(store, item, roster):
-        return _("the text changed after it was scheduled")
+        return _("the text or the address changed after it was scheduled")
     for att in item.attachments:
         path = store.attachment_path(item.company, att.file)
         if not path.is_file():
@@ -1726,7 +1732,8 @@ def deliver(store: Store, item_id: str, *, settings: SendSettings, now: datetime
             return _held(store, item, why, now, scheduled, replied=replied)
         if not scheduled:
             warnings += [w for w in (opt_out_problem(store, item),) if w]
-        changed = _write_attempt(store, item, settings, new_id, now=now, mailbox=own)
+        changed = _write_attempt(store, item, settings, new_id, now=now, mailbox=own,
+                                 scheduled=scheduled)
         if changed:
             fresh = outreach._refresh(store, item.id)
             if changed == _CHANGED_MEANWHILE:
@@ -1831,7 +1838,8 @@ _CHANGED_MEANWHILE = "it changed while it was being checked; nothing was sent"
 
 
 def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
-                   now: datetime | None = None, mailbox: str = "") -> str:
+                   now: datetime | None = None, mailbox: str = "",
+                   scheduled: bool = False) -> str:
     """Step 2: the Message-ID and the try, on disk and committed, before SMTP.
 
     The checks before took seconds (the mailbox), and someone may have stopped,
@@ -1858,6 +1866,8 @@ def _write_attempt(store: Store, item, settings: SendSettings, new_id, *,
                 why = CHANGED_AFTER_APPROVAL
             if why:
                 return why
+        elif scheduled and not approval_matches(store, item):
+            return CHANGED_AFTER_APPROVAL      # the address, edited since the check above
         if mailbox and item.mailbox != mailbox:
             pin_box(store, item, mailbox)
         item.message_id = item.message_id or new_id(settings.domain)
@@ -1923,7 +1933,7 @@ def _failed_send(store: Store, item, err: SendError, settings: SendSettings, now
                           % {"count": item.send_tries})
     item.state, item.send_error = "queued", err.text
     item.queued = item.queued or now
-    item.send_hash = item.send_hash or item_hash(item)
+    item.send_hash = item.send_hash or approval_hash(store, item)
     item.send_at = (now + timedelta(minutes=RETRY_MINUTES)).replace(second=0, microsecond=0)
     with store.lock:
         outreach.write_item(store.root, item)

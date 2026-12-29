@@ -100,7 +100,7 @@ def test_schedule_queues_ready_items_with_times_and_a_hash(folder):
     assert [i.id for i in result.scheduled] == ids and not result.refused
     items = [outreach.get_item(root, i) for i in ids]
     assert all(i.state == "queued" and i.queued == MON and i.send_at for i in items)
-    assert all(i.send_hash == send.text_hash(i.subject, i.body) for i in items)
+    assert all(i.send_hash == send.approval_hash(store, i) for i in items)
     times = [i.send_at for i in items]
     assert times == sorted(times) and len(set(times)) == 4
     assert times[0] >= MON + timedelta(minutes=10) and times[0] >= datetime(2026, 10, 19, 8, 30)
@@ -788,3 +788,37 @@ def test_an_item_that_blows_up_is_held_back_with_the_reason_and_does_not_block_t
     later = outreach.get_item(root, ids[1]).send_at
     out = tick(root, store, later, smtp, imap)
     assert out[-1].startswith(f"sent: {ids[1]}") and len(smtp.sent) == 1
+
+
+@pytest.mark.parametrize("when", ["before the tick", "during the checks"])
+def test_a_mail_does_not_follow_an_address_changed_after_schedule(folder, monkeypatch, when):
+    """What was approved was this text to this address."""
+    root, store, settings = folder
+    item = ready_item(root, store)
+    sendqueue.schedule(store, [item.id], settings, MON)
+    at = outreach.get_item(root, item.id).send_at
+    send.SendState.load(root).mark_scan(at)
+
+    def redirect():
+        store.update_contact(*MARA, email="someone.else@example.net")
+
+    smtp, real = FakeSmtp(), send._write_attempt
+    with monkeypatch.context() as patch:
+        if when == "before the tick":
+            redirect()
+        else:                               # after the guards, before the attempt is written
+            patch.setattr(send, "_write_attempt",
+                          lambda *a, **kw: (redirect(), real(*a, **kw))[1])
+        out = sendqueue.due(root, now=at, store=store, smtp_factory=smtp.factory,
+                            imap_factory=FakeImap().factory)
+    assert smtp.sent == [] and out[0].startswith("held:") and "address changed" in out[0]
+    after = outreach.get_item(root, item.id)
+    assert (after.state, after.send_hash) == ("ready", "")
+    # scheduled again, the person has seen the new address: it goes
+    sendqueue.schedule(store, [item.id], settings, at)
+    again = outreach.get_item(root, item.id).send_at
+    send.SendState.load(root).mark_scan(again)
+    out = sendqueue.due(root, now=again, store=store, smtp_factory=smtp.factory,
+                        imap_factory=FakeImap().factory)
+    assert out[0].startswith("sent:"), out
+    assert [m["To"] for m in smtp.sent] == ["someone.else@example.net"]

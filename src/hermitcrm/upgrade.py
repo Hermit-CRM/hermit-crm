@@ -132,7 +132,9 @@ def install_plan(config: dict, can_restart: bool, prefix: str | Path | None = No
         if not in_venv:  # never rewrite the system Python from a web page
             return Plan(why_not="Hermit CRM is installed in the system Python. Run "
                                 f"`{' '.join(words)}` yourself.")
-        return Plan((sys.executable, "-m", *words))
+        # -P: without it `-m` looks for pip in the folder it runs in first, and
+        # that is the temp folder, where any user of the machine can put a pip.py.
+        return Plan((sys.executable, "-P", "-m", *words))
     program = which(words[0], path=search_path(environ))
     if not program:
         return Plan(why_not=f"`{words[0]}` was not found. Run `{' '.join(words)}` yourself.")

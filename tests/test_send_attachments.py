@@ -225,7 +225,7 @@ def test_a_changed_file_list_after_scheduling_trips_the_edited_guard(folder):
     item = with_files(root, store, ("a.pdf", PDF))
     sendqueue.schedule(store, [item.id], settings, MON)
     queued = outreach.get_item(root, item.id)
-    assert queued.send_hash == send.text_hash(queued.subject, queued.body, queued.attachments)
+    assert queued.send_hash == send.approval_hash(store, queued)
     queued.attachments = []                        # a hand edit of the file
     outreach.write_item(root, queued)
     out, smtp = deliver(store, settings, item.id, scheduled=True)
@@ -233,13 +233,17 @@ def test_a_changed_file_list_after_scheduling_trips_the_edited_guard(folder):
     assert smtp.sent == []
 
 
-def test_a_queued_item_without_files_keeps_the_hash_it_was_given_before(folder):
+def test_an_item_queued_before_the_address_counted_is_still_approved(folder):
     root, store, settings = folder
     item = ready_item(root, store)
     sendqueue.schedule(store, [item.id], settings, MON)
     queued = outreach.get_item(root, item.id)
-    assert queued.send_hash == hashlib.sha256(
-        f"{queued.subject}\n{queued.body}".encode()).hexdigest()[:20]
+    old = hashlib.sha256(f"{queued.subject}\n{queued.body}".encode()).hexdigest()[:20]
+    assert queued.send_hash != old
+    queued.send_hash = old
+    assert send.approval_matches(store, queued)
+    queued.body += "one more line\n"
+    assert not send.approval_matches(store, queued)
 
 
 def test_files_over_the_send_limit_hold_the_item(folder):

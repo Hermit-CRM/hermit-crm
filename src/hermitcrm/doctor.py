@@ -212,10 +212,11 @@ def run_checks(root: Path, *, online: bool = False, env: dict | None = None,
     try:
         gone = guard.missing(root)
         if gone:
-            add("agent guard", WARN, f"{len(gone)} of {len(guard.DENY)} deny rules missing "
+            add("agent guard", WARN, f"{len(gone)} of {len(guard.DENY) + len(guard.ASK)} rules missing "
                 f"from {guard.SETTINGS}; run hermitcrm backup guard")
         else:
-            add("agent guard", OK, f"history-rewriting git commands blocked for Claude Code "
+            add("agent guard", OK, f"history-rewriting git commands blocked for Claude Code, "
+                "sending commands ask first "
                 f"({guard.SETTINGS})")
     except guard.GuardError as exc:
         add("agent guard", WARN, str(exc))

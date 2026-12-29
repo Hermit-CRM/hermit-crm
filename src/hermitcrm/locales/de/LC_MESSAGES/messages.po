@@ -3431,8 +3431,8 @@ msgid "it was never scheduled in the app (no approval fingerprint)"
 msgstr "es wurde nie in der App geplant (kein Freigabe-Fingerabdruck)"
 
 #: src/hermitcrm/send.py:1454
-msgid "the text changed after it was scheduled"
-msgstr "der Text hat sich nach der Planung geändert"
+msgid "the text or the address changed after it was scheduled"
+msgstr "der Text oder die Adresse hat sich nach der Planung geändert"
 
 #: src/hermitcrm/send.py:1458
 #, python-format

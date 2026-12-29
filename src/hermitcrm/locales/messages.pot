@@ -3453,7 +3453,7 @@ msgid "it was never scheduled in the app (no approval fingerprint)"
 msgstr ""
 
 #: src/hermitcrm/send.py:1454
-msgid "the text changed after it was scheduled"
+msgid "the text or the address changed after it was scheduled"
 msgstr ""
 
 #: src/hermitcrm/send.py:1458
