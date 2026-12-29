@@ -85,12 +85,18 @@ def load(root: Path | str) -> list[Entry]:
     return sorted(out.values(), key=lambda e: e.address)
 
 
+def _quoted(value: str) -> str:
+    """`value` as a TOML basic string. json.dumps alone is not enough: it writes an
+    emoji as two surrogate escapes, which TOML refuses, and leaves DEL as it is."""
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
+
+
 def render(entries) -> str:
     lines = [HEADER]
     for e in sorted(entries, key=lambda e: e.address):
-        lines += ["", "[[suppressed]]", f"address = {json.dumps(e.address)}",
-                  f"reason = {json.dumps(e.reason)}", f"date = {json.dumps(e.date)}",
-                  f"item = {json.dumps(e.item)}"]
+        lines += ["", "[[suppressed]]", f"address = {_quoted(e.address)}",
+                  f"reason = {_quoted(e.reason)}", f"date = {_quoted(e.date)}",
+                  f"item = {_quoted(e.item)}"]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -108,7 +114,7 @@ def add(root: Path | str, address: str, reason: str, when: str = "", item: str =
     """Put `address` on the list (written, not committed: the caller commits
     through the store). An address already on it keeps its first entry."""
     key = normalise_email(address)
-    if not key or "@" not in key:
+    if not key or "@" not in key or not key.isprintable():
         raise SuppressError(f"{address!r} is not an email address")
     if reason not in REASONS:
         raise SuppressError(f"the reason is one of {', '.join(REASONS)}")
@@ -117,9 +123,15 @@ def add(root: Path | str, address: str, reason: str, when: str = "", item: str =
     if found is not None:
         return found
     entry = Entry(address=key, reason=reason, date=when, item=item)
+    text = render([*entries, entry])
+    try:                    # a list that cannot be read back stops all sending
+        data = text.encode("utf-8")
+        tomllib.loads(text)
+    except (UnicodeEncodeError, tomllib.TOMLDecodeError) as exc:
+        raise SuppressError(f"{address!r} cannot be written to {FILE}") from exc
     file = path(root)
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(render([*entries, entry]), encoding="utf-8")
+    file.write_bytes(data)
     return entry
 
 
@@ -137,6 +149,10 @@ class Bounce:
     message_id: str      # the Message-ID of the mail that bounced, when the report has it
     status: str          # 5.1.1
     reason: str          # the server's own words
+    original: str = ""   # Original-Recipient: who you mailed, when that was forwarded on
+
+
+_MAX_ADDRESS = 1000     # an address is at most 254 characters; the search is not linear
 
 
 def _field(block, name: str) -> str:
@@ -145,7 +161,7 @@ def _field(block, name: str) -> str:
 
 def _address_of(value: str) -> str:
     """'rfc822; Jane@Example.org' -> 'jane@example.org'."""
-    value = value.split(";", 1)[1] if ";" in value else value
+    value = (value.split(";", 1)[1] if ";" in value else value)[:_MAX_ADDRESS]
     m = re.search(r"[^\s<>\"',;]+@[^\s<>\"',;]+", value)
     return normalise_email(m.group(0)) if m else ""
 
@@ -195,14 +211,14 @@ def parse_dsn(raw: bytes) -> list[Bounce]:
         for block in (blocks[1:] if isinstance(blocks, list) else []):
             action = _field(block, "Action").lower()
             status = _field(block, "Status")
-            address = _address_of(_field(block, "Final-Recipient")
-                                  or _field(block, "Original-Recipient"))
+            original_to = _address_of(_field(block, "Original-Recipient"))
+            address = _address_of(_field(block, "Final-Recipient")) or original_to
             if action != "failed" or not status.startswith("5") or not address:
                 continue
             reason = _field(block, "Diagnostic-Code")
             reason = reason.split(";", 1)[1].strip() if ";" in reason else reason
             out.append(Bounce(address=address, message_id=original, status=status,
-                              reason=reason or status))
+                              reason=reason or status, original=original_to))
     return out
 
 

@@ -174,7 +174,12 @@ rausging, wird das Sendepostfach nach Zustellberichten durchsucht (von
 mailer-daemon oder postmaster). Eine Adresse, die gebounced ist, kommt auf die
 **Sperrliste** (`outreach/suppressed.toml`: Adresse, Grund, Datum, Eintrag), eine
 Notiz kommt auf die Zeitleiste des Kontakts und der Eintrag wird markiert. Der
-Planer plant eine gesperrte Adresse nie ein und der Worker sendet nie an eine.
+Planer plant eine gesperrte Adresse nie ein und der Worker sendet nie an eine. Ein
+Bericht zählt nur, wenn er eine Mail nennt, die du gesendet hast (ihre Message-ID),
+und die Adresse, an die sie ging: Einen Zustellbericht kann jeder schreiben, und ein
+erfundener wird ignoriert. Ein Anbieter, der die Message-ID weglässt, wird auch nicht
+erkannt; setze so eine Adresse von Hand auf die Liste, mit
+`hermitcrm outreach opt-out company/contact`.
 
 **Abgemeldet** (auf einer Antwort unter Antworten auf Interesse, auf der
 Kontaktseite, oder `hermitcrm outreach opt-out company/contact`) setzt die Adresse
@@ -211,6 +216,9 @@ eine Antwort im Thread von einer Kollegin auf deiner eigenen E-Mail-Domain.
   die du selbst gemacht hast. Ein Betreff, der mit `Re:` oder `AW:` beginnt, ist ein
   Mensch, keine Abwesenheitsnotiz, es sei denn, die Mail selbst sagt, dass sie eine
   automatische Antwort ist.
+- **Ein Absender, der sich nicht bestätigen lässt**, wird mit einer Zeile im Protokoll
+  übersprungen, wenn die Mail keine Antwort auf eine von deinen ist: die Prüfung des
+  Postfachs (`Authentication-Results`) sagt, dass der Absender gefälscht sein kann.
 - **Ein Bounce** wird wie in „Bounces und Abmeldungen“ oben behandelt.
 
 Eine abgelehnte Anmeldung pausiert den Versand, wie ein Versand es tut; jeder andere

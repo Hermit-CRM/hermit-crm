@@ -543,3 +543,46 @@ def test_calendar_import_route_upcoming_and_inbox(client):
     assert 'title="calendar import failed: example.test answered HTTP 404"' in client.get("/pipeline").text
     client.app_state.calendar_url = lambda refresh=False: ""
     assert 'class="alert"' not in client.get("/").text  # not set up: no alert
+
+
+# ------------------------------------------- events a stranger put in the feed
+
+
+@pytest.mark.parametrize("bad", [
+    vevent(uid="bad", start="VALUE=DATE:99991231", end=None),
+    vevent(uid="bad", start="99991231T235900Z"),
+    vevent(uid="bad", end=None, extra="DURATION:P99999999999W"),
+    vevent(uid="bad", start="TZID=../../etc/passwd:20260910T080000"),
+])
+def test_one_bad_event_never_keeps_the_others_out(store, bad):
+    seed(store)
+    good = vevent(uid="good")
+    result = cal.run_calendar(store, bcc.Inbox(store.root), SETTINGS, True, lambda: ics(bad, good))
+    assert "ical:good::jane@acme.de" in {i.message_id for i in store.get("acme").interactions}
+    assert result.logged >= 1
+
+
+@pytest.mark.parametrize("answer, organizer, logged, review", [
+    ("DECLINED", "eve@example.net", 0, 0),
+    ("DECLINED", "jane@acme.de", 0, 0),
+    ("NEEDS-ACTION", "eve@example.net", 0, 2),      # a stranger's invite naming your contact
+    ("NEEDS-ACTION", "jane@acme.de", 1, 0),         # a contact's invite you never clicked
+    ("ACCEPTED", "eve@example.net", 1, 1),
+])
+def test_your_own_answer_decides_whether_it_was_a_meeting(store, answer, organizer, logged, review):
+    seed(store)
+    event = vevent(organizer=f"mailto:{organizer}",
+                   attendees=(f"PARTSTAT={answer}:mailto:{ME}", "PARTSTAT=ACCEPTED:mailto:jane@acme.de"))
+    inbox = bcc.Inbox(store.root)
+    result = cal.run_calendar(store, inbox, SETTINGS, True, lambda: ics(event))
+    assert (result.logged, result.review) == (logged, review), result.lines
+
+
+def test_sync_still_reads_the_calendar_when_the_mail_import_breaks(store, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(crm, "cmd_bcc", broken)
+    monkeypatch.setattr(crm, "cmd_calendar", lambda *a, **kw: ("calendar ran", 0))
+    text, code = crm.cmd_sync(store, store.root, {}, apply=True)
+    assert "BCC import failed: RuntimeError" in text and "calendar ran" in text and code == 1

@@ -530,6 +530,12 @@ def _write(store: Store, state: send.SendState, now: datetime, found: list[_Foun
                 if is_auto_reply(f.headers):
                     lines += _out_of_office(store, seqrun, f, mail, now, config, counts)
                     continue
+                if f.item is None and mail.unverified:
+                    # Only the From says who wrote it, and the server doubts it: a
+                    # forged "reply" would stop a sequence and end up on the timeline.
+                    lines.append(f"mailbox: message {f.uid} skipped (the sender's address "
+                                 "could not be verified)")
+                    continue
                 line = _reply(store, f, mail)
                 if line:
                     lines.append(line)

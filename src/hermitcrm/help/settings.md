@@ -45,8 +45,11 @@ same commit -- but only for mail you sent or forwarded yourself, never for a
 no-reply sender, and not when a company of that name already exists. Set
 `bcc_create_companies = false` in `config.toml` to send those to the review
 queue instead. Everything else (personal addresses, a domain that fits several
-companies) goes to the review queue, which is **To file** on Home. Dedup is by
-Message-ID. Below the form: the last import (time and summary, or the error)
+companies) goes to the review queue, which is **To file** on Home. So does a mail
+whose sender your mail server could not verify, since its From may be forged. A
+forward is read only from a forward (`Fwd:`), never from the text quoted in a
+reply. Dedup is by Message-ID. A mail that cannot be read is counted in the
+summary and stays unread in the mailbox; the others are imported. Below the form: the last import (time and summary, or the error)
 and **Import now**, which runs the import on the spot.
 
 Attachments come with the mail: a PDF or document is saved with the interaction
@@ -76,7 +79,9 @@ calendar, then copy the ICS link. In iCloud: share the calendar as a public
 calendar. Treat the address like a password.
 It is tested with a dry run and never shown again. Past meetings with an
 external attendee become `meeting` interactions; unmatched ones wait under
-**To file** on Home; events in the next 7 days show on the Calendar page. Below
+**To file** on Home; events in the next 7 days show on the Calendar page. An
+invite you declined is skipped, and one you never answered waits under **To file**
+when its organizer is not a contact: anyone can put an event in your calendar. Below
 the form: the last meeting import and **Import meetings now**.
 
 ## Backup

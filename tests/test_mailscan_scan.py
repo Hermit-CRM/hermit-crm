@@ -225,7 +225,11 @@ def test_the_same_reply_seen_twice_is_logged_once(sent):
 def test_a_bounce_in_the_new_mail_suppresses_and_stops(sent):
     root, store, settings, e, first = sent
     imap = FakeImap()
-    imap.deliver(ALL, GMAIL_DSN, LATER.date())
+    imap.deliver(ALL, GMAIL_DSN, LATER.date())            # about some other mail: ignored
+    assert not any("bounced" in line for line in scan(root, store, settings, imap))
+    assert suppress.lookup(root, MARA_ADDRESS) is None
+    imap.deliver(ALL, GMAIL_DSN.replace(b"<orig-1@mail.example.com>", first.message_id.encode()),
+                 LATER.date())
     lines = scan(root, store, settings, imap)
     assert any("bounced" in line for line in lines)
     assert suppress.lookup(root, MARA_ADDRESS).reason == "bounced"
@@ -280,3 +284,15 @@ def test_due_order_and_interval(sent, tmp_path):
     assert missing.missing and not mailscan.due(root, missing, config, LATER)
     other, other_store, other_settings = make_folder(tmp_path / "quiet")
     assert not mailscan.due(other, other_settings, load_config(other), LATER)   # nothing to watch
+
+
+@pytest.mark.parametrize("verdict, logged", [("fail", 0), ("pass", 1)])
+def test_a_reply_known_only_by_its_sender_needs_that_sender_verified(sent, verdict, logged):
+    root, store, settings, e, first = sent
+    raw = (f"Authentication-Results: mx.example.com; dmarc={verdict} "
+           f"header.from=lindenhof-data.example.com\r\n").encode() + mail(MARA_ADDRESS, "Hello")
+    imap = FakeImap()
+    imap.deliver(ALL, raw, LATER.date())
+    lines = scan(root, store, settings, imap)
+    assert len(replies(store)) == logged
+    assert any("could not be verified" in line for line in lines) is not bool(logged)
