@@ -170,6 +170,13 @@ def when_text(when: datetime, now: datetime | None = None) -> str:
 # ------------------------------------------------------------------------ undo
 
 
+def is_commit_id(sha: str) -> bool:
+    """A full or short commit id and nothing else: no branch, no `HEAD~1` and
+    above all no `--option`, which git would act on. Check it before any git
+    command gets a commit id from outside."""
+    return re.fullmatch(r"[0-9a-fA-F]{4,40}", sha) is not None
+
+
 def undo(store, sha: str) -> tuple[str, str]:
     """Revert one commit in a new commit; (new sha7, its subject).
 
@@ -180,7 +187,7 @@ def undo(store, sha: str) -> tuple[str, str]:
     """
     root = Path(store.root)
     sha = (sha or "").strip()
-    if not re.fullmatch(r"[0-9a-fA-F]{4,40}", sha):
+    if not is_commit_id(sha):
         raise UndoError(f"Not undone: {sha or 'no commit'} is not a commit id.")
     with store.lock:
         found = _git(root, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}")
