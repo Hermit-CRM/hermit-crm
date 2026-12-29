@@ -82,12 +82,11 @@ def test_claude_is_held_to_web_search_and_fetch_without_mcp_servers():
     assert "--strict-mcp-config" in argv and argv[-2:] == ["--model", "some-model"]
 
 
-def test_the_other_runs_are_unchanged():
+def test_a_run_without_tools_and_the_default_run():
     none = claude_argv("")   # no tools at all, so no MCP connectors either
     assert none[none.index("--tools") + 1] == "" and "--strict-mcp-config" in none
-    default = claude_argv(None)
-    assert "--tools" not in default and "--strict-mcp-config" not in default
-    assert default[default.index("--allowedTools") + 1] == "WebSearch,WebFetch"
+    # Enrich's default reads strangers' pages too: the same limits as ai-web.
+    assert claude_argv(None) == claude_argv(enrich.WEB_ONLY)
 
 
 @pytest.mark.parametrize("name, command, who", [
