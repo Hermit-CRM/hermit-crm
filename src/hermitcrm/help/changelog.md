@@ -11,7 +11,7 @@ Related: [Settings](/help/settings), [Data format](/help/data-format), [Backups 
 A security fix. If you connect an AI agent to Hermit CRM over MCP, upgrade. No
 change to the data format.
 
-- **Security: the MCP `undo` tool could overwrite a file outside your data
+- **Security: the MCP undo tool could overwrite a file outside your data
   folder.** An agent that was tricked into calling `undo` with a git option
   instead of a commit id made git write to a file of its choice. The tool now
   accepts a commit id and nothing else. This affects 1.6.0 to 1.7.1; undo in
