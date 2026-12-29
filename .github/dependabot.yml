@@ -17,6 +17,15 @@ updates:
       minor-and-patch:
         update-types: ["minor", "patch"]
 
+  # The build tools of the release workflow: .github/requirements-build.txt
+  - package-ecosystem: "pip"
+    directory: "/.github"
+    schedule:
+      interval: "weekly"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
   # The actions used by the workflows in .github/workflows
   - package-ecosystem: "github-actions"
     directory: "/"

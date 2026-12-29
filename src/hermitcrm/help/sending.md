@@ -165,7 +165,11 @@ the sending mailbox is searched for delivery reports (from mailer-daemon or
 postmaster). An address that bounced goes on the **suppression list**
 (`outreach/suppressed.toml`: address, reason, date, item), a note goes on the
 contact's timeline and the item is flagged. The planner never schedules a
-suppressed address and the worker never sends to one.
+suppressed address and the worker never sends to one. A report counts only when
+it names a mail you sent (its Message-ID) and the address that mail went to:
+anyone can write a delivery report, and a made-up one is ignored. A provider that
+leaves the Message-ID out is not recognised either; add such an address by hand
+with `hermitcrm outreach opt-out company/contact`.
 
 **Opted out** (on a reply under Replies to interest, on the contact page, or
 `hermitcrm outreach opt-out company/contact`) puts the address on the list and
@@ -198,6 +202,9 @@ thread from a colleague on your own email domain.
   pauses a sequence twice, and it never undoes a pause you made yourself. A
   subject that starts with `Re:` or `AW:` is a person, not an out-of-office,
   unless the mail itself says it is an automatic reply.
+- **A sender that cannot be verified** is skipped with one line in the log, when
+  the mail is not an answer to one of yours: the mailbox's own check
+  (`Authentication-Results`) says the From may be forged.
 - **A bounce** is handled as in "Bounces and opt-outs" above.
 
 A refused login pauses sending, as a send does; any other failure is one line

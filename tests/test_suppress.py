@@ -280,7 +280,8 @@ def test_a_bounce_is_suppressed_noted_flagged_and_committed_once(folder):
     assert outreach.get_item(root, "x1").send_note.startswith("bounced: 5.1.1 550 5.1.1")
     notes = [i for i in store.get(MARA[0]).interactions
              if i.channel == "note" and i.contact == MARA[1]]
-    assert len(notes) == 1 and "bounced (5.1.1" in notes[0].body and notes[0].contact == MARA[1]
+    assert len(notes) == 1 and "bounced" in notes[0].body and notes[0].contact == MARA[1]
+    assert "does not exist" not in notes[0].body     # the server's words are not a note of yours
     assert notes[0].is_touch is False and notes[0].source == "outreach"
     assert int(git(root, "rev-list", "--count", "HEAD")) == int(head) + 1
     assert git(root, "status", "--porcelain").strip() == ""
@@ -292,25 +293,64 @@ def test_a_bounce_is_suppressed_noted_flagged_and_committed_once(folder):
     assert again == [] and int(git(root, "rev-list", "--count", "HEAD")) == int(head) + 1
 
 
-def test_a_bounce_with_no_original_id_is_matched_by_address(folder):
+@pytest.mark.parametrize("sent_as", ["<other@mail.example.com>", "<orig-1@mail.example.com>"])
+def test_a_report_that_does_not_name_a_mail_you_sent_is_ignored(folder, sent_as):
+    """Anyone can write a delivery report; the Message-ID is what they cannot know."""
     root, store, settings = folder
-    sent_item(root, store, settings, message_id="<other@mail.example.com>")
+    sent_item(root, store, settings, message_id=sent_as)
     dsn = GMAIL_DSN.replace(b"X-Original-Message-ID: <orig-1@mail.example.com>\r\n", b"") \
                    .replace(b"Message-ID: <orig-1@mail.example.com>\r\nSubject", b"Subject")
     imap = FakeImap()
     imap.deliver("[Gmail]/All Mail", dsn, MON.date())
-    sendqueue.scan_bounces(store, settings, send.SendState.load(root), MON, imap.factory)
-    assert suppress.lookup(root, "mara@lindenhof-data.example.com").item == "x1"
+    head = git(root, "rev-parse", "HEAD")
+    assert sendqueue.scan_bounces(store, settings, send.SendState.load(root), MON,
+                                  imap.factory) == []
+    assert suppress.load(root) == [] and git(root, "rev-parse", "HEAD") == head
 
 
-def test_a_bounce_for_someone_not_in_the_crm_still_goes_on_the_list(folder):
+def test_a_report_speaks_only_for_the_person_the_mail_went_to(folder):
+    """The recipient knows the Message-ID, and may not use it against someone else."""
     root, store, settings = folder
+    sent_item(root, store, settings, message_id="<orig-2@mail.example.com>",
+              company="bluefin-analytics", contact="joris-veldkamp")
     imap = FakeImap()
     imap.deliver("[Gmail]/All Mail", POSTFIX_DSN, MON.date())
     lines = sendqueue.scan_bounces(store, settings, send.SendState.load(root), MON, imap.factory)
-    assert len(lines) == 2 and suppress.is_suppressed(root, "other@bluefin-analytics.example.com")
-    # joris.veldkamp@... is not joris@..., but it is on the list as the report spelled it
-    assert suppress.is_suppressed(root, "joris.veldkamp@bluefin-analytics.example.com")
+    # Final-Recipient is where their server forwarded it; Original-Recipient is who you mailed
+    assert len(lines) == 1
+    assert [e.address for e in suppress.load(root)] == ["joris@bluefin-analytics.example.com"]
+
+
+def test_forged_reports_for_many_contacts_do_not_pause_sending(folder):
+    root, store, settings = folder
+    imap = FakeImap()
+    people = [(c.slug, p.slug, p.email) for c in store.companies.values()
+              for p in c.contacts.values() if p.email][:6]
+    for n, (company, contact, address) in enumerate(people):
+        sent_item(root, store, settings, item_id=f"m{n}", message_id=f"<m{n}@mail.example.com>",
+                  company=company, contact=contact)
+        imap.deliver("[Gmail]/All Mail", GMAIL_DSN.replace(
+            b"mara@lindenhof-data.example.com", address.encode()), MON.date())
+    state = send.SendState.load(root)
+    assert sendqueue.scan_bounces(store, settings, state, MON, imap.factory) == []
+    assert suppress.load(root) == [] and not send.SendState.load(root).paused
+
+
+@pytest.mark.parametrize("address", ["\U0001f600@example.org", "é@example.org",
+                                     'a"b\\c@example.org'])
+def test_any_address_on_the_list_can_be_read_back(tmp_path, address):
+    suppress.add(tmp_path, address, "manual")
+    assert [e.address for e in suppress.load(tmp_path)] == [address]
+
+
+@pytest.mark.parametrize("address", ["a\x7fb@example.org", "a\x00b@example.org",
+                                     "a\ud800b@example.org", "a\nb@example.org"])
+def test_an_address_that_would_break_the_list_is_refused(tmp_path, address):
+    suppress.add(tmp_path, "ok@example.org", "manual")
+    before = suppress.path(tmp_path).read_bytes()
+    with pytest.raises(suppress.SuppressError):
+        suppress.add(tmp_path, address, "manual")
+    assert suppress.path(tmp_path).read_bytes() == before
 
 
 def test_a_queued_item_for_a_bounced_address_is_held_by_the_worker(folder):
@@ -397,7 +437,8 @@ def test_a_scan_that_cannot_read_the_mailbox_pauses_on_a_login_and_waits_otherwi
 
 def test_the_tick_scans_first_and_then_sends(folder):
     root, store, settings = folder
-    sent_item(root, store, settings, item_id="old")
+    sent_item(root, store, settings, item_id="old", message_id="<orig-2@mail.example.com>",
+              company="bluefin-analytics", contact="joris-veldkamp")
     ready_item(root, store, item_id="q3")
     sendqueue.schedule(store, ["q3"], settings, MON)
     when = outreach.get_item(root, "q3").send_at
@@ -406,7 +447,7 @@ def test_the_tick_scans_first_and_then_sends(folder):
     smtp = FakeSmtp()
     out = sendqueue.due(root, now=when, store=store, smtp_factory=smtp.factory,
                         imap_factory=imap.factory)
-    assert out[0].startswith("joris.veldkamp@bluefin-analytics.example.com bounced")
+    assert out[0].startswith("joris@bluefin-analytics.example.com bounced")
     assert out[-1].startswith("sent: q3") and len(smtp.sent) == 1
     assert sendqueue.due(root, now=when + timedelta(minutes=5), store=store,
                          smtp_factory=smtp.factory, imap_factory=imap.factory) == ["nothing queued"]

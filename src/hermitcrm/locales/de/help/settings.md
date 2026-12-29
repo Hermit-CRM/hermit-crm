@@ -50,7 +50,12 @@ weitergeleitet hast, nie für einen No-Reply-Absender, und nicht, wenn eine Firm
 diesem Namen schon besteht. Setze `bcc_create_companies = false` in `config.toml`, um
 die stattdessen in die Prüfung zu schicken. Alles andere (private Adressen, eine
 Domain, die zu mehreren Firmen passt) geht in die Prüfung, die auf Start **Ablegen**
-ist. Dedupliziert wird über die Message-ID. Unter dem Formular: der letzte Import
+ist. Dorthin geht auch eine Mail, deren Absender dein Mailserver nicht bestätigen
+konnte, denn er kann gefälscht sein. Eine Weiterleitung wird nur aus einer
+Weiterleitung (`Fwd:`, `WG:`) gelesen, nie aus dem zitierten Text einer Antwort.
+Dedupliziert wird über die Message-ID. Eine Mail, die sich nicht lesen lässt, wird in
+der Zusammenfassung gezählt und bleibt im Postfach ungelesen; die anderen werden
+importiert. Unter dem Formular: der letzte Import
 (Zeit und Zusammenfassung, oder der Fehler) und **Jetzt importieren**, das den Import
 sofort ausführt.
 
@@ -84,8 +89,10 @@ Kalender veröffentlichen, dann den ICS-Link kopieren. In iCloud: Gib den Kalend
 Sie wird mit einem Probelauf getestet und nie wieder gezeigt. Vergangene Termine mit
 einer externen teilnehmenden Person werden `meeting`-Interaktionen; nicht zugeordnete
 warten auf Start unter **Ablegen**; Ereignisse der nächsten 7 Tage erscheinen auf der
-Kalenderseite. Unter dem Formular: der letzte Terminimport und **Termine jetzt
-importieren**.
+Kalenderseite. Eine Einladung, die du abgelehnt hast, wird übersprungen, und eine, die
+du nie beantwortet hast, wartet unter **Ablegen**, wenn die einladende Person kein
+Kontakt ist: Einen Termin in deinen Kalender setzen kann jeder. Unter dem Formular:
+der letzte Terminimport und **Termine jetzt importieren**.
 
 ## Sicherung {#backup}
 

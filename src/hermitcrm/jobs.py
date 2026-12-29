@@ -26,6 +26,9 @@ upgrade restart. A job that was running when the server stopped is read back as
 reads as empty, and nothing here may stop a job from running.
 
 Progress is polled (``GET /jobs/{id}.json``, pages/jobs.py), never pushed.
+
+A job runs with the language of the page that started it: the context is
+copied when the job starts, so the lines the job reports come out translated.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ import threading
 import queue
 import uuid
 from concurrent.futures import Future
+from contextvars import copy_context
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
@@ -259,7 +263,10 @@ class JobRunner:
                           key=lambda j: j.created)
             for old in done[:max(0, len(self._jobs) - KEEP)]:
                 del self._jobs[old.id]
-        self.executor.submit(self._run, job, fn)
+        # The worker thread starts with an empty context: copy this one, so `_()`
+        # inside the job speaks the language of the page that started it.
+        context = copy_context()
+        self.executor.submit(context.run, self._run, job, fn)
         return job
 
     def _run(self, job: Job, fn: Callable[[Report], dict | None]) -> None:

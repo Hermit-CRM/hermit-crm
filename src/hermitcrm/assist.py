@@ -58,6 +58,7 @@ from . import autopilot, routines
 from . import fields as fields_mod
 from .autopilot import Kind, Proposal
 from .enrich import EnrichError
+from .i18n import gettext as _
 from .models import ValidationError, fmt_datetime
 
 logger = logging.getLogger("hermitcrm.assist")
@@ -184,9 +185,19 @@ def earlier(company, it, n: int = BEFORE) -> list:
     return sorted(older, key=lambda i: (i.date or datetime.min, i.id), reverse=True)[:n]
 
 
+WHOLE_COMPANY = "the company as a whole"   # stays English: it is in the prompt
+
+
 def _who(company, it) -> str:
     contact = company.contacts.get(it.contact) if it.contact else None
-    return contact.name if contact is not None else "the company as a whole"
+    return contact.name if contact is not None else WHOLE_COMPANY
+
+
+def _channel(channel: str) -> str:
+    """A channel's name as a page prints it (`call` -> Anruf), else the value."""
+    return {"email": _("email"), "linkedin": _("linkedin"), "call": _("call"),
+            "whatsapp": _("whatsapp"), "meeting": _("meeting"),
+            "note": _("note")}.get(channel, channel)
 
 
 def _describe(company, it, limit: int) -> str:
@@ -404,7 +415,7 @@ def clean(data, store, company, it, today: date, defs,
     elif step is not None and _norm(step[0]):
         text, due, quote = step
         try:
-            text, due, _, _ = autopilot.clean_next_step(
+            text, due, *_unused = autopilot.clean_next_step(
                 {"next_step": text, "due": due, "why": "", "skip": ""}, today)
         except routines.Rejected as exc:
             dropped.append(f"next step: {exc}")
@@ -608,7 +619,10 @@ def _start(jobs, store, config, company, it, enricher, quiet: bool = False):
     box: dict = {}
 
     def run(report):
-        report(f"Reading the {it.channel or 'interaction'} with {_who(company, it)}")
+        who = _who(company, it)
+        report(_("Reading the %(channel)s with %(who)s") % {
+            "channel": _channel(it.channel) if it.channel else _("interaction"),
+            "who": _("the company as a whole") if who is WHOLE_COMPANY else who})
         try:
             result = propose(store, config, company.slug, it.id, enricher)
         except Exception as exc:

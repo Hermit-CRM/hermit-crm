@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: hermitcrm VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 18:30+0100\n"
+"POT-Creation-Date: 2026-12-28 19:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -495,6 +495,56 @@ msgstr ""
 #: src/hermitcrm/adjust.py:676
 #, python-format
 msgid "%(detail)s · sample"
+msgstr ""
+
+#: src/hermitcrm/assist.py:198 src/hermitcrm/importer.py:145
+#: src/hermitcrm/templates/contact.html:106
+#: src/hermitcrm/templates/contact_new.html:44
+#: src/hermitcrm/templates/macros.html:455
+#: src/hermitcrm/templates/record.html:67 src/hermitcrm/web.py:419
+msgid "email"
+msgstr ""
+
+#: src/hermitcrm/assist.py:198 src/hermitcrm/templates/company.html:72
+#: src/hermitcrm/templates/contact.html:89
+#: src/hermitcrm/templates/contact.html:108
+#: src/hermitcrm/templates/contact_new.html:48
+#: src/hermitcrm/templates/macros.html:357
+#: src/hermitcrm/templates/macros.html:457
+#: src/hermitcrm/templates/record.html:49
+#: src/hermitcrm/templates/record.html:69
+#: src/hermitcrm/templates/record.html:256 src/hermitcrm/web.py:421
+msgid "linkedin"
+msgstr ""
+
+#: src/hermitcrm/assist.py:198
+msgid "call"
+msgstr ""
+
+#: src/hermitcrm/assist.py:199
+msgid "whatsapp"
+msgstr ""
+
+#: src/hermitcrm/assist.py:199 src/hermitcrm/templates/calendar.html:10
+msgid "meeting"
+msgstr ""
+
+#: src/hermitcrm/assist.py:200 src/hermitcrm/templates/report_rows.html:5
+msgid "note"
+msgstr ""
+
+#: src/hermitcrm/assist.py:623
+#, python-format
+msgid "Reading the %(channel)s with %(who)s"
+msgstr ""
+
+#: src/hermitcrm/assist.py:624 src/hermitcrm/pages/live_sync.py:122
+#: src/hermitcrm/templates/report_rows.html:5
+msgid "interaction"
+msgstr ""
+
+#: src/hermitcrm/assist.py:625
+msgid "the company as a whole"
 msgstr ""
 
 #: src/hermitcrm/autopilot.py:83
@@ -1294,7 +1344,7 @@ msgstr ""
 
 #: src/hermitcrm/i18n.py:347 src/hermitcrm/search.py:64
 #: src/hermitcrm/templates/activity.html:7 src/hermitcrm/templates/base.html:73
-#: src/hermitcrm/templates/yours.html:3 src/hermitcrm/welcome.py:148
+#: src/hermitcrm/templates/yours.html:3 src/hermitcrm/welcome.py:147
 msgid "Make it yours"
 msgstr ""
 
@@ -1719,13 +1769,6 @@ msgstr ""
 
 #: src/hermitcrm/importer.py:144
 msgid "full name"
-msgstr ""
-
-#: src/hermitcrm/importer.py:145 src/hermitcrm/templates/contact.html:106
-#: src/hermitcrm/templates/contact_new.html:44
-#: src/hermitcrm/templates/macros.html:455
-#: src/hermitcrm/templates/record.html:67 src/hermitcrm/web.py:419
-msgid "email"
 msgstr ""
 
 #: src/hermitcrm/importer.py:145 src/hermitcrm/templates/contact.html:104
@@ -4982,18 +5025,6 @@ msgstr ""
 msgid "No date"
 msgstr ""
 
-#: src/hermitcrm/templates/company.html:72
-#: src/hermitcrm/templates/contact.html:89
-#: src/hermitcrm/templates/contact.html:108
-#: src/hermitcrm/templates/contact_new.html:48
-#: src/hermitcrm/templates/macros.html:357
-#: src/hermitcrm/templates/macros.html:457
-#: src/hermitcrm/templates/record.html:49
-#: src/hermitcrm/templates/record.html:69
-#: src/hermitcrm/templates/record.html:256 src/hermitcrm/web.py:421
-msgid "linkedin"
-msgstr ""
-
 #: src/hermitcrm/pages/live_sync.py:124 src/hermitcrm/templates/home.html:35
 #: src/hermitcrm/templates/report_sections.html:17 src/hermitcrm/web.py:423
 msgid "interactions"
@@ -6683,18 +6714,22 @@ msgid ""
 "Ask the Hermit answers a question in plain words."
 msgstr ""
 
-#: src/hermitcrm/welcome.py:147
+#: src/hermitcrm/welcome.py:145
+msgid "Once an AI CLI is set up under Settings."
+msgstr ""
+
+#: src/hermitcrm/welcome.py:146
 msgid "Try a filter"
 msgstr ""
 
-#: src/hermitcrm/welcome.py:149
+#: src/hermitcrm/welcome.py:148
 msgid ""
 "Change one thing about Hermit CRM with your own AI agent: try the look "
 "first. You describe it, your agent builds it in your data folder, and "
 "every change is one commit you can undo."
 msgstr ""
 
-#: src/hermitcrm/welcome.py:152
+#: src/hermitcrm/welcome.py:151
 msgid "Try the look"
 msgstr ""
 
@@ -6809,11 +6844,6 @@ msgstr ""
 
 #: src/hermitcrm/pages/live_sync.py:121
 msgid "removed"
-msgstr ""
-
-#: src/hermitcrm/pages/live_sync.py:122
-#: src/hermitcrm/templates/report_rows.html:5
-msgid "interaction"
 msgstr ""
 
 #: src/hermitcrm/pages/live_sync.py:137
@@ -7694,10 +7724,6 @@ msgstr ""
 
 #: src/hermitcrm/templates/calendar.html:10
 msgid "when"
-msgstr ""
-
-#: src/hermitcrm/templates/calendar.html:10
-msgid "meeting"
 msgstr ""
 
 #: src/hermitcrm/templates/calendar.html:10
@@ -12956,10 +12982,6 @@ msgstr ""
 
 #: src/hermitcrm/templates/report_rows.html:5
 msgid "enrolment"
-msgstr ""
-
-#: src/hermitcrm/templates/report_rows.html:5
-msgid "note"
 msgstr ""
 
 #: src/hermitcrm/templates/report_rows.html:7

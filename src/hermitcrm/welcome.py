@@ -141,9 +141,8 @@ def steps(store, config: dict, setup_state: dict, ai_available: bool,
                "filter per column: type text to match it, !text for everything that "
                "does not contain it, =text for an exact match, >5 or <5 for numbers "
                "and dates, - for empty and * for not empty. The ? next to Filter has "
-               "the list. And Ask the Hermit answers a question in plain words"
-               + ("" if ai_available else ", once an AI CLI is set up under Settings")
-               + "."),
+               "the list. And Ask the Hermit answers a question in plain words.")
+             + ("" if ai_available else " " + _("Once an AI CLI is set up under Settings.")),
              _("Try a filter"), "/companies", "find" in ticked, manual=True),
         Step("yours", _("Make it yours"),
              _("Change one thing about Hermit CRM with your own AI agent: try the look "
