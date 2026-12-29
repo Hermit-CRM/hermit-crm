@@ -811,3 +811,138 @@ def test_a_mail_sent_to_two_people_at_one_company_is_logged_on_both(store, messa
     assert sorted(i.contact for i in store.companies["acme"].interactions) == ["ann-lee", "jane-doe"]
     again = bcc.import_mails(store, inbox_for(store), [raw], SETTINGS, apply=True)
     assert (again.logged, again.duplicates) == (0, 2)
+
+
+# ---------------------------------------- mail a stranger wrote to do damage
+
+
+def odd(body=b"hello", charset="utf-8", headers="", date="Mon, 14 Sep 2026 10:30:00 +0000",
+        frm="Eve <eve@example.net>") -> bytes:
+    return (f"From: {frm}\r\nTo: me+bcc@gmail.com\r\nSubject: hi\r\nMessage-ID: <odd@example.net>"
+            f"\r\nDate: {date}\r\n{headers}MIME-Version: 1.0\r\n"
+            f"Content-Type: text/plain; charset={charset}\r\n\r\n").encode() + body
+
+
+NESTED = b"From: eve@example.net\r\nMIME-Version: 1.0\r\n" + b"".join(
+    b"Content-Type: multipart/mixed; boundary=b%d\r\n\r\n--b%d\r\n" % (i, i) for i in range(1500))
+ODD_MAILS = {
+    "half a character": odd(b"x +2AA- y", "utf-7"),
+    "undefined charset": odd(b"x", "undefined"),
+    "idna charset": odd(b"x\xff..", "idna"),
+    "NUL in the charset": odd(b"x", '"a\x00b"'),
+    "half a character in the name": odd(frm="=?utf-7?q?+2AA-?= <eve@example.net>"),
+    "year 9999": odd(date="Fri, 31 Dec 9999 23:59:00 -1200"),
+    "a year with 11 digits": odd(date="Mon, 14 Sep 99999999999 10:30:00 +0000"),
+    "a broken From": odd(frm='"a@b" <@>, :;,<<x'),
+    "nested 1500 deep": NESTED,
+}
+
+
+@pytest.mark.parametrize("name", ODD_MAILS)
+def test_one_bad_mail_never_keeps_the_others_out(store, name):
+    seed(store)
+    before, after = (raw_mail(mid=f"<{n}@work.example.com>", body=f"{n}\n")
+                     for n in ("before", "after"))
+    inbox = inbox_for(store)
+    result = bcc.import_mails(store, inbox, [before, ODD_MAILS[name], after], SETTINGS, apply=True)
+    assert result.mails == 3 and result.logged == 2
+    assert {i.message_id for i in store.get("acme").interactions} == {
+        "<before@work.example.com>", "<after@work.example.com>"}
+    # what could be read waits for review, and can be opened there
+    assert len(inbox.items()) == result.review == 1 - len(result.unreadable)
+
+
+def test_a_mail_that_cannot_be_read_stays_unread_and_is_counted(store):
+    seed(store)
+    bad = ODD_MAILS["a broken From"]
+    box = FakeBox([raw_mail(), bad])
+    result = bcc.run_bcc(store, inbox_for(store), SETTINGS, True, lambda: box)
+    assert box.marked == [b"0"]
+    assert "1 could not be read" in result.summary()
+    assert inbox_for(store).last_run()["ok"] is True
+
+
+def test_a_full_disk_is_not_taken_for_a_bad_mail(store, monkeypatch):
+    seed(store)
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(bcc, "log_entry", full)
+    with pytest.raises(OSError):
+        bcc.import_mails(store, inbox_for(store), [raw_mail()], SETTINGS, apply=True)
+
+
+@pytest.mark.parametrize("text", ["\n".join([">"] * 100_000 + ["x"]), "Le " + "1 a écrit " * 20_000,
+                                  "a" + " " * 200_000 + "b"])
+def test_a_mail_cannot_make_the_quote_search_slow(text):
+    import time
+    start = time.process_time()
+    bcc.strip_quoted(text)
+    bcc.parse_forward(text, "Fwd: x")
+    assert time.process_time() - start < 5          # minutes before
+
+
+def test_a_forward_planted_in_a_reply_is_not_a_mail(store):
+    """You answer a stranger; the text they wrote, quoted below, looks like a forward."""
+    seed(store)
+    body = ("No thanks.\n\n---------- Forwarded message ---------\n"
+            "From: Victor <victor@bank.example>\nDate: Mon, 14 Sep 2026 at 09:00\n"
+            "Subject: We accept\nTo: me@work.example.com\n\nPay to this account.\n")
+    result = bcc.import_mails(store, inbox_for(store),
+                              [raw_mail(subject="Re: Fwd: offer", body=body)], SETTINGS, apply=True)
+    [one] = store.get("acme").interactions
+    assert (one.direction, one.contact, one.subject) == ("out", "jane-doe", "Re: Fwd: offer")
+    assert result.companies == 0
+    assert bcc.parse_forward(body, "Fwd: offer").sender[1] == "victor@bank.example"
+
+
+def authenticated(results: str, **kw) -> bytes:
+    return f"Authentication-Results: mx.google.com;\r\n {results}\r\n".encode() + raw_mail(**kw)
+
+
+@pytest.mark.parametrize("results, unverified", [
+    ("dkim=pass header.i=@work.example.com; spf=pass smtp.mailfrom=me@work.example.com;"
+     " dmarc=pass (p=REJECT) header.from=work.example.com", False),
+    ("dmarc=pass header.from=work.example.com", False),
+    # no DMARC record: DKIM or SPF for the same domain is enough
+    ("dkim=pass header.i=@work.example.com header.s=k", False),
+    ("spf=pass (google.com: domain of me@work.example.com designates 192.0.2.1) "
+     "smtp.mailfrom=me@work.example.com", False),
+    ("dkim=pass header.d=example.com", False),
+    # someone else's domain passes, for someone else
+    ("dkim=pass header.i=@evil.example; spf=pass smtp.mailfrom=x@evil.example", True),
+    ("spf=pass smtp.mailfrom=x@evil.example; dmarc=fail (p=NONE) header.from=work.example.com", True),
+    ("dkim=none; spf=softfail smtp.mailfrom=me@work.example.com", True),
+    # a passed check in a quoted name or in a comment is text, not a result
+    ('spf=pass smtp.mailfrom="x; dmarc=pass y"@evil.example', True),
+    ("spf=fail (; dmarc=pass) smtp.mailfrom=x@evil.example", True),
+])
+def test_what_counts_as_a_verified_sender(results, unverified):
+    assert bcc.parse_mail(authenticated(results), FIXED_NOW).unverified is unverified
+
+
+def test_only_the_first_result_counts_and_none_says_nothing():
+    ok = b"Authentication-Results: x; dmarc=pass\r\n"
+    fail = b"Authentication-Results: mx.google.com; dmarc=fail\r\n"
+    assert bcc.parse_mail(fail + ok + raw_mail(), FIXED_NOW).unverified is True
+    assert bcc.parse_mail(raw_mail(), FIXED_NOW).unverified is False
+
+
+@pytest.mark.parametrize("frm, to", [(ME, "sales@new.example"),
+                                     ("Jane Doe <jane@acme.de>", "me+bcc@gmail.com")])
+def test_a_mail_with_a_forged_sender_waits_for_you(store, frm, to):
+    seed(store)
+    inbox = inbox_for(store)
+    raw = authenticated("dmarc=fail", frm=frm, to=to)
+    companies = set(store.companies)
+    result = bcc.import_mails(store, inbox, [raw], SETTINGS, apply=True)
+    assert (result.logged, result.companies, result.review) == (0, 0, 1)
+    assert set(store.companies) == companies and not store.get("acme").interactions
+    [item] = inbox.items()
+    assert "forged" in item.reason
+    # you decide it is real: logged once, and the next run leaves it alone
+    bcc.assign(store, inbox, item.id, "acme")
+    again = bcc.import_mails(store, inbox, [raw], SETTINGS, apply=True)
+    assert again.duplicates == 1 and not inbox.items()
+    assert len(store.get("acme").interactions) == 1

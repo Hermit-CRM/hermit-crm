@@ -35,6 +35,7 @@ the interaction, on inbox items, and in inbox/discarded.tsv.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import imaplib
 import json
@@ -243,6 +244,59 @@ class Mail:
     text: str
     attachments: list = field(default_factory=list)   # files kept (attachments.Incoming)
     skipped_attachments: int = 0                      # over the size limit
+    unverified: bool = False                          # the From may be forged (sender_unverified)
+
+
+def _clean(text: str) -> str:
+    """Text that can be written to a file: a mail can decode to half a character
+    (a lone surrogate), which UTF-8 has no bytes for, and to NUL."""
+    return text.encode("utf-8", "replace").decode("utf-8").replace("\x00", "")
+
+
+def _plausible(when: datetime | None, now: datetime) -> datetime | None:
+    """The date a mail claims, or None when it cannot be right (year 1, year 9999)."""
+    return when if when is not None and 1980 <= when.year <= now.year + 1 else None
+
+
+_AUTH_QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
+_AUTH_COMMENT = re.compile(r"\([^()]*\)")
+
+
+def _same_domain(a: str, b: str) -> bool:
+    return bool(a and b) and (a == b or a.endswith("." + b) or b.endswith("." + a))
+
+
+def sender_unverified(msg, address: str) -> bool:
+    """Does your mail server say the From address of this mail is not proven?
+
+    Anyone can write any From. The receiving server checks it (DMARC, else DKIM or
+    SPF for the same domain) and puts the result on top of the mail, so only the
+    first Authentication-Results header counts: one further down may be the
+    sender's own. No such header (a mail you sent within one account, a server
+    that adds none) says nothing, and is not held against the mail."""
+    heads = msg.get_all("Authentication-Results") or []
+    if not heads:
+        return False
+    text = _AUTH_QUOTED.sub("", str(heads[0])[:10_000])      # a quoted name can hold anything
+    for _nested in range(3):
+        text = _AUTH_COMMENT.sub(" ", text)
+    domain = address.rpartition("@")[2].lower()
+    dmarc, proven = set(), False
+    for part in text.split(";")[1:]:
+        m = re.match(r"\s*(dmarc|dkim|spf)\s*=\s*(\w+)(.*)", part, re.I | re.S)
+        if m is None:
+            continue
+        method, outcome, rest = m.group(1).lower(), m.group(2).lower(), m.group(3).lower()
+        if method == "dmarc":
+            dmarc.add(outcome)
+        elif outcome == "pass":
+            names = (r"header\.(?:d|i)" if method == "dkim" else r"smtp\.mailfrom")
+            proven = proven or any(
+                _same_domain(value.rpartition("@")[2].strip("."), domain)
+                for value in re.findall(names + r"\s*=\s*(\S+)", rest))
+    if "fail" in dmarc:
+        return True
+    return "pass" not in dmarc and not proven
 
 
 def _local(dt: datetime) -> datetime:
@@ -254,7 +308,7 @@ def _local(dt: datetime) -> datetime:
 
 def _addresses(values: Iterable[str]) -> list[tuple[str, str]]:
     out = []
-    for name, addr in getaddresses([str(v) for v in values if v]):
+    for name, addr in getaddresses([_clean(str(v)) for v in values if v]):
         addr = normalise_email(addr)
         if valid_email(addr):
             out.append((" ".join(name.replace("*", "").split()), addr))
@@ -303,11 +357,11 @@ def _mail_text(msg) -> str:
         return ""
     try:
         content = part.get_content()
-    except (LookupError, UnicodeDecodeError):
+    except (LookupError, ValueError):       # an unknown, broken or malicious charset
         content = (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
     if part.get_content_type() == "text/html":
         content = html_to_text(content)
-    return content.replace("\r\n", "\n").replace("\r", "\n")
+    return _clean(content).replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _default_name(content_type: str) -> str:
@@ -356,7 +410,7 @@ def mail_attachments(msg, mode: str = "documents",
         if limit is not None and len(data) > limit:
             skipped += 1
             continue
-        name = filename or _default_name(kind)
+        name = _clean(filename or "") or _default_name(kind)
         key = (attachments_mod.safe_name(name), hashlib.sha1(data).hexdigest())
         if key not in seen:
             seen.add(key)
@@ -367,14 +421,14 @@ def mail_attachments(msg, mode: str = "documents",
 def parse_mail(raw: bytes, now: datetime, limit: int | None = None,
                mode: str = "documents") -> Mail:
     msg = message_from_bytes(raw, policy=policy.default)
-    message_id = str(msg.get("Message-ID") or "").strip()
+    message_id = _clean(str(msg.get("Message-ID") or "")).strip()
     if not message_id:
         message_id = f"<{hashlib.sha1(raw).hexdigest()}@crm.local>"
     when = now
     if msg.get("Date"):
         try:
-            when = _local(parsedate_to_datetime(str(msg["Date"])))
-        except (TypeError, ValueError, IndexError):
+            when = _plausible(_local(parsedate_to_datetime(str(msg["Date"]))), now) or now
+        except (TypeError, ValueError, IndexError, OverflowError):
             pass
     senders = _addresses([msg.get("From", "")])
     files, skipped = mail_attachments(msg, mode, limit)
@@ -384,10 +438,11 @@ def parse_mail(raw: bytes, now: datetime, limit: int | None = None,
         sender=senders[0] if senders else ("", ""),
         to=_addresses(msg.get_all("To") or []),
         cc=_addresses(msg.get_all("Cc") or []),
-        subject=" ".join(str(msg.get("Subject") or "").split()),
+        subject=" ".join(_clean(str(msg.get("Subject") or "")).split()),
         text=_mail_text(msg),
         attachments=files,
         skipped_attachments=skipped,
+        unverified=bool(senders) and sender_unverified(msg, senders[0][1]),
     )
 
 
@@ -404,6 +459,7 @@ _REPLY_HEADERS = [re.compile(p, re.IGNORECASE) for p in (
 _FORWARD_MARKER = re.compile(
     r"^-{2,} ?(Forwarded message|Weitergeleitete Nachricht|Doorgestuurd bericht|"
     r"Message transféré) ?-{2,}$", re.IGNORECASE)
+_REPLY_SUBJECT = re.compile(r"^\s*(re|aw|antw|antwort|sv|r[ée]f?)\s*(\[\d+\])?\s*:", re.IGNORECASE)
 _FORWARD_SUBJECT = re.compile(r"^\s*(fwd?|fw|wg|tr|doorst)\s*:\s*", re.IGNORECASE)
 _HEADER_KEYS = {
     "from": "from", "von": "from", "van": "from", "de": "from",
@@ -414,10 +470,15 @@ _HEADER_KEYS = {
     "to": "to", "an": "to", "aan": "to", "à": "to",
     "cc": "cc",
 }
+# The patterns here look for short lines a mail program writes. A line longer than
+# this is text, and matching it would take time that grows with its square.
+_MAX_MARKER_LINE = 1000
 _HEADER = re.compile(r"^\*?\s*([^\W\d_]{1,9})\s*\*?\s*:\s*\*?\s*(.*)$")
 
 
 def _header(line: str) -> tuple[str, str] | None:
+    if len(line) > _MAX_MARKER_LINE:
+        return None
     m = _HEADER.match(line.strip())
     if not m or m.group(1).lower() not in _HEADER_KEYS:
         return None
@@ -433,19 +494,30 @@ def _is_header_block(lines: list[str], i: int) -> bool:
                for j in range(i + 1, min(i + 5, len(lines))))
 
 
+def _is_reply_header(lines: list[str], i: int) -> bool:
+    """'On … wrote:' at line i, on one line or broken over two."""
+    s = lines[i].strip()
+    if len(s) > _MAX_MARKER_LINE:
+        return False
+    after = lines[i + 1].strip() if i + 1 < len(lines) else ""
+    joined = f"{s} {after}" if len(after) <= _MAX_MARKER_LINE else s
+    return any(p.match(s) or p.match(joined) for p in _REPLY_HEADERS)
+
+
 def strip_quoted(text: str) -> str:
     """Your new text (and signature) without the quoted thread below it."""
     lines = text.replace("\r\n", "\n").split("\n")
     cut = len(lines)
+    # The last line that is neither quoted nor blank: from the line after it on,
+    # everything is quote.
+    own = max((i for i, x in enumerate(lines)
+               if x.strip() and not x.strip().startswith(">")), default=-1)
     for i, line in enumerate(lines):
         s = line.strip()
-        joined = f"{s} {lines[i + 1].strip()}" if i + 1 < len(lines) else s
-        if any(p.match(s) or p.match(joined) for p in _REPLY_HEADERS) \
-                or _is_header_block(lines, i):
+        if _is_reply_header(lines, i) or _is_header_block(lines, i):
             cut = i
             break
-        if s.startswith(">") and all(not x.strip() or x.strip().startswith(">")
-                                     for x in lines[i:]):
+        if s.startswith(">") and i > own:
             cut = i
             break
     j = cut - 1
@@ -469,7 +541,7 @@ def _parse_loose_date(value: str) -> datetime | None:
             continue
     try:
         return _local(parsedate_to_datetime(s))
-    except (TypeError, ValueError, IndexError):
+    except (TypeError, ValueError, IndexError, OverflowError):
         return None
 
 
@@ -489,7 +561,12 @@ def _address_value(value: str) -> list[tuple[str, str]]:
 
 
 def parse_forward(text: str, subject: str) -> Forwarded | None:
-    """The original mail inside a forward (Gmail marker or Outlook header block)."""
+    """The original mail inside a forward (Gmail marker or Outlook header block).
+
+    Never in a reply: what looks like a forward there is in the text the other
+    person wrote, and would file a mail from anyone they care to name."""
+    if _REPLY_SUBJECT.match(subject):
+        return None
     lines = text.split("\n")
     start = next((i + 1 for i, line in enumerate(lines)
                   if _FORWARD_MARKER.match(line.strip())), None)
@@ -557,7 +634,8 @@ def entries_for_mail(mail: Mail, settings: Settings) -> list[Entry]:
         if fwd is None:
             direction, people = "out", mail.to + mail.cc
         else:
-            subject, when, text = fwd.subject, fwd.date or mail.date, fwd.body
+            subject, text = fwd.subject, fwd.body
+            when = _plausible(fwd.date, mail.date) or mail.date
             if settings.is_me(fwd.sender[1]):  # your own mail, forwarded later
                 direction, people = "out", fwd.to + fwd.cc
             else:  # a reply you forwarded
@@ -854,8 +932,8 @@ class Inbox:
                 "name": item.name, "subject": item.subject, "reason": reason}
         if item.attachments:
             meta["attachments"] = attachments_mod.to_meta(item.attachments)
-        (self.dir / f"{item_id}.md").write_text(build_file(meta, item.body),
-                                                encoding="utf-8")
+        # Encoded first: a text that cannot be written must not leave an empty file.
+        (self.dir / f"{item_id}.md").write_bytes(build_file(meta, item.body).encode("utf-8"))
         return item
 
     def entry_of(self, item: InboxItem) -> Entry:
@@ -952,6 +1030,7 @@ class RunResult:
     skipped: int = 0
     attachments: int = 0            # files kept, once per interaction or inbox item
     attachments_skipped: int = 0    # over attachment_max_mb
+    unreadable: list[int] = field(default_factory=list)   # which of the mails, from 0
     lines: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -963,6 +1042,8 @@ class RunResult:
             text += f", {_files(self.attachments)} kept"
         if self.attachments_skipped:
             text += f", {_files(self.attachments_skipped)} skipped (too large)"
+        if self.unreadable:
+            text += (f", {len(self.unreadable)} could not be read (left unread in the mailbox)")
         return text
 
     def commit_message(self) -> str:
@@ -985,44 +1066,72 @@ def import_mails(store: Store, inbox: Inbox, raws: Iterable[bytes],
     planned: dict[str, str] = {}  # dry run: address -> company of a new contact
     limit = store.attachment_limit()
     with store.batch("bcc: import") as batch:
-        for raw in raws:
+        for number, raw in enumerate(raws):
             result.mails += 1
-            mail = parse_mail(raw, store.now(), limit=limit, mode=settings.attachments)
-            entries = entries_for_mail(mail, settings)
-            if not entries:
-                result.skipped += 1
-                result.lines.append(f"{mail.date:%Y-%m-%d %H:%M} | {mail.subject or '-'} "
-                                    f"| skipped: no external address")
-                continue
-            # Anyone who learns the tracking address can mail it; only your own
-            # mail (sent, or a reply you forwarded) may create a company.
-            refuse = "" if settings.is_me(mail.sender[1]) else "mail not sent by you"
-            handled = result.logged + result.review
-            for entry in entries:
-                before = result.logged + result.review
-                outcome = handle_entry(store, inbox, entry, seen, planned, result, apply,
-                                       create=settings.create_companies, refuse=refuse)
-                if entry.attachments and result.logged + result.review > before:
-                    result.attachments += len(entry.attachments)   # kept, not already imported
-                    outcome += f" (+{len(entry.attachments)} file" \
-                               f"{'s' if len(entry.attachments) != 1 else ''})"
-                result.lines.append(f"{entry.date:%Y-%m-%d %H:%M} | email {entry.direction} "
-                                    f"| {entry.address} | {outcome}")
-            if result.logged + result.review > handled:   # a mail already imported says nothing again
-                result.attachments_skipped += mail.skipped_attachments
+            try:
+                _import_mail(store, inbox, raw, settings, apply, result, seen, planned, limit)
+            except Exception as exc:
+                # One bad mail must not keep the mails after it out. A disk that is
+                # full or read-only is no property of the mail: that one is raised.
+                if isinstance(exc, OSError) and exc.errno != errno.ENAMETOOLONG:
+                    raise
+                logger.warning("a mail could not be imported (%s)", type(exc).__name__)
+                result.unreadable.append(number)
+                result.lines.append(f"mail {number + 1} | skipped: it could not be read "
+                                    f"({type(exc).__name__})")
         batch["message"] = result.commit_message()
     return result
 
 
+UNVERIFIED = "the sender's address could not be verified, so it may be forged"
+
+
+def _import_mail(store: Store, inbox: Inbox, raw: bytes, settings: Settings, apply: bool,
+                 result: RunResult, seen: set, planned: dict, limit: int | None) -> None:
+    mail = parse_mail(raw, store.now(), limit=limit, mode=settings.attachments)
+    entries = entries_for_mail(mail, settings)
+    if not entries:
+        result.skipped += 1
+        result.lines.append(f"{mail.date:%Y-%m-%d %H:%M} | {mail.subject or '-'} "
+                            f"| skipped: no external address")
+        return
+    # Anyone who learns the tracking address can mail it; only your own
+    # mail (sent, or a reply you forwarded) may create a company.
+    refuse = "" if settings.is_me(mail.sender[1]) else "mail not sent by you"
+    handled = result.logged + result.review
+    for entry in entries:
+        before = result.logged + result.review
+        outcome = handle_entry(store, inbox, entry, seen, planned, result, apply,
+                               create=settings.create_companies, refuse=refuse,
+                               review=UNVERIFIED if mail.unverified else "")
+        if entry.attachments and result.logged + result.review > before:
+            result.attachments += len(entry.attachments)   # kept, not already imported
+            outcome += f" (+{len(entry.attachments)} file" \
+                       f"{'s' if len(entry.attachments) != 1 else ''})"
+        result.lines.append(f"{entry.date:%Y-%m-%d %H:%M} | email {entry.direction} "
+                            f"| {entry.address} | {outcome}")
+    if result.logged + result.review > handled:   # a mail already imported says nothing again
+        result.attachments_skipped += mail.skipped_attachments
+
+
 def handle_entry(store: Store, inbox: Inbox, entry: Entry, seen: set, planned: dict,
-                 result, apply: bool, create: bool = False, refuse: str = "") -> str:
+                 result, apply: bool, create: bool = False, refuse: str = "",
+                 review: str = "") -> str:
     """Log, create-and-log, or queue one entry (shared by BCC and calendar import).
 
     ``result`` needs integer ``logged``, ``contacts``, ``review`` and
     ``duplicates`` attributes (and ``companies`` when ``create``); ``planned``
     remembers dry-run contacts, and dry-run companies under "@<domain>".
     ``create`` lets an unknown domain become a new company unless ``refuse``
-    gives the reason it may not (the calendar import never passes it)."""
+    gives the reason it may not (the calendar import never passes it). ``review``:
+    why a person has to look first; the entry is queued whoever it is from."""
+    if review:
+        found = match_address(store, entry.address)
+        if found.company and logged_in_company(store.companies[found.company],
+                                               entry.message_id):
+            result.duplicates += 1       # assigned from the inbox on an earlier run
+            return f"{found.company} | already imported"
+        return queue_entry(store, inbox, entry, seen, result, apply, review)
     if entry.address in planned:
         result.logged += 1
         return f"{planned[entry.address]} | log"
@@ -1346,7 +1455,8 @@ def run_bcc(store: Store, inbox: Inbox, settings: Settings, apply: bool,
             result = import_mails(store, inbox, [raw for _, raw in fetched], settings,
                                   apply)
             if apply:
-                box.mark_read([uid for uid, _ in fetched])
+                bad = set(result.unreadable)
+                box.mark_read([uid for n, (uid, _) in enumerate(fetched) if n not in bad])
     except Exception as exc:
         if apply:
             message = str(exc) if isinstance(exc, BccError) else f"{type(exc).__name__}: {exc}"

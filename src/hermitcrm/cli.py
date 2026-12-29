@@ -1491,8 +1491,11 @@ def cmd_sync(store: Store, root: Path, config: dict, apply: bool = False,
     """BCC import, then calendar import (skipped quietly when not set up), then
     every routine that is on. A routine that fails is one line, never the exit code.
     Each import waits out a network that is not back yet (see SYNC_RETRY_WAITS)."""
-    bcc_text, bcc_code = cmd_bcc(store, root, config, apply=apply, open_mailbox=open_mailbox,
-                                 retry_waits=retry_waits, sleep=sleep, enricher=enricher)
+    try:
+        bcc_text, bcc_code = cmd_bcc(store, root, config, apply=apply, open_mailbox=open_mailbox,
+                                     retry_waits=retry_waits, sleep=sleep, enricher=enricher)
+    except Exception as exc:  # the calendar and the routines do not depend on it
+        bcc_text, bcc_code = f"BCC import failed: {type(exc).__name__}: {exc}", 1
     cal_text, cal_code = cmd_calendar(store, root, config, apply=apply, fetch=fetch,
                                       resolve=resolve, quiet_if_unconfigured=True,
                                       retry_waits=retry_waits, sleep=sleep, enricher=enricher)

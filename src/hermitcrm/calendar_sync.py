@@ -335,7 +335,7 @@ def _event(props: list[tuple[str, dict, str]]) -> Event | None:
                 person = _person(params, value)
                 if person is not None:
                     ev["attendees"].append(person)
-        except ValueError as exc:
+        except (ValueError, OverflowError, OSError) as exc:    # OSError: a TZID that is a folder
             logger.warning("skipping %s in event %s: %s", name, ev.get("uid", "?"), exc)
     if start is None:
         return None
@@ -363,7 +363,11 @@ def parse_ics(text: str) -> list[Event]:
         elif name == "END":
             kind = stack.pop() if stack else ""
             if kind == "VEVENT":
-                ev = _event(props)
+                try:
+                    ev = _event(props)
+                except (ValueError, OverflowError) as exc:   # an end past the year 9999
+                    logger.warning("skipping an event: %s", type(exc).__name__)
+                    ev = None
                 if ev is not None:
                     events.append(ev)
         elif stack and stack[-1] == "VEVENT":  # not VALARM or other sub-components
@@ -397,6 +401,13 @@ def external_attendees(event: Event, settings: Settings) -> list[Attendee]:
     return [p for p in participants(event)
             if not settings.is_me(p.email) and not settings.ignored(p.email)
             and p.partstat != "DECLINED"]
+
+
+def my_answer(event: Event, settings: Settings) -> str:
+    """Your own PARTSTAT on an invite someone else sent, or ""."""
+    if event.organizer is None or settings.is_me(event.organizer.email):
+        return ""
+    return next((p.partstat for p in event.attendees if settings.is_me(p.email)), "")
 
 
 def direction_for(event: Event, settings: Settings) -> str:
@@ -451,6 +462,9 @@ def _upcoming_row(store: Store, event: Event, people: list[Attendee]) -> dict | 
     }
 
 
+UNANSWERED = "you never answered this invite, and the organizer is not a contact"
+
+
 def import_events(store: Store, inbox: bcc.Inbox, events: Iterable[Event],
                   settings: Settings, now: datetime | None = None,
                   apply: bool = False) -> RunResult:
@@ -480,6 +494,9 @@ def import_events(store: Store, inbox: bcc.Inbox, events: Iterable[Event],
                 reason = "ignored title"
             elif len(participants(event)) < settings.min_attendees:
                 reason = f"fewer than {settings.min_attendees} attendees"
+            answer = my_answer(event, settings)
+            if not reason and answer == "DECLINED":
+                reason = "you declined"
             people = external_attendees(event, settings) if not reason else []
             if not reason and not people:
                 reason = "no external attendee"
@@ -495,11 +512,16 @@ def import_events(store: Store, inbox: bcc.Inbox, events: Iterable[Event],
             result.events += 1
             direction = direction_for(event, settings)
             body = normalise_body(event.description.strip())
+            # Anyone can put an event in your calendar, naming anyone as attendee.
+            # One you never answered counts as a meeting only from someone on file.
+            doubt = (UNANSWERED if answer == "NEEDS-ACTION" and bcc.match_address(
+                store, event.organizer.email).action != "log" else "")
             for p in people:
                 entry = bcc.Entry(dedup_key(event, p.email), event.start, direction,
                                   p.email, p.name, event.summary, body,
                                   channel="meeting", source="calendar-import")
-                outcome = bcc.handle_entry(store, inbox, entry, seen, planned, result, apply)
+                outcome = bcc.handle_entry(store, inbox, entry, seen, planned, result, apply,
+                                           review=doubt)
                 result.lines.append(f"{label} | meeting {direction} | {p.email} | {outcome}")
         batch["message"] = result.commit_message()
     return result

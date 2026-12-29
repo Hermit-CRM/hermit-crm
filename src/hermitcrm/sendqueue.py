@@ -510,45 +510,52 @@ def bounce_counts(root: Path | str) -> tuple[int, int]:
     return len(last), sum(1 for i in last if i.id in bounced)
 
 
-def _owner_of(store: Store, address: str):
-    """(company slug, contact slug) of whoever has this address, or None."""
-    for company in store.companies.values():
-        for contact in company.contacts.values():
-            if send.normalise_email(contact.email) == address:
-                return company.slug, contact.slug
-    return None
+def _bounced_item(store: Store, bounce: suppress.Bounce):
+    """(the mail of ours this report is about, the address it went to), or (None, "").
+
+    A delivery report is a mail like any other: anyone can write one. What a
+    stranger cannot know is the Message-ID of a mail you sent, and the one person
+    who does know it, its recipient, may only speak for their own address. So the
+    report has to name both; without that check one mail could put any contact on
+    the list, or pause all sending."""
+    wanted = bounce.message_id.strip()
+    item = next((i for i in outreach.items(store.root)
+                 if wanted and i.message_id.strip() == wanted), None)
+    if item is None:
+        return None, ""
+    company = store.get(item.company)
+    contact = company.contacts.get(item.contact) if company is not None else None
+    mailed = send.normalise_email(contact.email) if contact is not None else ""
+    if not mailed or mailed not in (bounce.address, bounce.original):
+        return None, ""
+    return item, mailed
 
 
 def apply_bounce(store: Store, bounce: suppress.Bounce, now: datetime) -> str:
-    """One hard bounce: the address on the suppression list, a note on the contact's
-    timeline, the item flagged, in one commit. '' when the address was already on
-    the list (a report read twice changes nothing)."""
-    if suppress.is_suppressed(store.root, bounce.address):
+    """One hard bounce of a mail you sent: the address on the suppression list, a note
+    on the contact's timeline, the item flagged, in one commit. '' when the address was
+    already on the list (a report read twice changes nothing) and when the report does
+    not prove it is about a mail of yours (see `_bounced_item`)."""
+    item, address = _bounced_item(store, bounce)
+    if item is None:
+        logger.warning("a delivery report was ignored: it does not match a mail sent from here")
         return ""
-    every = outreach.items(store.root)
-    item = next((i for i in every if bounce.message_id and i.message_id == bounce.message_id),
-                None)
-    owner = (item.company, item.contact) if item is not None else _owner_of(store, bounce.address)
-    if item is None and owner is not None:
-        mine = [i for i in every if (i.company, i.contact) == owner and i.message_id]
-        item = max(mine, key=_when, default=None)
+    if suppress.is_suppressed(store.root, address):
+        return ""
     why = f"{bounce.status} {bounce.reason}".strip()
-    message = f"outreach: {bounce.address} bounced ({bounce.status})"
+    message = f"outreach: {address} bounced"
     with store.batch(message):
-        suppress.add(store.root, bounce.address, "bounced", now.strftime("%Y-%m-%d"),
-                     item.id if item is not None else "")
-        paths = [suppress.FILE]
-        if item is not None:
-            item.send_note = f"bounced: {why}"[:300]
-            outreach.write_item(store.root, item)
-            paths.append(item.path)
-        store.notify(message, paths)
-        if owner is not None:
-            store.create_interaction(
-                owner[0], "note", "", contact=owner[1], date=now, source="outreach",
-                body=f"The email to {bounce.address} bounced ({why}). The address is on the "
-                     "suppression list: nothing more is sent to it.\n")
-    return f"{bounce.address} bounced ({why})"
+        suppress.add(store.root, address, "bounced", now.strftime("%Y-%m-%d"), item.id)
+        item.send_note = f"bounced: {why}"[:300]
+        outreach.write_item(store.root, item)
+        store.notify(message, [suppress.FILE, item.path])
+        # Not the server's words: a note reads as yours, also to an AI that drafts
+        # from the timeline. They are on the outreach item.
+        store.create_interaction(
+            item.company, "note", "", contact=item.contact, date=now, source="outreach",
+            body=f"The email to {address} bounced. The address is on the "
+                 "suppression list: nothing more is sent to it.\n")
+    return f"{address} bounced ({why})"
 
 
 def scan_bounces(store: Store, settings: send.SendSettings, state: send.SendState,
@@ -571,10 +578,13 @@ def scan_bounces(store: Store, settings: send.SendSettings, state: send.SendStat
             raws = opened.reports_since(since)
     lines = []
     for raw in raws:
-        for bounce in suppress.parse_dsn(raw):
-            done = apply_bounce(store, bounce, now)
-            if done:
-                lines.append(done)
+        try:
+            for bounce in suppress.parse_dsn(raw):
+                done = apply_bounce(store, bounce, now)
+                if done:
+                    lines.append(done)
+        except Exception as exc:       # one bad report must not stop the scan
+            lines.append(f"a delivery report was skipped ({type(exc).__name__})")
     if settings.mailbox != mailboxes.DEFAULT_ID:
         mailscan.mark_bounce_scan(store.root, settings, now)
     else:
