@@ -1,6 +1,15 @@
 name: release
 
-# The build job only reads; publish and github-release ask for more themselves.
+# Who may do what:
+# - build makes the files for PyPI, with build tools pinned by hash and nothing
+#   else, and records their checksums as the job's output.
+# - check and check-download install Hermit CRM the way a new user does, so they run
+#   whatever its dependencies are today. That code is not pinned, so these jobs can
+#   read and nothing more, and no file of theirs is released.
+# - publish (PyPI) and github-release (write access) run no such code. They compare
+#   the files with the checksums from build before anything is uploaded.
+# Actions are pinned by commit: a tag can be moved to other code, a commit cannot.
+# Dependabot keeps the pins up to date.
 permissions:
   contents: read
 
@@ -11,9 +20,13 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Tag matches __version__
@@ -23,53 +36,108 @@ jobs:
             echo "tag $GITHUB_REF_NAME does not match __version__ $version" >&2
             exit 1
           fi
+      # --no-isolation: else `build` fetches the newest setuptools itself, unpinned.
       - name: Build sdist and wheel
         run: |
-          python -m pip install build
-          python -m build
-      # The gate before PyPI: the exact files about to be uploaded, each installed
-      # in a clean virtualenv and run as a new user would. publish needs this job,
-      # so a wheel or sdist that fails here never leaves the runner.
-      - name: Clean-room install check
-        run: scripts/install-check.sh dist/*.whl dist/*.tar.gz
-      - uses: actions/upload-artifact@v7
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements-build.txt
+          python -m build --no-isolation
+      - name: Checksums
+        id: sums
+        run: |
+          cd dist
+          { echo "sums<<EOF"; sha256sum *.whl *.tar.gz; echo EOF; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
 
-  publish:
+  # The gate before PyPI: the exact files about to be uploaded, each installed
+  # in a clean virtualenv and run as a new user would. publish needs this job,
+  # so a wheel or sdist that fails here is never uploaded.
+  check:
     needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Clean-room install check
+        run: scripts/install-check.sh dist/*.whl dist/*.tar.gz
+
+  publish:
+    needs: [build, check]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write  # trusted publishing, no API token
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - name: The files are the ones the build job made
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: |
+          cd dist
+          test -n "$SUMS"
+          printf '%s\n' "$SUMS" | sha256sum --check --strict
+          test "$(find . -type f | wc -l)" -eq "$(printf '%s\n' "$SUMS" | wc -l)"
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  # release.sh install-checks the download before it counts as built, with
+  # the wheel that just went to PyPI as the other half.
+  check-download:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/pypi/
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build and check the download (what INSTALL.md and the website point at)
+        run: scripts/release.sh --wheel "$RUNNER_TEMP"/pypi/*.whl
 
   github-release:
-    needs: publish
+    needs: [build, check-download]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: ${{ runner.temp }}/pypi/
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      # release.sh install-checks the download before it counts as built, with
-      # the wheel that just went to PyPI as the other half.
-      - name: Build and check the download (what INSTALL.md and the website point at)
+      - name: The files are the ones the build job made
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: |
+          cd "$RUNNER_TEMP/pypi"
+          test -n "$SUMS"
+          printf '%s\n' "$SUMS" | sha256sum --check --strict
+          test "$(find . -type f | wc -l)" -eq "$(printf '%s\n' "$SUMS" | wc -l)"
+      # Packed again from the tag, which runs nothing but git: the copy that
+      # check-download tried out stayed there.
+      - name: Pack the download
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/hermitcrm/__init__.py)
-          scripts/release.sh --wheel "$RUNNER_TEMP"/pypi/*.whl
+          scripts/release.sh --no-check
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Release notes from the changelog (a Help page)
         run: |

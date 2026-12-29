@@ -17,11 +17,14 @@ jobs:
       id-token: write  # GitHub OIDC login for the Hermit-CRM namespace
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install mcp-publisher
         run: |
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
-            | tar xz mcp-publisher
+          # One version, checked against its checksum: this job can log in as us.
+          # To update: the new version and the digest GitHub shows for the file.
+          curl -fsSL -o mcp-publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.53/mcp-publisher_linux_amd64.tar.gz"
+          echo "b9517fc6841361743e14153002a62c0ffc1ec69e51579427cfcd7715bfa7edfa  mcp-publisher.tar.gz" | sha256sum --check --strict
+          tar xzf mcp-publisher.tar.gz mcp-publisher
           sudo mv mcp-publisher /usr/local/bin/
       - name: Validate server.json
         run: mcp-publisher validate

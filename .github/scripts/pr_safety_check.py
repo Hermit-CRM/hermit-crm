@@ -104,8 +104,10 @@ PROSE_FILE = re.compile(r"\.(md|markdown|txt|rst|html?)$", re.I)
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace").stdout
+    # Decoded here, not with text=True: that also turns a bare \r into a line break,
+    # and the lines would no longer be the ones git counted.
+    out = subprocess.run(["git", *args], check=True, capture_output=True).stdout
+    return out.decode("utf-8", errors="replace")
 
 
 def in_base(base: str, needle: str) -> bool:
@@ -125,34 +127,58 @@ def host_of(url: str) -> str:
     return rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0].rsplit("@", 1)[-1].split(":", 1)[0]
 
 
+HUNK = re.compile(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def changed_paths(base: str, head: str) -> list[str]:
+    """The files the PR touches. -z: a name with an accent, a quote or a line break
+    comes through as it is; without it git writes such a name in quotes, and a
+    check that looks for the plain name skips the file."""
+    out = git("diff", "--name-only", "--no-renames", "-z", f"{base}...{head}")
+    return [path for path in out.split("\0") if path]
+
+
+def hunks(base: str, head: str, path: str):
+    """(old line, removed lines, new line, added lines) for every change in one file.
+
+    The lines are taken by the counts in the @@ header, never by what they look
+    like: an added line can itself start with `++ ` or `@@`, and would then pass
+    for the header of another file. One file at a time, for the same reason."""
+    text = git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+               "--text", f"{base}...{head}", "--", f":(top,literal){path}")
+    lines = text.split("\n")       # not splitlines(), which also breaks at \r and U+2028
+    i = 0
+    while i < len(lines):
+        m = HUNK.match(lines[i])
+        i += 1
+        if m is None:
+            continue
+        parts = []
+        for sign, count in (("-", m.group(2)), ("+", m.group(4))):
+            wanted, taken = int(count) if count is not None else 1, []
+            while len(taken) < wanted:
+                if i >= len(lines) or not lines[i].startswith((sign, "\\")):
+                    raise SystemExit(f"PR safety check: cannot read the change in {path!r}; "
+                                     "check this pull request by hand.")
+                if lines[i].startswith(sign):       # else "\\ No newline at end of file"
+                    taken.append(lines[i][1:])
+                i += 1
+            if i < len(lines) and lines[i].startswith("\\"):
+                i += 1
+            parts.append(taken)
+        yield int(m.group(1)), parts[0], int(m.group(3)), parts[1]
+
+
 def added_lines(base: str, head: str) -> dict[str, list[tuple[int, str]]]:
     """Map each changed file to the lines the PR adds, with their new line numbers."""
-    out: dict[str, list[tuple[int, str]]] = {}
-    path, lineno = None, 0
-    for line in git("diff", "-U0", "--no-color", "--no-ext-diff", f"{base}...{head}").splitlines():
-        if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-            if path is not None:
-                out.setdefault(path, [])
-        elif line.startswith("@@"):
-            m = re.search(r"\+(\d+)", line)
-            lineno = int(m.group(1)) if m else 0
-        elif line.startswith("+") and path is not None:
-            out[path].append((lineno, line[1:]))
-            lineno += 1
-    return out
+    return {path: [(start + k, line) for _old, _gone, start, new in hunks(base, head, path)
+                   for k, line in enumerate(new)]
+            for path in changed_paths(base, head)}
 
 
 def removed_line_numbers(base: str, head: str, path: str) -> list[int]:
-    nums, lineno = [], 0
-    for line in git("diff", "-U0", "--no-color", f"{base}...{head}", "--", path).splitlines():
-        if line.startswith("@@"):
-            m = re.search(r"-(\d+)", line)
-            lineno = int(m.group(1)) if m else 0
-        elif line.startswith("-") and not line.startswith("---"):
-            nums.append(lineno)
-            lineno += 1
-    return nums
+    return [start + k for start, gone, _new, _added in hunks(base, head, path)
+            for k in range(len(gone))]
 
 
 def heading_at(text: str, lineno: int) -> str:
@@ -176,11 +202,16 @@ def check(base: str, head: str) -> list[str]:
 
     # File-level checks: what was added, changed, deleted, and with which permissions.
     merge_base = git("merge-base", base, head).strip()
-    for raw in git("diff", "--raw", "--no-renames", f"{base}...{head}").splitlines():
-        meta, _, path = raw.partition("\t")
+    added = added_lines(base, head)
+    raw = git("diff", "--raw", "--no-renames", "-z", f"{base}...{head}").split("\0")
+    for meta, path in zip(raw[::2], raw[1::2]):
         old_mode, new_mode, *_rest, status = meta.lstrip(":").split()
         if new_mode == "120000":
             flag(path, None, "adds a shortcut (symlink) that could point anywhere on the computer.")
+        if new_mode == "160000":
+            flag(path, None, "adds another repository (a submodule), whose code is not shown here.")
+        if not path.isprintable():
+            flag(path, None, "has invisible or control characters in its name.")
         if new_mode == "100755" and old_mode != "100755":
             flag(path, None, "is marked as a program that can be run directly (executable).")
         if BINARY_EXT.search(path):
@@ -193,19 +224,20 @@ def check(base: str, head: str) -> list[str]:
                 flag(path, None, f"this PR {verb} a sensitive file: {reason}.")
                 break
 
-    for line in git("diff", "--numstat", f"{base}...{head}").splitlines():
-        added, removed, path = line.split("\t", 2)
-        if added == "-" and removed == "-":
+    for line in filter(None, git("diff", "--numstat", "--no-renames", "-z",
+                                 f"{base}...{head}").split("\0")):
+        plus, minus, path = line.split("\t", 2)
+        if plus == "-" and minus == "-":
             flag(path, None, "is a binary (non-text) file that a person cannot read.")
 
     # README install sections, judged by the heading above each changed line.
-    for path in git("diff", "--name-only", f"{base}...{head}").splitlines():
+    for path in added:
         if not re.search(r"(^|/)README[^/]*$", path, re.I):
             continue
         sections = set()
         try:
             new_text = git("show", f"{head}:{path}")
-            sections |= {heading_at(new_text, n) for n, _ in added_lines(base, head).get(path, [])}
+            sections |= {heading_at(new_text, n) for n, _ in added[path]}
         except subprocess.CalledProcessError:
             pass
         try:
@@ -218,7 +250,7 @@ def check(base: str, head: str) -> list[str]:
 
     # Line-level checks on everything the PR adds.
     seen_hosts: set[tuple[str, str]] = set()
-    for path, lines in added_lines(base, head).items():
+    for path, lines in added.items():
         if BINARY_EXT.search(path):
             continue
         blob = "".join(text for _, text in lines)
