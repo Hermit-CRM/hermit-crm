@@ -776,9 +776,12 @@ def build_tools(root: Path, store) -> list[Tool]:
         an opt-out from here would let mail go out again, and undoing a Library
         change would edit a sequence's definition, which MCP never does. An
         agent's own `ai:` edit of sequences.toml stays undoable."""
-        from . import suppress
+        from . import history, suppress
 
-        shown = subprocess.run(["git", "show", "--name-only", "--format=%s", sha, "--"],
+        if not history.is_commit_id(sha):
+            return False            # never reaches git; history.undo refuses it
+        shown = subprocess.run(["git", "show", "--name-only", "--format=%s",
+                                "--end-of-options", sha, "--"],
                                cwd=root, capture_output=True, text=True)
         if shown.returncode != 0:
             return False            # history.undo says what is wrong with the sha

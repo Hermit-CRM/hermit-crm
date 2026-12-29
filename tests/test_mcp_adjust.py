@@ -457,6 +457,41 @@ def preview_id(text):
     return re.search(r"preview_id '([0-9a-f]+)'", text).group(1)
 
 
+@pytest.mark.parametrize("make_sha", [
+    lambda out: f"--output={out}",
+    lambda out: f"  --output={out}",
+    lambda out: f"--output=../{out.name}",
+])
+def test_undo_never_hands_git_an_option(tools, folder, make_sha):
+    """git took `--output=FILE` as an option and overwrote FILE, outside the
+    folder too, before the commit id was checked."""
+    out = folder.parent / "outside.txt"
+    out.write_text("ORIGINAL", encoding="utf-8")
+    before = head(folder)
+    text, failed = call(tools, "undo", sha=make_sha(out))
+    assert failed and "is not a commit id" in text
+    assert out.read_text(encoding="utf-8") == "ORIGINAL"
+    assert head(folder) == before
+
+
+def test_undo_creates_no_file_from_an_option(tools, folder):
+    out = folder.parent / "new.txt"
+    _, failed = call(tools, "undo", sha=f"--output={out}")
+    assert failed and not out.exists()
+
+
+@pytest.mark.parametrize("sha", ["HEAD", "main", "HEAD~1", "abc", "a" * 41, "abcd\n--all"])
+def test_undo_takes_only_a_commit_id(tools, folder, monkeypatch, sha):
+    """Anything else is refused before any git command sees it."""
+    seen = []
+    real = subprocess.run
+    monkeypatch.setattr(subprocess, "run",
+                        lambda cmd, *a, **k: (seen.append(cmd), real(cmd, *a, **k))[1])
+    text, failed = call(tools, "undo", sha=sha)
+    assert failed and "is not a commit id" in text
+    assert not [cmd for cmd in seen if sha in cmd]
+
+
 def test_bulk_preview_then_apply_in_one_commit_then_undo(tools, folder):
     before = head(folder)
     text, failed = call(tools, "bulk_preview", **NL_PRIORITY)
