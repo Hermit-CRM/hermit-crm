@@ -41,7 +41,7 @@ term is marked *stays* it is not translated at all.
 | First touch | Erstkontakt | |
 | Approach | Ansatz | |
 | Framework | Leitfaden | the conversation framework |
-| Phase | Phase | the phase of a framework (see `help/learning.md`) |
+| Phase | Phase | the learning phase on the Learning page (see `help/learning.md`) |
 | Playbook | Playbook | stays |
 | Pitch | Pitch | stays |
 | Draft | Entwurf | |
