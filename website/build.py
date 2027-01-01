@@ -477,8 +477,8 @@ SIZES = {
 
 
 def picture(root: str, image: str, alt: str, slot: str) -> str:
-    """An <img> that loads the WebP copy that fits its place, or the PNG in a browser
-    without WebP. The size is read from the PNG so the page does not jump while it loads."""
+    """An <img> that loads the WebP copy that fits its place, or the PNG where
+    there is no copy or no srcset. (Every browser since 2020 shows WebP.) The size is read from the PNG so the page does not jump while it loads."""
     w, h = png_size(IMG / image)
     size = f' width="{w}" height="{h}"' if w else ""
     srcset = ", ".join(f"{root}img/{attr(path)} {width}w" for width, path in copies(image))

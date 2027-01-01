@@ -11,7 +11,7 @@ and each thumbnail gets copies in site/img/w/, named <picture>-<hash>-<width>.we
 The hash is the PNG's own, so a changed picture gets a new address: browsers may
 keep a copy for a year (nginx.conf), and build.py, which writes the copies into the
 pages' srcset, notices when they no longer belong to the PNG. The PNG stays: it is
-what opens when a screenshot is selected, and what a browser without WebP shows.
+what opens when a screenshot is selected.
 """
 from __future__ import annotations
 
