@@ -26,6 +26,9 @@ All words come from content.toml, compare/*.toml (the comparison pages) and
 about.toml (the About page); the look is in site/style.css and the home page's
 script in site/home.js. Colours and fonts shared with the app come from
 src/hermitcrm/static/tokens.css, copied into site/app-tokens.css on every build.
+Both stylesheets are written into every page, minified, so nothing has to load
+before the page shows; nginx.conf's policy allows that one <style> by its hash,
+which the build keeps up to date.
 The build fails if the site uses a token that neither file defines, so the site
 cannot drift from the app unnoticed.
 
@@ -35,6 +38,8 @@ version; see README, "Docs".
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
 import importlib.util
 import json
@@ -58,6 +63,10 @@ OUT = SITE / "index.html"
 STYLE = SITE / "style.css"
 TOKENS = ROOT.parent / "src" / "hermitcrm" / "static" / "tokens.css"
 APP_TOKENS = SITE / "app-tokens.css"
+SCRIPT = SITE / "home.js"
+NGINX = ROOT / "nginx.conf"
+IMG = SITE / "img"
+COPIES = IMG / "w"
 COMPARE = ROOT / "compare"
 FEATURES = ROOT / "features"
 SHOTS = ROOT / "shots.toml"
@@ -207,6 +216,49 @@ def drift(site_css: str, app_css: str) -> list[str]:
                     - app_defined - mock_own):
         problems.append(f"the drawn app uses {n}, which the app's tokens.css does not define")
     return problems
+
+
+def minify_css(css: str) -> str:
+    """Without comments and spare white space. Quoted text is left alone, and so is
+    every space that can mean something (`a b`, `1px + 2px`, `and (`)."""
+    out = []
+    for part in re.split(r"""("[^"]*"|'[^']*')""", uncomment(css)):
+        if part[:1] not in ('"', "'"):
+            part = re.sub(r"\s+", " ", part)
+            part = re.sub(r" ?([{};,]) ?", r"\1", part)
+            part = re.sub(r": ", ":", part).replace(";}", "}")
+        out.append(part)
+    return "".join(out).strip()
+
+
+def page_css() -> str:
+    """What is inside every page's <style>: the app's tokens, then the site's own rules."""
+    return minify_css(app_tokens_css(TOKENS.read_text(encoding="utf-8"))
+                      + STYLE.read_text(encoding="utf-8"))
+
+
+def style_tag() -> str:
+    return f"<style>{page_css()}</style>"
+
+
+def csp_hash(text: str) -> str:
+    """The Content-Security-Policy source that allows exactly this inline text."""
+    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "'"
+
+
+def allow_style(conf: str, css: str) -> str:
+    """nginx.conf with the hash of the pages' <style> in its policy. Without the right
+    one, browsers would show every page without any styling."""
+    new, count = re.subn(r"style-src 'self' 'sha256-[^']*'", lambda _: f"style-src 'self' {csp_hash(css)}", conf)
+    if count != 1:
+        raise BuildError("nginx.conf no longer has the one \"style-src 'self' 'sha256-...'\" this build updates")
+    return new
+
+
+def short_hash(path: Path) -> str:
+    """Eight characters that change when the file does: part of an address that
+    browsers may keep for a year."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
 
 
 # ── Text helpers ─────────────────────────────────────────────────────
@@ -399,6 +451,42 @@ def png_size(path: Path) -> tuple[int, int]:
     return struct.unpack(">II", head[16:24])
 
 
+def copy_path(image: str, width: int | str) -> Path:
+    """Where images.py puts the WebP copy of site/img/<image> at this width."""
+    return COPIES / f"{image.removesuffix('.png')}-{short_hash(IMG / image)}-{width}.webp"
+
+
+def copies(image: str) -> list[tuple[int, str]]:
+    """(width, path in site/img/) of a picture's WebP copies, narrowest first. Copies
+    of an older version of the picture carry another hash and do not count."""
+    if not (IMG / image).is_file():
+        return []
+    pattern = copy_path(image, "*")
+    return sorted((int(p.stem.rsplit("-", 1)[1]), p.relative_to(IMG).as_posix())
+                  for p in pattern.parent.glob(pattern.name))
+
+
+# How wide a picture is shown, per place. Browsers that know `auto` measure it
+# themselves (the pictures load lazily, so the layout is known by then).
+SIZES = {
+    "home": "auto, (max-width: 720px) calc(100vw - 42px), 640px",
+    "page": "auto, (max-width: 1100px) calc(100vw - 42px), 1040px",
+    "tile": "auto, (max-width: 720px) calc(100vw - 40px), 504px",
+    "tile compact": "auto, (max-width: 640px) 45vw, 250px",
+}
+
+
+def picture(root: str, image: str, alt: str, slot: str) -> str:
+    """An <img> that loads the WebP copy that fits its place, or the PNG in a browser
+    without WebP. The size is read from the PNG so the page does not jump while it loads."""
+    w, h = png_size(IMG / image)
+    size = f' width="{w}" height="{h}"' if w else ""
+    srcset = ", ".join(f"{root}img/{attr(path)} {width}w" for width, path in copies(image))
+    fit = f' srcset="{srcset}" sizes="{SIZES[slot]}"' if srcset else ""
+    # loading comes first: `sizes="auto"` only counts on a picture already known to be lazy.
+    return f'<img loading="lazy" src="{root}img/{attr(image)}"{fit} alt="{attr(alt)}"{size}>'
+
+
 def yours_section(c: dict) -> str:
     """Make it yours: the promise, three examples (what you type, what changes,
     a screenshot of the result) and the safety line."""
@@ -457,14 +545,11 @@ def site_nav(c: dict, root: str, here: str = "") -> str:
 
 def figure(root: str, image: str, alt: str, address: str) -> str:
     """A screenshot in its window frame. It opens full size when selected, which
-    is how a phone shows the small print. The size is read from the PNG so the
-    page does not jump while it loads."""
-    w, h = png_size(SITE / "img" / image)
-    size = f' width="{w}" height="{h}"' if w else ""
+    is how a phone shows the small print."""
     return (f'<figure class="window">\n'
             f'          <div class="window-bar"><i></i><i></i><i></i><span>{md(address)}</span></div>\n'
-            f'          <a class="zoom" href="{root}img/{attr(image)}"><img src="{root}img/{attr(image)}" '
-            f'alt="{attr(alt)}"{size} loading="lazy"></a>\n'
+            f'          <a class="zoom" href="{root}img/{attr(image)}">'
+            f'{picture(root, image, alt, "page" if root else "home")}</a>\n'
             f'        </figure>')
 
 
@@ -581,8 +666,7 @@ def render(c: dict, ld: str = "") -> str:
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="app-tokens.css">
-<link rel="stylesheet" href="style.css">
+{style_tag()}
 {ld}</head>
 <body>
 <!-- Built from content.toml by build.py. Edit the text there, not here. -->
@@ -664,7 +748,7 @@ def render(c: dict, ld: str = "") -> str:
 {footer_nav}  <p>{footer}</p>
 </footer>
 
-<script src="home.js"></script>
+<script src="home.js?v={short_hash(SCRIPT)}" defer></script>
 </body>
 </html>
 """
@@ -790,8 +874,7 @@ def page_head(c: dict, hub: dict, *, title: str, description: str, path: str, ro
 <link rel="icon" href="{root}img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="{root}img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="{root}img/apple-touch-icon.png">
-<link rel="stylesheet" href="{root}app-tokens.css">
-<link rel="stylesheet" href="{root}style.css">
+{style_tag()}
 {ld}</head>
 <body>
 <!-- Built by build.py from compare/*.toml, about.toml and the app's Help pages. Edit the text there, not here. -->
@@ -1177,10 +1260,7 @@ def feature_tiles(pages: list[dict], root: str, base: str, cls: str = "") -> str
     tiles = []
     for p in pages:
         thumb = feature_thumb(p)
-        w, h = png_size(SITE / "img" / thumb) if thumb else (0, 0)
-        img = (f'<img src="{root}img/{attr(thumb)}" alt="{attr(feature_thumb_alt(p))}" '
-               f'width="{w}" height="{h}" loading="lazy">'
-               if thumb else "")
+        img = picture(root, thumb, feature_thumb_alt(p), "tile" + cls) if thumb else ""
         tiles.append(f'      <li><a class="tile" href="{base}{p["slug"]}/">{img}'
                      f'<span class="tile-name">{md(p["name"])}</span>'
                      f'<span class="tile-text">{md(p["summary"])}</span></a></li>')
@@ -1742,6 +1822,10 @@ def check(c: dict, pages: list[dict] | None = None, hub: dict | None = None,
         if path.is_file() and path.stat().st_size > SHOT_LIMIT:
             problems.append(f"site/img/{shot['file']} is {path.stat().st_size // 1000} KB, "
                             f"keep screenshots under {SHOT_LIMIT // 1000} KB (screenshots.py does)")
+    shown = {shot["file"] for shot in load_shots().values()} | {feature_thumb(p) for p in features or []} - {""}
+    for image in sorted(shown):
+        if (IMG / image).is_file() and not copies(image):
+            problems.append(f"site/img/{image} has no WebP copies, run images.py")
     for p in problems[first:]:
         print(f"  warning  {p}")
     # /docs/ must describe the version people download, so on a release it has
@@ -1777,6 +1861,7 @@ def build() -> tuple[dict, list[str], list[str]]:
         c["links"]["github_stars"] = _STARS
     site_url = c["page"]["site_url"].rstrip("/")
     APP_TOKENS.write_text(app_css, encoding="utf-8")
+    NGINX.write_text(allow_style(NGINX.read_text(encoding="utf-8"), page_css()), encoding="utf-8")
     # The comparison pages and the About page need the site's address for their
     # canonical links, so they are only built once [page].site_url is set.
     hub, pages = build_compare(c) if site_url else (None, [])

@@ -172,6 +172,22 @@ and the Upgrade button (a made-up newer version, 1.0.1, so the button shows). Th
 Outreach cards are made through the Generate panel with the scripted AI, and the data
 folder shows as `~/crm`. Windows are 1200 px wide (900 for Make it yours, 1500 for Messages).
 
+## Speed
+
+What keeps PageSpeed Insights quiet, and what to run when something changes:
+
+- **Pictures.** `python3 images.py` (needs Pillow; `screenshots.py` runs it by itself)
+  makes WebP copies of every screenshot and thumbnail in `site/img/w/`, and the browser
+  picks the one that fits. Their names carry the PNG's hash: after a picture changes,
+  the old copies no longer count and `build.py --release` refuses until `images.py`
+  has run. Then run `build.py` again. The PNG is what opens at full size.
+- **CSS.** `build.py` writes both stylesheets, minified, into every page, so nothing has
+  to load before the page shows. The security policy allows that one `<style>` by its
+  hash, which the build writes into `nginx.conf`: after a CSS change, commit and deploy
+  `nginx.conf` with the pages, or they show without styling (a test checks it).
+- **Caching.** `nginx.conf` lets browsers keep files whose address changes with their
+  content for a year, other pictures for a day, and has them ask again for everything else.
+
 ## Publish
 
 Upload the `site/` folder as-is to any static host (GitHub Pages, Netlify,

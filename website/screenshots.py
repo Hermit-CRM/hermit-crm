@@ -356,6 +356,8 @@ def main() -> None:
 
     from playwright.sync_api import sync_playwright
 
+    import images
+
     work = Path(tempfile.mkdtemp(prefix="hermit-shots-"))
     servers: dict[str, Server] = {}
     try:
@@ -383,6 +385,7 @@ def main() -> None:
                 for line in shoot(pg, server_for(shots[key]), shots[key]):
                     print("   ", line)
             browser.close()
+        images.make()
     finally:
         for server in servers.values():
             server.stop()

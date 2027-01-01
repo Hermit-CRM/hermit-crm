@@ -133,7 +133,8 @@ def test_no_committed_page_has_an_inline_script():
 
 def test_the_home_page_loads_its_script_from_a_file_the_site_ships():
     page = home()
-    assert page.count('<script src="home.js"></script>') == 1
+    tag = f'<script src="home.js?v={build.short_hash(build.SCRIPT)}" defer></script>'
+    assert page.count(tag) == 1
     # At the end of the body: the script looks the buttons up as soon as it runs.
-    assert page.index('<script src="home.js">') > page.index("</footer>")
+    assert page.index(tag) > page.index("</footer>")
     assert 'querySelectorAll("[data-copy]")' in (SITE / "home.js").read_text(encoding="utf-8")
