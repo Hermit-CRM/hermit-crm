@@ -89,7 +89,7 @@ def test_no_github_request_from_the_page():
 def test_empty_github_link_hides_both():
     c = content(41)
     c["links"]["github"] = ""
-    home = build.render(c)
+    home = build.render(c).replace(build.style_tag(), "")  # the stylesheet names the class either way
     assert "nav-github" not in home and "View on GitHub" not in home
 
 
